@@ -957,11 +957,12 @@ async fn open_ddz(app: tauri::AppHandle, auto: Option<bool>) -> Result<bool, Str
         return Ok(false);
     }
     if let Some(window) = app.get_webview_window("ddz") {
-        show_window(&window)?;
-        DDZ_OPEN.store(true, Ordering::Relaxed);
         if auto {
-            attention(&window);
+            show_for_deal(&window)?;
+        } else {
+            show_window(&window)?;
         }
+        DDZ_OPEN.store(true, Ordering::Relaxed);
         return Ok(true);
     }
     let window = WebviewWindowBuilder::new(&app, "ddz", WebviewUrl::App("index.html?window=ddz".into()))
@@ -1007,15 +1008,45 @@ fn attention(window: &WebviewWindow) {
     }
 }
 
+/// Shows the table's window for a deal and asks for the player's attention to it. On Windows it is shown without
+/// being activated: tao's own show and focus activate it, and tao flashes no taskbar button for the active window.
+#[cfg(target_os = "windows")]
+fn show_for_deal(window: &WebviewWindow) -> Result<(), String> {
+    let shown = window.clone();
+    window
+        .run_on_main_thread(move || {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+            if !shown.is_visible().unwrap_or(false) || shown.is_minimized().unwrap_or(false) {
+                // Past tao, whose own flag may still say hidden: the next `show_window` sets it again.
+                match shown.hwnd() {
+                    Ok(hwnd) => unsafe {
+                        ShowWindow(hwnd.0, SW_SHOWNOACTIVATE);
+                    },
+                    Err(e) => applog!("ddz", "show for a deal failed: {e}"),
+                }
+            }
+            attention(&shown);
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn show_for_deal(window: &WebviewWindow) -> Result<(), String> {
+    show_window(window)?;
+    attention(window);
+    Ok(())
+}
+
 #[tauri::command]
 fn show_ddz(app: tauri::AppHandle) -> Result<(), String> {
     match app.get_webview_window("ddz") {
         Some(window) => {
-            show_window(&window)?;
-            DDZ_OPEN.store(true, Ordering::Relaxed);
             if DDZ_ATTENTION.swap(false, Ordering::Relaxed) {
-                attention(&window);
+                show_for_deal(&window)?;
+            } else {
+                show_window(&window)?;
             }
+            DDZ_OPEN.store(true, Ordering::Relaxed);
             Ok(())
         }
         None => Ok(()),
