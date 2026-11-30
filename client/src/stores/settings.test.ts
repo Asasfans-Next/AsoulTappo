@@ -211,4 +211,28 @@ describe("desk settings persistence", () => {
     flushSettings();
     expect(write).toHaveBeenCalledTimes(1);
   });
+
+  it("normalizes hiddenPartners and randomSkins and picks owned random skins uniformly", async () => {
+    stored.set(key, JSON.stringify({
+      hiddenPartners: [" u1 ", "", "u1", "nick:阿草", 42, "x".repeat(65)],
+      randomSkins: [" 嘉然 ", "乃琳法师", "嘉然", "", "y".repeat(33)],
+    }));
+    const { settings, isPartnerHidden, togglePartnerHidden, isRandomSkin, toggleRandomSkin, pickRandomSkin } = await import("./settings");
+    expect(settings.hiddenPartners).toEqual(["u1", "nick:阿草"]);
+    expect(settings.randomSkins).toEqual(["嘉然", "乃琳法师"]);
+    expect(isPartnerHidden("u1")).toBe(true);
+    expect(togglePartnerHidden("u1")).toBe(false);
+    expect(isPartnerHidden("u1")).toBe(false);
+    expect(togglePartnerHidden("u2")).toBe(true);
+    expect(settings.hiddenPartners).toEqual(["nick:阿草", "u2"]);
+
+    expect(isRandomSkin("乃琳法师")).toBe(true);
+    expect(toggleRandomSkin("乃琳法师")).toBe(false);
+    expect(toggleRandomSkin("贝拉")).toBe(true);
+    expect(settings.randomSkins).toEqual(["嘉然", "贝拉"]);
+
+    expect(pickRandomSkin(["乃琳法师", "嘉然", "贝拉"], (n) => n !== "乃琳法师", () => 0)).toBe("嘉然");
+    expect(pickRandomSkin(["乃琳法师", "嘉然", "贝拉"], (n) => n !== "乃琳法师", () => 0.99)).toBe("贝拉");
+    expect(pickRandomSkin(["乃琳法师"], () => false)).toBeNull();
+  });
 });

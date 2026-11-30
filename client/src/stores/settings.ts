@@ -166,6 +166,10 @@ export interface Settings {
   feedbackContact: string;
   /** Names the player gave their own skins, by skin id (stores/skinNotes.ts). */
   skinNotes: Record<string, string>;
+  /** Member keys (`memberKey`) of room partners whose desk pet is hidden locally while `showPartners` stays on. */
+  hiddenPartners: string[];
+  /** Character and skin names in the startup random pool; when non-empty, one owned entry is picked on start. */
+  randomSkins: string[];
   /** The first-run guide's progress (src/guide.ts); replaced as a whole, never changed in place. */
   guide: Guide;
 }
@@ -185,6 +189,8 @@ export function setPartnerNames(s: Pick<Settings, "showNames" | "hideNicks">, v:
 }
 /** Longest skin note, in characters. */
 export const SKIN_NOTE_MAX = 10;
+export const HIDDEN_PARTNERS_MAX = 64;
+export const RANDOM_SKINS_MAX = 64;
 const LEGACY_SERVER_URL = "http://121.36.224.230:8000";
 
 /** The todos' window's size limits: below the minimum the time picker no longer fits. */
@@ -276,6 +282,8 @@ export const DEFAULT_SETTINGS: Settings = {
   feedbackText: "",
   feedbackContact: "",
   skinNotes: {},
+  hiddenPartners: [],
+  randomSkins: [],
   guide: cleanGuide(undefined),
 };
 
@@ -288,6 +296,21 @@ function cleanSkinNotes(raw: unknown): Record<string, string> {
   for (const [name, text] of Object.entries(raw).slice(0, 64)) {
     const note = typeof text === "string" ? cleanSkinNote(text) : "";
     if (note && name.length <= 32) out[name] = note;
+  }
+  return out;
+}
+
+function cleanStringList(raw: unknown, maxCount: number, maxLen: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const v = item.trim();
+    if (!v || v.length > maxLen || seen.has(v)) continue;
+    seen.add(v);
+    out.push(v);
+    if (out.length >= maxCount) break;
   }
   return out;
 }
@@ -367,6 +390,8 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.captureW = Math.min(1600, Math.max(160, Math.round(out.captureW)));
   out.captureH = Math.min(1600, Math.max(160, Math.round(out.captureH)));
   out.skinNotes = cleanSkinNotes(out.skinNotes);
+  out.hiddenPartners = cleanStringList(out.hiddenPartners, HIDDEN_PARTNERS_MAX, 64);
+  out.randomSkins = cleanStringList(out.randomSkins, RANDOM_SKINS_MAX, 32);
   // As long as the server takes them (stores/feedback.ts).
   out.feedbackText = out.feedbackText.slice(0, 1000);
   out.feedbackContact = out.feedbackContact.slice(0, 100);
@@ -377,6 +402,50 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
 }
 
 export const settings = reactive<Settings>(loadSettings());
+
+export const isPartnerHidden = (key: string, list: readonly string[] = settings.hiddenPartners): boolean =>
+  list.includes(key);
+
+/** Toggles whether partner [key] (`memberKey`) is hidden on the desk; returns the new hidden state. */
+export function togglePartnerHidden(key: string): boolean {
+  const clean = key.trim();
+  if (!clean || clean.length > 64) return false;
+  if (settings.hiddenPartners.includes(clean)) {
+    settings.hiddenPartners = settings.hiddenPartners.filter((k) => k !== clean);
+    return false;
+  }
+  const next = [...settings.hiddenPartners, clean];
+  settings.hiddenPartners = next.slice(Math.max(0, next.length - HIDDEN_PARTNERS_MAX));
+  return true;
+}
+
+export const isRandomSkin = (name: string, list: readonly string[] = settings.randomSkins): boolean =>
+  list.includes(name);
+
+/** Toggles whether character or skin [name] is in the startup random pool; returns the new membership state. */
+export function toggleRandomSkin(name: string): boolean {
+  const clean = name.trim();
+  if (!clean || clean.length > 32) return false;
+  if (settings.randomSkins.includes(clean)) {
+    settings.randomSkins = settings.randomSkins.filter((n) => n !== clean);
+    return false;
+  }
+  const next = [...settings.randomSkins, clean];
+  settings.randomSkins = next.slice(Math.max(0, next.length - RANDOM_SKINS_MAX));
+  return true;
+}
+
+/** Picks one owned character or skin uniformly from [pool]; null when none in [pool] is owned. */
+export function pickRandomSkin(
+  pool: readonly string[],
+  owns: (name: string) => boolean,
+  rand: () => number = Math.random,
+): string | null {
+  const eligible = [...new Set(pool.map((n) => n.trim()).filter((n) => n && owns(n)))];
+  if (!eligible.length) return null;
+  const idx = Math.min(eligible.length - 1, Math.max(0, Math.floor(rand() * eligible.length)));
+  return eligible[idx]!;
+}
 
 const SAVE_DEBOUNCE_MS = 200;
 // In Tauri only the desk window writes settings to localStorage; side windows sync edits through it (desktop/settingsSync.ts).

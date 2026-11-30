@@ -8,8 +8,8 @@ import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberPro
 import { trustedOrigin } from "../net/trust";
 import { everyItem, ownsCharacter, ownsEmote } from "../items";
 import { plateUnlocked } from "../pet/plates";
-import { getCard, memberOf, type Rarity } from "../manifest";
-import { settings } from "./settings";
+import { getCard, manifest, memberOf, type Rarity } from "../manifest";
+import { pickRandomSkin, settings } from "./settings";
 import { economy, economyDue, setEconomy } from "./economy";
 import { isMirrorWindow } from "../composables/tauri";
 import { agreed } from "../legal/consent";
@@ -241,6 +241,41 @@ export async function attempt<T>(fn: (api: Api) => Promise<T>): Promise<{ ok: tr
 }
 
 let economyLoad: { generation: number; pending: Promise<void> } | undefined;
+let startupSkinPending = false;
+let startupBaseCharacter = "";
+
+const knownCharacter = (name: string) =>
+  manifest.characters.some((c) => c.name === name) || manifest.skins.some((s) => s.name === name);
+
+/**
+ * Picks one owned entry from `settings.randomSkins` once on app start. When the pool holds unlockable skins in the
+ * online edition, waits for the first `refresh()` so `collection.owned` is loaded before `sanitizeLoadout` runs.
+ */
+export function rollStartupCharacter(rand: () => number = Math.random): void {
+  if (isMirrorWindow || !settings.randomSkins.length) return;
+  const valid = settings.randomSkins.filter(knownCharacter);
+  if (!valid.length) return;
+  if (STANDALONE || valid.every((n) => ownsCharacter(n, collection.owned))) {
+    const picked = pickRandomSkin(valid, (n) => ownsCharacter(n, collection.owned), rand);
+    if (picked) settings.character = picked;
+    startupSkinPending = false;
+    return;
+  }
+  startupSkinPending = true;
+  startupBaseCharacter = settings.character;
+}
+
+function settleStartupCharacter(owned: Record<string, number>, rand: () => number = Math.random): void {
+  if (!startupSkinPending) return;
+  startupSkinPending = false;
+  if (settings.character !== startupBaseCharacter) return;
+  const picked = pickRandomSkin(
+    settings.randomSkins,
+    (n) => knownCharacter(n) && ownsCharacter(n, owned),
+    rand,
+  );
+  if (picked) settings.character = picked;
+}
 /** Asks the current server for its economy (src/stores/economy.ts); failures keep what is cached and retry later. */
 export async function loadEconomy(base = toHttpBase(settings.serverUrl)): Promise<void> {
   if (base !== toHttpBase(settings.serverUrl)) return;
@@ -276,6 +311,7 @@ export async function refresh(retry = false): Promise<void> {
     error.value = "";
   } catch (e) {
     if (session === current && gen === generation) {
+      settleStartupCharacter({});
       // A heartbeat cleared the message just before: setting it again on every retry would flash it each time.
       fail(e, retry);
       refreshPending = true;
@@ -285,6 +321,7 @@ export async function refresh(retry = false): Promise<void> {
   void loadEconomy();
   const save = saveKey(toHttpBase(settings.serverUrl), player);
   if (loadoutOwner !== null && loadoutOwner !== save) {
+    startupSkinPending = false;
     // Another save: its stored loadout replaces the local one, which the previous save already holds.
     const stored = await call((api) => api.loadout());
     if (session !== current || gen !== generation) return;
@@ -304,6 +341,7 @@ export async function refresh(retry = false): Promise<void> {
     return;
   }
   if (loadoutOwner === null) setLoadoutOwner(save); // first run: the local loadout belongs to this save
+  settleStartupCharacter(collection.owned);
   sanitizeLoadout();
   void pushLoadout();
 }

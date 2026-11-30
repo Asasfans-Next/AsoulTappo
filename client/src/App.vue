@@ -54,12 +54,12 @@ const DdzFrame = defineAsyncComponent(() => import("./pet/DdzFrame.vue"));
 import { PET_BASE, formReach, headAnchor } from "./characters";
 import { starterEmotesOf } from "./items";
 import { getEmote, characterColor } from "./manifest";
-import { PANEL_BASE, settings } from "./stores/settings";
+import { PANEL_BASE, isPartnerHidden, settings } from "./stores/settings";
 import { counter, followServer, watchDay } from "./stores/counter";
 import { onInput, pet, stopPet, tapCooldown } from "./stores/pet";
 import { windowVisible } from "./stores/activity";
 import { shardCombo } from "./stores/shardPop";
-import { draws, online, startReporting, status, stopReporting } from "./stores/player";
+import { draws, online, rollStartupCharacter, startReporting, status, stopReporting } from "./stores/player";
 import { duel, inRoom, poked, localPet, memberKey, others, rejoinOnStart, roomId, sendEmote, shownNick, type RemoteMember } from "./stores/room";
 import { startDebugLog } from "./debugLog";
 import { setEmoteKeys } from "./desktop/bossKey";
@@ -356,7 +356,8 @@ const closeOnEscape = (e: KeyboardEvent) => { if (e.key === "Escape") closePick(
 
 // ---- other members on the desk
 /** Empty with partners hidden: nothing of them is rendered, so they take no clicks either. */
-const shownOthers = computed(() => (settings.showPartners ? others.value : []));
+const shownOthers = computed(() =>
+  (settings.showPartners ? others.value.filter((m) => !isPartnerHidden(memberKey(m))) : []));
 const remotePlate = computed(() => plateSize(settings.remoteScale));
 const remoteName = computed(() => nameBand(settings.remoteScale));
 /** A partner's name plate, when they wear one and plates are shown. */
@@ -365,7 +366,7 @@ const remoteSize = computed<Size>(() => remotePetSize(settings.remoteScale, sett
 watch(roomId, (r) => enterRoom(r), { immediate: true });
 // also re-runs when positions are forgotten (enterRoom / tidyRemotes) with the same members
 watch(
-  () => [others.value.map(memberKey), remotePos.size] as const,
+  () => [shownOthers.value.map(memberKey), remotePos.size] as const,
   ([keys]) => {
     for (const key of keys) {
       if (remotePos.has(key)) continue;
@@ -565,6 +566,7 @@ onMounted(async () => {
   window.addEventListener("pointerdown", closeQuick, true);
   window.addEventListener("blur", closeQuickAway);
   window.addEventListener("keydown", closeOnEscape);
+  rollStartupCharacter();
   // Reporting and the release watch wait for the terms; the panel holds the dialog that asks for them.
   startReporting();
   // Back into the room the save was in when the app last closed; it waits for the terms too.
