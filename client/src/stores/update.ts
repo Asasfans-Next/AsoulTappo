@@ -1,22 +1,43 @@
-// Update check. The newest version comes from the room server, which reads the main site's release
-// list: many players cannot reach GitHub. The signed package itself still comes from GitHub through
-// the Tauri updater; when that fails, the dialog offers the download page on the main site.
+// Update check and dual-track scheduler: full shell installer updates + incremental frontend OTA bundles.
+// Release metadata comes from the room server (which mirrors GitHub releases so players without GitHub
+// access still hear about updates). Non-forced updates stay quiet in the background and pre-download while
+// idle instead of interrupting play with a modal dialog.
 import { computed, ref, watch } from "vue";
 import type { Update } from "@tauri-apps/plugin-updater";
-import { isPanelWindow, isTauri, openAboutLink, writeLog } from "../composables/tauri";
+import {
+  applyShellUpdate, getShellUpdateInfo, isPanelWindow, isTauri, openAboutLink, prepareOtaUpdate,
+  prepareShellUpdate, revokeOtaVersions, writeLog,
+} from "../composables/tauri";
 import { agreed } from "../legal/consent";
-import { Api, type Announcement, type ReleaseInfo } from "../net/api";
+import { Api, setShellVersionForApi, type Announcement, type ReleaseInfo } from "../net/api";
 import { toHttpBase } from "../net/protocol";
-import { isNewer } from "../semver";
+import type { OtaReleaseOffer, ShellUpdateInfo, UpdateProgressEvent } from "../otaContract";
+import { compareVersions, isNewer } from "../semver";
 import { dayKey } from "./counter";
+import { ddzInGame } from "./ddz";
+import { linkPlaying } from "./parkLink";
+import { duelBusy } from "./room";
 import { settings } from "./settings";
 import { APP_VERSION } from "../version";
 import { STANDALONE } from "../edition";
 
-const DISMISS_KEY = "asoultappo.update.dismissed";
 /** Every installer, mirrored on the main site. Also listed in ABOUT_LINKS (src-tauri/src/lib.rs). */
 export const DOWNLOAD_PAGE = "https://len5010.top/dynamics/download?app=tappo";
 const GITHUB_TIMEOUT_MS = 15000;
+const IDLE_POLL_MS = 15000;
+const STAGED_EVENT = "update:staged";
+const LINK_PLAYING_EVENT = "update:link-playing";
+
+/** Runtime shell + OTA state from the Rust shell; null outside Tauri (effective shell version falls back to APP_VERSION). */
+export const shellInfo = ref<ShellUpdateInfo | null>(null);
+/** Whether the current `updateOffer` installs a full shell package or switches to an incremental frontend OTA bundle. */
+export const updateKind = ref<"shell" | "ota">("shell");
+/** Whether the offered update is already downloaded, verified, and staged on disk, ready to apply/relaunch. */
+export const updateReady = ref(false);
+/** Whether the currently running OTA bundle was remotely revoked and needs a restart to roll back. */
+export const otaRevoked = ref(false);
+/** Whether the currently selected OTA bundle is marked urgent. */
+export const updateUrgent = ref(false);
 
 export const updateOffer = ref<ReleaseInfo | null>(null);
 export const updateDialogOpen = ref(false);
@@ -27,7 +48,7 @@ export const updatePercent = ref<number | null>(null);
 /** The check started from the settings page: running, nothing newer, or no answer from anywhere. */
 export const checkState = ref<"idle" | "checking" | "latest" | "failed">("idle");
 
-/** This version is below the server's minimum: the dialog stays until the update is installed. */
+/** This version (or native shell) is below the server's minimum: the dialog stays until the update is installed. */
 export const updateForced = ref(false);
 
 // ---- announcements, read with the update check and kept on the notice board, one page each. The board opens by
@@ -135,6 +156,163 @@ const isNotice = (a: unknown): a is Announcement => {
     && (n.daily === undefined || typeof n.daily === "boolean") && (n.since === undefined || typeof n.since === "number");
 };
 
+const isOtaOffer = (b: unknown): b is OtaReleaseOffer => {
+  const o = b as Partial<OtaReleaseOffer> | null;
+  return !!o && typeof o === "object"
+    && typeof o.version === "string" && o.version.trim().length > 0
+    && typeof o.baseShellVersion === "string" && o.baseShellVersion.trim().length > 0
+    && typeof o.baseBuildId === "string" && o.baseBuildId.trim().length > 0
+    && (o.notes === undefined || typeof o.notes === "string")
+    && (o.urgent === undefined || typeof o.urgent === "boolean")
+    && (o.urls === undefined || (Array.isArray(o.urls) && o.urls.every((u) => typeof u === "string")));
+};
+
+const cleanVersion = (v: string): string => v.trim().replace(/^v/, "").split("+")[0] ?? v.trim();
+const sameVersion = (a: string | null | undefined, b: string | null | undefined): boolean => {
+  if (!a || !b) return false;
+  return a === b || cleanVersion(a) === cleanVersion(b) || compareVersions(a, b) === 0;
+};
+const describeError = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+
+/** The panel window tells the desk window while an official park link match is in play there. */
+const remoteLinkPlaying = ref(false);
+
+/** Whether the player is idle for background update pre-download (not in active ddz, official link, or RPS duel). */
+export function isUpdateIdle(): boolean {
+  return !ddzInGame.value && !linkPlaying.value && !remoteLinkPlaying.value && !duelBusy.value;
+}
+
+let matchedOtaOffer: OtaReleaseOffer | null = null;
+let shellInfoPending: Promise<ShellUpdateInfo | null> | null = null;
+let silentPollTimer: ReturnType<typeof setTimeout> | undefined;
+let silentPreparePromise: Promise<boolean> | null = null;
+let silentPreparingKey = "";
+let silentFailedKey = "";
+
+function cancelSilentPrepare(): void {
+  clearTimeout(silentPollTimer);
+  silentPollTimer = undefined;
+}
+
+function syncStagedReady(): void {
+  const info = shellInfo.value;
+  const offerVer = updateOffer.value?.version;
+  if (!info || !offerVer || otaRevoked.value) return;
+  if (updateKind.value === "shell" && sameVersion(info.stagedShellVersion, offerVer)) {
+    updateReady.value = true;
+    cancelSilentPrepare();
+  } else if (updateKind.value === "ota" && sameVersion(info.stagedOtaVersion, offerVer)) {
+    updateReady.value = true;
+    cancelSilentPrepare();
+  }
+}
+
+/** Synchronizes runtime shell/OTA metadata obtained from Rust (`shell_update_info`). */
+export function initShellInfo(info: ShellUpdateInfo | null): void {
+  shellInfo.value = info;
+  if (info?.shellVersion) setShellVersionForApi(info.shellVersion);
+  syncStagedReady();
+}
+
+/** Reads `shell_update_info` in Tauri on demand (deduplicated) so both main and panel windows see fresh state. */
+export async function ensureShellInfo(force = false): Promise<ShellUpdateInfo | null> {
+  if (!isTauri || STANDALONE) return shellInfo.value;
+  if (shellInfo.value && !force) return shellInfo.value;
+  if (!shellInfoPending) {
+    shellInfoPending = getShellUpdateInfo().then((info) => {
+      if (info) initShellInfo(info);
+      return shellInfo.value;
+    }).finally(() => {
+      shellInfoPending = null;
+    });
+  }
+  return shellInfoPending;
+}
+
+function effectiveShellVersion(info: ShellUpdateInfo | null = shellInfo.value): string {
+  return info?.shellVersion || APP_VERSION;
+}
+
+function pickOtaOffer(latest: ReleaseInfo, info: ShellUpdateInfo | null): OtaReleaseOffer | null {
+  if (!info?.baseBuildId || !latest.otaBundles?.length) return null;
+  const revoked = new Set((latest.otaRevoke ?? []).map(cleanVersion));
+  const blocked = new Set((info.blockedOtaVersions ?? []).map(cleanVersion));
+  let best: OtaReleaseOffer | null = null;
+  for (const bundle of latest.otaBundles) {
+    if (bundle.baseShellVersion !== info.shellVersion) continue;
+    if (bundle.baseBuildId !== info.baseBuildId) continue;
+    const norm = cleanVersion(bundle.version);
+    if (revoked.has(norm) || blocked.has(norm)) continue;
+    if (!isNewer(bundle.version, APP_VERSION)) continue;
+    if (!best || (compareVersions(bundle.version, best.version) ?? 0) > 0) best = bundle;
+  }
+  return best;
+}
+
+function scheduleSilentPrepare(): void {
+  cancelSilentPrepare();
+  // Only the main desktop window runs automatic background downloads to avoid duplicate panel/desk downloads.
+  if (!isTauri || STANDALONE || isPanelWindow) return;
+  const currentOffer = updateOffer.value;
+  if (!currentOffer || updateReady.value || updateBusy.value || otaRevoked.value) return;
+  const kind = updateKind.value;
+  const version = cleanVersion(currentOffer.version);
+  const key = `${kind}:${version}`;
+  if (silentPreparingKey === key || silentFailedKey === key) return;
+  if (!isUpdateIdle()) {
+    silentPollTimer = setTimeout(() => {
+      silentPollTimer = undefined;
+      scheduleSilentPrepare();
+    }, IDLE_POLL_MS);
+    return;
+  }
+  void runSilentPrepare(kind, currentOffer.version, matchedOtaOffer);
+}
+
+async function runSilentPrepare(
+  kind: "shell" | "ota",
+  rawVersion: string,
+  otaOffer: OtaReleaseOffer | null,
+): Promise<boolean> {
+  const version = cleanVersion(rawVersion);
+  const key = `${kind}:${version}`;
+  if (silentPreparePromise && silentPreparingKey === key) return silentPreparePromise;
+  if (kind === "ota" && !otaOffer) return false;
+  silentPreparingKey = key;
+  const task = (async (): Promise<boolean> => {
+    try {
+      const ok = kind === "ota"
+        ? await prepareOtaUpdate(otaOffer!)
+        : await prepareShellUpdate(version);
+      if (!ok) {
+        silentFailedKey = key;
+        writeLog("update", `silent prepare returned false: ${kind} ${version}`);
+        return false;
+      }
+      if (updateKind.value === kind && sameVersion(updateOffer.value?.version, rawVersion)) {
+        updateReady.value = true;
+      }
+      void ensureShellInfo(true);
+      void import("@tauri-apps/api/event")
+        .then(({ emit }) => emit(STAGED_EVENT, { kind, version }))
+        .catch(() => {});
+      writeLog("update", `silent prepare ready: ${kind} ${version}`);
+      return true;
+    } catch (e) {
+      silentFailedKey = key;
+      writeLog("update", `silent prepare failed: ${kind} ${version}: ${describeError(e)}`);
+      return false;
+    } finally {
+      if (silentPreparingKey === key) {
+        silentPreparingKey = "";
+        silentPreparePromise = null;
+      }
+    }
+  })();
+  silentPreparePromise = task;
+  return task;
+}
+
 type GithubAnswer = { ok: true; update: Update | null } | { ok: false };
 let github: Promise<GithubAnswer> | null = null;
 let looked = false;
@@ -155,24 +333,56 @@ async function askServer(): Promise<ReleaseInfo | null> {
     const found = await new Api(() => toHttpBase(settings.serverUrl), () => "").latestRelease();
     if (typeof found?.version !== "string") return null;
     return {
-      version: found.version, notes: found.notes?.trim() ?? "",
+      version: found.version,
+      notes: found.notes?.trim() ?? "",
       minVersion: typeof found.minVersion === "string" ? found.minVersion : null,
-      announcements: Array.isArray(found.announcements) ? found.announcements.filter(isNotice).map((a) => ({ ...a, body: a.body ?? "" })) : [],
+      minShellVersion: typeof found.minShellVersion === "string" ? found.minShellVersion : null,
+      announcements: Array.isArray(found.announcements)
+        ? found.announcements.filter(isNotice).map((a) => ({ ...a, body: a.body ?? "" }))
+        : [],
+      otaBundles: Array.isArray(found.otaBundles)
+        ? found.otaBundles.filter(isOtaOffer).map((b) => ({ ...b, notes: b.notes?.trim() ?? "" }))
+        : [],
+      otaRevoke: Array.isArray(found.otaRevoke)
+        ? found.otaRevoke.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+        : [],
     };
   } catch {
     return null;
   }
 }
 
-function offer(found: ReleaseInfo, manual: boolean): void {
+interface OfferOptions {
+  manual: boolean;
+  must: boolean;
+  ota?: OtaReleaseOffer | null;
+  ready?: boolean;
+  revoked?: boolean;
+}
+
+function offer(found: ReleaseInfo, kind: "shell" | "ota", opts: OfferOptions): void {
+  const sameOffer = sameVersion(updateOffer.value?.version, found.version) && updateKind.value === kind;
   updateOffer.value = found;
+  updateKind.value = kind;
+  matchedOtaOffer = kind === "ota" ? (opts.ota ?? null) : null;
+  otaRevoked.value = Boolean(opts.revoked);
+  updateUrgent.value = kind === "ota" && Boolean(opts.ota?.urgent);
   checkState.value = "idle";
   if (!updateBusy.value) updateFailed.value = false;
-  let dismissed: string | null = null;
-  try {
-    dismissed = localStorage.getItem(DISMISS_KEY);
-  } catch { /* private mode */ }
-  updateDialogOpen.value = manual || dismissed !== found.version;
+  if (opts.ready) {
+    updateReady.value = true;
+    cancelSilentPrepare();
+  } else if (!sameOffer) {
+    updateReady.value = false;
+  }
+  // Only manual checks or forced minimum-version updates open the modal automatically;
+  // normal updates stay unobtrusive in the top bar and pre-download silently while idle.
+  if (opts.manual || opts.must) {
+    updateDialogOpen.value = true;
+  }
+  if (!opts.ready && !opts.revoked) {
+    scheduleSilentPrepare();
+  }
 }
 
 /** The first check of this window has an answer, or has none to come: what the panel opens with is known. */
@@ -206,46 +416,154 @@ export async function lookForUpdate(manual = false, again = false): Promise<void
   try {
     await check(manual);
   } finally {
+    if (manual && checkState.value === "checking") checkState.value = "idle";
     releaseChecked.value = true;
   }
 }
 
 async function check(manual: boolean): Promise<void> {
+  const info = await ensureShellInfo(true);
   const latest = await askServer();
   if (latest) {
     announcements.value = latest.announcements ?? [];
     // The board is the panel's (the desk window of the app reads the list too, for the minimum version).
     if (quiet && (isPanelWindow || !isTauri)) putBacklogAway();
-    const must = !!latest.minVersion && isNewer(latest.minVersion, APP_VERSION);
+
+    let revokedCurrent = false;
+    if (latest.otaRevoke?.length) {
+      revokedCurrent = await revokeOtaVersions(latest.otaRevoke);
+      if (revokedCurrent) {
+        await ensureShellInfo(true);
+      }
+    }
+
+    const currentInfo = shellInfo.value ?? info;
+    const shellVer = effectiveShellVersion(currentInfo);
+    const needMinVersion = Boolean(latest.minVersion && isNewer(latest.minVersion, APP_VERSION));
+    const needMinShell = Boolean(latest.minShellVersion && isNewer(latest.minShellVersion, shellVer));
+    const must = Boolean(needMinVersion || needMinShell);
     updateForced.value = must;
-    if (isNewer(latest.version, APP_VERSION)) offer(latest, manual || must);
-    else if (must) offer({ version: latest.minVersion!, notes: "" }, true);
-    else if (manual) checkState.value = "latest";
+    silentFailedKey = "";
+
+    // Priority (a): full shell update when a newer shell exists or minShellVersion demands one.
+    const newerShell = isNewer(latest.version, shellVer) && isNewer(latest.version, APP_VERSION);
+    if (newerShell || needMinShell) {
+      const targetVersion = isNewer(latest.version, shellVer) ? latest.version : latest.minShellVersion!;
+      const notes = isNewer(latest.version, shellVer) ? latest.notes : "";
+      const ready = sameVersion(currentInfo?.stagedShellVersion, targetVersion);
+      offer({ version: targetVersion, notes }, "shell", { manual, must, ready });
+      return;
+    }
+
+    // Priority (b): incremental frontend OTA matching (baseShellVersion, baseBuildId).
+    const ota = pickOtaOffer(latest, currentInfo);
+    if (ota) {
+      const ready = sameVersion(currentInfo?.stagedOtaVersion, ota.version);
+      offer({ version: ota.version, notes: ota.notes }, "ota", { manual, must, ota, ready });
+      return;
+    }
+
+    // Fallback when minVersion forces an update without a matching newer shell or OTA.
+    if (must && latest.minVersion) {
+      const ready = sameVersion(currentInfo?.stagedShellVersion, latest.minVersion);
+      offer({ version: latest.minVersion, notes: "" }, "shell", { manual, must: true, ready });
+      return;
+    }
+
+    // Current running OTA was revoked and no newer release replaces it: prompt an unobtrusive restart rollback.
+    if (revokedCurrent) {
+      offer(
+        { version: shellVer, notes: "当前热更新已撤回，重启后将恢复稳定版本" },
+        "ota",
+        { manual, must: false, ready: true, revoked: true },
+      );
+      return;
+    }
+
+    // Priority (c): already on latest.
+    if (!updateBusy.value && !otaRevoked.value) {
+      updateOffer.value = null;
+      matchedOtaOffer = null;
+      updateReady.value = false;
+      updateUrgent.value = false;
+      cancelSilentPrepare();
+    }
+    if (manual) checkState.value = "latest";
     return;
   }
+
   // The server could not say: GitHub, if this device reaches it.
   const answer = await askGithub(manual);
   if (!answer.ok) {
     if (manual) checkState.value = "failed";
-  } else if (answer.update) {
-    offer({ version: answer.update.version, notes: answer.update.body?.trim() ?? "" }, manual);
+  } else if (answer.update && isNewer(answer.update.version, APP_VERSION)) {
+    const currentInfo = shellInfo.value ?? info;
+    const ready = sameVersion(currentInfo?.stagedShellVersion, answer.update.version);
+    offer(
+      { version: answer.update.version, notes: answer.update.body?.trim() ?? "" },
+      "shell",
+      { manual, must: false, ready },
+    );
   } else if (manual) {
     checkState.value = "latest";
   }
 }
 
 const WATCH_MS = 30 * 60 * 1000;
-/** Asks again now and every half hour, so a minimum version or an announcement set later still arrives. */
+/** Asks again now and every half hour, so a minimum version, OTA bundle, or announcement arrives promptly. */
 export function watchRelease(): () => void {
   if (STANDALONE) return () => {};
   let timer: ReturnType<typeof setInterval> | undefined;
+  let disposed = false;
+  const cleanups: (() => void)[] = [];
+
+  if (isTauri) {
+    if (isPanelWindow) {
+      void ensureShellInfo();
+      cleanups.push(watch(linkPlaying, (playing) => {
+        void import("@tauri-apps/api/event")
+          .then(({ emitTo }) => emitTo("main", LINK_PLAYING_EVENT, playing))
+          .catch(() => {});
+      }, { immediate: true }));
+      void import("@tauri-apps/api/event")
+        .then(({ listen }) => listen<{ kind: "shell" | "ota"; version: string }>(STAGED_EVENT, ({ payload }) => {
+          void ensureShellInfo(true);
+          if (updateKind.value === payload.kind && sameVersion(updateOffer.value?.version, payload.version)) {
+            updateReady.value = true;
+          }
+        }))
+        .then((unlisten) => {
+          if (disposed) unlisten();
+          else cleanups.push(unlisten);
+        })
+        .catch(() => {});
+    } else {
+      void import("@tauri-apps/api/event")
+        .then(({ listen }) => listen<boolean>(LINK_PLAYING_EVENT, ({ payload }) => {
+          remoteLinkPlaying.value = Boolean(payload);
+        }, { target: "main" }))
+        .then((unlisten) => {
+          if (disposed) unlisten();
+          else cleanups.push(unlisten);
+        })
+        .catch(() => {});
+    }
+  }
+
   // Nothing is asked before the player agrees to the terms (src/legal); agreeing starts the watch.
   const stop = watch(agreed, (ok) => {
     if (!ok || timer) return;
     void lookForUpdate(false, true);
     timer = setInterval(() => void lookForUpdate(false, true), WATCH_MS);
   }, { immediate: true });
-  return () => { stop(); clearInterval(timer); };
+
+  return () => {
+    disposed = true;
+    stop();
+    clearInterval(timer);
+    cancelSilentPrepare();
+    for (const fn of cleanups) fn();
+  };
 }
 
 export function openUpdateDialog(): void {
@@ -256,12 +574,6 @@ export function openUpdateDialog(): void {
 
 export function dismissUpdate(): void {
   if (updateBusy.value || updateForced.value) return;
-  const version = updateOffer.value?.version;
-  if (version) {
-    try {
-      localStorage.setItem(DISMISS_KEY, version);
-    } catch { /* private mode */ }
-  }
   updateDialogOpen.value = false;
   updateFailed.value = false;
 }
@@ -277,51 +589,78 @@ function failed(): void {
   updatePercent.value = null;
 }
 
-type InstallEvent =
-  | { event: "Started"; data: { content_length: number | null } }
-  | { event: "Progress"; data: { chunk_length: number } }
-  | { event: "Finished" };
-
 /**
- * Installs the offered version from its own GitHub release (`v<version>`) and restarts; on failure the
- * dialog's button turns into a link to the download page. Not `releases/latest`: GitHub never points that at a pre-release.
+ * Installs or applies the offered update and restarts:
+ * - `ota`: relaunches immediately if already staged, else prepares the OTA bundle first and then relaunches.
+ * - `shell`: installs via `applyShellUpdate` (reusing staged cache if present) and relaunches; on failure offers `DOWNLOAD_PAGE`.
  */
 export async function installUpdate(): Promise<void> {
   const want = updateOffer.value?.version;
-  writeLog("update", `install ${want ?? "none"}, busy ${updateBusy.value}, failed ${updateFailed.value}`);
+  const kind = updateKind.value;
+  writeLog("update", `install ${kind} ${want ?? "none"}, ready ${updateReady.value}, busy ${updateBusy.value}, failed ${updateFailed.value}`);
   if (!want || updateBusy.value) return;
-  if (updateFailed.value || !isTauri) {
+  if (kind === "shell" && (updateFailed.value || !isTauri)) {
     openAboutLink(DOWNLOAD_PAGE);
     return;
   }
+  if (kind === "ota" && !isTauri) {
+    failed();
+    return;
+  }
+  updateFailed.value = false;
   updateBusy.value = true;
   updatePercent.value = null;
+  cancelSilentPrepare();
+
   let total = 0;
   let downloaded = 0;
+  const onProgress = (event: UpdateProgressEvent) => {
+    if (event.event === "Started") {
+      downloaded = 0;
+      total = event.data.content_length ?? 0;
+      updatePercent.value = total > 0 ? 0 : null;
+    } else if (event.event === "Progress") {
+      downloaded += event.data.chunk_length;
+      updatePercent.value = total > 0 ? Math.min(99, Math.round((downloaded / total) * 100)) : null;
+    } else if (total > 0) {
+      updatePercent.value = 100;
+    }
+  };
+
   try {
-    const { invoke, Channel } = await import("@tauri-apps/api/core");
-    const onEvent = new Channel<InstallEvent>();
-    onEvent.onmessage = (event) => {
-      if (event.event === "Started") {
-        downloaded = 0;
-        total = event.data.content_length ?? 0;
-        updatePercent.value = total > 0 ? 0 : null;
-      } else if (event.event === "Progress") {
-        downloaded += event.data.chunk_length;
-        updatePercent.value = total > 0 ? Math.min(99, Math.round((downloaded / total) * 100)) : null;
-      } else if (total > 0) {
-        updatePercent.value = 100;
+    const version = cleanVersion(want);
+    const key = `${kind}:${version}`;
+    if (silentPreparePromise && silentPreparingKey === key) {
+      await silentPreparePromise.catch(() => false);
+    }
+
+    if (kind === "ota") {
+      if (!updateReady.value) {
+        if (!matchedOtaOffer) {
+          failed();
+          return;
+        }
+        const ok = await prepareOtaUpdate(matchedOtaOffer, onProgress);
+        if (!ok) {
+          failed();
+          return;
+        }
+        updateReady.value = true;
       }
-    };
-    // False: that release has no package for this version yet (still uploading); the dialog offers the download page.
-    const installed = await invoke<boolean>("install_version", { version: want.replace(/^v/, "").split("+")[0], onEvent });
+      const { relaunch } = await import("@tauri-apps/plugin-process");
+      await relaunch();
+      return;
+    }
+
+    const installed = await applyShellUpdate(version, onProgress);
     if (!installed) {
       failed();
       return;
     }
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();
-  } catch {
+  } catch (e) {
+    writeLog("update", `install ${kind} ${want} error: ${describeError(e)}`);
     failed();
   }
 }

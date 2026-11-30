@@ -1,27 +1,45 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import Modal from "../ui/Modal.vue";
+import { reducedMotion } from "../stores/theme";
 import {
-  dismissUpdate, installUpdate, openDownloadPage, updateBusy, updateDialogOpen, updateFailed, updateForced, updateOffer,
-  updatePercent,
+  dismissUpdate, installUpdate, openDownloadPage, otaRevoked, updateBusy, updateDialogOpen, updateFailed,
+  updateForced, updateKind, updateOffer, updatePercent, updateReady,
 } from "../stores/update";
 
+const title = computed(() => {
+  if (otaRevoked.value) return "需要重启恢复";
+  return updateForced.value ? "需要更新" : "发现新版本";
+});
+
 const label = computed(() => {
-  if (updateFailed.value) return "去下载页";
-  if (updateBusy.value) return updatePercent.value == null ? "下载中" : `${updatePercent.value}%`;
+  if (updateBusy.value) {
+    if (updatePercent.value != null) return `${updatePercent.value}%`;
+    if (updateReady.value) return updateKind.value === "ota" ? "重启中" : "安装中";
+    return "下载中";
+  }
+  if (updateFailed.value) return updateKind.value === "ota" ? "重试" : "去下载页";
+  if (updateReady.value) return updateKind.value === "ota" ? "立即重启生效" : "立即安装更新";
   return "更新";
 });
+
+const failedNote = computed(() =>
+  updateKind.value === "ota" ? "热更新暂未完成，请稍后重试" : "自动更新失败，请到下载页手动安装",
+);
 </script>
 
 <template>
-  <Modal v-if="updateDialogOpen && updateOffer" :title="updateForced ? '需要更新' : '发现新版本'" heading :locked="updateForced" @close="dismissUpdate">
+  <Modal v-if="updateDialogOpen && updateOffer" :title="title" heading :locked="updateForced" @close="dismissUpdate">
     <p class="ver">{{ updateOffer.version }}</p>
     <p v-if="updateOffer.notes" class="notes">{{ updateOffer.notes }}</p>
-    <p v-if="updateFailed" role="status" class="failed">自动更新失败，请到下载页手动安装</p>
+    <p v-if="updateFailed" role="status" class="failed">{{ failedNote }}</p>
     <div class="acts">
       <button v-if="!updateForced" type="button" class="ui-btn" :disabled="updateBusy" @click="dismissUpdate">稍后</button>
-      <button v-if="!updateFailed" type="button" class="ui-btn" @click="openDownloadPage">去网页下载</button>
-      <button type="button" class="ui-btn primary" :class="{ pulse: !updateBusy }" @click="installUpdate">{{ label }}</button>
+      <button v-if="updateKind === 'shell' && !updateFailed" type="button" class="ui-btn" @click="openDownloadPage">去网页下载</button>
+      <button
+        type="button" class="ui-btn primary" :class="{ pulse: !updateBusy && !reducedMotion }"
+        :aria-busy="updateBusy || undefined" @click="installUpdate"
+      >{{ label }}</button>
     </div>
   </Modal>
 </template>

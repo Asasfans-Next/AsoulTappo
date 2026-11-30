@@ -1,3 +1,42 @@
+<script lang="ts">
+import { STANDALONE } from "./edition";
+import { isTauri, reportOtaFatal, windowLabel } from "./composables/tauri";
+
+let otaHealthConfirmed = false;
+let otaFatalReported = false;
+let removeOtaErrorGuard: (() => void) | undefined;
+
+function describeEarlyFatal(reason: unknown): string {
+  if (reason instanceof Error) return `${reason.name}: ${reason.message}`;
+  return String(reason || "unknown error");
+}
+
+// One-shot startup guard for trial OTA bundles: if an uncaught error prevents the main window
+// from mounting and confirming health, notify the Rust shell to roll back.
+if (!STANDALONE && isTauri && windowLabel === "main" && typeof window !== "undefined") {
+  const reportOnce = (msg: string) => {
+    if (otaHealthConfirmed || otaFatalReported) return;
+    otaFatalReported = true;
+    removeOtaErrorGuard?.();
+    void reportOtaFatal(msg);
+  };
+  const onEarlyError = (e: ErrorEvent) => {
+    const loc = e.filename ? ` at ${e.filename}:${e.lineno}:${e.colno}` : "";
+    reportOnce(`error: ${e.message || describeEarlyFatal(e.error)}${loc}`);
+  };
+  const onEarlyRejection = (e: PromiseRejectionEvent) => {
+    reportOnce(`unhandledrejection: ${describeEarlyFatal(e.reason)}`);
+  };
+  window.addEventListener("error", onEarlyError);
+  window.addEventListener("unhandledrejection", onEarlyRejection);
+  removeOtaErrorGuard = () => {
+    window.removeEventListener("error", onEarlyError);
+    window.removeEventListener("unhandledrejection", onEarlyRejection);
+    removeOtaErrorGuard = undefined;
+  };
+}
+</script>
+
 <script setup lang="ts">
 // The desk overlay holds the own pet and room members. Tauri opens the panel in a
 // separate regular window; the browser preview keeps it inside the overlay.
@@ -48,9 +87,6 @@ import { ownBubbles } from "./pet/ownBubbles";
 import DeskGuide from "./pet/DeskGuide.vue";
 import { beginGuide, deskCardShown, guideRun } from "./stores/guide";
 import { guideLeft } from "./guide";
-const MainPanel = defineAsyncComponent(() => import("./panel/MainPanel.vue"));
-const RaceFrame = defineAsyncComponent(() => import("./pet/RaceFrame.vue"));
-const DdzFrame = defineAsyncComponent(() => import("./pet/DdzFrame.vue"));
 import { PET_BASE, formReach, headAnchor } from "./characters";
 import { starterEmotesOf } from "./items";
 import { getEmote, characterColor } from "./manifest";
@@ -71,14 +107,18 @@ import {
 } from "./stores/desk";
 import { ddzFrame, openPanel, openTodoWindow, raceFrame, raisePanel, todoFrame, togglePanel, ui } from "./stores/ui";
 import { agreed } from "./legal/consent";
-import { STANDALONE } from "./edition";
-import { updateBusy, updateDialogOpen, updateForced, updateOffer, updatePercent, watchRelease } from "./stores/update";
+import { setShellVersionForApi } from "./net/api";
+import { initShellInfo, updateBusy, updateDialogOpen, updateForced, updateOffer, updatePercent, watchRelease } from "./stores/update";
 import { skinVars } from "./stores/theme";
 import { startHitReporter } from "./hit";
 import {
-  debugLogEnabled, isTauri, listenInput, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenTodoMoved, listenTray, setAlwaysOnTop,
+  confirmOtaHealth, debugLogEnabled, getShellUpdateInfo, listenInput, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenTodoMoved, listenTray, setAlwaysOnTop,
   setClickThrough, setHotkey, setHitRegions, setPanelScale, setPopupOpen, type InputBlocked,
 } from "./composables/tauri";
+
+const MainPanel = defineAsyncComponent(() => import("./panel/MainPanel.vue"));
+const RaceFrame = defineAsyncComponent(() => import("./pet/RaceFrame.vue"));
+const DdzFrame = defineAsyncComponent(() => import("./pet/DdzFrame.vue"));
 
 // ---- viewport
 const onResize = () => (viewport.value = { w: window.innerWidth, h: window.innerHeight });
@@ -562,6 +602,18 @@ watch(() => ui.quickOpen || statusOpen.value || gripOpen.value || pomodoroOpen.v
   setPopupOpen, { immediate: true });
 
 onMounted(async () => {
+  if (!STANDALONE && isTauri && windowLabel === "main") {
+    // Confirm trial OTA health immediately on desk mount without waiting for consent, network, or the panel.
+    void confirmOtaHealth().finally(() => {
+      otaHealthConfirmed = true;
+      removeOtaErrorGuard?.();
+    });
+    void getShellUpdateInfo().then((info) => {
+      if (!info) return;
+      setShellVersionForApi(info.shellVersion);
+      initShellInfo(info);
+    });
+  }
   window.addEventListener("resize", onResize);
   window.addEventListener("pointerdown", closeQuick, true);
   window.addEventListener("blur", closeQuickAway);
@@ -627,6 +679,7 @@ onMounted(async () => {
   }
 });
 onBeforeUnmount(() => {
+  removeOtaErrorGuard?.();
   plateObserver?.disconnect();
   window.removeEventListener("resize", onResize);
   window.removeEventListener("blur", closeQuickAway);
