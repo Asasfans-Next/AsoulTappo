@@ -405,8 +405,9 @@ fn notify(app: tauri::AppHandle, title: String, body: String) -> Result<(), Stri
 /// The panel window was created and has not been shown yet: its first show places it (`place_panel`).
 static PANEL_UNPLACED: AtomicBool = AtomicBool::new(false);
 
-/// The size the player picked for the panel (`panelScale`, src/stores/settings.ts), sent by the desk.
-static PANEL_SCALE: Mutex<f64> = Mutex::new(1.0);
+/// The size the player picked for the panel (`panelSize` × PANEL_BASE, src/stores/settings.ts), sent by the desk;
+/// until it comes, the default size.
+static PANEL_SCALE: Mutex<f64> = Mutex::new(1.1);
 /// The panel page's zoom now (`panel_place::fit`), put back when the window is shown or changes monitor.
 static PANEL_ZOOM: Mutex<f64> = Mutex::new(1.0);
 

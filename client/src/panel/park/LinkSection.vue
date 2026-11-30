@@ -22,7 +22,8 @@ import { ACHAO } from "../../ui/achao";
 import Icon from "../../ui/Icon.vue";
 import { flashHost, parkTab, useBand } from "./band";
 import { countTo } from "./countTo";
-import { EMPTY, connect } from "./link";
+import { useAutoHint } from "./autoHint";
+import { EMPTY, connect, findPair } from "./link";
 import LinkBoard, { type LinkGhost, type LinkLine } from "./LinkBoard.vue";
 import LinkPrizes from "./LinkPrizes.vue";
 import LinkResultCard from "./LinkResultCard.vue";
@@ -150,6 +151,13 @@ function showHint() {
   hint.value = pair.map((i) => linkTiles.value[i]!);
   selected.value = null;
 }
+// No pair taken for a while in sight: a pair lights up as the hint key would show it, free.
+useAutoHint(() => canPlay.value && ticking.value && !hint.value.length, () => `${game.value?.id}:${game.value?.cleared}`, () => {
+  const g = game.value;
+  if (!g || !canPlay.value || hint.value.length) return;
+  const pair = findPair(g.board, g.rows, g.cols);
+  if (pair) hint.value = pair.map((i) => linkTiles.value[i]!);
+});
 // A hint's tiles gone (a resync, a shuffle): the hint goes too.
 watch(linkTiles, (tiles) => {
   if (hint.value.length && !hint.value.every((id) => tiles.includes(id))) hint.value = [];

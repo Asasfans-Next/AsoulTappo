@@ -37,8 +37,8 @@ impl Rect {
 
 /// The panel's page in CSS px: the window is this size times the page's zoom, in logical pixels.
 pub const PAGE: (f64, f64) = (1000.0, 720.0);
-/// The sizes a player can pick (`panelScale`, src/stores/settings.ts).
-pub const SCALES: (f64, f64) = (0.9, 1.5);
+/// The drawn sizes a player can pick: `panelSize` 0.8 to 1.4 times PANEL_BASE 1.1 (src/stores/settings.ts).
+pub const SCALES: (f64, f64) = (0.88, 1.54);
 /// What the window keeps clear of the work area's sides, in total, in the monitor's pixels.
 const ROOM: f64 = 20.0;
 

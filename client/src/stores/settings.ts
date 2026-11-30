@@ -126,10 +126,11 @@ export interface Settings {
   /** Scale of the strip while `barFollow` is off. */
   barScale: number;
   /**
-   * Size of the panel window (0.9–1.5): its page keeps the layout of 1000×720 CSS px and is drawn this many times as
-   * large (src-tauri/src/panel_place.rs, `fit`).
+   * Size of the panel window as the settings page shows it (PANEL_SIZES): its page keeps the layout of 1000×720 CSS
+   * px and is drawn PANEL_BASE times this as large (src-tauri/src/panel_place.rs, `fit`). Up to 1.3.0 it was
+   * `panelScale`, the drawn size itself, 1 by default.
    */
-  panelScale: number;
+  panelSize: number;
   /** The own name plate stands where the strip would (swapped from the strip's menu). */
   barPlate: boolean;
   /** The own pet stands on the bottom edge of the screen: its desk on the edge, the strip hidden. */
@@ -257,7 +258,7 @@ export const DEFAULT_SETTINGS: Settings = {
   barFolded: false,
   barFollow: true,
   barScale: 1,
-  panelScale: 1,
+  panelSize: 1,
   barPlate: false,
   petDocked: false,
   bossKey: "",
@@ -300,6 +301,11 @@ function defaultStorage(): Pick<Storage, "getItem" | "setItem"> | undefined {
   }
 }
 
+/** The panel's size 1 on the settings page draws its page this many times as large. */
+export const PANEL_BASE = 1.1;
+/** The sizes the settings page offers (`panelSize`), in steps of 0.1. */
+export const PANEL_SIZES = [0.8, 1.4] as const;
+
 export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = defaultStorage()): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
   try {
@@ -313,6 +319,12 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
       }
       // Up to 1.2: the plate came up only with the handle's plate setting on; with it off a plate left up stays down.
       if ("gripPlate" in parsed && (parsed as { gripPlate?: unknown }).gripPlate !== true) out.barPlate = false;
+      // Up to 1.3.0 the drawn size was kept, 1 by default. The default now draws at PANEL_BASE: a size left at 1 takes
+      // it, another keeps about the size it drew.
+      const drawn = (parsed as { panelScale?: unknown }).panelScale;
+      if (!("panelSize" in parsed) && typeof drawn === "number" && drawn !== 1) {
+        out.panelSize = Math.round((drawn / PANEL_BASE) * 10) / 10;
+      }
     }
   } catch {
     /* corrupted -> defaults */
@@ -325,7 +337,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.petOpacity = Math.min(1, Math.max(0.3, out.petOpacity));
   out.remoteScale = Math.min(1.5, Math.max(0.4, out.remoteScale));
   out.barScale = Math.min(1.5, Math.max(0.6, out.barScale));
-  out.panelScale = Math.min(1.5, Math.max(0.9, out.panelScale));
+  out.panelSize = Math.min(PANEL_SIZES[1], Math.max(PANEL_SIZES[0], out.panelSize));
   out.emoteHoldMs = Math.min(6000, Math.max(1200, out.emoteHoldMs));
   out.volume = Math.min(1, Math.max(0, out.volume));
   out.pomodoroFocus = Math.min(120, Math.max(5, Math.round(out.pomodoroFocus)));

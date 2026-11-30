@@ -35,11 +35,23 @@ describe("loadSettings", () => {
     expect(loadSettings(store(JSON.stringify({ petOpacity: 4 }))).petOpacity).toBe(1);
     expect(loadSettings(store(JSON.stringify({ petOpacity: "x" }))).petOpacity).toBe(1);
   });
-  it("keeps the panel at its old size unless one is set, within what the settings page offers", () => {
-    expect(loadSettings(store(null)).panelScale).toBe(1);
-    expect(loadSettings(store(JSON.stringify({ panelScale: 0.5 }))).panelScale).toBe(0.9);
-    expect(loadSettings(store(JSON.stringify({ panelScale: 3 }))).panelScale).toBe(1.5);
-    expect(loadSettings(store(JSON.stringify({ panelScale: "x" }))).panelScale).toBe(1);
+  it("keeps the panel at size 1 unless one is set, within what the settings page offers", () => {
+    expect(loadSettings(store(null)).panelSize).toBe(1);
+    expect(loadSettings(store(JSON.stringify({ panelSize: 0.5 }))).panelSize).toBe(0.8);
+    expect(loadSettings(store(JSON.stringify({ panelSize: 3 }))).panelSize).toBe(1.4);
+    expect(loadSettings(store(JSON.stringify({ panelSize: "x" }))).panelSize).toBe(1);
+    expect(loadSettings(store(JSON.stringify({ panelSize: 1.2 }))).panelSize).toBe(1.2);
+  });
+  it("takes a drawn size from up to 1.3.0 over: the old default grows to the new one, a picked one keeps about its size", () => {
+    const from = (panelScale: unknown) => loadSettings(store(JSON.stringify({ panelScale }))).panelSize;
+    expect(from(1)).toBe(1);
+    expect(from(1.1)).toBe(1);
+    expect(from(1.2)).toBe(1.1);
+    expect(from(1.5)).toBe(1.4);
+    expect(from(0.9)).toBe(0.8);
+    expect(from("x")).toBe(1);
+    // Saved once by this version, the old key no longer counts.
+    expect(loadSettings(store(JSON.stringify({ panelScale: 1.5, panelSize: 1 }))).panelSize).toBe(1);
   });
   it("keeps only string favorites (at most 8) and never shares the default array", () => {
     const s = loadSettings(store(JSON.stringify({ favorites: ["a", 3, "b", ...Array(10).fill("c")], tapView: "x" })));
@@ -132,13 +144,13 @@ describe("desk settings persistence", () => {
 
   it("persists normalized placement, scales, opacity, draft, showcase order and taskbar settings", async () => {
     stored.set(key, JSON.stringify({
-      petX: -52, petY: 28, partnerRowX: -80.7, panelScale: 1.35, petOpacity: 0.53,
+      petX: -52, petY: 28, partnerRowX: -80.7, panelSize: 1.3, petOpacity: 0.53,
       feedbackText: "留给明天", feedbackContact: "房主", showcase: ["c", "a", "c", "b"],
       barFolded: true, barFollow: false, barScale: 1.2, rejoinRoom: "last-room",
     }));
     const { settings, loadSettings } = await import("./settings");
     const normalized = {
-      petX: -52, petY: 28, partnerRowX: -81, panelScale: 1.35, petOpacity: 0.53,
+      petX: -52, petY: 28, partnerRowX: -81, panelSize: 1.3, petOpacity: 0.53,
       feedbackText: "留给明天", feedbackContact: "房主", showcase: ["c", "a", "b"],
       barFolded: true, barFollow: false, barScale: 1.2, rejoinRoom: "last-room",
     };

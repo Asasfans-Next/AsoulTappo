@@ -24,10 +24,12 @@ SHIFTS = ("none", "down", "left", "center")
 Pos = tuple[int, int]
 
 # Generation limits (section 4). The attempt caps decide in practice; the clock bounds a busy core or a large board.
+# At 0.04 s the server's core ran out of time on about 1 in 100 boards of level 4 and 1 in 20 of level 5 (8×14,
+# shift center), which then opened without the greedy check; most boards take a few ms.
 REVERSE_TRIES = 40
 REVERSE_RESTARTS = 50
 SOLVE_TRIES = 60
-BUDGET_S = 0.04
+BUDGET_S = 0.15
 SHUFFLE_TRIES = 30
 
 

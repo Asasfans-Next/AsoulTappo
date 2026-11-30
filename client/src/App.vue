@@ -54,7 +54,7 @@ const DdzFrame = defineAsyncComponent(() => import("./pet/DdzFrame.vue"));
 import { PET_BASE, formReach, headAnchor } from "./characters";
 import { starterEmotesOf } from "./items";
 import { getEmote, characterColor } from "./manifest";
-import { settings } from "./stores/settings";
+import { PANEL_BASE, settings } from "./stores/settings";
 import { counter, followServer, watchDay } from "./stores/counter";
 import { onInput, pet, stopPet, tapCooldown } from "./stores/pet";
 import { windowVisible } from "./stores/activity";
@@ -653,7 +653,7 @@ onBeforeUnmount(() => {
 
 watch(() => settings.clickThrough, (v) => setClickThrough(v), { immediate: true });
 watch(() => settings.alwaysOnTop, (v) => setAlwaysOnTop(v), { immediate: true });
-watch(() => settings.panelScale, (v) => setPanelScale(v), { immediate: true });
+watch(() => settings.panelSize, (v) => setPanelScale(v * PANEL_BASE), { immediate: true });
 // The settings page reports a refused shortcut when it is recorded; at startup it is only in the log.
 watch(() => settings.bossKey, (v) => void setHotkey("hide", v).catch(() => {}), { immediate: true });
 watch(() => settings.clickThroughKey, (v) => void setHotkey("click-through", v).catch(() => {}), { immediate: true });

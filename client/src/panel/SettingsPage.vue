@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { getCharacter } from "../characters";
-import { settings } from "../stores/settings";
+import { PANEL_SIZES, settings } from "../stores/settings";
 import { adminStatus, autostartStatus, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
 import { emoteKeysLabel, emoteModsOf, setEmoteKeys, shortcutLabel, shortcutOf } from "../desktop/bossKey";
 import { status, saveCode, activeAccount, setAccount, refreshAccount } from "../stores/player";
@@ -69,8 +69,8 @@ const promoOpen = ref(false);
  * The panel's size while its slider is held: the window and the page under the pointer change with the setting, so it
  * is set when the slider is let go.
  */
-const panelDraft = ref(settings.panelScale);
-watch(() => settings.panelScale, (v) => { panelDraft.value = v; });
+const panelDraft = ref(settings.panelSize);
+watch(() => settings.panelSize, (v) => { panelDraft.value = v; });
 /** The health reminders' own dialog; the row's key says how many are on. */
 const tipsOpen = ref(false);
 const tipsLabel = computed(() => {
@@ -151,12 +151,13 @@ watch(recording, (slot) => {
 });
 
 // Every row is one height and a group's title with the gap above it takes one row's height too, so the rows of the two
-// columns line up, and the groups that start level (窗口设置 and 关于, each under eight rows) keep their titles on one
-// line. A setting that only matters with a switch on sits in that switch's row. The columns end where their rows do:
-// the right one a few rows sooner. The tomato timer's lengths and switches live on its own page.
+// columns line up. 桌宠表现 and 窗口设置 head the columns; on macOS they are as long, so 联机 and 关于 start level and
+// both columns are as long too. Windows has one more row on the right (以管理员身份启动), and the shorter column's last
+// group keeps the blank under its rows. A setting that only matters with a switch on sits in that switch's row. The
+// tomato timer's lengths and switches live on its own page.
 type Group = "pet" | "window" | "online" | "sound" | "about";
 // The standalone edition has no online group.
-const COLUMNS: Group[][] = STANDALONE ? [["pet", "window"], ["sound", "about"]] : [["pet", "window"], ["online", "sound", "about"]];
+const COLUMNS: Group[][] = STANDALONE ? [["pet", "sound"], ["window", "about"]] : [["pet", "online", "sound"], ["window", "about"]];
 onBeforeUnmount(() => window.removeEventListener("keydown", onRecordKey, true));
 
 // Start at login. The system holds the state; a failed change shows what the system says now.
@@ -342,7 +343,7 @@ async function exportLogFile() {
               <label v-if="isTauri" class="ui-row">
                 <span>面板大小</span>
                 <span class="ui-ctl">
-                  <RangeInput v-model="panelDraft" :min="0.9" :max="1.5" :step="0.1" @change="settings.panelScale = panelDraft" />
+                  <RangeInput v-model="panelDraft" :min="PANEL_SIZES[0]" :max="PANEL_SIZES[1]" :step="0.1" @change="settings.panelSize = panelDraft" />
                   <b class="ui-val">×{{ panelDraft.toFixed(1) }}</b>
                 </span>
               </label>

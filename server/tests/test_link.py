@@ -219,7 +219,7 @@ def test_shuffle_makes_a_pair_when_tries_run_out(monkeypatch, board, rows, cols)
 
 @pytest.mark.parametrize("rows,cols,kinds,shift", LEVELS)
 def test_generation_time_per_level(rows, cols, kinds, shift):
-    # The server budget is about 50 ms a game on one core (generate stops at BUDGET_S); the bound here is loose so a
+    # The server budget is about 150 ms a game on one core (generate stops at BUDGET_S); the bound here is loose so a
     # loaded machine does not fail it, and catches only a runaway loop.
     n = 20
     start = time.perf_counter()
