@@ -119,11 +119,12 @@ def test_vite_base_id_and_incremental_archive(tmp_path):
 
 def test_unhashed_asset_changes_require_opt_in(tmp_path):
     dist = tmp_path / "dist"
-    name = "assets/theme.webp"
-    hashed = "assets/index-aBC_12-d.js"
-    base = baseline(tmp_path, {name: entry(b"old skin"), hashed: entry(b"old JS")})
+    name = "assets/banner-portrait.webp"
+    old_hashed = "assets/index-aBC_12-d.js"
+    new_hashed = "assets/index-xYZ_89-w.js"
+    base = baseline(tmp_path, {name: entry(b"old skin"), old_hashed: entry(b"old JS")})
     put(dist, name, b"edited skin")
-    put(dist, hashed, b"edited JS")
+    put(dist, new_hashed, b"edited JS")
     out = tmp_path / "bundle"
     bundle(dist, base, out, error=f"unhashed asset changed: {name}")
     assert not out.exists()
@@ -131,7 +132,7 @@ def test_unhashed_asset_changes_require_opt_in(tmp_path):
     assert json.loads((out / MANIFEST).read_bytes())["files"][name]["in"] == "ota"
     (dist / name).unlink()
     bundle(dist, base, out)
-    assert json.loads((out / MANIFEST).read_bytes())["files"][hashed]["in"] == "ota"
+    assert json.loads((out / MANIFEST).read_bytes())["files"][new_hashed]["in"] == "ota"
     run("build", "--dist", dist, "--base-manifest", base, "--bundle-version", f"{SHELL}-ota.1",
         "--base-shell-version", SHELL, "--out-dir", out, error="must be newer than baseShellVersion")
 

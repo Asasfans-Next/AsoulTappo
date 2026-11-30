@@ -34,8 +34,6 @@ APP_IDENTIFIER = "io.github.len5010.asoultappo"
 OFFICIAL_CDN_BASE = "https://dl.len5010.top/tappo"
 OFFICIAL_REPO = "LEN5010/AsoulTappo"
 
-# Vite's default [hash] is eight URL-safe characters before the extension.
-VITE_HASH = re.compile(r"-[A-Za-z0-9_-]{8}(?=\.[^.]+(?:\.[^.]+)*$)")
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 MAC_ARCH = re.compile(r"(?<![a-z0-9])(aarch64|arm64|x86_64|x64|universal)(?![a-z0-9])")
 OTHER_WINDOWS_ARCH = re.compile(r"(?<![a-z0-9])(aarch64|arm64|i[356]86|x86(?!_64))(?![a-z0-9])")
@@ -130,7 +128,7 @@ def build(args: argparse.Namespace) -> None:
             files[name] = {**entry, "in": "base"}
             continue
         if (not args.allow_unhashed_asset_change and previous is not None and previous["sha256"] != entry["sha256"]
-                and path.suffix.lower() != ".html" and not VITE_HASH.search(path.name)):
+                and path.suffix.lower() != ".html"):
             raise ValueError(f"unhashed asset changed: {name}; rename it or pass --allow-unhashed-asset-change")
         files[name] = {**entry, "in": "ota"}
 

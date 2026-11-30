@@ -602,66 +602,75 @@ watch(() => ui.quickOpen || statusOpen.value || gripOpen.value || pomodoroOpen.v
   setPopupOpen, { immediate: true });
 
 onMounted(async () => {
-  if (!STANDALONE && isTauri && windowLabel === "main") {
-    // Confirm trial OTA health immediately on desk mount without waiting for consent, network, or the panel.
-    void confirmOtaHealth().finally(() => {
+  try {
+    if (!STANDALONE && isTauri && windowLabel === "main") {
+      void getShellUpdateInfo().then((info) => {
+        if (!info) return;
+        setShellVersionForApi(info.shellVersion);
+        initShellInfo(info);
+      });
+    }
+    window.addEventListener("resize", onResize);
+    window.addEventListener("pointerdown", closeQuick, true);
+    window.addEventListener("blur", closeQuickAway);
+    window.addEventListener("keydown", closeOnEscape);
+    rollStartupCharacter();
+    // Reporting and the release watch wait for the terms; the panel holds the dialog that asks for them.
+    startReporting();
+    // Back into the room the save was in when the app last closed; it waits for the terms too.
+    rejoinOnStart();
+    beginGuide();
+    if (!agreed.value) openPanel();
+    stopDay = watchDay();
+    if (isTauri) stopRelease = watchRelease();
+    // Reminders wait while the pet is hidden or another bubble (a guide card too) holds the spot over it, during a
+    // tomato timer's focus and while a todo waits to go up.
+    stopNudges = startNudges(() =>
+      !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value || accessHint.value || autoShown.value || autoNote.value || tapCooldown.value > Date.now()
+        || !!deskCardShown.value,
+    () => focusing.value || todosWaiting());
+    stopPomodoro = startPomodoroClock();
+    stopTodos = startTodoClock();
+    stopAway = startAway();
+    unInput = await listenInput((e) => {
+      onInput(e);
+      noteNudgeInput();
+      noteAwayInput(e);
+      if (agreed.value && (e.kind === "key_down" || e.kind === "mouse_down")) guideRun.tapped = true;
+    });
+    unOutside = await listenOutsideClick(closeQuickAway);
+    unTodoMoved = await listenTodoMoved(keepTodoSpot);
+    unEmoteKey = await listenEmoteKey(pickQuickAt);
+    unTray = await listenTray((a) => {
+      if (a === "toggle-panel") togglePanel();
+      else if (a === "open-panel") openPanel();
+      else if (a === "raise-panel") raisePanel();
+      else if (a === "reset-position") resetOwnPet();
+      else if (a === "toggle-capture") settings.captureOpen = !settings.captureOpen;
+      else if (a === "toggle-pomodoro") togglePomodoro();
+      else settings.clickThrough = !settings.clickThrough;
+    });
+    if (isTauri) hits = startHitReporter((rects, scale) => void setHitRegions(rects, scale));
+    else document.documentElement.classList.add("browser-preview");
+    unBlocked = await listenInputBlocked((b) => { if (b.by) adminHint.value = b; });
+    unAccess = await listenInputAccess((missing) => (accessHint.value = missing));
+    if (isTauri) stopCapture = await startCapture();
+    if (await debugLogEnabled()) {
+      stopDebugLog = startDebugLog(() => `online ${online.value}, in room ${inRoom.value}, ` +
+        `click-through ${settings.clickThrough}, always on top ${settings.alwaysOnTop}`);
+    }
+    if (!STANDALONE && isTauri && windowLabel === "main" && !otaFatalReported) {
+      await confirmOtaHealth();
       otaHealthConfirmed = true;
       removeOtaErrorGuard?.();
-    });
-    void getShellUpdateInfo().then((info) => {
-      if (!info) return;
-      setShellVersionForApi(info.shellVersion);
-      initShellInfo(info);
-    });
-  }
-  window.addEventListener("resize", onResize);
-  window.addEventListener("pointerdown", closeQuick, true);
-  window.addEventListener("blur", closeQuickAway);
-  window.addEventListener("keydown", closeOnEscape);
-  rollStartupCharacter();
-  // Reporting and the release watch wait for the terms; the panel holds the dialog that asks for them.
-  startReporting();
-  // Back into the room the save was in when the app last closed; it waits for the terms too.
-  rejoinOnStart();
-  beginGuide();
-  if (!agreed.value) openPanel();
-  stopDay = watchDay();
-  if (isTauri) stopRelease = watchRelease();
-  // Reminders wait while the pet is hidden or another bubble (a guide card too) holds the spot over it, during a
-  // tomato timer's focus and while a todo waits to go up.
-  stopNudges = startNudges(() =>
-    !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value || accessHint.value || autoShown.value || autoNote.value || tapCooldown.value > Date.now()
-      || !!deskCardShown.value,
-  () => focusing.value || todosWaiting());
-  stopPomodoro = startPomodoroClock();
-  stopTodos = startTodoClock();
-  stopAway = startAway();
-  unInput = await listenInput((e) => {
-    onInput(e);
-    noteNudgeInput();
-    noteAwayInput(e);
-    if (agreed.value && (e.kind === "key_down" || e.kind === "mouse_down")) guideRun.tapped = true;
-  });
-  unOutside = await listenOutsideClick(closeQuickAway);
-  unTodoMoved = await listenTodoMoved(keepTodoSpot);
-  unEmoteKey = await listenEmoteKey(pickQuickAt);
-  unTray = await listenTray((a) => {
-    if (a === "toggle-panel") togglePanel();
-    else if (a === "open-panel") openPanel();
-    else if (a === "raise-panel") raisePanel();
-    else if (a === "reset-position") resetOwnPet();
-    else if (a === "toggle-capture") settings.captureOpen = !settings.captureOpen;
-    else if (a === "toggle-pomodoro") togglePomodoro();
-    else settings.clickThrough = !settings.clickThrough;
-  });
-  if (isTauri) hits = startHitReporter((rects, scale) => void setHitRegions(rects, scale));
-  else document.documentElement.classList.add("browser-preview");
-  unBlocked = await listenInputBlocked((b) => { if (b.by) adminHint.value = b; });
-  unAccess = await listenInputAccess((missing) => (accessHint.value = missing));
-  if (isTauri) stopCapture = await startCapture();
-  if (await debugLogEnabled()) {
-    stopDebugLog = startDebugLog(() => `online ${online.value}, in room ${inRoom.value}, ` +
-      `click-through ${settings.clickThrough}, always on top ${settings.alwaysOnTop}`);
+    }
+  } catch (err) {
+    if (!STANDALONE && isTauri && windowLabel === "main" && !otaHealthConfirmed && !otaFatalReported) {
+      otaFatalReported = true;
+      removeOtaErrorGuard?.();
+      void reportOtaFatal(`startup: ${describeEarlyFatal(err)}`);
+    }
+    throw err;
   }
   // Dev-only look at the update dialog. Production builds drop this branch.
   if (import.meta.env.DEV && !isTauri && new URLSearchParams(location.search).get("preview") === "update") {

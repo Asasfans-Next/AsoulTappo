@@ -336,6 +336,33 @@ describe("minimum version, dual-track updates, and announcements", () => {
     expect(u.updateDialogOpen.value).toBe(false);
   });
 
+  it("offers full shell update when running same-version OTA on an older native shell", async () => {
+    const prepareShellUpdate = vi.fn(async () => true);
+    const info = makeShellInfo({ shellVersion: "0.0.1", embeddedVersion: "0.0.1", activeBundleVersion: APP_VERSION, mode: "confirmed" });
+    vi.doMock("../composables/tauri", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("../composables/tauri")>()),
+      isTauri: true,
+      isPanelWindow: false,
+      isMirrorWindow: false,
+      isRaceWindow: false,
+      windowLabel: "main",
+      openAboutLink: vi.fn(),
+      writeLog: vi.fn(),
+      getShellUpdateInfo: vi.fn(async () => info),
+      prepareShellUpdate,
+      applyShellUpdate: vi.fn(async () => true),
+      prepareOtaUpdate: vi.fn(async () => false),
+      revokeOtaVersions: vi.fn(async () => false),
+    }));
+    vi.doMock("@tauri-apps/api/event", () => ({ emit: vi.fn(async () => {}), emitTo: vi.fn(async () => {}), listen: vi.fn(async () => () => {}) }));
+
+    answer = { version: APP_VERSION, notes: "同版本号完整壳修复" };
+    const u = await import("./update");
+    await u.lookForUpdate();
+    expect(u.updateKind.value).toBe("shell");
+    expect(u.updateOffer.value?.version).toBe(APP_VERSION);
+  });
+
   it("lists announcements newest first and opens the board while one is due", async () => {
     answer = { version: "0.0.1", notes: "", announcements: [
       { id: "a", title: "维护", body: "今晚", since: 100 }, { id: "b", title: "二" }, { id: "c", title: "新", since: 200 }, { title: "no id" },

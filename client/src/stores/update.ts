@@ -445,8 +445,8 @@ async function check(manual: boolean): Promise<void> {
     updateForced.value = must;
     silentFailedKey = "";
 
-    // Priority (a): full shell update when a newer shell exists or minShellVersion demands one.
-    const newerShell = isNewer(latest.version, shellVer) && isNewer(latest.version, APP_VERSION);
+    // Priority (a): full shell update when a newer shell exists (without downgrading active OTA) or minShellVersion demands one.
+    const newerShell = isNewer(latest.version, shellVer) && (compareVersions(latest.version, APP_VERSION) ?? -1) >= 0;
     if (newerShell || needMinShell) {
       const targetVersion = isNewer(latest.version, shellVer) ? latest.version : latest.minShellVersion!;
       const notes = isNewer(latest.version, shellVer) ? latest.notes : "";
@@ -494,10 +494,11 @@ async function check(manual: boolean): Promise<void> {
 
   // The server could not say: GitHub, if this device reaches it.
   const answer = await askGithub(manual);
+  const currentInfo = shellInfo.value ?? info;
+  const shellVer = effectiveShellVersion(currentInfo);
   if (!answer.ok) {
     if (manual) checkState.value = "failed";
-  } else if (answer.update && isNewer(answer.update.version, APP_VERSION)) {
-    const currentInfo = shellInfo.value ?? info;
+  } else if (answer.update && isNewer(answer.update.version, shellVer) && (compareVersions(answer.update.version, APP_VERSION) ?? -1) >= 0) {
     const ready = sameVersion(currentInfo?.stagedShellVersion, answer.update.version);
     offer(
       { version: answer.update.version, notes: answer.update.body?.trim() ?? "" },
