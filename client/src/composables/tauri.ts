@@ -77,7 +77,7 @@ export async function listenInput(cb: (e: InputEvent) => void): Promise<() => vo
   };
 }
 
-export type TrayAction = "toggle-panel" | "open-panel" | "raise-panel" | "toggle-click-through" | "reset-position" |
+export type TrayAction = "toggle-panel" | "open-panel" | "raise-panel" | "open-schedule" | "toggle-click-through" | "reset-position" |
   "toggle-capture" | "toggle-pomodoro";
 
 export async function listenTray(cb: (a: TrayAction) => void): Promise<UnlistenFn> {
@@ -313,6 +313,21 @@ export async function notify(title: string, body: string): Promise<boolean> {
 export function openAboutLink(url: string): void {
   if (isTauri) void invoke("open_about_link", { url });
   else window.open(url, "_blank", "noopener");
+}
+
+/** Opens an allowlisted external live/calendar link (Bilibili live room, dynamic, replay search) outside the app. */
+export async function openLiveLink(url: string): Promise<boolean> {
+  if (isTauri) {
+    try {
+      await invoke("open_live_link", { url });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (typeof window === "undefined" || typeof window.open !== "function") return false;
+  window.open(url, "_blank", "noopener,noreferrer");
+  return true;
 }
 
 const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason));

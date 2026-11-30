@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { isPanelWindow, isTauri } from "../composables/tauri";
 import { settings } from "./settings";
 import { STANDALONE } from "../edition";
-export type Page = "emotes" | "resonance" | "dex" | "checkin" | "park" | "room" | "cheer" | "settings";
+export type Page = "emotes" | "resonance" | "dex" | "checkin" | "schedule" | "park" | "room" | "cheer" | "settings";
 /** The standalone edition's pages (src/edition.ts), in nav order: the backpack, the album and the settings. */
 export const STANDALONE_PAGES: readonly Page[] = ["emotes", "dex", "settings"];
 export const ui = reactive({

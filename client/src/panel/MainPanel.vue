@@ -36,6 +36,7 @@ const PAGES = {
   resonance: () => import("./ResonancePage.vue"),
   dex: () => import("./CollectionPage.vue"),
   checkin: () => import("./CheckinPage.vue"),
+  schedule: () => import("./SchedulePage.vue"),
   park: () => import("./ParkPage.vue"),
   room: () => import("./OnlinePage.vue"),
   cheer: () => import("./CheerPage.vue"),

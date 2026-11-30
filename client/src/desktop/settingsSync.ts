@@ -9,6 +9,7 @@ import { settings, type Settings } from "../stores/settings";
 import { cleanGuide, mergeGuide, type Guide } from "../guide";
 import type { RecentRoom } from "../recentRooms";
 import type { Reminder } from "../reminders";
+import type { LiveStarItem } from "../calendar/types";
 
 interface SettingsMessage {
   from: WindowLabel;
@@ -61,11 +62,24 @@ function sameRecentRooms(a: readonly RecentRoom[], b: readonly RecentRoom[]): bo
   return true;
 }
 
+function sameLiveStarred(a: readonly LiveStarItem[], b: readonly LiveStarItem[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.id !== y.id || x.endAt !== y.endAt) return false;
+  }
+  return true;
+}
+
 function sameField<K extends keyof Settings>(key: K, a: Settings[K], b: Settings[K]): boolean {
   switch (key) {
     case "favorites":
     case "showcase":
+    case "liveFollowMembers":
       return sameStringArray(a as string[], b as string[]);
+    case "liveStarred":
+      return sameLiveStarred(a as LiveStarItem[], b as LiveStarItem[]);
     case "skinNotes":
       return sameStringRecord(a as Record<string, string>, b as Record<string, string>);
     case "reminders":
@@ -85,6 +99,10 @@ function cloneField<K extends keyof Settings>(s: Settings, key: K): Settings[K] 
       return [...s.favorites] as Settings[K];
     case "showcase":
       return [...s.showcase] as Settings[K];
+    case "liveFollowMembers":
+      return [...s.liveFollowMembers] as Settings[K];
+    case "liveStarred":
+      return s.liveStarred.map((x) => ({ ...x })) as Settings[K];
     case "skinNotes":
       return { ...s.skinNotes } as Settings[K];
     case "reminders":
