@@ -31,16 +31,20 @@ def http_json(url: str) -> Any:
 
 
 def newest(feed: Any) -> dict[str, str] | None:
-    """The first release in the main site's list as {version, notes}, or None if it has none."""
+    """The first shell release in the main site's list, which may also contain web bundles."""
     releases = feed.get("releases") if isinstance(feed, dict) else None
-    first = releases[0] if isinstance(releases, list) and releases else None
-    version = first.get("version") if isinstance(first, dict) else None
-    match = VERSION.match(version.strip()) if isinstance(version, str) else None
-    if not match:
-        return None
-    version = match.group(1)
-    notes = first.get("notes")
-    return {"version": version, "notes": notes[:NOTES_LIMIT] if isinstance(notes, str) else ""}
+    if isinstance(releases, list):
+        for release in releases:
+            raw = release.get("version") if isinstance(release, dict) else None
+            version = raw.strip() if isinstance(raw, str) else ""
+            if version.startswith("web-v"):
+                continue
+            match = VERSION.match(version)
+            if not match:
+                break
+            notes = release.get("notes")
+            return {"version": match.group(1), "notes": notes[:NOTES_LIMIT] if isinstance(notes, str) else ""}
+    return None
 
 
 class ReleaseFeed:
