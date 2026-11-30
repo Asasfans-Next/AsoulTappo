@@ -6,7 +6,11 @@
 // prize they are worth so far, the hints left and the end key. The game lives in stores/parkLink.ts: pairs are taken
 // off locally at once and their moves go to the server in order. When a game is settled its result shows over the
 // board; a result not seen yet shows again when the panel opens.
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+//
+// Free practice (linkPractice.ts) plays the same boards on this device alone: no time limit, no entry, no prize, at
+// any hour and offline. Its clock counts up while the page is in sight. A game in play always comes first: practice
+// gives way to it.
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
 import { usePageActive } from "../../composables/usePageActive";
 import * as sfx from "../../audio/sfx";
 import { assetUrl } from "../../asset";
@@ -23,10 +27,11 @@ import Icon from "../../ui/Icon.vue";
 import { flashHost, parkTab, useBand } from "./band";
 import { countTo } from "./countTo";
 import { useAutoHint } from "./autoHint";
-import { EMPTY, connect, findPair } from "./link";
+import { EMPTY, connect, findPair, type Point } from "./link";
 import LinkBoard, { type LinkGhost, type LinkLine } from "./LinkBoard.vue";
 import LinkPrizes from "./LinkPrizes.vue";
 import LinkResultCard from "./LinkResultCard.vue";
+import { generatePracticeBoard, pickPracticeEmotes, practiceLevels, removePracticePair, shufflePracticeBoard, type PracticeShift } from "./linkPractice";
 import { raceClock } from "./raceFeed";
 
 /** The link and the pair it took stay on the board this long (LinkBoard runs them). */
@@ -34,6 +39,8 @@ const LINE_MS = 340;
 /** The end key waits this long for its second press. */
 const ARM_MS = 2500;
 const REACT_MS = 1800;
+/** A practice board left with no pair shows the shuffle veil this long before its tiles turn over. */
+const PRACTICE_SHUFFLE_MS = 280;
 /** Tiles keep this pitch at least (some 30 pixels a tile); the floor keeps room for the board at it. */
 const MIN_PITCH = 32;
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -72,11 +79,39 @@ const timeUp = computed(() => linkPlaying.value && leftMs.value <= 0);
 /** The board takes a press. */
 const canPlay = computed(() => linkPlaying.value && !timeUp.value && !linkShuffling.value && !linkFinishing.value && !linkSyncing.value);
 
+// ---- free practice: a board of its own, played here alone
+interface Practice {
+  /** 1 based, into practiceList. */
+  level: number;
+  rows: number; cols: number; shift: PracticeShift;
+  /** Kind index -> emote key. */
+  kinds: string[];
+  board: number[];
+  /** Tile ids by cell, moved with the tiles. */
+  tiles: number[];
+  cleared: number; total: number;
+  /** A new one for each board dealt. */
+  deal: number;
+}
+const practiceList = computed(() => practiceLevels(levels.value));
+const practice = shallowRef<Practice | null>(null);
+/** Practice is on the board; never while a game is in play. */
+const practicing = computed(() => !!practice.value && !linkPlaying.value);
+const practiceDone = computed(() => !!practice.value && practice.value.cleared >= practice.value.total);
+const practiceShuffling = ref(false);
+/** Seconds played on the practice board, counted while in sight. */
+const practiceSec = ref(0);
+const canPractice = computed(() => practicing.value && !practiceShuffling.value && !practiceDone.value);
+let practiceTile = 1;
+let practiceDeal = 0;
+let practiceLevel = 1;
+
 // ---- 阿草 and the band
 const done = computed(() => !!state.value && state.value.played >= state.value.levels);
 const short = computed(() => shards.value < entry.value);
 const hostFace = computed(() => {
   if (linkPlaying.value) return linkShuffling.value ? "流汗" : "观察";
+  if (practicing.value) return practiceDone.value ? "欢呼" : practiceShuffling.value ? "流汗" : "观察";
   if (done.value) return "晚安";
   return short.value ? "拒绝" : "招商";
 });
@@ -84,13 +119,19 @@ const clockText = computed(() => raceClock(Math.max(0, leftMs.value) / 1000));
 const prizes = ref(false);
 useBand("link", () => ({
   host: ACHAO[hostFace.value],
-  timer: linkPlaying.value ? { label: "剩余", time: clockText.value } : undefined,
+  timer: linkPlaying.value
+    ? { label: "剩余", time: clockText.value }
+    : practicing.value ? { label: "练习", time: raceClock(practiceSec.value) } : undefined,
   info: { label: "奖励", open: () => (prizes.value = true) },
 }));
 
 // ---- tiles
 const faces = computed(() => game.value?.kinds.map((k) => assetUrl(emoteCover(k))) ?? []);
 const names = computed(() => game.value?.kinds.map((k) => getEmote(k)?.name ?? "") ?? []);
+/** Rows of the board on show, for the room the floor keeps. */
+const floorRows = computed(() => (practicing.value ? practice.value?.rows : game.value?.rows) ?? 0);
+const practiceFaces = computed(() => practice.value?.kinds.map((k) => assetUrl(emoteCover(k))) ?? []);
+const practiceNames = computed(() => practice.value?.kinds.map((k) => getEmote(k)?.name ?? "") ?? []);
 /** The tile picked first, by its id. */
 const selected = ref<number | null>(null);
 /** The pair a hint points at, by tile id. */
@@ -123,17 +164,27 @@ function pick(id: number) {
   const from = linkTiles.value.indexOf(first);
   const path = from >= 0 && g.board[from] === g.board[at] ? connect(g.board, g.rows, g.cols, from, at) : null;
   if (!path) {
-    if (!calm.value) {
-      shake.value = first;
-      later(340, () => { if (shake.value === first) shake.value = null; });
-    }
-    selected.value = id;
+    missLink(first, id);
     return;
   }
   const kind = g.board[at]!;
   selected.value = null;
   hint.value = [];
   if (!playPair(from, at)) return;
+  drawLink(path, kind, first, from, id, at);
+}
+
+/** A press that did not make a link: the first tile shakes and the one pressed is picked instead. */
+function missLink(first: number, id: number) {
+  if (!calm.value) {
+    shake.value = first;
+    later(340, () => { if (shake.value === first) shake.value = null; });
+  }
+  selected.value = id;
+}
+
+/** The link just made runs over the board while its pair goes. */
+function drawLink(path: Point[], kind: number, first: number, from: number, id: number, at: number) {
   sfx.cardSlide();
   const key = ++lineKey;
   lines.value = [...lines.value, { key, points: path }];
@@ -143,6 +194,110 @@ function pick(id: number) {
     ghosts.value = ghosts.value.filter((x) => x.id !== first && x.id !== id);
   });
 }
+
+function clearMarks() {
+  selected.value = null;
+  hint.value = [];
+  lines.value = [];
+  ghosts.value = [];
+  shake.value = null;
+}
+
+/** Deals a new practice board of level [n] (1 based); a game in play keeps the board. */
+function playPractice(n: number) {
+  if (linkPlaying.value) return;
+  const list = practiceList.value;
+  const level = Math.min(Math.max(1, Math.round(n) || 1), list.length);
+  const l = list[level - 1]!;
+  const board = generatePracticeBoard(l.rows, l.cols, l.kinds, l.shift);
+  clearMarks();
+  practiceShuffling.value = false;
+  practiceSec.value = 0;
+  practiceLevel = level;
+  practice.value = {
+    level, rows: l.rows, cols: l.cols, shift: l.shift,
+    kinds: pickPracticeEmotes(l.kinds, cfg.value?.sets),
+    board, tiles: board.map((v) => (v === EMPTY ? EMPTY : practiceTile++)),
+    cleared: 0, total: board.length / 2, deal: ++practiceDeal,
+  };
+  sfx.flip();
+}
+function startPractice() {
+  playPractice(practiceLevel);
+}
+function quitPractice() {
+  practice.value = null;
+  practiceShuffling.value = false;
+  practiceSec.value = 0;
+  clearMarks();
+}
+
+function pickPractice(id: number) {
+  const p = practice.value;
+  if (!p || !canPractice.value) return;
+  const at = p.tiles.indexOf(id);
+  if (at < 0 || p.board[at] === EMPTY) return;
+  const first = selected.value;
+  if (first === null || first === id) {
+    selected.value = first === id ? null : id;
+    return;
+  }
+  const from = p.tiles.indexOf(first);
+  const path = from >= 0 && p.board[from] === p.board[at] ? connect(p.board, p.rows, p.cols, from, at) : null;
+  if (!path) {
+    missLink(first, id);
+    return;
+  }
+  const kind = p.board[at]!;
+  selected.value = null;
+  hint.value = [];
+  const next = removePracticePair(p.board, p.tiles, p.rows, p.cols, p.shift, from, at);
+  const cleared = p.cleared + 1;
+  practice.value = { ...p, board: next.board, tiles: next.tiles, cleared };
+  drawLink(path, kind, first, from, id, at);
+  if (cleared >= p.total) {
+    sfx.pageTurn();
+    return;
+  }
+  if (findPair(next.board, p.rows, p.cols)) return;
+  // No pair left: the veil shows a moment, then the tiles turn over with new faces.
+  practiceShuffling.value = true;
+  later(PRACTICE_SHUFFLE_MS, () => {
+    const q = practice.value;
+    if (!q || q.deal !== p.deal) return;
+    const shuffled = shufflePracticeBoard(q.board, q.tiles, q.rows, q.cols);
+    practice.value = { ...q, board: shuffled.board, tiles: shuffled.tiles };
+    practiceShuffling.value = false;
+    hint.value = [];
+    selected.value = null;
+    if (!visible.value) return;
+    sfx.flip(true);
+    flips.value++;
+  });
+}
+
+function showPracticeHint() {
+  const p = practice.value;
+  if (!p || !canPractice.value) return;
+  const pair = findPair(p.board, p.rows, p.cols);
+  if (!pair) return;
+  hint.value = pair.map((i) => p.tiles[i]!);
+  selected.value = null;
+}
+useAutoHint(() => canPractice.value && ticking.value && !hint.value.length, () => `${practice.value?.deal}:${practice.value?.cleared}`, () => {
+  const p = practice.value;
+  if (!p || !canPractice.value || hint.value.length) return;
+  const pair = findPair(p.board, p.rows, p.cols);
+  if (pair) hint.value = pair.map((i) => p.tiles[i]!);
+});
+
+// The practice clock counts up while the board is in sight and not cleared.
+let practiceTimer: ReturnType<typeof setInterval> | undefined;
+watch(() => practicing.value && ticking.value && !practiceDone.value, (on) => {
+  clearInterval(practiceTimer);
+  practiceTimer = undefined;
+  if (on) practiceTimer = setInterval(() => practiceSec.value++, 1000);
+}, { immediate: true });
 
 function showHint() {
   if (!canPlay.value) return;
@@ -160,6 +315,7 @@ useAutoHint(() => canPlay.value && ticking.value && !hint.value.length, () => `$
 });
 // A hint's tiles gone (a resync, a shuffle): the hint goes too.
 watch(linkTiles, (tiles) => {
+  if (practicing.value) return;
   if (hint.value.length && !hint.value.every((id) => tiles.includes(id))) hint.value = [];
   if (selected.value !== null && !tiles.includes(selected.value)) selected.value = null;
 });
@@ -192,6 +348,8 @@ function pressEnd() {
 }
 watch(linkPlaying, (on) => {
   if (!on) armed.value = false;
+  // A game in play takes the board from practice.
+  else if (practice.value) quitPractice();
 });
 
 // ---- the prize badge counts up as pairs go
@@ -278,12 +436,13 @@ onBeforeUnmount(() => {
   active.value = false;
   clock.stop();
   clearTimeout(armTimer);
+  clearInterval(practiceTimer);
   timers.forEach(clearTimeout);
   timers = [];
   stopBadge();
 });
 watch(linkState, (s) => {
-  if (s) return;
+  if (s || practicing.value) return;
   selected.value = null;
   hint.value = [];
 });
@@ -291,9 +450,36 @@ watch(linkState, (s) => {
 
 <template>
   <section class="link" :class="{ calm, inactive: !ticking }" aria-label="连连看">
-    <div class="floor" :style="game ? { minHeight: `${(game.rows + 1) * MIN_PITCH}px` } : undefined">
+    <div class="floor" :style="floorRows ? { minHeight: `${(floorRows + 1) * MIN_PITCH}px` } : undefined">
+      <!-- Free practice on the board. -->
+      <template v-if="practicing && practice">
+        <LinkBoard
+          :rows="practice.rows" :cols="practice.cols" :board="practice.board" :tiles="practice.tiles" :faces="practiceFaces"
+          :names="practiceNames" :selected="selected" :min-pitch="MIN_PITCH" :hint="hint" :lines="lines" :ghosts="ghosts"
+          :shake="shake" :deal="practice.deal" :flip="flips" :dim="practiceShuffling || practiceDone" :disabled="!canPractice"
+          :calm="calm" @pick="pickPractice"
+        />
+        <p v-if="practiceShuffling" class="veil" role="status">
+          <Icon name="refresh" :size="22" class="spin" /><b>洗牌中</b>
+        </p>
+        <div v-if="practiceDone" class="over">
+          <div class="practice-done" role="status">
+            <p class="practice-title">第 {{ practice.level }} 关练习完成</p>
+            <p class="practice-time"><Icon name="clock" :size="18" /><span>用时</span><b>{{ raceClock(practiceSec) }}</b></p>
+            <div class="practice-keys">
+              <button type="button" class="ui-btn" @click="quitPractice">返回</button>
+              <button type="button" class="ui-btn" :class="{ primary: practice.level >= practiceList.length }" @click="playPractice(practice.level)">再来一局</button>
+              <button
+                v-if="practice.level < practiceList.length" type="button" class="ui-btn primary"
+                @click="playPractice(practice.level + 1)"
+              >下一关</button>
+            </div>
+          </div>
+        </div>
+      </template>
+
       <!-- A game on the board, in play or settled. -->
-      <template v-if="game">
+      <template v-else-if="game">
         <LinkBoard
           :rows="game.rows" :cols="game.cols" :board="game.board" :tiles="linkTiles" :faces="faces" :names="names"
           :selected="selected" :min-pitch="MIN_PITCH" :hint="hint" :lines="lines" :ghosts="ghosts" :shake="shake" :deal="game.id" :flip="flips"
@@ -332,8 +518,27 @@ watch(linkState, (s) => {
     <LinkPrizes v-if="prizes" :levels="levels" :played="state?.played ?? 0" @close="prizes = false" />
 
     <div class="park-actions">
+      <!-- Practice: the pairs cleared and the level keys, the free hint and the way out. -->
+      <template v-if="practicing && practice">
+        <div class="progress practice-bar">
+          <span class="count" role="status"><b>{{ practice.cleared }}</b>/{{ practice.total }}</span>
+          <div class="practice-levels" role="group" aria-label="练习关卡">
+            <button
+              v-for="(_, i) in practiceList" :key="i" type="button" class="ui-tab small" :class="{ on: practice.level === i + 1 }"
+              :aria-pressed="practice.level === i + 1" @click="playPractice(i + 1)"
+            >{{ i + 1 }}</button>
+          </div>
+        </div>
+        <div class="park-actions-main">
+          <button type="button" class="ui-btn ghost hint-key" :disabled="!canPractice" @click="showPracticeHint">
+            <Icon name="spark" :size="16" /><span>提示</span>
+          </button>
+          <button type="button" class="ui-btn end-key" @click="quitPractice">退出练习</button>
+        </div>
+      </template>
+
       <!-- In play: the pairs cleared and what they are worth, the hints left, the end key. -->
-      <template v-if="linkPlaying && game">
+      <template v-else-if="linkPlaying && game">
         <div class="progress" role="progressbar" :aria-valuenow="game.cleared" :aria-valuemin="0" :aria-valuemax="game.total">
           <span class="count"><b>{{ game.cleared }}</b>/{{ game.total }}</span>
           <div class="ui-bar"><i :style="{ width: `${progress}%` }"></i></div>
@@ -364,6 +569,7 @@ watch(linkState, (s) => {
         </span>
         <div class="park-actions-main">
           <span v-if="blocked" class="why">{{ blocked }}</span>
+          <button type="button" class="ui-btn large practice-entry" @click="startPractice()">自由练习</button>
           <button
             type="button" class="ui-btn primary large start" :class="{ pulse: blocked === null && !result && !calm && ticking }"
             :disabled="blocked !== null" :aria-busy="linkStarting" :title="blocked || undefined"
@@ -627,6 +833,61 @@ watch(linkState, (s) => {
   min-width: 96px;
 }
 
+/* ---- practice: the level keys beside the count, and the card over a cleared board */
+.practice-levels {
+  display: flex;
+  gap: 6px;
+}
+.practice-levels .ui-tab {
+  min-width: 32px;
+  padding: 0 10px;
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+.practice-entry {
+  min-width: 120px;
+}
+.practice-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 24px 20px;
+  border-radius: var(--radius-l);
+  background: linear-gradient(180deg, #FFFDF6, #FFF6DD);
+  box-shadow: inset 0 0 0 2px var(--gold), 0 18px 40px -16px rgba(var(--gold-rgb), 0.6);
+  animation: practice-in 420ms var(--ease-spring) both;
+}
+.practice-title {
+  margin: 0;
+  font: 800 var(--fs-section)/1.2 var(--font);
+  color: var(--ink);
+}
+.practice-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 700 var(--fs-body)/1 var(--font);
+  color: var(--ink-2);
+}
+.practice-time svg {
+  color: var(--gold);
+}
+.practice-time b {
+  font: 800 30px/1 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.practice-keys {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+@keyframes practice-in {
+  from { opacity: 0; scale: 0.86; }
+}
+
 .next-info {
   display: inline-flex;
   align-items: center;
@@ -674,6 +935,7 @@ watch(linkState, (s) => {
 }
 
 .calm .spin,
+.calm .practice-done,
 .calm .badge.bump,
 .calm .slot-bar i {
   animation: none;
@@ -725,6 +987,12 @@ watch(linkState, (s) => {
   }
   .start {
     min-width: 140px;
+  }
+  .practice-entry {
+    min-width: 0;
+  }
+  .practice-levels {
+    gap: 4px;
   }
 }
 </style>
