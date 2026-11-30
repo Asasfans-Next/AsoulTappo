@@ -24,6 +24,8 @@ mod tool_window;
 mod transparency;
 #[cfg(feature = "updater")]
 mod update;
+#[cfg(feature = "updater")]
+mod ota;
 
 // Exactly one edition: the updater would let the standalone edition reach the network, and an online
 // build without it could never update.
@@ -1609,6 +1611,11 @@ pub fn run() {
     // through UAC when the player chose to run as administrator.
     let (instance, startup) = elevation::startup();
     let overlay = Arc::new(Overlay::default());
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    // The front-end bundle is chosen here, before `build` opens the first window, so every window serves the same one.
+    #[cfg(feature = "updater")]
+    ota::install_overlay(&mut context, cfg!(dev));
     let builder = tauri::Builder::default();
     // WebKit needs byte ranges to play the bundled card videos (src/media.rs).
     #[cfg(target_os = "macos")]
@@ -1662,7 +1669,21 @@ pub fn run() {
             access::open_input_settings,
             hotkey::set_hotkey,
             #[cfg(feature = "updater")]
-            update::install_version
+            update::install_version,
+            #[cfg(feature = "updater")]
+            update::prepare_shell_update,
+            #[cfg(feature = "updater")]
+            update::apply_shell_update,
+            #[cfg(feature = "updater")]
+            ota::shell_update_info,
+            #[cfg(feature = "updater")]
+            ota::prepare_ota_update,
+            #[cfg(feature = "updater")]
+            ota::confirm_ota_health,
+            #[cfg(feature = "updater")]
+            ota::report_ota_fatal,
+            #[cfg(feature = "updater")]
+            ota::revoke_ota_versions
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(
@@ -1739,6 +1760,9 @@ pub fn run() {
             if let Ok(dir) = app.path().app_log_dir() {
                 applog::init(dir);
             }
+            // The front-end bundle's start notes, and the watchdog of a bundle on trial.
+            #[cfg(feature = "updater")]
+            ota::on_setup(app.handle());
             let previous_hook = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {
                 let thread = std::thread::current();
@@ -1993,7 +2017,7 @@ pub fn run() {
 
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running AsoulTappo")
         .run(|_app, _event| {
             // macOS: a click on the Dock icon, or opening the app again, brings up the panel on the page it shows; the
