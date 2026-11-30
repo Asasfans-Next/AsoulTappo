@@ -1,9 +1,9 @@
 // Typed access to the generated asset manifest (scripts/build_assets.py -> src/data/manifest.json)
 // plus the resolver for its two asset reference schemes:
 //   bundle:<path>  shipped inside the client (public/assets/<path>)
-//   pack:<path>    downloaded on demand from the room server (<server>/packs/<path>); the standalone edition ships
-//                  them inside the client instead (<app>/packs/<path>, copied by standalone-packs.js)
+//   pack:<path>    downloaded on demand from the CDN or the room server; bundled under /packs in the standalone edition
 import raw from "./data/manifest.json";
+import packHashes from "./data/pack-hashes.json";
 import { STANDALONE } from "./edition";
 
 /** `limited` is the 衣橱 cards' tier: static portraits in a tier of their own, with no pity. */
@@ -152,15 +152,24 @@ export const skinSeries = (name: string) => skinIndex.get(name)?.series ?? name.
 export const characterColor = (name: string) =>
   manifest.characters.find((c) => c.name === memberOf(name))?.color ?? "#ff6b9d";
 
-/** Resolve a `bundle:` / `pack:` reference to a URL. `serverBase` has no trailing slash. */
-export function resolveAsset(ref: string | null | undefined, serverBase: string, appBase = "/"): string {
+export function packHash(path: string): string | undefined {
+  return Object.hasOwn(packHashes, path) ? (packHashes as Record<string, string>)[path] : undefined;
+}
+
+/** Resolve a `bundle:` / `pack:` reference to a URL. */
+export function resolveAsset(ref: string | null | undefined, serverBase: string, appBase = "/", packBase = ""): string {
   if (!ref) return "";
   const i = ref.indexOf(":");
   const scheme = ref.slice(0, i);
   const path = ref.slice(i + 1);
   if (scheme === "bundle") return `${appBase.replace(/\/?$/, "/")}assets/${path}`;
-  if (scheme === "pack" && STANDALONE) return `${appBase.replace(/\/?$/, "/")}packs/${path}`;
-  // No server to ask yet (see asset.ts): nothing, rather than a path the app itself cannot serve.
-  if (scheme === "pack") return serverBase ? `${serverBase.replace(/\/+$/, "")}/packs/${path}` : "";
+  if (scheme === "pack") {
+    if (STANDALONE) return `${appBase.replace(/\/?$/, "/")}packs/${path}`;
+    if (packBase) {
+      const hash = packHash(path);
+      return `${packBase.replace(/\/+$/, "")}/${path}${hash ? `?v=${hash}` : ""}`;
+    }
+    return serverBase ? `${serverBase.replace(/\/+$/, "")}/packs/${path}` : "";
+  }
   return ref;
 }

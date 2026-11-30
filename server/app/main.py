@@ -38,7 +38,7 @@ from . import guard as guard_file
 from .game import Game, GameError, PlayerId, player_id_for, showcase_size
 from .manifest import Manifest, find_packs_dir
 from . import notice as notices
-from .notice import Notice, OUTDATED_MESSAGE, version_key
+from .notice import Notice, OUTDATED_MESSAGE, ReleasePolicy, version_key
 from .models import (
     DdzAgainMsg, DdzAnswerMsg, DdzAutoMsg, DdzBidMsg, DdzCallMsg, DdzInviteMsg, DdzLeaveMsg, DdzOpenMsg, DdzPlayMsg,
     DdzCounterMsg, DdzEmoteMsg, DdzHelloMsg, DdzQueueMsg, DdzSitMsg, DdzWatchMsg,
@@ -288,6 +288,14 @@ def load_notice(store: Store) -> Notice:
 
 # Minimum client version and announcements, set through PUT /admin/notice.
 notice = load_notice(game.store)
+
+
+def load_release_policy(store: Store) -> ReleasePolicy:
+    return ReleasePolicy.load(store.setting(notices.RELEASE_POLICY_KEY))
+
+
+release_policy = load_release_policy(game.store)
+_release_policy_saving = threading.Lock()
 
 
 async def _departed(room_id: str, peer: Peer) -> None:
@@ -574,8 +582,8 @@ def _may_look_up_room(request: Request) -> None:
 
 
 def player(request: Request, x_player_token: str = Header(default=""), authorization: str = Header(default=""),
-           x_client_version: str = Header(default="")) -> PlayerId:
-    if notice.outdated(x_client_version):
+           x_client_version: str = Header(default=""), x_shell_version: str = Header(default="")) -> PlayerId:
+    if notice.outdated(x_client_version) or release_policy.outdated(x_shell_version.strip() or x_client_version):
         raise HTTPException(426, {"code": "client_outdated", "message": OUTDATED_MESSAGE})
     who = _guard(_who, x_player_token, authorization)
     _may_start_save(request, who)
@@ -585,12 +593,12 @@ def player(request: Request, x_player_token: str = Header(default=""), authoriza
 
 
 def reader(request: Request, x_player_token: str = Header(default=""), authorization: str = Header(default=""),
-           x_client_version: str = Header(default="")) -> PlayerId:
+           x_client_version: str = Header(default=""), x_shell_version: str = Header(default="")) -> PlayerId:
     """`player` for GET /api/me. Other apps of the same account (Asasfans Next) read the save with the main-site
-    token and no client version; the minimum version is for this app's clients, so such a request passes it."""
-    if authorization and not x_client_version:
+    token and no version headers; the minimum versions apply to the desk pet."""
+    if authorization and not x_client_version and not x_shell_version.strip():
         return _guard(_who, "", authorization)
-    return player(request, x_player_token, authorization, x_client_version)
+    return player(request, x_player_token, authorization, x_client_version, x_shell_version)
 
 
 class ActivityBody(BaseModel):
@@ -1096,19 +1104,30 @@ def api_set_loadout(body: LoadoutBody, who: PlayerId = Depends(player), x_client
 
 @app.get("/api/info")
 def api_info() -> dict:
-    return {"accountLogin": accounts is not None, "mainApi": MAIN_API_URL or None}
+    pack_base = os.environ.get("ASOULTAPPO_PACK_BASE", "").strip()
+    if not pack_base:
+        cdn_base = os.environ.get("ASOULTAPPO_CDN_BASE", "").strip().rstrip("/")
+        if cdn_base:
+            pack_base = f"{cdn_base}/packs"
+    info = {"accountLogin": accounts is not None, "mainApi": MAIN_API_URL or None}
+    if pack_base:
+        info["packBase"] = pack_base
+    return info
 
 
 @app.get("/api/client/release")
 def api_client_release() -> dict:
     """The newest release, with the minimum version and the announcements riding along."""
     latest = releases.latest()
-    if not latest and notice.min_version:
+    policy = release_policy
+    minimum = policy.min_shell_version or notice.min_version
+    if not latest and minimum:
         # The main site does not answer: the minimum is still a version to update to.
-        latest = {"version": notice.min_version, "notes": ""}
+        latest = {"version": minimum, "notes": ""}
     if not latest:
         raise HTTPException(503, {"code": "release_unavailable", "message": "暂时查不到最新版本"})
-    return {**latest, "minVersion": notice.min_version or None, "announcements": notice.current()}
+    return {**latest, "minVersion": notice.min_version or None, "announcements": notice.current(),
+            **{key: value for key, value in policy.view().items() if value}}
 
 
 def _public_user(user: dict) -> dict:
@@ -1424,6 +1443,25 @@ def admin_set_notice(body: NoticeBody, who: str = Depends(actor)) -> dict:
     game.admin_note(who, "notice", {"minVersion": body.minVersion,
                                     "announcements": [a.title for a in body.announcements]})
     return admin_notice()
+
+
+@app.get("/admin/release-policy", dependencies=[Depends(admin)])
+def admin_release_policy() -> dict:
+    return release_policy.view()
+
+
+@app.put("/admin/release-policy", dependencies=[Depends(admin)])
+def admin_set_release_policy(body: ReleasePolicy, who: str = Depends(actor)) -> dict:
+    global release_policy
+    with _release_policy_saving:
+        game.store.set_setting(notices.RELEASE_POLICY_KEY, body.dump())
+        release_policy = body
+        game.admin_note(who, "release_policy", {
+            "minShellVersion": body.min_shell_version,
+            "otaBundles": [bundle["version"] for bundle in body.ota_bundles],
+            "otaRevoke": body.ota_revoke,
+        })
+    return body.view()
 
 
 # Repairs that used to need the server stopped and the database edited by hand. Their refusals answer 409.

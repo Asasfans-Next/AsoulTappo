@@ -1,16 +1,103 @@
 // Asset URL resolution against the applied server (reactive when used in templates).
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { resolveAsset } from "./manifest";
+import { Api } from "./net/api";
 import { toHttpBase } from "./net/protocol";
 import { settings } from "./stores/settings";
 import { agreed } from "./legal/consent";
-import { localFetch } from "./edition";
+import { localFetch, serverFetch, STANDALONE } from "./edition";
 
 /** Empty until the player agrees to the terms (src/legal): files from the server wait for that too. */
 export const serverBase = computed(() => (agreed.value ? toHttpBase(settings.serverUrl) : ""));
 
+const PACK_PROBE_TIMEOUT_MS = 5000;
+const PACK_RETRY_MS = 10 * 60_000;
+const packCdnHealthy = ref(false);
+let packConfig: { server: string; base: string } | undefined;
+let packProbe: AbortController | undefined;
+let packRetry: ReturnType<typeof setTimeout> | undefined;
+
+export const activePackBase = computed(() =>
+  packCdnHealthy.value && packConfig?.server === serverBase.value ? packConfig.base : "");
+
+function resetPackProbe(): void {
+  packProbe?.abort();
+  packProbe = undefined;
+  clearTimeout(packRetry);
+  packRetry = undefined;
+  packCdnHealthy.value = false;
+}
+
+async function probePackCdn(base: string): Promise<void> {
+  const controller = new AbortController();
+  packProbe = controller;
+  const timer = setTimeout(() => controller.abort(), PACK_PROBE_TIMEOUT_MS);
+  let healthy = false;
+  try {
+    const response = await serverFetch(`${base}/index.json`, { method: "HEAD", mode: "cors", signal: controller.signal });
+    healthy = response.ok && !controller.signal.aborted;
+  } catch {
+    // A failed CORS or network check leaves URLs on the room server.
+  } finally {
+    clearTimeout(timer);
+  }
+  if (packProbe !== controller) return;
+  packProbe = undefined;
+  if (healthy) packCdnHealthy.value = true;
+  else markPackCdnFailed();
+}
+
+export function markPackCdnFailed(): void {
+  if (packRetry !== undefined) return;
+  resetPackProbe();
+  const base = packConfig?.server === serverBase.value ? packConfig.base : "";
+  if (base) {
+    packRetry = setTimeout(() => {
+      packRetry = undefined;
+      void probePackCdn(base);
+    }, PACK_RETRY_MS);
+  }
+}
+
+let packInfoRevision = 0;
+let packRequested = false;
+
+export function setConfiguredPackBase(serverUrl: string, packBase: string | null | undefined): void {
+  const server = toHttpBase(serverUrl);
+  if (STANDALONE || !server || server !== toHttpBase(settings.serverUrl)) return;
+  const base = (packBase ?? "").trim().replace(/\/+$/, "");
+  if (packConfig?.server === server && packConfig.base === base) return;
+  ++packInfoRevision;
+  resetPackProbe();
+  packConfig = { server, base };
+  if (base && server === serverBase.value) void probePackCdn(base);
+}
+
+function readPackBase(server: string): void {
+  const revision = ++packInfoRevision;
+  void new Api(() => server, () => "").info().then(({ packBase }) => {
+    if (revision === packInfoRevision) setConfiguredPackBase(server, packBase);
+  }, () => {});
+}
+
+if (!STANDALONE) {
+  watch(serverBase, (server) => {
+    ++packInfoRevision;
+    resetPackProbe();
+    if (packConfig?.server !== toHttpBase(settings.serverUrl)) packConfig = undefined;
+    if (!server) return;
+    if (packConfig?.base) void probePackCdn(packConfig.base);
+    else if (!packConfig && packRequested) readPackBase(server);
+  }, { flush: "sync" });
+}
+
 export function assetUrl(ref: string | null | undefined): string {
-  return resolveAsset(ref, serverBase.value, import.meta.env.BASE_URL || "/");
+  const server = serverBase.value;
+  if (!STANDALONE && ref?.startsWith("pack:") && !packRequested) {
+    packRequested = true;
+    if (server && !packConfig) readPackBase(server);
+  }
+  return resolveAsset(ref, server, import.meta.env.BASE_URL || "/", activePackBase.value);
 }
 
 const blobs = new Map<string, Promise<Blob | null>>();

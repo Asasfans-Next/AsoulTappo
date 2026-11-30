@@ -1,11 +1,18 @@
+import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
+from app.notice import OUTDATED_MESSAGE, RELEASE_POLICY_KEY, Notice, ReleasePolicy
 from app.releases import FRESH_SECONDS, RETRY_SECONDS, STALE_SECONDS, ReleaseFeed, newest
+
+from test_accounts import GUEST, bearer, env  # noqa: F401 (env is a fixture)
 
 URL = "https://main.test/api/tappo/release"
 FEED = {"releases": [{"version": "0.1.0-beta.7", "notes": "新版本"}, {"version": "0.1.0-beta.6", "notes": ""}],
         "checkedAt": "2026-11-07T00:00:00Z"}
+ADMIN = {"X-Admin-Key": "admin-secret", "X-Admin-Actor": "release%20operator"}
+POLICY = "/admin/release-policy"
+BUNDLE = {"version": "1.3.2", "baseShellVersion": "1.3.1", "baseBuildId": "0123456789abcdef"}
 
 
 class FakeMain:
@@ -36,6 +43,13 @@ def test_newest_takes_the_first_release():
     assert newest({"releases": []}) is None
     assert newest({"releases": [{"version": "latest"}]}) is None
     assert newest([]) is None
+
+
+def test_newest_skips_ota_tags():
+    web = [{"version": "web-v1.3.4", "notes": "OTA"}, {"version": "web-v1.3.3"}]
+    shell = {"version": "v1.3.1", "notes": "shell"}
+    assert newest({"releases": [*web, shell, {"version": "v1.3.0"}]}) == {"version": "1.3.1", "notes": "shell"}
+    assert newest({"releases": web}) is None
 
 
 def test_feed_caches_and_retries():
@@ -128,3 +142,122 @@ def test_newest_accepts_tag_forms_the_client_accepts():
         assert newest({"releases": [{"version": raw}]})["version"] == want
     for bad in ["1.2", "1.2.3/x", "vv1.2.3"]:
         assert newest({"releases": [{"version": bad}]}) is None
+
+
+@pytest.fixture()
+def policy_env(env, monkeypatch):
+    monkeypatch.setattr(main, "ADMIN_KEY", ADMIN["X-Admin-Key"])
+    monkeypatch.setattr(main, "notice", Notice())
+    monkeypatch.setattr(main, "release_policy", ReleasePolicy())
+    monkeypatch.setattr(main, "releases", feed_with(FakeMain())[0])
+    return env
+
+
+def test_admin_policy_is_stored_and_published_separately_from_notice(policy_env):
+    client, game, *_ = policy_env
+    assert client.get(POLICY).status_code == 404
+    assert client.put(POLICY, json={}).status_code == 404
+    assert client.get(POLICY, headers=ADMIN).json() == {"minShellVersion": "", "otaBundles": [], "otaRevoke": []}
+
+    updated = {**BUNDLE, "version": "1.3.3", "notes": "稿" * 4000, "urgent": True,
+               "urls": ["https://cdn.test/ota-manifest.json"]}
+    saved = {"minShellVersion": "1.3.1", "otaBundles": [updated], "otaRevoke": ["1.3.0"]}
+    requested = {**saved, "otaBundles": [BUNDLE, {**updated, "notes": updated["notes"] + " extra"}],
+                 "otaRevoke": ["1.3.0", "1.3.0"]}
+    response = client.put(POLICY, headers=ADMIN, json=requested)
+    assert response.status_code == 200
+    assert response.json() == client.get(POLICY, headers=ADMIN).json() == saved
+    assert ReleasePolicy.load(game.store.setting(RELEASE_POLICY_KEY)).view() == saved
+    assert main.load_release_policy(game.store).view() == saved
+    entry = client.get("/admin/log", headers=ADMIN).json()["entries"][0]
+    assert (entry["actor"], entry["action"], entry["detail"]["otaBundles"]) == (
+        "release operator", "release_policy", ["1.3.3"])
+
+    announced = {"minVersion": "1.3.2", "announcements": [{"id": "a", "title": "更新"}]}
+    notice = client.put("/admin/notice", headers=ADMIN, json=announced).json()
+    assert client.get(POLICY, headers=ADMIN).json() == saved
+    assert client.get("/api/client/release").json() == {
+        "version": "0.1.0-beta.7", "notes": "新版本", **notice, **saved,
+    }
+    assert client.put(POLICY, headers=ADMIN, json={}).json()["minShellVersion"] == ""
+    assert client.get("/admin/notice", headers=ADMIN).json() == notice
+    assert main.load_release_policy(game.store) == ReleasePolicy()
+
+
+@pytest.mark.parametrize("body", [
+    {"minShellVersion": "latest"},
+    {"otaRevoke": ["latest"]},
+    {"otaBundles": [{"version": "1.3.2"}]},
+    {"otaBundles": [{**BUNDLE, "version": "web-v1.3.2"}]},
+    {"otaBundles": [{**BUNDLE, "baseShellVersion": "latest"}]},
+    {"otaBundles": [{**BUNDLE, "baseBuildId": "0123"}]},
+    {"otaBundles": [{**BUNDLE, "baseBuildId": "0123456789abcde/"}]},
+    {"otaBundles": [{**BUNDLE, "notes": 42}]},
+    {"otaBundles": [{**BUNDLE, "urgent": "true"}]},
+    {"otaBundles": [{**BUNDLE, "urls": ["http://cdn.test/ota-manifest.json"]}]},
+    {"otaBundles": [{**BUNDLE, "urls": ["https://"]}]},
+    {"otaBundles": [{**BUNDLE, "urls": ["https://cdn.test/ota-manifest.json"] * 5}]},
+])
+def test_admin_policy_rejects_invalid_fields(policy_env, body):
+    client, *_ = policy_env
+    assert client.put(POLICY, headers=ADMIN, json=body).status_code == 422
+
+
+def test_policy_keeps_latest_bases_and_revocations():
+    bundles = [{**BUNDLE, "baseBuildId": f"{i:016x}"} for i in range(21)]
+    revoked = [f"1.2.{i}" for i in range(51)]
+    policy = ReleasePolicy(ota_bundles=bundles, ota_revoke=revoked)
+    assert policy.ota_bundles == [{**bundle, "notes": "", "urgent": False} for bundle in bundles[1:]]
+    assert policy.ota_revoke == revoked[1:]
+
+
+@pytest.mark.parametrize(("client_version", "shell_version", "status"), [
+    ("1.3.2", "1.3.1", 200),
+    ("1.3.2", "1.3.0", 426),
+    ("1.3.2", "invalid", 426),
+    ("1.3.0", None, 426),
+    ("1.3.0", " ", 426),
+    ("1.3.1", None, 200),
+])
+def test_player_uses_shell_version_or_legacy_client_version(policy_env, client_version, shell_version, status):
+    client, *_ = policy_env
+    assert client.put(POLICY, headers=ADMIN, json={"minShellVersion": "1.3.1"}).status_code == 200
+    headers = {"X-Player-Token": GUEST, "X-Client-Version": client_version}
+    if shell_version is not None:
+        headers["X-Shell-Version"] = shell_version
+    response = client.get("/api/me", headers=headers)
+    assert response.status_code == status
+    if status == 426:
+        assert response.json() == {"detail": {"code": "client_outdated", "message": OUTDATED_MESSAGE}}
+
+
+def test_shell_minimum_preserves_versionless_account_reads(policy_env):
+    client, *_ = policy_env
+    account = bearer("tok-alice")
+    assert client.post("/api/account/link", headers=account).status_code == 200
+    client.put(POLICY, headers=ADMIN, json={"minShellVersion": "1.3.1"})
+    assert client.get("/api/me", headers=account).status_code == 200
+    assert client.get("/api/me", headers={**account, "X-Shell-Version": "1.3.0"}).status_code == 426
+
+
+def test_shell_minimum_stands_in_for_an_unavailable_release_feed(policy_env, monkeypatch):
+    client, *_ = policy_env
+    fake = FakeMain()
+    fake.down = True
+    monkeypatch.setattr(main, "releases", feed_with(fake)[0])
+    client.put(POLICY, headers=ADMIN, json={"minShellVersion": "1.3.1"})
+    assert client.get("/api/client/release").json() == {
+        "version": "1.3.1", "notes": "", "minVersion": None, "announcements": [], "minShellVersion": "1.3.1",
+    }
+
+
+def test_info_advertises_pack_base_when_configured(policy_env, monkeypatch):
+    client, *_ = policy_env
+    monkeypatch.delenv("ASOULTAPPO_PACK_BASE", raising=False)
+    monkeypatch.delenv("ASOULTAPPO_CDN_BASE", raising=False)
+    info = {"accountLogin": True, "mainApi": "https://main.test/api"}
+    assert client.get("/api/info").json() == info
+    monkeypatch.setenv("ASOULTAPPO_CDN_BASE", "https://cdn.test/tappo/")
+    assert client.get("/api/info").json() == {**info, "packBase": "https://cdn.test/tappo/packs"}
+    monkeypatch.setenv("ASOULTAPPO_PACK_BASE", "https://packs.test/assets/")
+    assert client.get("/api/info").json() == {**info, "packBase": "https://packs.test/assets/"}
