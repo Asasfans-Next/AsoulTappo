@@ -1,7 +1,1121 @@
 <script setup lang="ts">
-// Placeholder implemented in slice C3.
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import {
+  DEFAULT_CALENDAR_MEMBERS,
+  FOLLOWABLE_MEMBER_IDS,
+  type CalendarEventItem,
+  type FollowableMemberId,
+} from "../calendar/types";
+import { copyText } from "../composables/tauri";
+import { usePageActive } from "../composables/usePageActive";
+import { isEventFollowed, liveCalendar, loadLiveCalendar } from "../stores/liveCalendar";
+import { settings } from "../stores/settings";
+import { reducedMotion } from "../stores/theme";
+import Icon from "../ui/Icon.vue";
+import SegTabs from "../ui/SegTabs.vue";
+import LiveTicketCard from "./schedule/LiveTicketCard.vue";
+import ScheduleDetailModal from "./schedule/ScheduleDetailModal.vue";
+import ScheduleReminderDialog from "./schedule/ScheduleReminderDialog.vue";
+import {
+  FIVE_MEMBER_BAR_BG,
+  WEEKDAY_NAMES,
+  WEEKDAY_SHORT,
+  buildDayAgenda,
+  buildMonthGrid,
+  buildWeekAgenda,
+  buildWeekStrip,
+  filterScheduleEvents,
+  formatShortDate,
+  memberColorForId,
+  parseDateKey,
+  shiftDateKey,
+  shiftMonth,
+  toBeijingDateKey,
+  weekdayOfDateKey,
+  type ScheduleCategoryFilter,
+} from "./schedule/scheduleView";
+
+const CLOCK_TICK_MS = 30_000;
+const pageActive = usePageActive();
+const nowSec = ref(Math.floor(Date.now() / 1000));
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+
+function startClock() {
+  nowSec.value = Math.floor(Date.now() / 1000);
+  if (clockTimer !== undefined) return;
+  clockTimer = setInterval(() => {
+    nowSec.value = Math.floor(Date.now() / 1000);
+  }, CLOCK_TICK_MS);
+}
+function stopClock() {
+  if (clockTimer !== undefined) {
+    clearInterval(clockTimer);
+    clockTimer = undefined;
+  }
+}
+
+const todayKey = computed(() => toBeijingDateKey(nowSec.value));
+const selectedDate = ref(toBeijingDateKey(nowSec.value));
+const initialParsed = parseDateKey(selectedDate.value)!;
+const viewYear = ref(initialParsed.year);
+const viewMonth = ref(initialParsed.month);
+
+type AgendaMode = "day" | "week";
+const agendaMode = ref<AgendaMode>("day");
+const MODE_TABS: { id: AgendaMode; label: string }[] = [
+  { id: "day", label: "当天" },
+  { id: "week", label: "周议程" },
+];
+
+const category = ref<ScheduleCategoryFilter>("all");
+const CATEGORY_TABS: { id: ScheduleCategoryFilter; label: string }[] = [
+  { id: "all", label: "全部" },
+  { id: "live", label: "直播" },
+  { id: "other", label: "其他" },
+];
+
+const selectedMembers = ref<string[]>([]);
+const onlyFollowed = ref(false);
+
+const MEMBER_CHIPS: { id: FollowableMemberId; label: string; color: string }[] = FOLLOWABLE_MEMBER_IDS.map((id) => ({
+  id,
+  label: id === "asoul" ? "团播" : DEFAULT_CALENDAR_MEMBERS[id]!.name,
+  color: id === "asoul" ? FIVE_MEMBER_BAR_BG : memberColorForId(id) ?? "var(--c-400)",
+}));
+
+function toggleMemberChip(id: string) {
+  if (selectedMembers.value.includes(id)) {
+    selectedMembers.value = selectedMembers.value.filter((m) => m !== id);
+  } else {
+    selectedMembers.value = [...selectedMembers.value, id];
+  }
+}
+
+const hasActiveFilter = computed(
+  () => category.value !== "all" || selectedMembers.value.length > 0 || onlyFollowed.value,
+);
+function clearFilters() {
+  category.value = "all";
+  selectedMembers.value = [];
+  onlyFollowed.value = false;
+}
+
+const membersMap = computed(() => liveCalendar.value.snapshot?.members ?? DEFAULT_CALENDAR_MEMBERS);
+const allEvents = computed(() => liveCalendar.value.snapshot?.events ?? []);
+
+const filteredEvents = computed(() =>
+  filterScheduleEvents(
+    allEvents.value,
+    {
+      category: category.value,
+      memberIds: selectedMembers.value,
+      onlyFollowed: onlyFollowed.value,
+    },
+    (ev) => isEventFollowed(ev),
+  ),
+);
+
+const monthCells = computed(() =>
+  buildMonthGrid(viewYear.value, viewMonth.value, filteredEvents.value, {
+    todayKey: todayKey.value,
+    selectedDate: selectedDate.value,
+    nowSec: nowSec.value,
+    isFollowed: (ev) => isEventFollowed(ev),
+    members: membersMap.value,
+  }),
+);
+
+const weekCells = computed(() =>
+  buildWeekStrip(selectedDate.value, filteredEvents.value, {
+    todayKey: todayKey.value,
+    selectedDate: selectedDate.value,
+    nowSec: nowSec.value,
+    isFollowed: (ev) => isEventFollowed(ev),
+    members: membersMap.value,
+  }),
+);
+
+const dayAgenda = computed(() => buildDayAgenda(filteredEvents.value, selectedDate.value, nowSec.value, 3));
+const weekAgenda = computed(() => buildWeekAgenda(filteredEvents.value, selectedDate.value, todayKey.value));
+const weekNonEmptyDays = computed(() => weekAgenda.value.filter((d) => d.events.length > 0));
+const weekEventTotal = computed(() => weekAgenda.value.reduce((sum, d) => sum + d.events.length, 0));
+const upcomingAfterWeek = computed(() => {
+  const sunday = weekAgenda.value[6]?.date ?? selectedDate.value;
+  return buildDayAgenda(filteredEvents.value, sunday, nowSec.value, 3).upcomingAfter;
+});
+
+const agendaTitle = computed(() => {
+  if (agendaMode.value === "day") {
+    return `${formatShortDate(selectedDate.value)} ${WEEKDAY_NAMES[weekdayOfDateKey(selectedDate.value)]}`;
+  }
+  const first = weekAgenda.value[0]?.date;
+  const last = weekAgenda.value[6]?.date;
+  return first && last ? `${formatShortDate(first)} – ${formatShortDate(last)}` : "";
+});
+const agendaCount = computed(() =>
+  agendaMode.value === "day" ? dayAgenda.value.dayEvents.length : weekEventTotal.value,
+);
+
+const reminderCount = computed(() =>
+  settings.liveRemind ? settings.liveFollowMembers.length + settings.liveStarred.length : 0,
+);
+
+function maybeLoadWindow(from: string, until: string) {
+  const win = liveCalendar.value.snapshot?.window;
+  if (!win || from < win.from || until > win.until) {
+    void loadLiveCalendar({ from, until });
+  }
+}
+
+function selectDay(date: string) {
+  selectedDate.value = date;
+  const p = parseDateKey(date);
+  if (p) {
+    viewYear.value = p.year;
+    viewMonth.value = p.month;
+  }
+}
+
+function stepMonth(delta: number) {
+  const next = shiftMonth(viewYear.value, viewMonth.value, delta);
+  viewYear.value = next.year;
+  viewMonth.value = next.month;
+}
+
+function stepWeek(delta: number) {
+  selectDay(shiftDateKey(selectedDate.value, delta * 7));
+}
+
+function jumpToday() {
+  selectDay(todayKey.value);
+}
+
+watch(
+  () => [monthCells.value[0]?.date, monthCells.value[41]?.date] as const,
+  ([from, until]) => {
+    if (from && until && liveCalendar.value.snapshot) maybeLoadWindow(from, until);
+  },
+);
+
+const detailEventId = ref<string | null>(null);
+const detailFallback = ref<CalendarEventItem | null>(null);
+const detailEvent = computed(() => {
+  if (!detailEventId.value) return null;
+  return allEvents.value.find((e) => e.id === detailEventId.value) ?? detailFallback.value;
+});
+function openDetail(ev: CalendarEventItem) {
+  detailEventId.value = ev.id;
+  detailFallback.value = ev;
+}
+function closeDetail() {
+  detailEventId.value = null;
+  detailFallback.value = null;
+}
+
+const reminderOpen = ref(false);
+function openReminderFromDetail() {
+  closeDetail();
+  reminderOpen.value = true;
+}
+
+const linkErrorUrl = ref("");
+const linkCopied = ref(false);
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onLinkError(url: string) {
+  linkErrorUrl.value = url;
+  linkCopied.value = false;
+}
+async function copyFailedLink() {
+  if (!linkErrorUrl.value) return;
+  try {
+    await copyText(linkErrorUrl.value);
+    linkCopied.value = true;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      linkCopied.value = false;
+    }, 1300);
+  } catch {
+    /* clipboard failure already logged in tauri.ts */
+  }
+}
+
+function refresh() {
+  linkErrorUrl.value = "";
+  void loadLiveCalendar({ force: true });
+}
+
+onActivated(() => {
+  void loadLiveCalendar();
+  startClock();
+});
+onDeactivated(() => {
+  stopClock();
+});
+onBeforeUnmount(() => {
+  stopClock();
+  clearTimeout(copyTimer);
+});
 </script>
 
 <template>
-  <div class="schedule-page ui-scroll"></div>
+  <div class="schedule-page" :class="{ calm: reducedMotion }">
+    <!-- Wide panel (>= 761px): left compact calendar + filters -->
+    <aside class="side-col ui-scroll" aria-label="日历与筛选">
+      <section class="cal-card" data-rise>
+        <header class="cal-head">
+          <div class="cal-title">
+            <span class="cal-eyebrow" aria-hidden="true">SCHEDULE</span>
+            <h2 class="cal-month"><b>{{ viewMonth }}</b>月<small>{{ viewYear }}</small></h2>
+          </div>
+          <div class="cal-nav">
+            <button type="button" class="ui-btn small cal-key" aria-label="上个月" title="上个月" @click="stepMonth(-1)">
+              <Icon name="back" :size="14" />
+            </button>
+            <button type="button" class="ui-btn small cal-key today-key" title="回到今天" @click="jumpToday">今</button>
+            <button type="button" class="ui-btn small cal-key" aria-label="下个月" title="下个月" @click="stepMonth(1)">
+              <Icon name="forward" :size="14" />
+            </button>
+          </div>
+        </header>
+
+        <div class="cal-sheet">
+          <ol class="weekdays" aria-hidden="true">
+            <li v-for="(w, i) in WEEKDAY_SHORT" :key="w" :class="{ weekend: i >= 5 }">{{ w }}</li>
+          </ol>
+          <div class="month-grid" role="grid" aria-label="月历">
+            <button
+              v-for="cell in monthCells"
+              :key="cell.date"
+              type="button"
+              class="day-cell"
+              :class="{
+                out: !cell.inMonth,
+                today: cell.isToday,
+                selected: cell.isSelected,
+                weekend: cell.isWeekend,
+                'has-live': cell.hasLive,
+              }"
+              :aria-pressed="cell.isSelected"
+              :aria-label="`${cell.month}月${cell.day}日${cell.count ? `，${cell.count} 场日程` : ''}`"
+              @click="selectDay(cell.date)"
+            >
+              <span class="day-num">{{ cell.day }}</span>
+              <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
+              <span class="dots" aria-hidden="true">
+                <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="filter-card" data-rise aria-label="日程筛选">
+        <SegTabs v-model="category" :tabs="CATEGORY_TABS" label="日程分类" class="cat-tabs" />
+        <div class="chips">
+          <button
+            v-for="m in MEMBER_CHIPS"
+            :key="m.id"
+            type="button"
+            class="ui-chip"
+            :class="{ on: selectedMembers.includes(m.id) }"
+            :aria-pressed="selectedMembers.includes(m.id)"
+            @click="toggleMemberChip(m.id)"
+          >
+            <i :style="{ background: m.color }" aria-hidden="true"></i>
+            <span>{{ m.label }}</span>
+          </button>
+          <button
+            type="button"
+            class="ui-chip follow-chip"
+            :class="{ on: onlyFollowed }"
+            :aria-pressed="onlyFollowed"
+            @click="onlyFollowed = !onlyFollowed"
+          >
+            <Icon name="star5" :size="12" />
+            <span>只看关注</span>
+          </button>
+          <button v-if="hasActiveFilter" type="button" class="ui-btn small ghost clear-filter" @click="clearFilters">
+            重置
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Narrow panel (<= 760px): compact week strip + inline filters -->
+    <section class="narrow-top" aria-label="周历与筛选">
+      <div class="week-strip-card">
+        <div class="week-strip-head">
+          <b class="week-month">{{ viewYear }}年{{ viewMonth }}月</b>
+          <div class="week-nav">
+            <button type="button" class="ui-btn small ghost icon-only" aria-label="上一周" @click="stepWeek(-1)">
+              <Icon name="back" :size="14" />
+            </button>
+            <button type="button" class="ui-btn small" @click="jumpToday">今天</button>
+            <button type="button" class="ui-btn small ghost icon-only" aria-label="下一周" @click="stepWeek(1)">
+              <Icon name="forward" :size="14" />
+            </button>
+          </div>
+        </div>
+        <div class="week-cells">
+          <button
+            v-for="cell in weekCells"
+            :key="cell.date"
+            type="button"
+            class="week-cell"
+            :class="{
+              today: cell.isToday,
+              selected: cell.isSelected,
+              weekend: cell.isWeekend,
+              'has-live': cell.hasLive,
+            }"
+            :aria-pressed="cell.isSelected"
+            @click="selectDay(cell.date)"
+          >
+            <span class="week-wd">{{ cell.weekdayShort }}</span>
+            <span class="week-num">{{ cell.day }}</span>
+            <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
+            <span class="dots" aria-hidden="true">
+              <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="narrow-filters">
+        <SegTabs v-model="category" :tabs="CATEGORY_TABS" label="日程分类" class="cat-tabs compact" />
+        <div class="chips inline-chips">
+          <button
+            v-for="m in MEMBER_CHIPS"
+            :key="m.id"
+            type="button"
+            class="ui-chip"
+            :class="{ on: selectedMembers.includes(m.id) }"
+            :aria-pressed="selectedMembers.includes(m.id)"
+            @click="toggleMemberChip(m.id)"
+          >
+            <i :style="{ background: m.color }" aria-hidden="true"></i>
+            <span>{{ m.label }}</span>
+          </button>
+          <button
+            type="button"
+            class="ui-chip follow-chip"
+            :class="{ on: onlyFollowed }"
+            :aria-pressed="onlyFollowed"
+            @click="onlyFollowed = !onlyFollowed"
+          >
+            <Icon name="star5" :size="12" />
+            <span>只看关注</span>
+          </button>
+          <button v-if="hasActiveFilter" type="button" class="ui-btn small ghost clear-filter" @click="clearFilters">
+            重置
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Agenda column -->
+    <section class="agenda-col" aria-label="日程列表">
+      <header class="agenda-head">
+        <div class="agenda-heading">
+          <h3 class="agenda-title">{{ agendaTitle }}</h3>
+          <span v-if="agendaMode === 'day' && selectedDate === todayKey" class="ui-tag today-tag">今天</span>
+          <small class="agenda-count">{{ agendaCount }} 场</small>
+        </div>
+        <div class="agenda-tools">
+          <SegTabs v-model="agendaMode" :tabs="MODE_TABS" label="视图模式" class="mode-tabs" />
+          <button
+            type="button"
+            class="ui-btn small"
+            :disabled="liveCalendar.loading"
+            aria-label="刷新日程"
+            title="刷新日程"
+            @click="refresh"
+          >
+            <Icon name="refresh" :size="13" :class="{ spin: liveCalendar.loading && !reducedMotion }" />
+            <span>刷新</span>
+          </button>
+          <button
+            type="button"
+            class="ui-btn small"
+            :class="{ on: reminderOpen }"
+            @click="reminderOpen = true"
+          >
+            <Icon name="bell" :size="13" />
+            <span>提醒设置</span>
+            <em v-if="reminderCount > 0" class="tool-badge">{{ reminderCount }}</em>
+          </button>
+        </div>
+      </header>
+
+      <div class="agenda-scroll ui-scroll">
+        <div v-if="liveCalendar.snapshot?.stale" class="stale-bar" role="status">
+          <Icon name="info" :size="14" />
+          <span>当前为缓存日程</span>
+          <button type="button" class="ui-btn small ghost" :disabled="liveCalendar.loading" @click="refresh">
+            重新同步
+          </button>
+        </div>
+
+        <div v-if="liveCalendar.error" class="ui-error banner-err" role="alert">
+          <span class="err-text">{{ liveCalendar.error }}</span>
+          <button type="button" class="ui-btn small" :disabled="liveCalendar.loading" @click="refresh">重试</button>
+        </div>
+
+        <div v-if="linkErrorUrl" class="ui-error banner-err" role="alert">
+          <span class="err-text">无法打开链接：{{ linkErrorUrl }}</span>
+          <span class="err-acts">
+            <button type="button" class="ui-btn small" @click="copyFailedLink">
+              <Icon :name="linkCopied ? 'check' : 'copy'" :size="13" />
+              {{ linkCopied ? "已复制" : "复制链接" }}
+            </button>
+            <button type="button" class="ui-btn small ghost icon-only" aria-label="关闭提示" @click="linkErrorUrl = ''">
+              <Icon name="close" :size="13" />
+            </button>
+          </span>
+        </div>
+
+        <p v-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
+
+        <!-- Single-day mode -->
+        <template v-else-if="agendaMode === 'day'">
+          <div v-if="dayAgenda.dayEvents.length" class="ticket-list">
+            <LiveTicketCard
+              v-for="ev in dayAgenda.dayEvents"
+              :key="ev.id"
+              :event="ev"
+              :members="membersMap"
+              :now-sec="nowSec"
+              :page-active="pageActive"
+              @select="openDetail"
+              @link-error="onLinkError"
+              @manage-follow="reminderOpen = true"
+            />
+          </div>
+          <div v-else class="empty-well">
+            <span>{{ hasActiveFilter ? "当前筛选下当天无排播" : "当天暂无排播" }}</span>
+            <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
+          </div>
+
+          <section v-if="dayAgenda.upcomingAfter.length" class="after-section">
+            <h4 class="ui-label">
+              <span>之后</span>
+              <small>{{ dayAgenda.upcomingAfter.length }}</small>
+            </h4>
+            <div class="ticket-list">
+              <LiveTicketCard
+                v-for="item in dayAgenda.upcomingAfter"
+                :key="item.event.id"
+                :event="item.event"
+                :members="membersMap"
+                :now-sec="nowSec"
+                :page-active="pageActive"
+                show-date
+                @select="openDetail"
+                @link-error="onLinkError"
+                @manage-follow="reminderOpen = true"
+              />
+            </div>
+          </section>
+        </template>
+
+        <!-- Week agenda mode -->
+        <template v-else>
+          <template v-if="weekNonEmptyDays.length">
+            <section v-for="day in weekNonEmptyDays" :key="day.date" class="week-group">
+              <header class="week-day-head">
+                <button
+                  type="button"
+                  class="week-day-btn"
+                  :class="{ today: day.isToday, selected: day.isSelected }"
+                  @click="selectDay(day.date); agendaMode = 'day'"
+                >
+                  <b>{{ day.shortDate }}</b>
+                  <span>{{ day.weekdayName }}</span>
+                  <em v-if="day.isToday" class="ui-tag today-tag">今天</em>
+                </button>
+                <small class="week-day-count">{{ day.events.length }} 场</small>
+              </header>
+              <div class="ticket-list">
+                <LiveTicketCard
+                  v-for="ev in day.events"
+                  :key="`${day.date}-${ev.id}`"
+                  :event="ev"
+                  :members="membersMap"
+                  :now-sec="nowSec"
+                  :page-active="pageActive"
+                  @select="openDetail"
+                  @link-error="onLinkError"
+                  @manage-follow="reminderOpen = true"
+                />
+              </div>
+            </section>
+          </template>
+          <template v-else>
+            <div class="empty-well">
+              <span>{{ hasActiveFilter ? "当前筛选下本周无排播" : "本周暂无排播" }}</span>
+              <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
+            </div>
+            <section v-if="upcomingAfterWeek.length" class="after-section">
+              <h4 class="ui-label">
+                <span>之后</span>
+                <small>{{ upcomingAfterWeek.length }}</small>
+              </h4>
+              <div class="ticket-list">
+                <LiveTicketCard
+                  v-for="item in upcomingAfterWeek"
+                  :key="item.event.id"
+                  :event="item.event"
+                  :members="membersMap"
+                  :now-sec="nowSec"
+                  :page-active="pageActive"
+                  show-date
+                  @select="openDetail"
+                  @link-error="onLinkError"
+                  @manage-follow="reminderOpen = true"
+                />
+              </div>
+            </section>
+          </template>
+        </template>
+      </div>
+    </section>
+
+    <ScheduleDetailModal
+      v-if="detailEvent"
+      :event="detailEvent"
+      :members="membersMap"
+      :now-sec="nowSec"
+      @close="closeDetail"
+      @manage-follow="openReminderFromDetail"
+    />
+    <ScheduleReminderDialog v-if="reminderOpen" @close="reminderOpen = false" />
+  </div>
 </template>
+
+<style scoped>
+.schedule-page {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  gap: 16px;
+  padding: 12px 20px 18px 16px;
+  overflow: hidden;
+}
+
+.narrow-top {
+  display: none;
+}
+
+/* ---- Left column (wide layout >= 761px) */
+.side-col {
+  flex: none;
+  width: 268px;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 2px 6px;
+  box-sizing: border-box;
+}
+
+.cal-card,
+.filter-card {
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-paper);
+}
+
+.cal-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--grad-sky);
+  overflow: hidden;
+}
+.cal-head::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0.24;
+  pointer-events: none;
+  mask:
+    url("../assets/patterns/halftone.svg") 0 -24px / 220px 110px repeat-x,
+    linear-gradient(90deg, transparent 36%, #000 78%);
+  mask-composite: intersect;
+}
+.cal-title,
+.cal-nav {
+  position: relative;
+  z-index: 1;
+}
+.cal-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cal-eyebrow {
+  font: 800 10px/1 var(--font-latin);
+  letter-spacing: 0.22em;
+  color: var(--ink);
+  opacity: 0.72;
+}
+.cal-month {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font: 800 var(--fs-strong)/1 var(--font);
+  color: #fff;
+  white-space: nowrap;
+}
+.cal-month b {
+  font: 800 34px/0.86 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+.cal-month small {
+  margin-left: 6px;
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-key {
+  --key-lip: var(--c-600);
+  --key-lip-h: 2px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+}
+.today-key {
+  color: var(--c-700);
+}
+
+.cal-sheet {
+  padding: 10px 10px 12px;
+}
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.weekdays li {
+  text-align: center;
+  font: 800 var(--fs-caption)/1.2 var(--font);
+  color: var(--ink-3);
+}
+.weekdays .weekend {
+  color: var(--c-700);
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.day-cell {
+  position: relative;
+  height: 36px;
+  padding: 3px 2px 4px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--radius-key-s);
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--dur-fast), transform var(--dur-fast);
+}
+.day-cell:hover:not(.selected) {
+  background: var(--c-100);
+}
+.day-cell.out {
+  opacity: 0.4;
+}
+.day-cell.weekend:not(.selected) .day-num {
+  color: var(--c-700);
+}
+.day-cell.today:not(.selected) {
+  background: var(--c-100);
+}
+.day-cell.today:not(.selected) .day-num {
+  color: var(--c-700);
+}
+.day-cell.selected {
+  background: var(--c-500);
+  box-shadow: 0 2px 0 var(--c-600);
+  color: var(--ink);
+  opacity: 1;
+}
+.day-num {
+  font: 800 var(--fs-strong)/1 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+.follow-pip {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c-700);
+}
+.day-cell.selected .follow-pip,
+.week-cell.selected .follow-pip {
+  background: #fff;
+}
+.dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 5px;
+}
+.dots > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.day-cell.selected .dots > i,
+.week-cell.selected .dots > i {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
+}
+
+.filter-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cat-tabs :deep(button) {
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  font-size: var(--fs-label);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips .ui-chip > i {
+  border-radius: 2px;
+}
+.follow-chip.on :deep(path) {
+  fill: var(--ink);
+}
+.clear-filter {
+  margin-left: auto;
+}
+
+/* ---- Right column: fixed agenda header + independent scroll */
+.agenda-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.agenda-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 2px;
+}
+.agenda-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.agenda-title {
+  margin: 0;
+  font: 800 var(--fs-section)/1.15 var(--font);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.today-tag {
+  --tag-bg: var(--c-500);
+  --tag-fg: var(--ink);
+  align-self: center;
+}
+.agenda-count {
+  font: 800 var(--fs-strong)/1 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-700);
+  white-space: nowrap;
+}
+.agenda-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mode-tabs :deep(button) {
+  min-width: 56px;
+  height: 30px;
+  padding: 0 11px;
+  font-size: var(--fs-label);
+}
+.tool-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--c-500);
+  color: var(--ink);
+  font: 800 11px/16px var(--font-latin);
+  font-style: normal;
+  text-align: center;
+}
+
+.agenda-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 4px 14px 2px;
+}
+
+.stale-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border-radius: var(--radius-m);
+  background: var(--c-100);
+  color: var(--ink-2);
+  font: 700 var(--fs-label)/1.3 var(--font);
+}
+.stale-bar :deep(svg) {
+  color: var(--warn);
+}
+.stale-bar .ui-btn {
+  margin-left: auto;
+}
+
+.banner-err {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 10px 8px 12px;
+}
+.err-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.err-acts {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.icon-only {
+  width: 28px;
+  padding: 0;
+}
+
+.ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.empty-well {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 26px 16px;
+  border-radius: var(--radius-l);
+  background: var(--c-100);
+  color: var(--ink-3);
+  font: 700 var(--fs-body)/1.3 var(--font);
+}
+
+.after-section,
+.week-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.after-section .ui-label {
+  margin-bottom: 0;
+}
+.week-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.week-day-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px 3px 4px;
+  border: 0;
+  border-radius: var(--radius-key-s);
+  background: transparent;
+  color: var(--ink);
+  font: 700 var(--fs-body)/1.2 var(--font);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+.week-day-btn:hover {
+  background: var(--c-100);
+}
+.week-day-btn b {
+  font: 800 var(--fs-strong)/1.1 var(--font);
+}
+.week-day-btn span {
+  color: var(--ink-2);
+}
+.week-day-btn.today b,
+.week-day-btn.selected b {
+  color: var(--c-700);
+}
+.week-day-count {
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  color: var(--ink-3);
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.calm .cal-key,
+.calm .day-cell,
+.calm .week-day-btn {
+  transition: none;
+}
+
+/* ---- Narrow layout (<= 760px): compact week strip single-column */
+@container panel (max-width: 760px) {
+  .schedule-page {
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 14px 14px 12px;
+  }
+  .side-col {
+    display: none;
+  }
+  .narrow-top {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .week-strip-card {
+    padding: 8px 10px 10px;
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    box-shadow: var(--shadow-paper);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .week-strip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .week-month {
+    font: 800 var(--fs-strong)/1 var(--font);
+    color: var(--ink);
+  }
+  .week-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .week-cells {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .week-cell {
+    position: relative;
+    padding: 5px 2px 6px;
+    border: 0;
+    border-radius: var(--radius-key-s);
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .week-cell:hover:not(.selected) {
+    background: var(--c-100);
+  }
+  .week-cell.today:not(.selected) {
+    background: var(--c-100);
+  }
+  .week-cell.selected {
+    background: var(--c-500);
+    box-shadow: 0 2px 0 var(--c-600);
+  }
+  .week-wd {
+    font: 800 10px/1 var(--font);
+    color: var(--ink-3);
+  }
+  .week-cell.weekend:not(.selected) .week-wd,
+  .week-cell.today:not(.selected) .week-num {
+    color: var(--c-700);
+  }
+  .week-cell.selected .week-wd {
+    color: var(--ink);
+  }
+  .week-num {
+    font: 800 var(--fs-number)/1 var(--font-latin);
+    font-variant-numeric: tabular-nums;
+  }
+  .narrow-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .inline-chips {
+    flex: 1;
+    min-width: 0;
+  }
+  .agenda-title {
+    font-size: var(--fs-number);
+  }
+}
+</style>

@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onActivated, onBeforeUnmount,
 import { settings } from "../stores/settings";
 import { draws, online, shards, status } from "../stores/player";
 import { noPark } from "../stores/park";
+import { activeLiveCount, noCalendar } from "../stores/liveCalendar";
 import { incomeTip } from "../income";
 import { inRoom, members } from "../stores/room";
 import { reducedMotion, skinVars } from "../stores/theme";
@@ -46,6 +47,7 @@ const EmotesPage = defineAsyncComponent(PAGES.emotes);
 const ResonancePage = defineAsyncComponent(PAGES.resonance);
 const CollectionPage = defineAsyncComponent(PAGES.dex);
 const CheckinPage = defineAsyncComponent(PAGES.checkin);
+const SchedulePage = defineAsyncComponent(PAGES.schedule);
 const ParkPage = defineAsyncComponent(PAGES.park);
 const OnlinePage = defineAsyncComponent(PAGES.room);
 const CheerPage = defineAsyncComponent(PAGES.cheer);
@@ -125,15 +127,19 @@ const ALL_NAV: { id: Page; label: string; en: string; icon: string }[] = [
   { id: "resonance", label: "共鸣", en: "RESONANCE", icon: "card-spark" },
   { id: "dex", label: "图鉴", en: "CODEX", icon: "codex" },
   { id: "checkin", label: "签到", en: "CHECK-IN", icon: "calendar" },
+  { id: "schedule", label: "日程", en: "SCHEDULE", icon: "tv" },
   { id: "park", label: "乐园", en: "PARK", icon: "ferris" },
   { id: "room", label: "联机", en: "ONLINE", icon: "people" },
   { id: "cheer", label: "排行", en: "RANKING", icon: "crown" },
   { id: "settings", label: "设置", en: "SETTINGS", icon: "gear" },
 ];
-/** The park leaves the nav on a server without one, once another page is open. */
+/** The park and schedule leave the nav on a server without them, once another page is open. */
 const NAV = computed(() => STANDALONE
   ? ALL_NAV.filter((n) => STANDALONE_PAGES.includes(n.id))
-  : ALL_NAV.filter((n) => n.id !== "park" || !noPark.value || ui.page === "park"));
+  : ALL_NAV.filter((n) =>
+    (n.id !== "park" || !noPark.value || ui.page === "park") &&
+    (n.id !== "schedule" || !noCalendar.value || ui.page === "schedule"),
+  ));
 /**
  * `dwell` keeps the covered shutter up so its title can be read; a slow mount eats into it.
  * `rise` starts the new page once the bands are on their way out.
@@ -334,6 +340,7 @@ const updatePillTip = computed(() => {
 function badgeOf(id: Page): number {
   if (id === "resonance") return draws.value;
   if (id === "checkin") return status.value?.checkin?.available ? 1 : 0;
+  if (id === "schedule") return activeLiveCount();
   if (id === "room" && inRoom.value) return members.size;
   return 0;
 }
@@ -389,6 +396,7 @@ function badgeOf(id: Page): number {
             <EmotesPage v-if="shown === 'emotes'" />
             <CollectionPage v-else-if="shown === 'dex'" />
             <CheckinPage v-else-if="shown === 'checkin'" />
+            <SchedulePage v-else-if="shown === 'schedule'" />
             <ParkPage v-else-if="shown === 'park'" />
             <ResonancePage v-else-if="shown === 'resonance'" />
             <OnlinePage v-else-if="shown === 'room'" class="form-page ui-scroll" />
@@ -883,13 +891,34 @@ nav button.on .pip {
   }
 }
 /* Below these heights the alpaca would run into the last nav item. */
-@container panel (max-height: 600px) {
+@container panel (max-height: 660px) {
+  nav {
+    margin-top: 14px;
+    gap: 3px;
+  }
+  nav button {
+    height: 40px;
+  }
   .side-deco {
-    bottom: -34px;
+    bottom: -36px;
     width: 84px;
   }
 }
-@container panel (max-height: 500px) {
+@container panel (max-height: 580px) {
+  .side {
+    padding-top: 14px;
+  }
+  nav {
+    margin-top: 12px;
+    gap: 2px;
+  }
+  nav button {
+    height: 36px;
+  }
+  .nav-face {
+    top: 3px;
+    bottom: 3px;
+  }
   .side-deco {
     display: none;
   }
