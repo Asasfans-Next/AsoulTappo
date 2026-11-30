@@ -24,7 +24,7 @@ import { Drum } from "./lotteryDrum";
 import { COIN_SMALL } from "./coin";
 import {
   cleanNumber, drawLabel, dropDigit, markDrawSeen, NO_PICKS, pickedNumber, pickLabel, pickTarget, putDigit,
-  revealDigits, seenDraw, shortDay, stepDigit, type LotteryBuy, type LotteryTier, type Picks,
+  repeatLastNumbers, revealDigits, seenDraw, shortDay, stepDigit, type LotteryBuy, type LotteryTier, type Picks,
 } from "./lottery";
 import LotteryBoard from "./LotteryBoard.vue";
 import { createPlays } from "./lotteryPlays";
@@ -110,7 +110,7 @@ useBand("lottery", () => {
 
 // ---- buying
 const coins = computed(() => park.value?.coins ?? status.value?.park?.coins ?? 0);
-const busy = ref<"pick" | "random" | "">("");
+const busy = ref<"pick" | "random" | "repeat" | "">("");
 const buyError = ref("");
 /** Indexes of the tickets just bought, for their flight from the keys. */
 const fresh = ref<number[]>([]);
@@ -804,8 +804,24 @@ async function fly(spots: Spot[]) {
   held.value = false;
   plays.later(FLY_MS, () => (ghosts.value = []));
 }
+/** The new stubs drop from the keys one after another (跟上期: no number on the keys to fly). */
+function dropFresh() {
+  const stubs = Array.from(stubsEl.value?.querySelectorAll<HTMLElement>(".cell.fresh .ticket-stub") ?? []);
+  const keys = keysEl.value?.getBoundingClientRect();
+  const cell = stubs[stubs.length - 1]?.closest<HTMLElement>(".cell");
+  if (cell) {
+    cell.style.scrollMarginBottom = `${(barEl.value?.offsetHeight ?? 0) + 8}px`;
+    cell.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }
+  if (keys) {
+    const kx = keys.left + keys.width / 2;
+    const ky = keys.top + keys.height / 2;
+    stubs.forEach((el, n) => drop(el, kx, ky, n * DROP_STAGGER_MS));
+  }
+  held.value = false;
+}
 
-async function buy(body: { numbers?: string[]; random?: number }, kind: "pick" | "random") {
+async function buy(body: { numbers?: string[]; random?: number }, kind: "pick" | "random" | "repeat") {
   settle();
   const g = plays.gen;
   const base = picks.value;
@@ -841,6 +857,10 @@ async function buy(body: { numbers?: string[]; random?: number }, kind: "pick" |
     void fly(from);
     return;
   }
+  if (kind === "repeat") {
+    dropFresh();
+    return;
+  }
   // The keys show the last number bought.
   stopReels((bought[bought.length - 1] ?? "").split(""), () => plays.later(BUY_HOLD_MS, () => {
     const spots = reelSpots();
@@ -853,6 +873,17 @@ function buyPicked() {
 }
 function buyRandom(n: number) {
   if (blocked(n) === null) void buy({ random: n }, "random");
+}
+/** 跟上期: the last draw's numbers not yet bought again today (lottery.ts repeatLastNumbers). */
+const repeatPlan = computed(() => {
+  const s = state.value;
+  return s ? repeatLastNumbers(last.value?.mine, s.tickets, s.left) : [];
+});
+/** What one press buys: as many as the coins cover; with none, the whole plan, held back by 驼币不足. */
+const repeatBatch = computed(() => (coins.value > 0 ? repeatPlan.value.slice(0, coins.value) : repeatPlan.value));
+function buyRepeat() {
+  const numbers = repeatBatch.value;
+  if (numbers.length && blocked(numbers.length) === null) void buy({ numbers: [...numbers] }, "repeat");
 }
 // A reason from the server holds until the state it was about changes.
 watch(() => [state.value?.left, closed.value, coins.value, online.value], () => { if (!busy.value) buyError.value = ""; });
@@ -1186,6 +1217,16 @@ function onPopKey(e: KeyboardEvent) {
       <!-- The buy keys, all alike: what they do, then the coins they take. -->
       <div v-if="!state.drawn" class="park-actions-main">
         <p v-if="note" class="note" :class="{ warn: !!buyError }" role="status">{{ note }}</p>
+        <button
+          v-if="repeatPlan.length > 0" type="button" class="ui-btn buy-key"
+          :disabled="blocked(repeatBatch.length) !== null" :aria-busy="busy === 'repeat'"
+          :title="`跟买上期号码：${repeatBatch.join('、')}`"
+          @keydown.space.prevent @keyup.space.prevent @keydown="(e) => e.repeat && e.preventDefault()"
+          @click="buyRepeat"
+        >
+          <span>跟上期<template v-if="repeatBatch.length > 1"> {{ repeatBatch.length }} 注</template></span>
+          <small class="buy-cost"><img :src="COIN_SMALL" alt="" draggable="false" />{{ repeatBatch.length }}</small>
+        </button>
         <button
           type="button" class="ui-btn buy-key" :disabled="blocked(1) !== null" :aria-busy="busy === 'random'"
           aria-keyshortcuts="R"

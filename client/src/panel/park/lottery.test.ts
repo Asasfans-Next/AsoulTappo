@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import {
   cleanNumber, countdown, dayBefore, drawLabel, dropDigit, matchedDigits, nextDraw, NO_PICKS, pickedNumber, pickLabel,
-  pickTarget, putDigit, reelDigit, revealDigits, salesOpen, shortDay, stepDigit, verifyDraw, winnersLine,
+  pickTarget, putDigit, reelDigit, repeatLastNumbers, revealDigits, salesOpen, shortDay, stepDigit, verifyDraw,
+  winnersLine,
 } from "./lottery";
 
 it("fills the number keys left to right, or the key picked", () => {
@@ -113,4 +114,33 @@ it("names the draw time on the China clock, with 明日 when it is on the next C
   expect(drawLabel(draw, draw - 86400 + 60)).toBe("明日 19:00 开奖");
   expect(drawLabel(draw, draw - 19 * 3600 - 60)).toBe("明日 19:00 开奖");
   expect(drawLabel(draw, draw - 19 * 3600)).toBe("19:00 开奖");
+});
+
+it("repeats nothing without last draw tickets or tickets left", () => {
+  expect(repeatLastNumbers(null, [], 5)).toEqual([]);
+  expect(repeatLastNumbers(undefined, [], 5)).toEqual([]);
+  expect(repeatLastNumbers([], [], 5)).toEqual([]);
+  expect(repeatLastNumbers([{ number: "123" }], [], 0)).toEqual([]);
+  expect(repeatLastNumbers([{ number: "12" }, { number: "abc" }], [], 5)).toEqual([]);
+});
+
+it("repeats the last draw's numbers not yet bought again today, repeats kept", () => {
+  const mine = [{ number: "123" }, { number: "123" }, { number: "456" }];
+  expect(repeatLastNumbers(mine, [], 10)).toEqual(["123", "123", "456"]);
+  expect(repeatLastNumbers(mine, ["123"], 10)).toEqual(["123", "456"]);
+  expect(repeatLastNumbers(mine, ["123", "123", "789"], 10)).toEqual(["456"]);
+  expect(repeatLastNumbers([{ number: "123" }, { number: "x" }, { number: "456" }], ["456"], 10)).toEqual(["123"]);
+});
+
+it("repeats the whole of the last draw once more when it is all bought again", () => {
+  const mine = [{ number: "123" }, { number: "123" }, { number: "456" }];
+  expect(repeatLastNumbers(mine, ["456", "123", "123"], 10)).toEqual(["123", "123", "456"]);
+  expect(repeatLastNumbers(mine, ["123", "123", "456", "123", "123", "456"], 10)).toEqual(["123", "123", "456"]);
+});
+
+it("repeats no more than the tickets left", () => {
+  const mine = [{ number: "111" }, { number: "222" }, { number: "333" }];
+  expect(repeatLastNumbers(mine, [], 2)).toEqual(["111", "222"]);
+  expect(repeatLastNumbers(mine, ["111"], 1)).toEqual(["222"]);
+  expect(repeatLastNumbers(mine, ["111", "222", "333"], 2)).toEqual(["111", "222"]);
 });
