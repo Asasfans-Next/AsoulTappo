@@ -24,7 +24,10 @@ import SkinSpotlight from "./SkinSpotlight.vue";
 import TermsDialog from "./TermsDialog.vue";
 import { guideLink, reportPanelQueue } from "../stores/guide";
 import { agreed } from "../legal/consent";
-import { dueNotices, noticeBoardShown, notices, openNoticeBoard, recheckRelease, watchRelease } from "../stores/update";
+import {
+  dueNotices, noticeBoardShown, notices, openNoticeBoard, openUpdateDialog, otaRevoked, recheckRelease, updateOffer,
+  updateReady, watchRelease,
+} from "../stores/update";
 
 // Every page is a chunk of its own. Opening the panel loads the page it opens on; a page turn loads its page
 // behind the shutter, and the rest are fetched one by one once the first page is up.
@@ -316,6 +319,16 @@ watch(shards, (to, from) => {
 });
 onBeforeUnmount(() => cancelAnimationFrame(roll));
 const walletTip = computed(() => incomeTip(status.value));
+const updatePillLabel = computed(() => {
+  if (otaRevoked.value) return "需重启回退";
+  if (updateReady.value) return "新版本已就绪";
+  return updateOffer.value ? `有新版本 ${updateOffer.value.version}` : "";
+});
+const updatePillTip = computed(() => {
+  if (otaRevoked.value) return "当前热更新已撤回，点击重启恢复";
+  if (!updateOffer.value) return "";
+  return updateReady.value ? `新版本 ${updateOffer.value.version} 已就绪，点击更新` : `发现新版本 ${updateOffer.value.version}`;
+});
 
 function badgeOf(id: Page): number {
   if (id === "resonance") return draws.value;
@@ -341,6 +354,19 @@ function badgeOf(id: Page): number {
         <div class="topbar" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
           <span v-if="!online && !STANDALONE" class="offline" role="status"><i aria-hidden="true"></i>未连接</span>
           <ParkChips v-if="!STANDALONE && agreed && shown === 'park' && status && !noPark" />
+          <button
+            v-if="!STANDALONE && agreed && updateOffer"
+            type="button"
+            class="update-pill ui-btn small"
+            :class="{ primary: updateReady, pulse: updateReady && !reducedMotion }"
+            :title="updatePillTip"
+            :aria-label="updatePillTip"
+            :inert="ground.whole"
+            @click="openUpdateDialog"
+          >
+            <Icon v-if="updateReady" name="spark" :size="14" />
+            <span>{{ updatePillLabel }}</span>
+          </button>
           <button v-if="!STANDALONE && agreed && notices.length" type="button" class="win notice-key ui-btn ghost" title="公告" aria-label="公告" @click="openNoticeBoard">
             <Icon name="megaphone" :size="17" />
             <i v-if="dueNotices.length" class="notice-dot" aria-hidden="true"></i>
@@ -562,6 +588,36 @@ function badgeOf(id: Page): number {
 .notice-key {
   position: relative;
   margin-right: 4px;
+}
+.update-pill {
+  --key-lip-h: 2px;
+  height: 28px;
+  margin: 0 4px 2px 0;
+  padding: 0 11px;
+  gap: 5px;
+  border-radius: 999px;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  color: var(--c-700);
+  transition:
+    opacity 300ms var(--ease-out) 620ms,
+    transform var(--dur-release) var(--ease-spring),
+    box-shadow var(--dur-release) var(--ease-spring),
+    color var(--dur-fast);
+}
+.update-pill.primary {
+  color: var(--ink);
+}
+.whole .update-pill {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms var(--ease-out);
+}
+.calm .update-pill {
+  transition: none;
+}
+.calm .update-pill::after {
+  animation: none;
 }
 .notice-dot {
   position: absolute;

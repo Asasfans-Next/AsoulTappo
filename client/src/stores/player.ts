@@ -107,6 +107,8 @@ function credential(base: string): Credential {
 }
 
 export const status = ref<PlayerStatus | null>(null);
+/** The server's configured asset pack CDN base URL from `/api/info`, or null when unset. */
+export const serverPackBase = ref<string | null>(null);
 /** The standalone edition owns everything from the start and never asks for the collection. */
 export const collection = reactive<Collection>({ owned: STANDALONE ? everyItem() : {}, recent: [] });
 export const online = ref(false);
@@ -198,7 +200,26 @@ function sessionFor(base: string): Session {
   return session;
 }
 
-let current = sessionFor(toHttpBase(settings.serverUrl));
+let currentBase = toHttpBase(settings.serverUrl);
+let serverInfoBase = "";
+let serverInfoPendingBase = "";
+let current = sessionFor(currentBase);
+
+/** Fetches `/api/info` once per server base after `refresh()` succeeds to discover `packBase`. Errors are ignored. */
+function loadServerInfo(session: Session, base: string): void {
+  if (STANDALONE || !agreed.value || !base || serverInfoBase === base || serverInfoPendingBase === base) return;
+  serverInfoPendingBase = base;
+  void session.api.info().then((info) => {
+    if (toHttpBase(settings.serverUrl) !== base) return;
+    serverInfoBase = base;
+    const packBase = typeof info?.packBase === "string" ? info.packBase.trim() : "";
+    serverPackBase.value = packBase || null;
+  }, () => {
+    /* optional server metadata: ignore network failures and mocks that do not serve /api/info */
+  }).finally(() => {
+    if (serverInfoPendingBase === base) serverInfoPendingBase = "";
+  });
+}
 
 /** [quiet]: the message stays as it is (a retry nobody asked for). */
 function fail(e: unknown, quiet = false): void {
@@ -332,7 +353,9 @@ export async function refresh(retry = false): Promise<void> {
     return;
   }
   void loadEconomy();
-  const save = saveKey(toHttpBase(settings.serverUrl), player);
+  const base = toHttpBase(settings.serverUrl);
+  loadServerInfo(session, base);
+  const save = saveKey(base, player);
   if (loadoutOwner !== null && loadoutOwner !== save) {
     const rollOnSwitch = startupRoll && settings.character === startupRoll.expectedCharacter ? startupRoll.roll : null;
     startupRoll = null;
@@ -385,7 +408,14 @@ watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const,
   if (isMirrorWindow || STANDALONE) return;
   const previous = current;
   token = code;
-  const next = sessionFor(toHttpBase(url));
+  const nextBase = toHttpBase(url);
+  if (nextBase !== currentBase) {
+    currentBase = nextBase;
+    serverPackBase.value = null;
+    serverInfoBase = "";
+    serverInfoPendingBase = "";
+  }
+  const next = sessionFor(nextBase);
   // Requests still go to the same save (a new guest token while an account is signed in): nothing to switch.
   if (next === current) return;
   generation++;

@@ -5,7 +5,7 @@ import { getCharacter } from "../characters";
 import { PANEL_SIZES, settings } from "../stores/settings";
 import { adminStatus, autostartStatus, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
 import { emoteKeysLabel, emoteModsOf, setEmoteKeys, shortcutLabel, shortcutOf } from "../desktop/bossKey";
-import { status, saveCode, activeAccount, setAccount, refreshAccount } from "../stores/player";
+import { status, saveCode, activeAccount, setAccount, refreshAccount, serverPackBase } from "../stores/player";
 import { Api, type ServerInfo } from "../net/api";
 import { MainAccountApi } from "../net/mainAccount";
 import { toHttpBase } from "../net/protocol";
@@ -13,7 +13,8 @@ import { accountLoginTrusted } from "../net/trust";
 import AccountDialog from "./AccountDialog.vue";
 import ReminderDialog from "./ReminderDialog.vue";
 import Modal from "../ui/Modal.vue";
-import { checkState, lookForUpdate, openUpdateDialog, updateOffer } from "../stores/update";
+import { checkState, ensureShellInfo, lookForUpdate, openUpdateDialog, shellInfo, updateOffer, updateReady } from "../stores/update";
+import { APP_VERSION } from "../version";
 import { counter } from "../stores/counter";
 import RangeInput from "../ui/RangeInput.vue";
 import Icon from "../ui/Icon.vue";
@@ -37,10 +38,12 @@ async function loadInfo() {
     const result = await new Api(() => server, () => saveCode.value).info();
     if (server !== toHttpBase(settings.serverUrl)) return;
     info.value = accountLoginTrusted(server, result.mainApi) ? result : { ...result, accountLogin: false, mainApi: null };
+    const packBase = typeof result.packBase === "string" ? result.packBase.trim() : "";
+    serverPackBase.value = packBase || null;
   } catch { /* offline: sign-in shows once the server answers */ }
 }
 // The standalone edition has no account row and no server to ask.
-onMounted(() => { if (!STANDALONE) { void loadInfo(); void refreshAccount(); } });
+onMounted(() => { if (!STANDALONE) { void loadInfo(); void refreshAccount(); void ensureShellInfo(); } });
 watch(() => settings.serverUrl, () => { if (!STANDALONE) void loadInfo(); });
 const signedIn = computed(() => activeAccount());
 const dialog = ref<"login" | "register" | null>(null);
@@ -92,7 +95,12 @@ async function copyMail() {
 async function copyGroup() {
   try { await copyText(GROUP); copied.value = "group"; } catch { /* the number stays on screen */ }
 }
-const version = __APP_VERSION__;
+const version = APP_VERSION;
+const shellTag = computed(() =>
+  !STANDALONE && shellInfo.value?.shellVersion && shellInfo.value.shellVersion !== version
+    ? shellInfo.value.shellVersion
+    : "",
+);
 const checkNote = computed(() => (checkState.value === "latest" ? "已是最新" : checkState.value === "failed" ? "检查失败" : ""));
 const portrait = computed(() => getCharacter(settings.character)?.bg);
 
@@ -454,9 +462,11 @@ async function exportLogFile() {
                 <span>版本</span>
                 <span class="version-side">
                   <small v-if="checkNote && !STANDALONE" role="status" class="check-note">{{ checkNote }}</small>
-                  <b class="version">{{ version }}<template v-if="STANDALONE"> 单机版</template></b>
+                  <b class="version">{{ version }}<template v-if="STANDALONE"> 单机版</template><small v-if="shellTag" class="shell-ver">（壳 {{ shellTag }}）</small></b>
                   <template v-if="!STANDALONE">
-                    <button v-if="updateOffer" type="button" class="ui-btn small about-key primary" @click="openUpdateDialog">更新</button>
+                    <button v-if="updateOffer" type="button" class="ui-btn small about-key primary" @click="openUpdateDialog">
+                      {{ updateReady ? "重启更新" : "更新" }}
+                    </button>
                     <button
                       v-else type="button" class="ui-btn small about-key" :disabled="checkState === 'checking'"
                       @click="lookForUpdate(true)"
@@ -634,6 +644,11 @@ async function exportLogFile() {
   font-size: var(--fs-body);
   font-weight: 700;
   color: var(--ink-2);
+}
+.shell-ver {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--ink-3);
 }
 .note {
   margin: 0;
