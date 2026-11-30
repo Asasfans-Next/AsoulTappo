@@ -7,6 +7,7 @@ import {
 import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberProfile } from "../net/protocol";
 import { trustedOrigin } from "../net/trust";
 import { everyItem, ownsCharacter, ownsEmote } from "../items";
+import { setConfiguredPackBase } from "../asset";
 import { plateUnlocked } from "../pet/plates";
 import { getCard, manifest, memberOf, type Rarity } from "../manifest";
 import { pickRandomSkin, settings } from "./settings";
@@ -214,6 +215,7 @@ function loadServerInfo(session: Session, base: string): void {
     serverInfoBase = base;
     const packBase = typeof info?.packBase === "string" ? info.packBase.trim() : "";
     serverPackBase.value = packBase || null;
+    setConfiguredPackBase(base, serverPackBase.value);
   }, () => {
     /* optional server metadata: ignore network failures and mocks that do not serve /api/info */
   }).finally(() => {
