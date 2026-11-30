@@ -20,7 +20,7 @@ mod tablet;
 mod overlay_macos;
 #[cfg(target_os = "windows")]
 mod tool_window;
-#[cfg(target_os = "windows")]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 mod transparency;
 #[cfg(feature = "updater")]
 mod update;
