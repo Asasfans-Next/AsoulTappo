@@ -65,7 +65,7 @@ async function context(panel: boolean | "ddz") {
   };
 }
 
-const panelGroups = ["checkins", "collection", "counter", "ddz", "economy", "freshItems", "members", "park",
+const panelGroups = ["calendar", "checkins", "collection", "counter", "ddz", "economy", "freshItems", "members", "park",
   "player", "pomodoro", "publicRooms", "room", "scratchCard", "todos"];
 
 it.each([
@@ -1046,4 +1046,49 @@ it("skips capture snapshots while captureOpen is false and reuses the latest sna
   const calls = send.mock.calls.filter(([to, ev]) => to === "capture" && ev === "capture:view");
   expect(calls).toHaveLength(1);
   expect(calls[0]![2]).toMatchObject({ bar: { count: 9, view: "today" } });
+});
+
+it("mirrors the calendar slice to the panel only and relays loadCalendar and dismissLiveAlert to the desk", async () => {
+  await context(false);
+  const deskCal = await import("../stores/liveCalendar");
+  const deskClock = await import("../stores/liveCalendarClock");
+  const snap = {
+    version: "1",
+    serverTime: 1700000000,
+    timezone: "Asia/Shanghai",
+    window: { from: "2026-11-22", until: "2026-12-30" },
+    stale: false,
+    members: {},
+    events: [{
+      id: "ev-1", revision: 1, title: "乃琳电台", description: "", location: "", categories: [], label: null,
+      kind: "live" as const, status: "confirmed" as const, memberIds: ["eileen"], pinned: false, allDay: false,
+      startAt: 1700000300, endAt: 1700007500, startDate: null, endDate: null,
+      links: { live: "https://live.bilibili.com/22625027", original: null, replay: null },
+    }],
+  };
+  await context(true);
+  const panelCal = await import("../stores/liveCalendar");
+  const panelClock = await import("../stores/liveCalendarClock");
+
+  const loadSpy = vi.spyOn(deskCal, "loadLiveCalendar").mockImplementation(async () => {
+    deskCal.liveCalendar.value = {
+      snapshot: snap,
+      syncedAt: 1700000000_000,
+      loading: false,
+      error: "",
+      unsupported: false,
+    };
+    return snap;
+  });
+
+  const res = await panelCal.loadLiveCalendar({ force: true });
+  expect(loadSpy).toHaveBeenCalledWith({ force: true });
+  expect(res).toEqual(snap);
+  expect(panelCal.liveCalendar.value.snapshot).toEqual(snap);
+  expect(fetch).not.toHaveBeenCalled();
+
+  deskClock.activeLiveAlert.value = { event: snap.events[0]!, firedAt: 1700000000_000, expiresAt: 1700000025_000 };
+  panelClock.dismissLiveAlert(true);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(deskClock.activeLiveAlert.value).toBeNull();
 });

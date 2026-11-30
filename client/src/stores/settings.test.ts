@@ -119,6 +119,49 @@ describe("loadSettings", () => {
     expect(long.feedbackContact).toHaveLength(FEEDBACK_CONTACT_MAX);
     expect(loadSettings(store(JSON.stringify({ feedbackText: 3 }))).feedbackText).toBe("");
   });
+  it("normalizes live calendar reminder settings, followed members and starred events", () => {
+    expect(loadSettings(store(null))).toMatchObject({
+      liveRemind: true,
+      liveRemindMin: 5,
+      liveSound: true,
+      liveNotify: false,
+      liveFollowMembers: [],
+      liveStarred: [],
+    });
+    expect(loadSettings(store(JSON.stringify({ liveRemindMin: 15 }))).liveRemindMin).toBe(15);
+    expect(loadSettings(store(JSON.stringify({ liveRemindMin: 0 }))).liveRemindMin).toBe(0);
+    expect(loadSettings(store(JSON.stringify({ liveRemindMin: 12 }))).liveRemindMin).toBe(5);
+    expect(loadSettings(store(JSON.stringify({ liveRemindMin: "30" }))).liveRemindMin).toBe(5);
+
+    const manyMembers = Array.from({ length: 20 }, (_, i) => `m${i}`);
+    const cleanedMembers = loadSettings(store(JSON.stringify({
+      liveFollowMembers: [" diana ", "diana", "", 42, "x".repeat(25), ...manyMembers],
+    }))).liveFollowMembers;
+    expect(cleanedMembers).toHaveLength(16);
+    expect(cleanedMembers[0]).toBe("diana");
+    expect(cleanedMembers).not.toContain("");
+    expect(cleanedMembers).not.toContain("x".repeat(25));
+
+    const manyStars = Array.from({ length: 105 }, (_, i) => ({ id: `ev-${i}`, endAt: 1000 + i }));
+    const cleanedStars = loadSettings(store(JSON.stringify({
+      liveStarred: [
+        null,
+        { id: "", endAt: 100 },
+        { id: "bad-end", endAt: 0 },
+        { id: "bad-nan", endAt: "100" },
+        { id: "x".repeat(129), endAt: 100 },
+        { id: " ev-0 ", endAt: 500.4 },
+        ...manyStars,
+      ],
+    }))).liveStarred;
+    expect(cleanedStars).toHaveLength(100);
+    expect(cleanedStars[0]).toEqual({ id: "ev-5", endAt: 1005 });
+    expect(cleanedStars.at(-1)).toEqual({ id: "ev-104", endAt: 1104 });
+    const deduped = loadSettings(store(JSON.stringify({
+      liveStarred: [{ id: " a ", endAt: 100.2 }, { id: "a", endAt: 200.7 }],
+    }))).liveStarred;
+    expect(deduped).toEqual([{ id: "a", endAt: 201 }]);
+  });
 });
 
 describe("desk settings persistence", () => {

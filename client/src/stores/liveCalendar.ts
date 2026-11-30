@@ -1,11 +1,79 @@
-import { computed, ref } from "vue";
-import { STANDALONE } from "../edition";
+import { computed, ref, watch } from "vue";
+import { STANDALONE, serverFetch } from "../edition";
+import { isMirrorWindow } from "../composables/tauri";
+import { requestDesktop } from "../desktop/transport";
+import { agreed } from "../legal/consent";
+import { APP_VERSION } from "../version";
 import { settings, type Settings } from "./settings";
 import type { CalendarEventItem, CalendarResponse, LiveCalendarState } from "../calendar/types";
 
+const CACHE_KEY = "asoultappo.calendar.v1";
+const FRESH_MS = 10 * 60_000;
+const SYNC_INTERVAL_MS = 15 * 60_000;
+const REQUEST_TIMEOUT_MS = 10_000;
+
+interface CalendarCache {
+  snapshot: CalendarResponse;
+  etag: string;
+  syncedAt: number;
+}
+
+function getStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined {
+  try {
+    const s = globalThis.localStorage;
+    return s && typeof s.getItem === "function" && typeof s.setItem === "function" ? s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isCalendarResponse(v: unknown): v is CalendarResponse {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Partial<CalendarResponse>;
+  return typeof o.serverTime === "number" && Number.isFinite(o.serverTime) && Array.isArray(o.events);
+}
+
+function readCache(): CalendarCache | null {
+  try {
+    const raw = getStorage()?.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CalendarCache>;
+    if (!parsed || typeof parsed !== "object" || !isCalendarResponse(parsed.snapshot)) return null;
+    const etag = typeof parsed.etag === "string" ? parsed.etag : "";
+    const syncedAt = typeof parsed.syncedAt === "number" && Number.isFinite(parsed.syncedAt) && parsed.syncedAt >= 0
+      ? parsed.syncedAt
+      : 0;
+    return { snapshot: parsed.snapshot, etag, syncedAt };
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(cache: CalendarCache): void {
+  try {
+    getStorage()?.setItem(CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function removeCache(): void {
+  try {
+    getStorage()?.removeItem?.(CACHE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+const initialCache = !STANDALONE && !isMirrorWindow ? readCache() : null;
+let cachedEtag = initialCache?.etag ?? "";
+let serverStale = Boolean(initialCache?.snapshot.stale);
+let requestGen = 0;
+const inFlight = new Map<string, Promise<CalendarResponse | null>>();
+
 export const liveCalendar = ref<LiveCalendarState>({
-  snapshot: null,
-  syncedAt: 0,
+  snapshot: initialCache?.snapshot ?? null,
+  syncedAt: initialCache?.syncedAt ?? 0,
   loading: false,
   error: "",
   unsupported: false,
@@ -13,13 +81,256 @@ export const liveCalendar = ref<LiveCalendarState>({
 
 export const noCalendar = computed(() => STANDALONE || liveCalendar.value.unsupported);
 
-export async function loadLiveCalendar(_opts?: { force?: boolean; from?: string; until?: string }): Promise<CalendarResponse | null> {
+function readHeader(headers: Headers | undefined, name: string): string {
+  if (!headers || typeof headers.get !== "function") return "";
+  return headers.get(name) ?? headers.get(name.toLowerCase()) ?? "";
+}
+
+function pruneExpiredStars(serverTime: number): void {
+  if (!Number.isFinite(serverTime) || !settings.liveStarred.length) return;
+  const kept = settings.liveStarred.filter((item) => item.endAt > serverTime);
+  if (kept.length !== settings.liveStarred.length) {
+    settings.liveStarred = kept;
+  }
+}
+
+function clearCalendarCache(): void {
+  requestGen += 1;
+  inFlight.clear();
+  cachedEtag = "";
+  serverStale = false;
+  removeCache();
+  liveCalendar.value = {
+    snapshot: null,
+    syncedAt: 0,
+    loading: false,
+    error: "",
+    unsupported: false,
+  };
+}
+
+export async function loadLiveCalendar(opts?: { force?: boolean; from?: string; until?: string }): Promise<CalendarResponse | null> {
   if (STANDALONE) return null;
-  return liveCalendar.value.snapshot;
+  const hasCustomWindow = Boolean(opts?.from || opts?.until);
+
+  if (isMirrorWindow) {
+    if (hasCustomWindow) {
+      try {
+        return await requestDesktop<CalendarResponse | null>("loadCalendar", opts ?? null);
+      } catch {
+        return null;
+      }
+    }
+    const pendingState: LiveCalendarState = { ...liveCalendar.value, loading: true };
+    liveCalendar.value = pendingState;
+    try {
+      const res = await requestDesktop<CalendarResponse | null>("loadCalendar", opts ?? null);
+      if (liveCalendar.value === pendingState) {
+        if (res) {
+          liveCalendar.value = {
+            ...liveCalendar.value,
+            snapshot: res,
+            syncedAt: liveCalendar.value.syncedAt || Date.now(),
+            loading: false,
+            error: res.stale ? liveCalendar.value.error : "",
+            unsupported: false,
+          };
+        } else {
+          liveCalendar.value = { ...liveCalendar.value, loading: false };
+        }
+      }
+      return res;
+    } catch {
+      liveCalendar.value = { ...liveCalendar.value, loading: false, error: "日程同步失败" };
+      return liveCalendar.value.snapshot;
+    }
+  }
+
+  const flightKey = `${opts?.from ?? ""}|${opts?.until ?? ""}`;
+  const existing = inFlight.get(flightKey);
+  if (existing) return existing;
+
+  if (!opts?.force && !hasCustomWindow && liveCalendar.value.snapshot && Date.now() - liveCalendar.value.syncedAt < FRESH_MS) {
+    return liveCalendar.value.snapshot;
+  }
+
+  const base = settings.serverUrl.replace(/\/+$/, "");
+  if (!base) return hasCustomWindow ? null : liveCalendar.value.snapshot;
+
+  const params = new URLSearchParams();
+  if (opts?.from) params.set("from", opts.from);
+  if (opts?.until) params.set("until", opts.until);
+  const qs = params.toString();
+  const url = `${base}/api/calendar${qs ? `?${qs}` : ""}`;
+
+  const headers: Record<string, string> = { "X-Client-Version": APP_VERSION };
+  if (!hasCustomWindow && cachedEtag) {
+    headers["If-None-Match"] = cachedEtag;
+  }
+
+  const gen = requestGen;
+  if (!hasCustomWindow) {
+    liveCalendar.value = { ...liveCalendar.value, loading: true };
+  }
+
+  const task = (async (): Promise<CalendarResponse | null> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const res = await serverFetch(url, { method: "GET", headers, signal: controller.signal });
+      if (gen !== requestGen) return liveCalendar.value.snapshot;
+
+      if (res.status === 304) {
+        const now = Date.now();
+        const nextEtag = readHeader(res.headers, "ETag");
+        if (nextEtag) cachedEtag = nextEtag;
+        const prev = liveCalendar.value.snapshot;
+        const nextSnapshot = prev && prev.stale !== serverStale ? { ...prev, stale: serverStale } : prev;
+        liveCalendar.value = {
+          snapshot: nextSnapshot,
+          syncedAt: now,
+          loading: false,
+          error: "",
+          unsupported: false,
+        };
+        if (nextSnapshot) {
+          writeCache({ snapshot: nextSnapshot, etag: cachedEtag, syncedAt: now });
+        }
+        return nextSnapshot;
+      }
+
+      if (res.status === 404) {
+        if (!hasCustomWindow) {
+          cachedEtag = "";
+          serverStale = false;
+          removeCache();
+          liveCalendar.value = {
+            snapshot: null,
+            syncedAt: 0,
+            loading: false,
+            error: "",
+            unsupported: true,
+          };
+        } else {
+          liveCalendar.value = {
+            ...liveCalendar.value,
+            snapshot: null,
+            error: "",
+            unsupported: true,
+          };
+        }
+        return null;
+      }
+
+      if (res.status === 200) {
+        const data = (await res.json()) as CalendarResponse;
+        if (gen !== requestGen) return liveCalendar.value.snapshot;
+        if (!hasCustomWindow) {
+          const now = Date.now();
+          cachedEtag = readHeader(res.headers, "ETag");
+          serverStale = Boolean(data.stale);
+          liveCalendar.value = {
+            snapshot: data,
+            syncedAt: now,
+            loading: false,
+            error: "",
+            unsupported: false,
+          };
+          writeCache({ snapshot: data, etag: cachedEtag, syncedAt: now });
+          pruneExpiredStars(data.serverTime);
+        } else {
+          if (liveCalendar.value.unsupported) {
+            liveCalendar.value = { ...liveCalendar.value, unsupported: false };
+          }
+          pruneExpiredStars(data.serverTime);
+        }
+        return data;
+      }
+
+      if (!hasCustomWindow) {
+        const prev = liveCalendar.value.snapshot;
+        const nextSnapshot = prev ? { ...prev, stale: true } : null;
+        liveCalendar.value = {
+          ...liveCalendar.value,
+          snapshot: nextSnapshot,
+          loading: false,
+          error: "日程同步失败",
+        };
+        return nextSnapshot;
+      }
+      return null;
+    } catch {
+      if (gen !== requestGen) return liveCalendar.value.snapshot;
+      if (!hasCustomWindow) {
+        const prev = liveCalendar.value.snapshot;
+        const nextSnapshot = prev ? { ...prev, stale: true } : null;
+        liveCalendar.value = {
+          ...liveCalendar.value,
+          snapshot: nextSnapshot,
+          loading: false,
+          error: "日程同步失败",
+        };
+        return nextSnapshot;
+      }
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })().finally(() => {
+    if (inFlight.get(flightKey) === task) inFlight.delete(flightKey);
+  });
+
+  inFlight.set(flightKey, task);
+  return task;
 }
 
 export function startLiveCalendarSync(): () => void {
-  return () => {};
+  if (STANDALONE || isMirrorWindow) return () => {};
+
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const clearTimer = () => {
+    if (timer !== undefined) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
+
+  const stopWatch = watch(
+    () => [agreed.value, settings.serverUrl] as const,
+    ([isAgreed, serverUrl], prev) => {
+      const serverChanged = prev !== undefined && serverUrl !== prev[1];
+      if (serverChanged) clearCalendarCache();
+      clearTimer();
+      if (!isAgreed) return;
+      timer = setInterval(() => {
+        if (agreed.value) void loadLiveCalendar({ force: true });
+      }, SYNC_INTERVAL_MS);
+      void loadLiveCalendar({ force: true });
+    },
+    { immediate: true },
+  );
+
+  const onOnline = () => {
+    if (agreed.value) void loadLiveCalendar({ force: true });
+  };
+  const onVisibility = () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (agreed.value && Date.now() - liveCalendar.value.syncedAt >= FRESH_MS) {
+      void loadLiveCalendar({ force: true });
+    }
+  };
+
+  const hasWindow = typeof window !== "undefined" && typeof window.addEventListener === "function";
+  const hasDocument = typeof document !== "undefined" && typeof document.addEventListener === "function";
+  if (hasWindow) window.addEventListener("online", onOnline);
+  if (hasDocument) document.addEventListener("visibilitychange", onVisibility);
+
+  return () => {
+    clearTimer();
+    stopWatch();
+    if (hasWindow) window.removeEventListener("online", onOnline);
+    if (hasDocument) document.removeEventListener("visibilitychange", onVisibility);
+  };
 }
 
 export function isEventStarred(eventId: string, s: Pick<Settings, "liveStarred"> = settings): boolean {

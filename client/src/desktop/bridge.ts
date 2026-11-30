@@ -20,6 +20,8 @@ import { tidyRemotes } from "../stores/desk";
 import { ui } from "../stores/ui";
 import { guideLink } from "../stores/guide";
 import * as feedbackStore from "../stores/feedback";
+import * as liveCalendarStore from "../stores/liveCalendar";
+import * as liveCalendarClock from "../stores/liveCalendarClock";
 import { requestDesktop, type DesktopRequest } from "./transport";
 
 const groupSources = {
@@ -28,6 +30,7 @@ const groupSources = {
   checkins: () => player.checkins.value,
   scratchCard: () => player.scratchCard.value,
   park: () => parkStore.park.value,
+  calendar: () => liveCalendarStore.liveCalendar.value,
   economy: () => economy.value,
   freshItems: () => [...player.freshItems], counter: () => ({ ...counter }),
   room: () => ({ conn: room.conn.value, roomId: room.roomId.value, youId: room.youId.value, lastError: room.lastError.value,
@@ -80,6 +83,7 @@ function applyGroups(s: Partial<Groups>) {
   if (s.checkins !== undefined) player.checkins.value = s.checkins;
   if (s.scratchCard !== undefined) player.scratchCard.value = s.scratchCard;
   if (s.park !== undefined) parkStore.park.value = s.park;
+  if (s.calendar !== undefined) liveCalendarStore.liveCalendar.value = s.calendar;
   if (s.pomodoro !== undefined) pomodoroStore.pomodoro.value = s.pomodoro;
   if (s.todos !== undefined) todoStore.todos.value = s.todos;
   if (s.ddz) {
@@ -405,6 +409,8 @@ export async function initDesktop(): Promise<() => void> {
         case "raceSync": result = { settings }; break;
         case "ddz": ddzStore.ddzRequest(args[0] as ddzStore.DdzOp, ...args.slice(1)); break;
         case "feedback": result = await feedbackStore.sendFeedback(args[0] as feedbackStore.FeedbackDraft); break;
+        case "loadCalendar": result = await liveCalendarStore.loadLiveCalendar((args[0] as { force?: boolean; from?: string; until?: string } | null) ?? undefined); break;
+        case "dismissLiveAlert": liveCalendarClock.dismissLiveAlert((args[0] as boolean | undefined) ?? true); break;
       }
       if (action !== "sync") {
         await nextTick();
