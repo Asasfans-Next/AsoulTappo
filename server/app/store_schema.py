@@ -475,4 +475,30 @@ CREATE TABLE IF NOT EXISTS photo_saves (
   spare INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (player_id, series)
 );
+CREATE TABLE IF NOT EXISTS calendar_source (
+  source_key TEXT PRIMARY KEY,
+  source_url TEXT NOT NULL,
+  etag TEXT NOT NULL DEFAULT '',
+  last_modified TEXT NOT NULL DEFAULT '',
+  last_sync_at INTEGER NOT NULL DEFAULT 0,
+  last_ok_at INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS calendar_events (
+  id TEXT PRIMARY KEY,
+  source_key TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  start_bound INTEGER NOT NULL,
+  end_bound INTEGER NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  gone_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS calendar_events_bounds ON calendar_events (end_bound, start_bound);
+CREATE TABLE IF NOT EXISTS calendar_overrides (
+  event_id TEXT PRIMARY KEY REFERENCES calendar_events (id),
+  patch TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 1
+);
 """
