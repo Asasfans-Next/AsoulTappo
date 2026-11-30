@@ -3,11 +3,11 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { MAX_ROOM_SIZE, ROOM_NAME_MAX, toHttpBase, type Member, type PublicRoom } from "../net/protocol";
 import { Api, type ServerInfo } from "../net/api";
 import { accountLoginTrusted } from "../net/trust";
-import { partnerNames, setPartnerNames, settings, type PartnerNames } from "../stores/settings";
+import { isPartnerHidden, partnerNames, setPartnerNames, settings, togglePartnerHidden, type PartnerNames } from "../stores/settings";
 import { activeAccount, saveCode, status } from "../stores/player";
 import {
   betsNeedAccount, canDuel, cheer, cheerDone, cheerOn, conn, createRoom, duelConfig, duelOn, inRoom, inviteDuel, isHost, joinRoom, kickMember,
-  lastError, leaveRoom, loadPublicRooms, members, nameOn, publicRooms, roomId, roomInfo, setRoomName, setRoomPublic, shownNick,
+  lastError, leaveRoom, loadPublicRooms, memberKey, members, nameOn, publicRooms, roomId, roomInfo, setRoomName, setRoomPublic, shownNick,
   youId,
 } from "../stores/room";
 import { tidyRemotes } from "../stores/desk";
@@ -94,10 +94,12 @@ watch(() => conn.value === "idle", (idle) => { if (idle) void refreshList(); }, 
 watch(() => settings.serverUrl, () => { if (conn.value === "idle" || roomsOpen.value) void refreshList(); });
 watch(() => activeAccount()?.token, () => { if (conn.value === "idle" || roomsOpen.value) void refreshList(); });
 
-// In a room the public list opens in a dialog from the ticket; joining another room there asks first, then switches
-// rooms directly. One dialog at a time: the question takes the list's place, and signing in closes it.
+// In a room the room switcher opens in a dialog from the ticket (recent rooms and public rooms); joining another room
+// there asks first, then switches rooms directly. One dialog at a time: the question takes the list's place, and
+// signing in closes it.
 const roomsOpen = ref(false);
 const switchTo = ref<PublicRoom | null>(null);
+const recentOtherRooms = computed(() => settings.recentRooms.filter((r) => r.room !== roomId.value));
 /** The sign-in dialog was opened from the room list, which comes back once signed in. */
 let listAfterSignin = false;
 function openRooms() {
@@ -108,6 +110,16 @@ function openRooms() {
 function closeRooms() {
   roomsOpen.value = false;
   switchTo.value = null;
+}
+function pickRecentRoom(id: string) {
+  const recent = recentOtherRooms.value.find((r) => r.room === id);
+  switchTo.value = {
+    room: id,
+    name: recent?.name ?? "",
+    host: { nick: "", character: "" },
+    members: 0,
+    max: MAX_ROOM_SIZE,
+  };
 }
 function signinFromRooms() {
   closeRooms();
@@ -246,6 +258,8 @@ const faceTitle = (m: Member) =>
   `${m.id === youId.value ? "我" : shownNick(m)} ${(cheer.value?.shares[m.id] ?? 0).toLocaleString("en-US")}`;
 
 // Removing a member asks first; the question goes away with the member or the room.
+/** Whether partner [m]'s desk pet is hidden locally. */
+const petHidden = (m: Member) => m.id !== youId.value && isPartnerHidden(memberKey(m));
 /** The game member [m] plays in the room, when this client can watch it. */
 const gameOf = (m: Member) => (ddzCanWatch.value ? Object.keys(ddzLive.value).find((id) => ddzLive.value[id]!.includes(m.id)) : undefined);
 /** Watch member [m]'s game from its seat. */
@@ -335,7 +349,8 @@ async function copy() {
             <span>公开</span>
             <input class="ui-switch" type="checkbox" :checked="roomInfo?.public" @change="onPublic" />
           </label>
-          <button type="button" class="ui-btn small ghost rooms-key" aria-label="公开房间" title="公开房间" @click="openRooms">
+          <span v-else-if="roomInfo?.public" class="ui-tag">已公开</span>
+          <button type="button" class="ui-btn small ghost rooms-key" aria-label="切换房间" title="切换房间" @click="openRooms">
             <Icon name="search" :size="15" />
           </button>
           <button type="button" class="ui-btn" @click="copy">
@@ -460,7 +475,7 @@ async function copy() {
         </button>
       </header>
       <ul class="members">
-        <li v-for="m in members.values()" :key="m.id" class="member">
+        <li v-for="m in members.values()" :key="m.id" class="member" :class="{ 'pet-hidden': petHidden(m) }">
           <CharacterAvatar :character="m.character" :size="32" />
           <span class="who">
             <b>
@@ -471,13 +486,23 @@ async function copy() {
             <small>
               <i :style="{ background: characterColor(m.character) }" aria-hidden="true"></i>{{ skinTitle(m.character) }}
               <span v-if="roomStatus(m.status)" class="status"><Icon :name="roomStatus(m.status)!.icon" :size="12" />{{ roomStatus(m.status)!.label }}</span>
+              <span v-if="petHidden(m)" class="pet-off">已隐藏</span>
             </small>
           </span>
           <span class="taps">{{ m.taps.toLocaleString("en-US") }}<small>敲击</small></span>
           <!-- Keys acting on one member. -->
-          <span v-if="m.id !== youId && (isHost || duelOn || gameOf(m))" class="acts">
+          <span v-if="m.id !== youId" class="acts">
+            <button
+              type="button" class="ui-btn small" :class="{ off: petHidden(m) }"
+              :title="petHidden(m) ? '显示桌宠' : '隐藏桌宠'"
+              :aria-label="petHidden(m) ? '显示桌宠' : '隐藏桌宠'"
+              :aria-pressed="petHidden(m)"
+              @click="togglePartnerHidden(memberKey(m))"
+            >
+              <Icon :name="petHidden(m) ? 'eye-off' : 'eye'" :size="16" />
+            </button>
             <button v-if="gameOf(m)" type="button" class="ui-btn small" title="观战" aria-label="观战" @click="watchMember(m)">
-              <Icon name="eye" :size="16" />
+              <Icon name="tv" :size="16" />
             </button>
             <button
               v-if="duelOn" type="button" class="ui-btn small" title="猜拳" aria-label="猜拳" :disabled="!canDuel(m)"
@@ -501,21 +526,31 @@ async function copy() {
         <button type="button" class="ui-btn primary" @click="switchRoom">加入</button>
       </div>
     </Modal>
-    <Modal v-else-if="roomsOpen" title="公开房间" heading wide @close="closeRooms">
-      <template v-if="publicRooms === 'signin'">
-        <button v-if="mainApi" type="button" class="ui-btn primary signin" @click="signinFromRooms">
-          <Icon name="lock" :size="14" />登录
-        </button>
-        <p v-else class="ui-empty">暂无</p>
-      </template>
-      <template v-else>
-        <div class="list-keys">
-          <button type="button" class="ui-btn small" :disabled="listing" @click="refreshList">
-            <Icon name="refresh" :size="13" />刷新
-          </button>
-        </div>
-        <PublicRoomList :rooms="listed ?? []" :current="roomId" @join="(r) => (switchTo = r)" />
-      </template>
+    <Modal v-else-if="roomsOpen" title="切换房间" heading wide @close="closeRooms">
+      <div class="room-dialog ui-scroll">
+        <section v-if="recentOtherRooms.length" class="room-group">
+          <h4 class="ui-label"><span>加入过</span></h4>
+          <RecentRoomList
+            :rooms="recentOtherRooms" @join="(id) => pickRecentRoom(id)"
+            @forget="(id) => (settings.recentRooms = dropRoom(settings.recentRooms, id))"
+          />
+        </section>
+        <section class="room-group">
+          <header class="cap">
+            <h4 class="ui-label"><span>公开房间</span></h4>
+            <button v-if="publicRooms !== 'signin'" type="button" class="ui-btn small" :disabled="listing" @click="refreshList">
+              <Icon name="refresh" :size="13" />刷新
+            </button>
+          </header>
+          <template v-if="publicRooms === 'signin'">
+            <button v-if="mainApi" type="button" class="ui-btn primary signin" @click="signinFromRooms">
+              <Icon name="lock" :size="14" />登录
+            </button>
+            <p v-else class="ui-empty">暂无</p>
+          </template>
+          <PublicRoomList v-else :rooms="listed ?? []" :current="roomId" @join="(r) => (switchTo = r)" />
+        </section>
+      </div>
     </Modal>
     <Modal v-if="kicking" :title="`把${shownNick(kicking)}移出房间？`" heading @close="kicking = null">
       <div class="confirm">
@@ -649,14 +684,24 @@ async function copy() {
   color: var(--ink-2);
   cursor: pointer;
 }
+.ticket-body > .ui-tag {
+  flex: none;
+}
 
 /* The heading on the left with its count, the tidy key on the right. */
 .signin { min-width: 120px; }
-/* The refresh key over the list in the room list dialog. */
-.list-keys {
+/* The room switcher dialog: recent rooms above public rooms, scrolling when tall. */
+.room-dialog {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
+  flex-direction: column;
+  gap: 18px;
+  max-height: min(68vh, 460px);
+  overflow-y: auto;
+  padding: 4px 8px 6px 2px;
+  margin: -4px -8px -6px -2px;
+}
+.room-group {
+  min-width: 0;
 }
 /* The kick question's keys, as the update dialog's. */
 .confirm {
@@ -700,6 +745,12 @@ async function copy() {
   background: var(--surface);
   box-shadow: var(--shadow-paper);
 }
+.member :deep(.avatar) {
+  transition: opacity var(--dur-fast);
+}
+.member.pet-hidden :deep(.avatar) {
+  opacity: 0.55;
+}
 .who {
   flex: 1;
   min-width: 0;
@@ -736,6 +787,7 @@ async function copy() {
   color: var(--ink-2);
 }
 .who small i {
+  flex: none;
   width: 4px;
   height: 10px;
 }
@@ -746,6 +798,12 @@ async function copy() {
   margin-left: 4px;
   color: var(--c-700);
   font-weight: 800;
+}
+.who small .pet-off {
+  margin-left: 4px;
+  color: var(--ink-3);
+  font-weight: 700;
+  white-space: nowrap;
 }
 /* The own status keys; the bottom padding makes room for their lip. */
 .status-pick {
@@ -875,6 +933,14 @@ async function copy() {
 }
 .acts .ui-btn {
   padding: 0 8px;
+}
+.acts .ui-btn.off {
+  color: var(--ink-3);
+  opacity: 0.75;
+}
+.acts .ui-btn.off:hover {
+  color: var(--ink);
+  opacity: 1;
 }
 /* The same bets as over a partner's pet on the desk. */
 .picker {
