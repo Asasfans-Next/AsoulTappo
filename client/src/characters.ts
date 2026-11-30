@@ -157,10 +157,13 @@ const HEADS: Record<string, { x: number; y: number }> = {
   嘉然冬日奇迹: { x: 152, y: 0 },
   贝拉冬日奇迹: { x: 146, y: -1 },
   乃琳冬日奇迹: { x: 150, y: 3 },
-  // Two-form skins: the first form's head; the second only adds horns, fire or a crown around it.
+  // Two-form skins use the first form's head position.
   嘉然然龙: { x: 152, y: 7 },
   乃琳法师: { x: 150, y: 14 },
   贝拉炎头队长: { x: 146, y: 5 },
+  嘉然锚定黎明: { x: 152, y: 2 },
+  乃琳锚定黎明: { x: 150, y: 14 },
+  贝拉锚定黎明: { x: 146, y: 4 },
 };
 export function headAnchor(name: string): { x: number; y: number } {
   return HEADS[name] ?? HEADS[memberNameOf(name)] ?? { x: 150, y: 10 };
