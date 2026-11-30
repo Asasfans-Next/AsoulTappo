@@ -43,7 +43,14 @@ describe("skins", () => {
 });
 
 describe("two-form skins", () => {
-  it.each([["嘉然然龙", "嘉然"], ["乃琳法师", "乃琳"], ["贝拉炎头队长", "贝拉"]])("ship %s with both pictures and %s's input layers", (name, member) => {
+  it.each([
+    ["嘉然然龙", "嘉然"],
+    ["乃琳法师", "乃琳"],
+    ["贝拉炎头队长", "贝拉"],
+    ["嘉然锚定黎明", "嘉然"],
+    ["乃琳锚定黎明", "乃琳"],
+    ["贝拉锚定黎明", "贝拉"],
+  ])("ship %s with both pictures and %s's input layers", (name, member) => {
     const skin = characters[name]!;
     const base = characters[member]!;
     expect(skin.form).toBeTruthy();
@@ -56,7 +63,7 @@ describe("two-form skins", () => {
   });
   it("are the only skins with a second picture", () => {
     expect(Object.values(characters).filter((c) => c.form).map((c) => c.name).sort())
-      .toEqual(["乃琳法师", "嘉然然龙", "贝拉炎头队长"].sort());
+      .toEqual(["乃琳法师", "乃琳锚定黎明", "嘉然然龙", "嘉然锚定黎明", "贝拉炎头队长", "贝拉锚定黎明"].sort());
   });
   it("are the only skins with a moving part", () => {
     expect(Object.values(characters).filter((c) => c.form?.loop).map((c) => c.name).sort())

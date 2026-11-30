@@ -3,7 +3,11 @@ import { spotlight, spotlightOf } from "./spotlight";
 
 describe("launch spotlight", () => {
   it("is the skins sharing the newest release, titled with their series", () => {
-    expect(spotlight).toEqual({ id: "skins:1.3.0", title: "2026生日", skins: ["心宜2026生日"] });
+    expect(spotlight).toEqual({
+      id: "skins:1.3.1",
+      title: "锚定黎明",
+      skins: ["嘉然锚定黎明", "乃琳锚定黎明", "贝拉锚定黎明"],
+    });
   });
 
   it("is titled 新皮肤 when the series of the batch differ", () => {
