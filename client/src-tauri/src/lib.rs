@@ -1163,11 +1163,9 @@ async fn set_capture_window(app: tauri::AppHandle, open: bool, width: f64, heigh
     Ok(())
 }
 
-/// Opens one of the edition's About links (src/edition.rs) in the system browser or mail app.
-#[tauri::command]
-fn open_about_link(url: String) -> Result<(), String> {
-    if !edition::ABOUT_LINKS.contains(&url.as_str()) {
-        return Err("unknown link".into());
+fn open_external_url(url: &str) -> Result<(), String> {
+    if url.chars().any(|c| c.is_control()) {
+        return Err("invalid url".into());
     }
     // Started from an elevated process the browser would run elevated too; explorer hands the
     // link to the shell, which runs with the player's normal rights. Explorer reads `=` and `,`
@@ -1179,13 +1177,67 @@ fn open_about_link(url: String) -> Result<(), String> {
         std::fs::write(&shortcut, format!("[InternetShortcut]\r\nURL={url}\r\n"))
             .and_then(|()| std::process::Command::new("explorer").arg(&shortcut).spawn())
     } else {
-        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn()
+        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn()
     };
     #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg(&url).spawn();
+    let result = std::process::Command::new("open").arg(url).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let result = std::process::Command::new("xdg-open").arg(&url).spawn();
+    let result = std::process::Command::new("xdg-open").arg(url).spawn();
     result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Opens one of the edition's About links (src/edition.rs) in the system browser or mail app.
+#[tauri::command]
+fn open_about_link(url: String) -> Result<(), String> {
+    if !edition::ABOUT_LINKS.contains(&url.as_str()) {
+        return Err("unknown link".into());
+    }
+    open_external_url(&url)
+}
+
+#[cfg(not(feature = "standalone"))]
+const ALLOWED_LIVE_HOSTS: &[&str] = &[
+    "live.bilibili.com",
+    "t.bilibili.com",
+    "www.bilibili.com",
+    "m.bilibili.com",
+    "bilibili.com",
+    "space.bilibili.com",
+    "search.bilibili.com",
+    "b23.tv",
+];
+
+#[cfg(not(feature = "standalone"))]
+fn validate_live_link(raw: &str) -> Result<String, &'static str> {
+    if raw.chars().any(|c| c.is_control()) {
+        return Err("invalid url");
+    }
+    let parsed = url::Url::parse(raw.trim()).map_err(|_| "invalid url")?;
+    if parsed.scheme() != "https" {
+        return Err("scheme not allowed");
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() || parsed.port().is_some() {
+        return Err("url authority not allowed");
+    }
+    let Some(host) = parsed.host_str() else {
+        return Err("missing host");
+    };
+    let host = host.to_ascii_lowercase();
+    if !ALLOWED_LIVE_HOSTS.contains(&host.as_str()) {
+        return Err("host not allowed");
+    }
+    Ok(parsed.to_string())
+}
+
+/// Opens an allowlisted external Bilibili live/calendar link in the system browser.
+#[cfg(not(feature = "standalone"))]
+#[tauri::command]
+fn open_live_link(url: String) -> Result<(), String> {
+    let clean = validate_live_link(&url).map_err(|reason| {
+        applog!("link", "refused live link");
+        reason.to_string()
+    })?;
+    open_external_url(&clean)
 }
 
 /// Areas (CSS px) where the overlay draws something and should take the mouse, and the
@@ -1687,6 +1739,8 @@ pub fn run() {
             set_todo_on_top,
             set_capture_window,
             open_about_link,
+            #[cfg(not(feature = "standalone"))]
+            open_live_link,
             export_log,
             log_tail,
             debug_log,
@@ -1903,6 +1957,8 @@ pub fn run() {
             let toggle_visible =
                 MenuItem::with_id(app, "toggle_visible", "显示 / 隐藏桌宠", true, None::<&str>)?;
             let panel = MenuItem::with_id(app, "toggle_panel", "打开 / 关闭面板", true, None::<&str>)?;
+            #[cfg(not(feature = "standalone"))]
+            let schedule = MenuItem::with_id(app, "open_schedule", "直播日程", true, None::<&str>)?;
             let pomodoro = MenuItem::with_id(app, "toggle_pomodoro", "开始 / 结束番茄钟", true, None::<&str>)?;
             let capture = MenuItem::with_id(app, "toggle_capture", "打开 / 关闭采集窗口", true, None::<&str>)?;
             let click_through =
@@ -1912,6 +1968,23 @@ pub fn run() {
                 MenuItem::with_id(app, "next_monitor", "换到下一个显示器", true, None::<&str>)?;
             let export = MenuItem::with_id(app, "export_log", "导出运行日志", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            #[cfg(not(feature = "standalone"))]
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &toggle_visible,
+                    &panel,
+                    &schedule,
+                    &pomodoro,
+                    &capture,
+                    &click_through,
+                    &reset,
+                    &next_monitor,
+                    &export,
+                    &quit,
+                ],
+            )?;
+            #[cfg(feature = "standalone")]
             let menu = Menu::with_items(
                 app,
                 &[&toggle_visible, &panel, &pomodoro, &capture, &click_through, &reset, &next_monitor, &export, &quit],
@@ -1939,6 +2012,10 @@ pub fn run() {
                     }
                     "toggle_panel" => {
                         let _ = app.emit_to("main", "tray", "toggle-panel");
+                    }
+                    #[cfg(not(feature = "standalone"))]
+                    "open_schedule" => {
+                        let _ = app.emit_to("main", "tray", "open-schedule");
                     }
                     // The entry for a pet docked on the screen's edge, which has no strip and so no strip menu.
                     "toggle_pomodoro" => {
@@ -2136,5 +2213,78 @@ mod heard_input_tests {
             json(input::InputEvent::MouseDown { button: input::MouseButton::Left }, Some(false)),
             serde_json::json!({ "kind": "mouse_down", "button": "left", "injected": false })
         );
+    }
+}
+
+#[cfg(all(test, not(feature = "standalone")))]
+mod live_link_tests {
+    use super::*;
+
+    #[test]
+    fn allows_every_allowlisted_https_host() {
+        for host in ALLOWED_LIVE_HOSTS {
+            let raw = format!("https://{host}/22637261?from=tappo");
+            assert_eq!(validate_live_link(&raw), Ok(raw));
+        }
+        assert_eq!(
+            validate_live_link("  HTTPS://LIVE.BILIBILI.COM/22637261  "),
+            Ok("https://live.bilibili.com/22637261".to_string())
+        );
+    }
+
+    #[test]
+    fn rejects_non_https_schemes() {
+        for bad in [
+            "http://live.bilibili.com/22637261",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "mailto:test@bilibili.com",
+            "ftp://live.bilibili.com/22637261",
+        ] {
+            assert!(validate_live_link(bad).is_err(), "should reject {bad}");
+        }
+    }
+
+    #[test]
+    fn rejects_credentials_and_ports() {
+        for bad in [
+            "https://user:pass@live.bilibili.com/22637261",
+            "https://user@live.bilibili.com/22637261",
+            "https://:pass@live.bilibili.com/22637261",
+            "https://live.bilibili.com:8443/22637261",
+            "https://b23.tv:8080/abc",
+        ] {
+            assert!(validate_live_link(bad).is_err(), "should reject {bad}");
+        }
+    }
+
+    #[test]
+    fn rejects_control_characters() {
+        for bad in [
+            "https://live.bilibili.com/22637261\r\nURL=file:///C:/Windows/System32/calc.exe",
+            "https://live.bilibili.com/22637261\n",
+            "https://live.bilibili.com/22637261\r",
+            "https://live.bilibili.com/\t22637261",
+            "https://live.bilibili.com/22637261\0",
+        ] {
+            assert!(validate_live_link(bad).is_err(), "should reject {bad:?}");
+            assert!(open_external_url(bad).is_err(), "open_external_url should reject {bad:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_unlisted_and_spoofed_hosts() {
+        for bad in [
+            "https://evil-bilibili.com/22637261",
+            "https://bilibili.com.evil.com/22637261",
+            "https://live.bilibili.com.evil.com/22637261",
+            "https://sub.live.bilibili.com/22637261",
+            "https://example.com/",
+            "https://b23.tv.evil.com/abc",
+            "",
+            "not a url",
+        ] {
+            assert!(validate_live_link(bad).is_err(), "should reject {bad}");
+        }
     }
 }

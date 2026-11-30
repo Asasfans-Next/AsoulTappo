@@ -1,5 +1,7 @@
 import { invoke, Channel } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { isAllowedLiveUrl } from "../calendar/links";
+import { STANDALONE } from "../edition";
 import type { HitRect } from "../hit";
 import { STANDALONE } from "../edition";
 import type { OtaReleaseOffer, ShellUpdateInfo, UpdateProgressEvent } from "../otaContract";
@@ -315,22 +317,25 @@ export function openAboutLink(url: string): void {
   else window.open(url, "_blank", "noopener");
 }
 
+const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason));
+
 /** Opens an allowlisted external live/calendar link (Bilibili live room, dynamic, replay search) outside the app. */
 export async function openLiveLink(url: string): Promise<boolean> {
+  if (STANDALONE || !isAllowedLiveUrl(url)) return false;
+  const clean = url.trim();
   if (isTauri) {
     try {
-      await invoke("open_live_link", { url });
+      await invoke("open_live_link", { url: clean });
       return true;
-    } catch {
+    } catch (e) {
+      writeLog("link", `open_live_link failed: ${describe(e)}`);
       return false;
     }
   }
   if (typeof window === "undefined" || typeof window.open !== "function") return false;
-  window.open(url, "_blank", "noopener,noreferrer");
+  window.open(clean, "_blank", "noopener,noreferrer");
   return true;
 }
-
-const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason));
 
 /**
  * Puts text on the system clipboard. The desktop app writes it natively: WebKit refuses

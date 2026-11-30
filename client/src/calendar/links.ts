@@ -15,9 +15,11 @@ const ALLOWED_HOST_SET = new Set<string>(ALLOWED_LIVE_HOSTS);
 
 /** Validates whether an external calendar/live URL is safe to open on desktop. */
 export function isAllowedLiveUrl(raw: string): boolean {
-  if (!raw || /[\u0000-\u001f\u007f]/.test(raw)) return false;
+  if (!raw || /[\u0000-\u001f\u007f-\u009f]/.test(raw)) return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
   try {
-    const u = new URL(raw);
+    const u = new URL(trimmed);
     if (u.protocol !== "https:") return false;
     if (u.username || u.password || u.port) return false;
     return ALLOWED_HOST_SET.has(u.hostname.toLowerCase());
@@ -30,7 +32,7 @@ export function isAllowedLiveUrl(raw: string): boolean {
 export function normalizeBiliLiveRoomUrl(raw: string | null | undefined): string | null {
   if (!raw || !isAllowedLiveUrl(raw)) return null;
   try {
-    const u = new URL(raw);
+    const u = new URL(raw.trim());
     if (u.hostname.toLowerCase() !== "live.bilibili.com") return null;
     const m = /^\/(?:h5\/)?(\d+)\/?$/.exec(u.pathname);
     return m ? `https://live.bilibili.com/${m[1]}` : null;
@@ -44,7 +46,9 @@ export function primaryLiveUrl(
   event: CalendarEventItem,
   members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
 ): string | null {
-  const explicit = normalizeBiliLiveRoomUrl(event.links.live) ?? (event.links.live && isAllowedLiveUrl(event.links.live) ? event.links.live : null);
+  const explicit =
+    normalizeBiliLiveRoomUrl(event.links.live) ??
+    (event.links.live && isAllowedLiveUrl(event.links.live) ? event.links.live.trim() : null);
   if (explicit) return explicit;
   const fromOrig = normalizeBiliLiveRoomUrl(event.links.original);
   if (fromOrig) return fromOrig;
@@ -54,6 +58,28 @@ export function primaryLiveUrl(
     if (room && /^\d+$/.test(room)) return `https://live.bilibili.com/${room}`;
   }
   return null;
+}
+
+/** Resolves per-member live room links in event.memberIds order for live events. */
+export function memberLiveRoomsOf(
+  event: Pick<CalendarEventItem, "kind" | "memberIds">,
+  members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
+): { memberId: string; name: string; url: string }[] {
+  if (event.kind !== "live" || !event.memberIds.length) return [];
+  const seen = new Set<string>();
+  const rooms: { memberId: string; name: string; url: string }[] = [];
+  for (const memberId of event.memberIds) {
+    if (seen.has(memberId)) continue;
+    seen.add(memberId);
+    const member = members[memberId];
+    if (!member?.roomId || !/^\d+$/.test(member.roomId)) continue;
+    rooms.push({
+      memberId,
+      name: member.name,
+      url: `https://live.bilibili.com/${member.roomId}`,
+    });
+  }
+  return rooms;
 }
 
 /** Builds desktop Bilibili replay search URL for ended live streams, matching Asasfans desktop rules. */
