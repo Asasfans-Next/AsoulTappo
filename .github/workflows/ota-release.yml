@@ -1,0 +1,352 @@
+name: OTA release
+
+# 只改前端（含新皮肤素材）时发增量热更新，不重新编译原生壳，几分钟内完成。
+# 增量包以某个已发布壳 v<base_shell_version> 的前端产物（Release 上的 ota-base.json）为基线，只装有变化的文件，
+# 用更新器的同一把私钥签名，传到 GitHub 预发布 web-v<bundle_version> 和多吉云 CDN，再向房间服务端登记（notice.py ota-put）。
+# 两种用法：
+# - 推标签 web-v<bundle_version>，例如 web-v1.3.1-ota.1。基线壳版本取 tauri.conf.json 的 version，说明取附注标签的内容。
+# - 手动：gh workflow run ota-release.yml -f bundle_version=1.3.1-ota.1 [-f base_shell_version=1.3.1] [-f urgent=true] [-f notes=...]
+# 原生代码、权限配置或 @tauri-apps 依赖相对基线有改动时直接失败，这类改动要发完整的 v* 版本。
+on:
+  push:
+    tags:
+      - "web-v*"
+  workflow_dispatch:
+    inputs:
+      bundle_version:
+        description: 增量包版本，例如 1.3.1-ota.1（Release 标签为 web-v<版本>）
+        required: true
+        type: string
+      base_shell_version:
+        description: 基线壳版本，例如 1.3.1；留空取 tauri.conf.json 的 version
+        required: false
+        type: string
+      urgent:
+        description: 紧急更新（客户端立即提示）
+        required: false
+        type: boolean
+        default: false
+      notes:
+        description: 更新说明
+        required: false
+        type: string
+
+concurrency:
+  group: ota-release
+  cancel-in-progress: false
+
+jobs:
+  ota:
+    name: OTA bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CDN_BASE: ${{ vars.ASOULTAPPO_CDN_BASE || 'https://dl.len5010.top/tappo' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 输入只经环境变量进入脚本，先校验格式再用。
+      - name: resolve the versions
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_BUNDLE: ${{ inputs.bundle_version }}
+          INPUT_BASE: ${{ inputs.base_shell_version }}
+          INPUT_URGENT: ${{ inputs.urgent }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            # 签出可能把附注标签变成轻量标签，重新取一次标签对象。
+            git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          fi
+          python3 - <<'EOF'
+          import json, os, re, subprocess, sys
+
+          VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$")
+
+          def git(*args):
+              return subprocess.run(["git", *args], capture_output=True, text=True)
+
+          event = os.environ["EVENT"]
+          if event == "push":
+              tag = os.environ["GITHUB_REF_NAME"]
+              bundle = tag.removeprefix("web-v")
+              base = ""
+              urgent = False
+              notes = ""
+              if git("cat-file", "-t", f"refs/tags/{tag}").stdout.strip() == "tag":
+                  notes = git("tag", "-l", "--format=%(contents:subject)%0a%0a%(contents:body)", tag).stdout.strip()
+          else:
+              bundle = os.environ.get("INPUT_BUNDLE", "").strip().removeprefix("web-v")
+              base = os.environ.get("INPUT_BASE", "").strip().removeprefix("v")
+              urgent = os.environ.get("INPUT_URGENT", "") == "true"
+              notes = os.environ.get("INPUT_NOTES", "").replace("\r\n", "\n").strip()
+          if not base:
+              base = json.load(open("client/src-tauri/tauri.conf.json", encoding="utf-8"))["version"]
+          for name, value in (("bundle_version", bundle), ("base_shell_version", base)):
+              if not VERSION.match(value):
+                  sys.exit(f"::error::{name} {value!r} is not a version like 1.3.1 or 1.3.1-ota.1")
+          if bundle == base:
+              sys.exit(f"::error::bundle_version must differ from the shell version {base}, e.g. {base}-ota.1")
+          tag = f"web-v{bundle}"
+          head = git("rev-parse", "HEAD").stdout.strip()
+          existing = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}").stdout.strip()
+          if existing and existing != head:
+              sys.exit(f"::error::tag {tag} already points at {existing[:12]}, not HEAD {head[:12]}")
+          open("ota-notes.md", "w", encoding="utf-8").write(notes + "\n" if notes else "")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"bundle={bundle}\nbase={base}\ntag={tag}\nurgent={'true' if urgent else 'false'}\n")
+          print(f"bundle {bundle} on shell v{base}, urgent={urgent}, notes {len(notes)} chars")
+          EOF
+
+      # 门禁：增量包只能换前端文件。基线之后 client/src-tauri/ 里除整行注释和版本号以外的改动、
+      # client/package.json 或 package-lock.json 里 @tauri-apps 依赖的改动，都要发完整的壳版本。
+      - name: check that only the frontend changed
+        env:
+          BASE: ${{ steps.v.outputs.base }}
+        run: |
+          set -euo pipefail
+          if ! git rev-parse -q --verify "refs/tags/v$BASE^{commit}" >/dev/null; then
+            echo "::error::tag v$BASE does not exist; base_shell_version must be a released shell"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "v$BASE" HEAD; then
+            echo "::error::HEAD does not contain v$BASE; build the OTA bundle on top of that shell"
+            exit 1
+          fi
+          python3 - <<'EOF'
+          import json, os, re, subprocess, sys
+
+          base = f"v{os.environ['BASE']}"
+
+          def git(*args, check=True):
+              done = subprocess.run(["git", *args], capture_output=True, text=True)
+              if check and done.returncode != 0:
+                  sys.exit(f"git {' '.join(args)}: {done.stderr.strip()}")
+              return done
+
+          def show(rev, path):
+              done = git("show", f"{rev}:{path}", check=False)
+              return done.stdout if done.returncode == 0 else ""
+
+          # Whole-line comments only: `//` in Rust (`#[...]` there is code), `#` in TOML and Cargo.lock.
+          RUST_COMMENT = re.compile(r"^\s*//")
+          TOML_COMMENT = re.compile(r"^\s*#")
+
+          def normalize(path, text):
+              """Text of a native file with comment-only lines, blank lines and the app's own version dropped."""
+              name = path.rsplit("/", 1)[-1]
+              lines = text.splitlines()
+              if path.endswith(".rs"):
+                  lines = [l for l in lines if l.strip() and not RUST_COMMENT.match(l)]
+              elif path.endswith(".toml") or name == "Cargo.lock":
+                  lines = [l for l in lines if l.strip() and not TOML_COMMENT.match(l)]
+              if name == "Cargo.toml":
+                  section = ""
+                  for i, l in enumerate(lines):
+                      if l.strip().startswith("["):
+                          section = l.strip()
+                      elif section == "[package]" and re.match(r'^\s*version\s*=', l):
+                          lines[i] = "version = <app>"
+              elif name == "Cargo.lock":
+                  for i, l in enumerate(lines[:-1]):
+                      if l.strip() == 'name = "asoultappo"' and re.match(r'^\s*version\s*=', lines[i + 1]):
+                          lines[i + 1] = "version = <app>"
+              elif re.fullmatch(r"tauri(\.[a-z]+)?\.conf\.json", name):
+                  for i, l in enumerate(lines):
+                      if re.match(r'^\s*"version"\s*:', l):
+                          lines[i] = '"version": <app>'
+                          break
+              return [l.rstrip() for l in lines if l.strip()]
+
+          problems = []
+          changed = git("diff", "--name-only", f"{base}..HEAD", "--", "client/src-tauri/").stdout.split()
+          for path in changed:
+              numstat = git("diff", "--numstat", f"{base}..HEAD", "--", path).stdout
+              if numstat.startswith("-\t-"):
+                  problems.append(f"{path}: binary file changed")
+              elif normalize(path, show(base, path)) != normalize(path, show("HEAD", path)):
+                  problems.append(f"{path}: native code or configuration changed")
+
+          def tauri_deps(rev):
+              text = show(rev, "client/package.json")
+              pkg = json.loads(text) if text else {}
+              return {f"{group}/{name}": version for group in ("dependencies", "devDependencies")
+                      for name, version in (pkg.get(group) or {}).items() if name.startswith("@tauri-apps/")}
+
+          old, new = tauri_deps(base), tauri_deps("HEAD")
+          for name in sorted(set(old) | set(new)):
+              if old.get(name) != new.get(name):
+                  problems.append(f"client/package.json: {name} {old.get(name)} -> {new.get(name)}")
+
+          def tauri_packages(rev):
+              text = show(rev, "client/package-lock.json")
+              packages = json.loads(text).get("packages", {}) if text else {}
+              return {k: v.get("version") for k, v in packages.items() if k.startswith("node_modules/@tauri-apps/")}
+
+          old, new = tauri_packages(base), tauri_packages("HEAD")
+          for name in sorted(set(old) | set(new)):
+              if old.get(name) != new.get(name):
+                  problems.append(f"client/package-lock.json: {name} {old.get(name)} -> {new.get(name)}")
+
+          if problems:
+              print(f"::error::changes since {base} need a full shell release (push a v* tag), not an OTA bundle:")
+              for p in problems:
+                  print(f"  {p}")
+              sys.exit(1)
+          print(f"{len(changed)} file(s) under client/src-tauri changed since {base}, comments or version only")
+          EOF
+
+      # 基线是 v<base> 的 Windows 构建产出的 ota-base.json（release.yml 检查过两个平台一致）。
+      - name: download the base manifest
+        id: base
+        env:
+          BASE: ${{ steps.v.outputs.base }}
+        run: |
+          set -euo pipefail
+          if ! gh release download "v$BASE" --repo "$GITHUB_REPOSITORY" --pattern ota-base.json --dir base; then
+            echo "::error::release v$BASE has no ota-base.json; shells before 1.3.1 cannot take OTA bundles"
+            exit 1
+          fi
+          python3 - <<'EOF'
+          import json, os, re
+          data = json.load(open("base/ota-base.json", encoding="utf-8"))
+          build_id = str(data.get("baseBuildId", ""))
+          if not re.fullmatch(r"[0-9a-f]{8,128}", build_id):
+              raise SystemExit(f"::error::ota-base.json has no usable baseBuildId: {build_id!r}")
+          if data.get("shellVersion") != os.environ["BASE"]:
+              print(f"::warning::ota-base.json shellVersion is {data.get('shellVersion')!r}, not {os.environ['BASE']}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"build_id={build_id}\n")
+          print(f"baseBuildId {build_id}, {len(data.get('files', {}))} files")
+          EOF
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: install frontend dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: build the frontend
+        working-directory: client
+        env:
+          ASOULTAPPO_VERSION: ${{ steps.v.outputs.bundle }}
+        run: npm run build
+
+      - name: build, sign and verify the bundle
+        env:
+          BUNDLE: ${{ steps.v.outputs.bundle }}
+          BASE: ${{ steps.v.outputs.base }}
+          URGENT: ${{ steps.v.outputs.urgent }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          urgent=()
+          if [ "$URGENT" = true ]; then urgent=(--urgent); fi
+          python3 scripts/ota_bundle.py build --dist client/dist --base-manifest base/ota-base.json \
+            --bundle-version "$BUNDLE" --base-shell-version "$BASE" --out-dir ota-out \
+            --notes-file ota-notes.md "${urgent[@]}"
+          python3 scripts/ota_bundle.py sign --manifest ota-out/ota-manifest.json --out ota-out/ota-manifest.json.sig
+          python3 scripts/ota_bundle.py verify --manifest ota-out/ota-manifest.json \
+            --sig ota-out/ota-manifest.json.sig --archive ota-out/ota-bundle.tar.gz
+          ls -l ota-out
+
+      - name: summary
+        env:
+          BUNDLE: ${{ steps.v.outputs.bundle }}
+          BASE: ${{ steps.v.outputs.base }}
+          BUILD_ID: ${{ steps.base.outputs.build_id }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, tarfile
+          manifest = json.load(open("ota-out/ota-manifest.json", encoding="utf-8"))
+          files = manifest.get("files", {})
+          shipped = {k: v for k, v in files.items() if v.get("in") == "ota"}
+          with tarfile.open("ota-out/ota-bundle.tar.gz") as tar:
+              members = [m for m in tar.getmembers() if m.isfile()]
+          size = os.path.getsize("ota-out/ota-bundle.tar.gz")
+          print(f"### OTA web-v{os.environ['BUNDLE']}\n")
+          print("| | |\n| --- | --- |")
+          print(f"| 基线壳 | v{os.environ['BASE']} (`{os.environ['BUILD_ID'][:16]}`) |")
+          print(f"| 增量包 | {size / 1048576:.2f} MiB，{len(members)} 个文件 |")
+          print(f"| 清单 | {len(files)} 个文件，其中 {len(shipped)} 个来自增量包 |")
+          print(f"| 紧急 | {manifest.get('urgent', False)} |")
+          if shipped:
+              print("\n<details><summary>增量包里的文件</summary>\n")
+              for name in sorted(shipped)[:300]:
+                  print(f"- `{name}` ({shipped[name].get('size', 0)} B)")
+              print("\n</details>")
+          EOF
+          cat "$GITHUB_STEP_SUMMARY"
+
+      # 预发布不会成为 releases/latest，1.3.0 客户端读的 latest.json 不受影响。清单最后传。
+      - name: upload to GitHub
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ steps.v.outputs.tag }}
+          BUNDLE: ${{ steps.v.outputs.bundle }}
+          BASE: ${{ steps.v.outputs.base }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG exists; replacing its files"
+          else
+            cp ota-notes.md release-notes.md
+            if [ ! -s release-notes.md ]; then echo "前端增量更新，基于 v$BASE。" > release-notes.md; fi
+            target=(--verify-tag)
+            if [ "$EVENT" != push ]; then target=(--target "$GITHUB_SHA"); fi
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${target[@]}" --prerelease --latest=false \
+              --title "AsoulTappo web-v$BUNDLE" --notes-file release-notes.md
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            ota-out/ota-bundle.tar.gz ota-out/ota-manifest.json.sig
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ota-out/ota-manifest.json
+
+      - name: upload to the CDN
+        env:
+          BUNDLE: ${{ steps.v.outputs.bundle }}
+          DOGE_ACCESS_KEY: ${{ secrets.DOGE_ACCESS_KEY }}
+          DOGE_SECRET_KEY: ${{ secrets.DOGE_SECRET_KEY }}
+          DOGE_BUCKET: ${{ secrets.DOGE_BUCKET }}
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          CDN_S3_BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          CDN_S3_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
+          CDN_S3_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
+          CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
+        # 新皮肤的媒体在资源包 assets-packs 里，和增量包一起传，前端引用的素材在 CDN 上先就位。
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" sync-packs --packs-dir assets-packs
+          python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" upload-ota --version "$BUNDLE" --dir ota-out
+
+      # 文件都就位后才向房间服务端登记，客户端从此能收到这个增量包。没配服务端地址或管理密钥时跳过，之后可手动登记。
+      - name: register with the room server
+        env:
+          ASOULTAPPO_URL: ${{ secrets.ASOULTAPPO_SERVER_URL }}
+          ASOULTAPPO_ADMIN_KEY: ${{ secrets.ASOULTAPPO_ADMIN_KEY }}
+          BUNDLE: ${{ steps.v.outputs.bundle }}
+          BASE: ${{ steps.v.outputs.base }}
+          BUILD_ID: ${{ steps.base.outputs.build_id }}
+          URGENT: ${{ steps.v.outputs.urgent }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ASOULTAPPO_URL" ] || [ -z "$ASOULTAPPO_ADMIN_KEY" ]; then
+            echo "ASOULTAPPO_SERVER_URL or ASOULTAPPO_ADMIN_KEY not configured; skipping. Register by hand:"
+            echo "  scripts/notice.py ota-put --version $BUNDLE --base-shell $BASE --base-build-id $BUILD_ID"
+            exit 0
+          fi
+          args=(--version "$BUNDLE" --base-shell "$BASE" --base-build-id "$BUILD_ID")
+          if [ -s ota-notes.md ]; then args+=("--notes=$(cat ota-notes.md)"); fi
+          if [ "$URGENT" = true ]; then args+=(--urgent); fi
+          python3 scripts/notice.py ota-put "${args[@]}"

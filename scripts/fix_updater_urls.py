@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Point a release's latest.json at github.com download links, with the release page's notes.
 
+Since 1.3.1, release.yml writes latest.json itself (scripts/ota_bundle.py make-shell-manifests) with github.com
+links and the release page's notes, so new tags need nothing from here. Kept for tags up to v1.3.0, whose
+latest.json came from tauri-action: run it by hand to fix their URLs or to sync notes edited on the page.
+
 tauri-action writes each platform's `url` as the REST asset endpoint
 (api.github.com/repos/<repo>/releases/assets/<id>). Without a token that endpoint allows
 60 requests per hour per IP, which players behind a shared IP run out of, and some networks

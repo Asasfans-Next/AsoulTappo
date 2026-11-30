@@ -1,5 +1,9 @@
 name: Release
 
+# 推 v* 标签：Windows 和 macOS 同时构建，都成功后由 publish 一次性发布（GitHub Release、多吉云 CDN、通知主站）。
+# 任一平台失败时 publish 不运行，不会发出半套版本；修好后重跑失败的任务即可，publish 的每一步都可以重复执行。
+# 两个平台都不再用 tauri-action 建 Release、写 latest.json：并行写同一份 latest.json 会互相覆盖，
+# tauri-action 写的 api.github.com 下载地址也有限流问题（scripts/fix_updater_urls.py 的说明）。
 on:
   push:
     tags:
@@ -11,8 +15,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
-      contents: write
+      contents: read
     steps:
+      # Windows 上 git 默认把换行签出成 CRLF，以文本导入的文件会让前端产物和 macOS、Linux 上构建的不同，
+      # 两个平台的 ota-base.json（baseBuildId）就对不上，增量更新只能匹配其中一个平台。
+      - name: keep LF line endings
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -30,41 +39,57 @@ jobs:
         working-directory: client
         run: npm ci
 
-      # 发版说明只写在 .github/release-notes.md 一处。
-      - name: read the release notes
-        id: notes
+      # 打包时要从 GitHub 下载 NSIS 工具，偶尔 504，重试只重新打包。
+      - name: build
+        working-directory: client
         shell: bash
-        run: |
-          {
-            echo 'body<<RELEASE_NOTES_END'
-            cat .github/release-notes.md
-            echo 'RELEASE_NOTES_END'
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: tauri-apps/tauri-action@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: client
-          tagName: v__VERSION__
-          releaseName: AsoulTappo v__VERSION__
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
-          prerelease: false
-          uploadUpdaterJson: true
-          args: --bundles nsis
+        run: |
+          for attempt in 1 2 3; do
+            npm run tauri build -- --bundles nsis && exit 0
+            echo "build attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
 
-  # 两边都会写同一份 latest.json。并行时后写的会把先写的平台条目盖掉，所以 macOS 等 Windows 结束再跑。
+      - name: collect the files
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bundle=client/src-tauri/target/release/bundle/nsis
+          installers=("$bundle"/*-setup.exe)
+          sigs=("$bundle"/*.sig)
+          if [ "${#installers[@]}" -ne 1 ]; then echo "::error::expected one installer, found ${#installers[@]}"; exit 1; fi
+          if [ "${#sigs[@]}" -eq 0 ]; then echo "::error::no updater signature (.sig) was made"; exit 1; fi
+          if [ ! -f client/dist/ota-base.json ]; then echo "::error::client/dist/ota-base.json is missing"; exit 1; fi
+          mkdir -p out/shell out/base
+          cp "${installers[@]}" "$bundle"/*.nsis.zip "${sigs[@]}" out/shell/
+          cp client/dist/ota-base.json out/base/ota-base.json
+          ls -l out/shell out/base
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-windows
+          path: out/shell/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ota-base-windows
+          path: out/base/ota-base.json
+          if-no-files-found: error
+          retention-days: 14
+
   macos-dmg:
     name: macOS DMG
-    needs: windows-nsis
-    if: ${{ !cancelled() }}
     runs-on: macos-latest
     timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -92,58 +117,206 @@ jobs:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: scripts/macos_signing.sh import
 
-      # tauri-action 按 tagName 找到已有的 Release 时会用 releaseBody 改写说明，Windows 跑完后在网页上手改的说明会被盖掉。
-      # 这里改按 releaseId 上传，它就只传文件、不动说明；Windows 任务没建成 Release 时由这一步按说明文件新建。
-      - name: find the release
-        id: release
+      - name: build
+        working-directory: client
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --title "AsoulTappo $GITHUB_REF_NAME" --notes-file .github/release-notes.md
-          fi
-          echo "id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)" >> "$GITHUB_OUTPUT"
-          # latest.json 的 notes 取 Release 页面上此刻的说明（tauri-action 用 releaseBody 写 notes）。
-          {
-            echo 'body<<RELEASE_NOTES_END'
-            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body
-            echo 'RELEASE_NOTES_END'
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_SIGNING_IDENTITY: AsoulTappo Signing
           # wry 在 Objective-C 异常保护里回应自定义协议请求；panic = "abort" 下，请求已被页面取消时抛出的异常会直接终止程序。
           CARGO_PROFILE_RELEASE_PANIC: unwind
-        with:
-          projectPath: client
-          releaseId: ${{ steps.release.outputs.id }}
-          releaseBody: ${{ steps.release.outputs.body }}
-          releaseDraft: false
-          prerelease: false
-          uploadUpdaterJson: true
-          args: --target universal-apple-darwin --bundles app,dmg
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
 
       - name: check the signature
         run: scripts/macos_signing.sh verify client/src-tauri/target/universal-apple-darwin/release/bundle/macos/AsoulTappo.app
 
-  # tauri-action 把 latest.json 的下载地址写成 api.github.com 的资产接口，不带令牌时每个 IP 每小时只能请求 60 次，
-  # 共用出口 IP 的玩家容易用完，有的网络也只连得上 github.com。两个平台都写完后，改成 release 页面下载按钮用的地址。
-  # 同时把 latest.json 的 notes 换成 Release 页面上现在的说明，网页上手改过的以手改为准。之后再手改说明，本地重跑这个脚本即可同步。
-  updater-urls:
-    name: latest.json 改用 github.com 下载地址
+      # 更新包 AsoulTappo.app.tar.gz 的文件名不带版本，改成带版本和架构的名字，签名文件跟着改名（签名只覆盖内容）。
+      - name: collect the files
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          version="$(python3 -c 'import json; print(json.load(open("client/src-tauri/tauri.conf.json"))["version"])')"
+          bundle=client/src-tauri/target/universal-apple-darwin/release/bundle
+          dmgs=("$bundle"/dmg/*.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then echo "::error::expected one dmg, found ${#dmgs[@]}"; exit 1; fi
+          for f in "$bundle/macos/AsoulTappo.app.tar.gz" "$bundle/macos/AsoulTappo.app.tar.gz.sig" client/dist/ota-base.json; do
+            if [ ! -f "$f" ]; then echo "::error::$f is missing"; exit 1; fi
+          done
+          mkdir -p out/shell out/base
+          cp "${dmgs[@]}" out/shell/
+          cp "$bundle/macos/AsoulTappo.app.tar.gz" "out/shell/AsoulTappo_${version}_universal.app.tar.gz"
+          cp "$bundle/macos/AsoulTappo.app.tar.gz.sig" "out/shell/AsoulTappo_${version}_universal.app.tar.gz.sig"
+          cp client/dist/ota-base.json out/base/ota-base.json
+          ls -l out/shell out/base
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-macos
+          path: out/shell/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ota-base-macos
+          path: out/base/ota-base.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish
     needs: [windows-nsis, macos-dmg]
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+      CDN_BASE: ${{ vars.ASOULTAPPO_CDN_BASE || 'https://dl.len5010.top/tappo' }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/fix_updater_urls.py "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shell-*
+          path: shell
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ota-base-windows
+          path: base/windows
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ota-base-macos
+          path: base/macos
+
+      - name: check the version
+        id: version
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          conf="$(python3 -c 'import json; print(json.load(open("client/src-tauri/tauri.conf.json"))["version"])')"
+          if [ "$version" != "$conf" ]; then
+            echo "::error::tag $TAG does not match tauri.conf.json version $conf"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          ls -l shell
+
+      # 增量更新按 (壳版本, baseBuildId) 匹配。两个平台的前端产物不同时，ota-put 注册的增量包只有一个平台能用，所以直接失败。
+      - name: check that both platforms share one OTA base
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          win = json.load(open("base/windows/ota-base.json", encoding="utf-8"))
+          mac = json.load(open("base/macos/ota-base.json", encoding="utf-8"))
+          version = os.environ["VERSION"]
+          for name, base in (("windows", win), ("macos", mac)):
+              if base.get("shellVersion") != version:
+                  print(f"::warning::{name} ota-base.json shellVersion is {base.get('shellVersion')!r}, not {version}")
+          if win.get("baseBuildId") != mac.get("baseBuildId"):
+              wf, mf = win.get("files", {}), mac.get("files", {})
+              diff = sorted(k for k in set(wf) | set(mf) if wf.get(k) != mf.get(k))
+              print(f"::error::baseBuildId differs: windows {win.get('baseBuildId')}, macos {mac.get('baseBuildId')}")
+              print(f"{len(diff)} file(s) differ:")
+              for k in diff[:30]:
+                  print(f"  {k}: windows {wf.get(k)} macos {mf.get(k)}")
+              sys.exit(1)
+          print(f"baseBuildId {win.get('baseBuildId')}, {len(win.get('files', {}))} files")
+          EOF
+
+      # Release 已存在（重跑，或在网页上建过、改过说明）时沿用页面上的说明；否则按 .github/release-notes.md 建一个草稿，
+      # 文件都传完、latest.json 最后传，再转为正式发布，1.3.0 的客户端不会在中途读到缺文件的 latest.json。
+      # releases/tags/<tag> 查不到草稿，所以从列表里找。
+      - name: find or create the release
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '.[] | select(.tag_name == env.TAG) | {id, draft, body}' > existing.jsonl
+          if [ -s existing.jsonl ]; then
+            python3 - <<'EOF'
+          import json
+          release = json.loads(open("existing.jsonl", encoding="utf-8").readline())
+          body = (release.get("body") or "").replace("\r\n", "\n").strip()
+          if not body:
+              body = open(".github/release-notes.md", encoding="utf-8").read().strip()
+          open("notes.md", "w", encoding="utf-8").write(body + "\n")
+          print(f"release {release['id']} exists (draft={release['draft']}); its notes are kept")
+          EOF
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "AsoulTappo $TAG" --notes-file .github/release-notes.md
+            cp .github/release-notes.md notes.md
+          fi
+
+      - name: make latest.json for the CDN and for GitHub
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 scripts/ota_bundle.py make-shell-manifests --version "$VERSION" --artifacts-dir shell \
+            --out-cdn latest.cdn.json --out-github latest.github.json \
+            --cdn-base "$CDN_BASE" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+
+      # Release 上的 latest.json 用 github.com 的下载地址，是新客户端的第二个更新源；ota-base.json 给 ota-release.yml 当增量基线。
+      - name: upload to the release
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shell/* base/windows/ota-base.json
+          mkdir -p github-latest
+          cp latest.github.json github-latest/latest.json
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber github-latest/latest.json
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+      # 没配多吉云或 S3 密钥时打印提示并跳过，发版照常完成。
+      - name: upload to the CDN
+        id: cdn
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DOGE_ACCESS_KEY: ${{ secrets.DOGE_ACCESS_KEY }}
+          DOGE_SECRET_KEY: ${{ secrets.DOGE_SECRET_KEY }}
+          DOGE_BUCKET: ${{ secrets.DOGE_BUCKET }}
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          CDN_S3_BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          CDN_S3_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
+          CDN_S3_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
+          CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" \
+            upload-shell --version "$VERSION" --artifacts-dir shell --manifest latest.cdn.json
+          python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" \
+            sync-packs --packs-dir assets-packs
+
+      # 1.3.0 及更早的客户端只认 Release 上的 latest.json。仓库变量 ASOULTAPPO_LEGACY_LATEST_FROM_CDN 设为 true 时，
+      # CDN 上传成功后把 Release 上的 latest.json 换成 CDN 下载地址的版本，让这些客户端也走 CDN；它们就没有 GitHub 备用源了。
+      - name: point old clients at the CDN
+        if: ${{ steps.cdn.outputs.uploaded == 'true' && vars.ASOULTAPPO_LEGACY_LATEST_FROM_CDN == 'true' }}
+        run: |
+          set -euo pipefail
+          mkdir -p cdn-latest
+          cp latest.cdn.json cdn-latest/latest.json
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber cdn-latest/latest.json
+
+      # 主站仓库收到 repository_dispatch（tappo-release）后同步下载页的发版列表。没配令牌时跳过。
+      - name: notify the main site
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DISPATCH_TOKEN: ${{ secrets.MAIN_REPO_DISPATCH_TOKEN }}
+          MAIN_REPO: ${{ vars.MAIN_REPO || 'LEN5010/dynamic_asoul' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo "MAIN_REPO_DISPATCH_TOKEN not configured; skipping the main site dispatch"
+            exit 0
+          fi
+          GH_TOKEN="$DISPATCH_TOKEN" gh api "repos/$MAIN_REPO/dispatches" \
+            -f event_type=tappo-release \
+            -f "client_payload[tag]=$TAG" \
+            -f "client_payload[version]=$VERSION" \
+            -f "client_payload[repo]=$GITHUB_REPOSITORY"
+          echo "dispatched tappo-release to $MAIN_REPO"
