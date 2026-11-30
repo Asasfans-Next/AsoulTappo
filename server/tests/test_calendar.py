@@ -68,8 +68,10 @@ def test_parse_folds_text_uses_time_zones_and_ignores_alarms():
         event("floating", ":20261129T200000", "B站投稿", "URL:https://feed.example.test:443/story"),
         event("utc", ":20261129T120000Z", "开售", "URL:https://live.bilibili.com/h5/123?from=test"),
         event("oneday", ":20261130", "壁纸", "DTEND:20261130"),
+        event("multiday", ";VALUE=DATE:20261201", "纪念周", "DURATION:P3D"),
+        event("week", ";VALUE=DATE:20261205", "活动周", "DURATION:P1W"),
     )
-    live, all_day, floating, utc, one_day = parse_ics(raw, DEFAULT_MEMBERS)
+    live, all_day, floating, utc, one_day, multiday, week = parse_ics(raw, DEFAULT_MEMBERS)
     identity = hashlib.sha256('["default","a雪",""]'.encode()).hexdigest()[:24]
     assert live.id == f"ics_{identity}"
     assert (live.title, live.label, live.description) == ("【 歌会 / 嘉宾】嘉然", "歌会", "a\nb\nc,d;e\\f续")
@@ -84,6 +86,7 @@ def test_parse_folds_text_uses_time_zones_and_ignores_alarms():
     assert floating.start_at == utc.start_at and floating.end_at - floating.start_at == 3600
     assert (floating.kind, floating.original_url, utc.kind) == ("other", None, "live")
     assert one_day.end_date == "2026-12-01"
+    assert (multiday.end_date, week.end_date) == ("2026-12-04", "2026-12-12")
 
 
 def test_parse_identity_recurrence_ids_and_sequence_ties():
@@ -104,6 +107,7 @@ def test_parse_identity_recurrence_ids_and_sequence_ties():
 
 
 @pytest.mark.parametrize("raw", ["BEGIN:VCALENDAR", "END:VCALENDAR", ics("BEGIN:VEVENT\nEND:VEVENT"),
+                                 ics("TRUNCATED_GARBAGE_WITHOUT_COLON"),
                                  ics(event("bad", ":20261131T200000", "bad date")),
                                  ics(event("bad", ";TZID=bad:20261130T200000", "bad zone")),
                                  ics(event("bad", ":20261130T200000", "repeat", "RRULE:FREQ=WEEKLY")),
@@ -192,14 +196,18 @@ def test_sync_validators_stale_recovery_and_rescheduled_revision(setup):
 def test_links_and_gone_future_with_history_and_reappearance(setup):
     connect, _, clock, pending, _ = setup
     client = connect()
-    future = event("future", ":20261130T200000", "团播")
+    future = event("future", ":20261130T200000", "A-SOUL 团播（嘉然、乃琳）")
     history = event("history", ":20261128T200000", "嘉然歌回")
     duo = event("duo", ":20261130T190000", "嘉然&乃琳")
     linked = event("linked", ":20261130T210000", "乃琳", "URL:https://live.bilibili.com/h5/123?x=1")
-    sync(client, pending, ok(future, history, duo, linked))
+    raw_bytes = ics(future, history, duo, linked).encode("utf-8").replace(
+        "嘉然歌回".encode("utf-8"), b"\xe5\x98\r\n \x89" + "然歌回".encode("utf-8")
+    )
+    sync(client, pending, CalendarFetch(200, {}, raw_bytes))
     shown = {row["title"]: row for row in client.get("/api/calendar").json()["events"]}
     assert shown["嘉然歌回"]["links"]["live"] == f'https://live.bilibili.com/{DEFAULT_MEMBERS["diana"]["roomId"]}'
-    assert shown["团播"]["links"]["live"] == f'https://live.bilibili.com/{DEFAULT_MEMBERS["asoul"]["roomId"]}'
+    assert shown["A-SOUL 团播（嘉然、乃琳）"]["memberIds"] == ["diana", "eileen", "asoul"]
+    assert shown["A-SOUL 团播（嘉然、乃琳）"]["links"]["live"] == f'https://live.bilibili.com/{DEFAULT_MEMBERS["asoul"]["roomId"]}'
     assert shown["嘉然&乃琳"]["links"]["live"] is None
     assert shown["乃琳"]["links"] == {"original": "https://live.bilibili.com/h5/123?x=1",
                                     "live": "https://live.bilibili.com/123", "replay": None}
@@ -207,11 +215,11 @@ def test_links_and_gone_future_with_history_and_reappearance(setup):
     sync(client, pending, ok())
     assert client.get("/api/calendar").json()["events"] == [shown["嘉然歌回"]]
     entries = {row["id"]: row for row in client.get("/admin/calendar", headers=ADMIN).json()["events"]}
-    assert entries[shown["团播"]["id"]]["goneAt"] == NOW + 60
+    assert entries[shown["A-SOUL 团播（嘉然、乃琳）"]["id"]]["goneAt"] == NOW + 60
     assert entries[shown["嘉然歌回"]["id"]]["goneAt"] is None
     clock[0] += 60
     sync(client, pending, ok(future))
-    assert client.get("/api/calendar").json()["events"] == [shown["嘉然歌回"], shown["团播"]]
+    assert client.get("/api/calendar").json()["events"] == [shown["嘉然歌回"], shown["A-SOUL 团播（嘉然、乃琳）"]]
 
 
 def test_history_pruning_keeps_overridden_events(setup):
@@ -246,7 +254,7 @@ def test_public_cache_window_overlap_and_disabled_response(setup):
     tag = response.headers["etag"]
     assert tag == f'W/"{payload["version"]}"'
     clock[0] += 1
-    for match in (tag, f'"different", {tag[2:]}'):
+    for match in (tag, f'"different", {tag[2:]}', "*"):
         cached = client.get(url, headers={"If-None-Match": match})
         assert cached.status_code == 304 and cached.content == b""
         assert cached.headers["etag"] == tag and cached.headers["cache-control"] == "public, max-age=60"
@@ -289,11 +297,22 @@ def test_admin_overrides_survive_sync_and_can_move_events_into_window(setup):
     assert any(row["override"] and row["override"]["hidden"] for row in entries)
     assert client.delete(url, headers=ADMIN).json() == {"id": first["id"], "removed": True}
     assert client.delete(url, headers=ADMIN).json() == {"id": first["id"], "removed": False}
+    other_url = f'/admin/calendar/overrides/{other["id"]}'
+    bad_override = client.put(other_url, json={"patch": {"startAt": other["endAt"]}}, headers=ADMIN)
+    assert bad_override.status_code == 409 and bad_override.json()["detail"]["code"] == "bad_calendar_time"
+    half_shift = other["startAt"] + 1800
+    assert client.put(other_url, json={"patch": {"startAt": half_shift}}, headers=ADMIN).status_code == 200
+    sync(client, pending, ok(event("a", ":20261220T180000", "嘉然开播"),
+                             event("b", ":20261129T180000", "贝拉直播", "DTEND:20261129T190000")))
+    kept = {row["id"]: row for row in client.get(view).json()["events"]}[other["id"]]
+    assert (kept["startAt"], kept["endAt"]) == (half_shift, other["endAt"])
+    assert client.delete(other_url, headers=ADMIN).status_code == 200
     assert client.get("/admin/calendar").status_code == 404
     logs = client.get("/admin/log", headers=ADMIN).json()["entries"]
-    assert [(row["actor"], row["action"]) for row in logs[:3]] == [("值班", "calendar_override_delete"),
+    assert [(row["actor"], row["action"]) for row in logs[:4]] == [("值班", "calendar_override_delete"),
+                                                                    ("值班", "calendar_sync"),
                                                                     ("值班", "calendar_override"),
-                                                                    ("值班", "calendar_sync")]
+                                                                    ("值班", "calendar_override_delete")]
 
 
 def test_manual_crud_and_errors(setup):
@@ -310,7 +329,8 @@ def test_manual_crud_and_errors(setup):
     assert changed["effective"]["revision"] == 2 and changed["effective"]["title"] == "改名"
     payload = client.get("/api/calendar").json()
     assert not payload["stale"] and payload["events"] == [changed["effective"]]
-    assert client.put(manual, json={**data, "endDate": data["startDate"]}, headers=ADMIN).status_code == 422
+    bad_manual = client.put(manual, json={**data, "endDate": data["startDate"]}, headers=ADMIN)
+    assert bad_manual.status_code == 409 and bad_manual.json()["detail"]["code"] == "bad_calendar_time"
     assert client.put(manual.replace("manual_test", "invalid"), json=data, headers=ADMIN).status_code == 422
     edit = client.put(override, json={"patch": {"liveUrl": ""}}, headers=ADMIN)
     assert edit.json()["effective"]["links"]["live"] is None

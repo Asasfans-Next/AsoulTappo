@@ -110,6 +110,7 @@ describe("liveCalendar store", () => {
     settings.liveStarred = [
       { id: "expired-equal", endAt: nowSec },
       { id: "expired-old", endAt: nowSec - 60 },
+      { id: "ev-1", endAt: nowSec - 3600 },
       { id: "still-active", endAt: nowSec + 3600 },
     ];
 
@@ -127,12 +128,21 @@ describe("liveCalendar store", () => {
     expect(store.liveCalendar.value).toMatchObject({
       snapshot: payload,
       syncedAt: BASE_NOW,
+      clockOffsetMs: 0,
       loading: false,
       error: "",
       unsupported: false,
     });
-    expect(settings.liveStarred).toEqual([{ id: "still-active", endAt: nowSec + 3600 }]);
-    expect(JSON.parse(stored.get(CACHE_KEY)!)).toEqual({ snapshot: payload, etag: '"v2"', syncedAt: BASE_NOW });
+    expect(settings.liveStarred).toEqual([
+      { id: "ev-1", endAt: nowSec + 1800 + 7200 },
+      { id: "still-active", endAt: nowSec + 3600 },
+    ]);
+    expect(JSON.parse(stored.get(CACHE_KEY)!)).toEqual({
+      snapshot: payload,
+      etag: '"v2"',
+      syncedAt: BASE_NOW,
+      clockOffsetMs: 0,
+    });
 
     // Within 10 minutes without force: returns cached snapshot without calling fetch.
     vi.advanceTimersByTime(9 * 60_000);
@@ -263,5 +273,35 @@ describe("liveCalendar store", () => {
     expect(store.isEventFollowed(evLive)).toBe(true);
     expect(store.toggleEventStar(evLive)).toBe(false);
     expect(store.isEventFollowed(evLive)).toBe(false);
+  });
+
+  it("preserves server clock offset across 304 responses and clears loading in mirror window", async () => {
+    const store = await import("./liveCalendar");
+    const clock = await import("./liveCalendarClock");
+    const nowSec = Math.floor(BASE_NOW / 1000);
+    fetchMock.mockResolvedValueOnce(jsonResponse(makeResponse({ serverTime: nowSec }), 200, { ETag: '"e-clock"' }));
+    await store.loadLiveCalendar();
+    expect(clock.liveServerNowMs()).toBe(BASE_NOW);
+
+    vi.advanceTimersByTime(15 * 60_000);
+    fetchMock.mockResolvedValueOnce(jsonResponse(null, 304));
+    await store.loadLiveCalendar({ force: true });
+    expect(store.liveCalendar.value.syncedAt).toBe(BASE_NOW + 15 * 60_000);
+    expect(clock.liveServerNowMs() - BASE_NOW).toBe(15 * 60_000);
+
+    vi.resetModules();
+    vi.doMock("../composables/tauri", async () => {
+      const actual = await vi.importActual<typeof import("../composables/tauri")>("../composables/tauri");
+      return { ...actual, isMirrorWindow: true };
+    });
+    const mirrorPayload = makeResponse({ version: "mirror-cached" });
+    vi.doMock("../desktop/transport", () => ({
+      requestDesktop: vi.fn(async () => mirrorPayload),
+    }));
+    const mirrorStore = await import("./liveCalendar");
+    const res = await mirrorStore.loadLiveCalendar();
+    expect(res).toEqual(mirrorPayload);
+    expect(mirrorStore.liveCalendar.value.loading).toBe(false);
+    expect(mirrorStore.liveCalendar.value.snapshot).toEqual(mirrorPayload);
   });
 });

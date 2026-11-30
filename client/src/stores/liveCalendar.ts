@@ -1,4 +1,4 @@
-import { computed, ref, watch } from "vue";
+import { computed, ref, toRaw, watch } from "vue";
 import { STANDALONE, serverFetch } from "../edition";
 import { isMirrorWindow } from "../composables/tauri";
 import { requestDesktop } from "../desktop/transport";
@@ -16,6 +16,7 @@ interface CalendarCache {
   snapshot: CalendarResponse;
   etag: string;
   syncedAt: number;
+  clockOffsetMs?: number;
 }
 
 function getStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined {
@@ -43,7 +44,10 @@ function readCache(): CalendarCache | null {
     const syncedAt = typeof parsed.syncedAt === "number" && Number.isFinite(parsed.syncedAt) && parsed.syncedAt >= 0
       ? parsed.syncedAt
       : 0;
-    return { snapshot: parsed.snapshot, etag, syncedAt };
+    const clockOffsetMs = typeof parsed.clockOffsetMs === "number" && Number.isFinite(parsed.clockOffsetMs)
+      ? parsed.clockOffsetMs
+      : (syncedAt > 0 ? parsed.snapshot.serverTime * 1000 - syncedAt : undefined);
+    return { snapshot: parsed.snapshot, etag, syncedAt, ...(clockOffsetMs !== undefined ? { clockOffsetMs } : {}) };
   } catch {
     return null;
   }
@@ -74,6 +78,7 @@ const inFlight = new Map<string, Promise<CalendarResponse | null>>();
 export const liveCalendar = ref<LiveCalendarState>({
   snapshot: initialCache?.snapshot ?? null,
   syncedAt: initialCache?.syncedAt ?? 0,
+  ...(initialCache?.clockOffsetMs !== undefined ? { clockOffsetMs: initialCache.clockOffsetMs } : {}),
   loading: false,
   error: "",
   unsupported: false,
@@ -86,10 +91,30 @@ function readHeader(headers: Headers | undefined, name: string): string {
   return headers.get(name) ?? headers.get(name.toLowerCase()) ?? "";
 }
 
-function pruneExpiredStars(serverTime: number): void {
-  if (!Number.isFinite(serverTime) || !settings.liveStarred.length) return;
-  const kept = settings.liveStarred.filter((item) => item.endAt > serverTime);
-  if (kept.length !== settings.liveStarred.length) {
+function syncAndPruneStars(events: CalendarEventItem[], serverTime: number): void {
+  if (!settings.liveStarred.length) return;
+  const latestEndById = new Map<string, number>();
+  for (const ev of events) {
+    const endAt = ev.endAt ?? (ev.startAt != null ? ev.startAt + 7200 : null);
+    if (endAt != null) latestEndById.set(ev.id, endAt);
+  }
+  const hasTime = Number.isFinite(serverTime);
+  let changed = false;
+  const kept: typeof settings.liveStarred = [];
+  for (const item of settings.liveStarred) {
+    const endAt = latestEndById.get(item.id) ?? item.endAt;
+    if (hasTime && endAt <= serverTime) {
+      changed = true;
+      continue;
+    }
+    if (endAt !== item.endAt) {
+      changed = true;
+      kept.push({ id: item.id, endAt });
+    } else {
+      kept.push(item);
+    }
+  }
+  if (changed) {
     settings.liveStarred = kept;
   }
 }
@@ -125,12 +150,16 @@ export async function loadLiveCalendar(opts?: { force?: boolean; from?: string; 
     liveCalendar.value = pendingState;
     try {
       const res = await requestDesktop<CalendarResponse | null>("loadCalendar", opts ?? null);
-      if (liveCalendar.value === pendingState) {
+      if (toRaw(liveCalendar.value) === pendingState) {
         if (res) {
+          const now = Date.now();
+          const syncedAt = liveCalendar.value.syncedAt || now;
+          const clockOffsetMs = liveCalendar.value.clockOffsetMs ?? (res.serverTime * 1000 - now);
           liveCalendar.value = {
             ...liveCalendar.value,
             snapshot: res,
-            syncedAt: liveCalendar.value.syncedAt || Date.now(),
+            syncedAt,
+            clockOffsetMs,
             loading: false,
             error: res.stale ? liveCalendar.value.error : "",
             unsupported: false,
@@ -185,16 +214,23 @@ export async function loadLiveCalendar(opts?: { force?: boolean; from?: string; 
         const nextEtag = readHeader(res.headers, "ETag");
         if (nextEtag) cachedEtag = nextEtag;
         const prev = liveCalendar.value.snapshot;
+        const clockOffsetMs = liveCalendar.value.clockOffsetMs;
         const nextSnapshot = prev && prev.stale !== serverStale ? { ...prev, stale: serverStale } : prev;
         liveCalendar.value = {
           snapshot: nextSnapshot,
           syncedAt: now,
+          ...(clockOffsetMs !== undefined ? { clockOffsetMs } : {}),
           loading: false,
           error: "",
           unsupported: false,
         };
         if (nextSnapshot) {
-          writeCache({ snapshot: nextSnapshot, etag: cachedEtag, syncedAt: now });
+          writeCache({
+            snapshot: nextSnapshot,
+            etag: cachedEtag,
+            syncedAt: now,
+            ...(clockOffsetMs !== undefined ? { clockOffsetMs } : {}),
+          });
         }
         return nextSnapshot;
       }
@@ -227,22 +263,24 @@ export async function loadLiveCalendar(opts?: { force?: boolean; from?: string; 
         if (gen !== requestGen) return liveCalendar.value.snapshot;
         if (!hasCustomWindow) {
           const now = Date.now();
+          const clockOffsetMs = data.serverTime * 1000 - now;
           cachedEtag = readHeader(res.headers, "ETag");
           serverStale = Boolean(data.stale);
           liveCalendar.value = {
             snapshot: data,
             syncedAt: now,
+            clockOffsetMs,
             loading: false,
             error: "",
             unsupported: false,
           };
-          writeCache({ snapshot: data, etag: cachedEtag, syncedAt: now });
-          pruneExpiredStars(data.serverTime);
+          writeCache({ snapshot: data, etag: cachedEtag, syncedAt: now, clockOffsetMs });
+          syncAndPruneStars(data.events, data.serverTime);
         } else {
           if (liveCalendar.value.unsupported) {
             liveCalendar.value = { ...liveCalendar.value, unsupported: false };
           }
-          pruneExpiredStars(data.serverTime);
+          syncAndPruneStars(data.events, data.serverTime);
         }
         return data;
       }

@@ -165,8 +165,12 @@ def _ics_time(prop: _Property) -> date | datetime:
 
 
 def _duration(value: str) -> int:
+    value = value.strip()
+    week = re.fullmatch(r"P([0-9]+)W", value)
+    if week is not None:
+        return int(week[1]) * 7 * 86400
     match = re.fullmatch(r"P(?:([0-9]+)D)?(?:T(?:([0-9]+)H)?(?:([0-9]+)M)?(?:([0-9]+)S)?)?", value)
-    if match is None:
+    if match is None or not any(match.groups()):
         return 0
     return sum(int(count) * unit for count, unit in zip(match.groups("0"), (86400, 3600, 60, 1)))
 
@@ -216,7 +220,8 @@ def _event(properties: dict[str, _Property], categories: list[str], members: dic
         raise ValueError("DTSTART and DTEND must use the same value type")
     all_day = not isinstance(start, datetime)
     if all_day:
-        end = end if end is not None and end > start else start + timedelta(days=1)
+        dur_days = max(1, _duration(value("DURATION")) // 86400)
+        end = end if end is not None and end > start else start + timedelta(days=dur_days)
         start_bound, end_bound = _date_bound(start), _date_bound(end)
         start_at = end_at = None
         start_date, end_date = start.isoformat(), end.isoformat()
@@ -284,7 +289,7 @@ def parse_ics(raw: str, members: dict[str, dict], source_key: str = "default") -
             if closed or item is None or (item[0], item[1].value.upper()) != ("BEGIN", "VCALENDAR"):
                 raise ValueError("expected BEGIN:VCALENDAR")
         if item is None:
-            continue
+            raise ValueError("malformed ICS property line")
         name, prop = item
         if name == "BEGIN":
             component = prop.value.upper()
@@ -402,10 +407,15 @@ def _live_link(fields: dict, patch: dict, manual: bool, members: dict[str, dict]
             room = re.fullmatch(r"/(?:h5/)?([0-9]+)", parsed.path)
             if room:
                 return f"https://live.bilibili.com/{room[1]}"
-    if fields["kind"] == "live" and len(fields["memberIds"]) == 1:
-        room_id = members.get(fields["memberIds"][0], {}).get("roomId")
-        if room_id:
-            return f"https://live.bilibili.com/{room_id}"
+    if fields["kind"] == "live":
+        if "asoul" in fields["memberIds"]:
+            room_id = members.get("asoul", {}).get("roomId")
+            if room_id:
+                return f"https://live.bilibili.com/{room_id}"
+        if len(fields["memberIds"]) == 1:
+            room_id = members.get(fields["memberIds"][0], {}).get("roomId")
+            if room_id:
+                return f"https://live.bilibili.com/{room_id}"
     return None
 
 
@@ -512,7 +522,8 @@ class CalendarService:
             elif status == 200:
                 if len(response.body) > MAX_ICS_SIZE:
                     raise ValueError("ICS exceeds 4 MiB")
-                events = parse_ics(response.body.decode("utf-8"), self.config.members, source["source_key"])
+                unfolded = re.sub(rb"\r?\n[ \t]", b"", response.body)
+                events = parse_ics(unfolded.decode("utf-8"), self.config.members, source["source_key"])
                 result = {"etag": incoming.get("etag", ""), "last_modified": incoming.get("last-modified", ""),
                           "events": events}
             else:

@@ -54,9 +54,11 @@ function eventDeadlineMs(ev: Pick<CalendarEventItem, "startAt" | "endAt">): numb
 
 /** Current server-aligned epoch time in ms (ignores clock offsets smaller than 60s to reduce jitter). */
 export function liveServerNowMs(localNow = Date.now()): number {
-  const { snapshot, syncedAt } = liveCalendar.value;
-  if (!snapshot || syncedAt <= 0) return localNow;
-  const rawOffset = snapshot.serverTime * 1000 - syncedAt;
+  const { snapshot, syncedAt, clockOffsetMs } = liveCalendar.value;
+  if (!snapshot) return localNow;
+  const rawOffset = typeof clockOffsetMs === "number" && Number.isFinite(clockOffsetMs)
+    ? clockOffsetMs
+    : (syncedAt > 0 ? snapshot.serverTime * 1000 - syncedAt : 0);
   const offset = Math.abs(rawOffset) < CLOCK_SKEW_DEADBAND_MS ? 0 : rawOffset;
   return localNow + offset;
 }
@@ -177,11 +179,28 @@ function presentAlert(ev: CalendarEventItem, nowMs: number): void {
   }
 }
 
+function parseWindowBoundSec(dateStr: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const ms = Date.parse(`${dateStr}T00:00:00+08:00`);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+function isCoveredByWindow(ev: CalendarEventItem, window: { from: string; until: string }): boolean {
+  const fromSec = parseWindowBoundSec(window.from);
+  const untilSec = parseWindowBoundSec(window.until);
+  if (fromSec == null || untilSec == null || ev.startAt == null) return false;
+  const endSec = ev.endAt ?? ev.startAt;
+  return endSec > fromSec && ev.startAt < untilSec;
+}
+
 function resolveCurrentEvent(ev: CalendarEventItem): CalendarEventItem | null {
-  const events = liveCalendar.value.snapshot?.events;
-  if (!events) return isEligibleCandidate(ev) ? ev : null;
-  const latest = events.find((item) => item.id === ev.id);
-  if (!latest) return isEligibleCandidate(ev) ? ev : null;
+  const snapshot = liveCalendar.value.snapshot;
+  if (!snapshot) return isEligibleCandidate(ev) ? ev : null;
+  const latest = snapshot.events.find((item) => item.id === ev.id);
+  if (!latest) {
+    if (isCoveredByWindow(ev, snapshot.window)) return null;
+    return isEligibleCandidate(ev) ? ev : null;
+  }
   if (latest.startAt !== ev.startAt) return null;
   return isEligibleCandidate(latest) ? latest : null;
 }
@@ -190,13 +209,24 @@ function flushPending(): void {
   if (!running || !settings.liveRemind || !windowVisible.value || awayCheck() || activeLiveAlert.value) return;
   if (!pendingAlerts.length) return;
   const nowMs = liveServerNowMs();
+  const leadMs = settings.liveRemindMin * 60_000;
+  let unmark = false;
   while (pendingAlerts.length) {
     const next = pendingAlerts.shift()!;
     const current = resolveCurrentEvent(next);
     if (!current) continue;
     if (nowMs >= eventDeadlineMs(current)) continue;
+    if (nowMs < current.startAt! * 1000 - leadMs) {
+      if (firedMap.delete(eventKey(current))) unmark = true;
+      continue;
+    }
+    if (unmark) saveFired(nowMs);
     presentAlert(current, nowMs);
     return;
+  }
+  if (unmark) {
+    saveFired(nowMs);
+    evaluate();
   }
 }
 
@@ -217,10 +247,18 @@ function validateActiveAndPending(): void {
   }
   if (pendingAlerts.length) {
     const nowMs = liveServerNowMs();
+    const leadMs = settings.liveRemindMin * 60_000;
+    let unmark = false;
     pendingAlerts = pendingAlerts.filter((ev) => {
       const current = resolveCurrentEvent(ev);
-      return current !== null && nowMs < eventDeadlineMs(current);
+      if (!current || nowMs >= eventDeadlineMs(current)) return false;
+      if (nowMs < current.startAt! * 1000 - leadMs) {
+        if (firedMap.delete(eventKey(current))) unmark = true;
+        return false;
+      }
+      return true;
     });
+    if (unmark) saveFired(nowMs);
   }
 }
 
@@ -341,6 +379,7 @@ export function startLiveCalendarClock(opts?: { isAway?: () => boolean }): () =>
     () => [
       liveCalendar.value.snapshot,
       liveCalendar.value.syncedAt,
+      liveCalendar.value.clockOffsetMs,
       settings.liveRemind,
       settings.liveRemindMin,
       settings.liveFollowMembers,

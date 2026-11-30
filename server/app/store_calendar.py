@@ -106,7 +106,10 @@ class CalendarStore(_StoreState):
             event = self._calendar_event(event_id)
             if event is None:
                 return None
-            validate({**event["fields"], **patch})
+            merged = {**event["fields"], **patch}
+            validate(merged)
+            if any(key in patch for key in TIMING_FIELDS):
+                patch = {**patch, **{key: merged[key] for key in TIMING_FIELDS}}
             self._db.execute("""
                 INSERT INTO calendar_overrides (event_id, patch, hidden, pinned) VALUES (?, ?, ?, ?)
                 ON CONFLICT(event_id) DO UPDATE SET patch=excluded.patch, hidden=excluded.hidden,

@@ -32,12 +32,13 @@ import {
 
 // Every page is a chunk of its own. Opening the panel loads the page it opens on; a page turn loads its page
 // behind the shutter, and the rest are fetched one by one once the first page is up.
+const scheduleLoader = STANDALONE ? null : () => import("./SchedulePage.vue");
 const PAGES = {
   emotes: () => import("./EmotesPage.vue"),
   resonance: () => import("./ResonancePage.vue"),
   dex: () => import("./CollectionPage.vue"),
   checkin: () => import("./CheckinPage.vue"),
-  schedule: () => import("./SchedulePage.vue"),
+  schedule: () => (scheduleLoader ? scheduleLoader() : Promise.resolve()),
   park: () => import("./ParkPage.vue"),
   room: () => import("./OnlinePage.vue"),
   cheer: () => import("./CheerPage.vue"),
@@ -47,7 +48,7 @@ const EmotesPage = defineAsyncComponent(PAGES.emotes);
 const ResonancePage = defineAsyncComponent(PAGES.resonance);
 const CollectionPage = defineAsyncComponent(PAGES.dex);
 const CheckinPage = defineAsyncComponent(PAGES.checkin);
-const SchedulePage = defineAsyncComponent(PAGES.schedule);
+const SchedulePage = scheduleLoader ? defineAsyncComponent(scheduleLoader) : () => null;
 const ParkPage = defineAsyncComponent(PAGES.park);
 const OnlinePage = defineAsyncComponent(PAGES.room);
 const CheerPage = defineAsyncComponent(PAGES.cheer);
@@ -133,13 +134,16 @@ const ALL_NAV: { id: Page; label: string; en: string; icon: string }[] = [
   { id: "cheer", label: "排行", en: "RANKING", icon: "crown" },
   { id: "settings", label: "设置", en: "SETTINGS", icon: "gear" },
 ];
-/** The park and schedule leave the nav on a server without them, once another page is open. */
+/** The park leaves the nav once another page is open; an unsupported schedule hides and turns back to emotes at once. */
 const NAV = computed(() => STANDALONE
   ? ALL_NAV.filter((n) => STANDALONE_PAGES.includes(n.id))
   : ALL_NAV.filter((n) =>
     (n.id !== "park" || !noPark.value || ui.page === "park") &&
-    (n.id !== "schedule" || !noCalendar.value || ui.page === "schedule"),
+    (n.id !== "schedule" || !noCalendar.value),
   ));
+watch(noCalendar, (off) => {
+  if (off && ui.page === "schedule") ui.page = "emotes";
+}, { immediate: true });
 /**
  * `dwell` keeps the covered shutter up so its title can be read; a slow mount eats into it.
  * `rise` starts the new page once the bands are on their way out.
@@ -396,7 +400,7 @@ function badgeOf(id: Page): number {
             <EmotesPage v-if="shown === 'emotes'" />
             <CollectionPage v-else-if="shown === 'dex'" />
             <CheckinPage v-else-if="shown === 'checkin'" />
-            <SchedulePage v-else-if="shown === 'schedule'" />
+            <SchedulePage v-else-if="!STANDALONE && shown === 'schedule'" />
             <ParkPage v-else-if="shown === 'park'" />
             <ResonancePage v-else-if="shown === 'resonance'" />
             <OnlinePage v-else-if="shown === 'room'" class="form-page ui-scroll" />

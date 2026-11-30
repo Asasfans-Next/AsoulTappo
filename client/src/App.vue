@@ -60,7 +60,7 @@ import RaceBubble, { RACE_HEIGHT, RACE_WIDTH } from "./pet/RaceBubble.vue";
 import LiveBubble, { LIVE_HEIGHT, LIVE_WIDTH } from "./pet/LiveBubble.vue";
 import PomodoroChip from "./pet/PomodoroChip.vue";
 import { NUDGE_HEIGHT, NUDGE_WIDTH, noteNudgeInput, nudge, playerAway, startNudges } from "./stores/nudge";
-import { startLiveCalendarSync } from "./stores/liveCalendar";
+import { noCalendar, startLiveCalendarSync } from "./stores/liveCalendar";
 import { activeLiveAlert, noteLiveCalendarInput, startLiveCalendarClock } from "./stores/liveCalendarClock";
 import { noteAwayInput, shownStatus, startAway } from "./stores/away";
 import { beginPomodoro, endPomodoro, focusing, notePomodoroPress, pomodoro, startPomodoroClock } from "./stores/pomodoro";
@@ -656,7 +656,7 @@ onMounted(async () => {
       if (a === "toggle-panel") togglePanel();
       else if (a === "open-panel") openPanel();
       else if (a === "raise-panel") raisePanel();
-      else if (a === "open-schedule") openPanel("schedule");
+      else if (a === "open-schedule") openPanel(noCalendar.value ? undefined : "schedule");
       else if (a === "reset-position") resetOwnPet();
       else if (a === "toggle-capture") settings.captureOpen = !settings.captureOpen;
       else if (a === "toggle-pomodoro") togglePomodoro();

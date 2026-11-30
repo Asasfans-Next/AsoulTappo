@@ -311,4 +311,32 @@ describe("liveCalendarClock", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(clock.activeLiveAlert.value).toBeNull();
   });
+
+  it("drops hidden/deleted events missing from snapshot and reschedules pending alerts when lead is shortened", async () => {
+    const evHidden = makeEvent({ id: "vanish-me", startAt: BASE_SEC + 2 * 60 });
+    const { settings, liveCalendar, windowVisible, clock } = await setup({ events: [evHidden] });
+    expect(clock.activeLiveAlert.value?.event.id).toBe("vanish-me");
+
+    // Server hides or deletes the event from the current window -> dismisses immediately.
+    liveCalendar.value = { ...liveCalendar.value, snapshot: makeSnapshot([]) };
+    expect(clock.activeLiveAlert.value).toBeNull();
+
+    // Queue an event at 30-min lead while pet is hidden, then shorten lead to 5 min and show pet.
+    windowVisible.value = false;
+    settings.liveRemindMin = 30;
+    const evLead = makeEvent({ id: "shorten-lead", startAt: BASE_SEC + 25 * 60, endAt: BASE_SEC + 85 * 60 });
+    liveCalendar.value = { ...liveCalendar.value, snapshot: makeSnapshot([evLead]) };
+    expect(clock.activeLiveAlert.value).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(MIN);
+    settings.liveRemindMin = 5;
+    windowVisible.value = true;
+    // Must not pop 24 minutes early; should reschedule to 5 min before startAt (+19 min from now).
+    expect(clock.activeLiveAlert.value).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(18 * MIN + 59_000);
+    expect(clock.activeLiveAlert.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(clock.activeLiveAlert.value?.event.id).toBe("shorten-lead");
+  });
 });

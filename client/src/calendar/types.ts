@@ -60,6 +60,7 @@ export interface LiveStarItem {
 export interface LiveCalendarState {
   snapshot: CalendarResponse | null;
   syncedAt: number;
+  clockOffsetMs?: number;
   loading: boolean;
   error: string;
   unsupported: boolean;

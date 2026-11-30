@@ -1224,7 +1224,7 @@ def api_calendar(first: str | None = Query(default=None, alias="from"), until: s
     payload = _calendar_view(calendar_service.public_view, first, until)
     tag = f'"{payload["version"]}"'
     headers = {"ETag": f"W/{tag}", "Cache-Control": "public, max-age=60"}
-    if any(item.strip().removeprefix("W/") == tag for item in if_none_match.split(",")):
+    if any(item.strip() == "*" or item.strip().removeprefix("W/") == tag for item in if_none_match.split(",")):
         return Response(status_code=304, headers=headers)
     return JSONResponse(payload, headers=headers)
 
@@ -1257,7 +1257,7 @@ def admin_calendar_override(event_id: str, body: CalendarOverrideBody, who: str 
     try:
         entry = calendar_service.put_override(event_id, body)
     except ValueError as exc:
-        raise HTTPException(422, detail={"code": "bad_calendar_time", "message": str(exc)}) from exc
+        raise HTTPException(409, detail={"code": "bad_calendar_time", "message": str(exc)}) from exc
     if entry is None:
         raise _no_calendar_event()
     game.admin_note(who, "calendar_override", {"id": event_id, "hidden": body.hidden, "pinned": body.pinned})
@@ -1278,7 +1278,7 @@ def admin_calendar_manual(body: CalendarManualBody, event_id: str = PathParam(pa
     try:
         entry = calendar_service.put_manual(event_id, body)
     except ValueError as exc:
-        raise HTTPException(422, detail={"code": "bad_calendar_time", "message": str(exc)}) from exc
+        raise HTTPException(409, detail={"code": "bad_calendar_time", "message": str(exc)}) from exc
     game.admin_note(who, "calendar_manual", {"id": event_id})
     return entry
 
