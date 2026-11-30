@@ -241,38 +241,49 @@ export async function attempt<T>(fn: (api: Api) => Promise<T>): Promise<{ ok: tr
 }
 
 let economyLoad: { generation: number; pending: Promise<void> } | undefined;
-let startupSkinPending = false;
-let startupBaseCharacter = "";
+let startupRoll: { expectedCharacter: string; roll: number } | null = null;
 
 const knownCharacter = (name: string) =>
   manifest.characters.some((c) => c.name === name) || manifest.skins.some((s) => s.name === name);
 
 /**
  * Picks one owned entry from `settings.randomSkins` once on app start. When the pool holds unlockable skins in the
- * online edition, waits for the first `refresh()` so `collection.owned` is loaded before `sanitizeLoadout` runs.
+ * online edition, waits for the first `refresh()` so `collection.owned` is loaded before `sanitizeLoadout` runs; if
+ * an expired account signs out to the guest save during startup, re-applies the roll onto that save's loadout.
  */
 export function rollStartupCharacter(rand: () => number = Math.random): void {
-  if (isMirrorWindow || !settings.randomSkins.length) return;
-  const valid = settings.randomSkins.filter(knownCharacter);
-  if (!valid.length) return;
-  if (STANDALONE || valid.every((n) => ownsCharacter(n, collection.owned))) {
-    const picked = pickRandomSkin(valid, (n) => ownsCharacter(n, collection.owned), rand);
-    if (picked) settings.character = picked;
-    startupSkinPending = false;
+  if (isMirrorWindow || !settings.randomSkins.length) {
+    startupRoll = null;
     return;
   }
-  startupSkinPending = true;
-  startupBaseCharacter = settings.character;
+  const valid = settings.randomSkins.filter(knownCharacter);
+  if (!valid.length) {
+    startupRoll = null;
+    return;
+  }
+  const roll = rand();
+  if (STANDALONE) {
+    const picked = pickRandomSkin(valid, (n) => ownsCharacter(n, collection.owned), () => roll);
+    if (picked) settings.character = picked;
+    startupRoll = null;
+    return;
+  }
+  if (valid.every((n) => ownsCharacter(n, collection.owned))) {
+    const picked = pickRandomSkin(valid, (n) => ownsCharacter(n, collection.owned), () => roll);
+    if (picked) settings.character = picked;
+  }
+  startupRoll = { expectedCharacter: settings.character, roll };
 }
 
-function settleStartupCharacter(owned: Record<string, number>, rand: () => number = Math.random): void {
-  if (!startupSkinPending) return;
-  startupSkinPending = false;
-  if (settings.character !== startupBaseCharacter) return;
+function settleStartupCharacter(owned: Record<string, number>): void {
+  if (!startupRoll) return;
+  const { expectedCharacter, roll } = startupRoll;
+  startupRoll = null;
+  if (settings.character !== expectedCharacter) return;
   const picked = pickRandomSkin(
     settings.randomSkins,
     (n) => knownCharacter(n) && ownsCharacter(n, owned),
-    rand,
+    () => roll,
   );
   if (picked) settings.character = picked;
 }
@@ -311,7 +322,9 @@ export async function refresh(retry = false): Promise<void> {
     error.value = "";
   } catch (e) {
     if (session === current && gen === generation) {
-      settleStartupCharacter({});
+      if (!(e instanceof ApiError && e.code === "account_expired")) {
+        settleStartupCharacter({});
+      }
       // A heartbeat cleared the message just before: setting it again on every retry would flash it each time.
       fail(e, retry);
       refreshPending = true;
@@ -321,21 +334,36 @@ export async function refresh(retry = false): Promise<void> {
   void loadEconomy();
   const save = saveKey(toHttpBase(settings.serverUrl), player);
   if (loadoutOwner !== null && loadoutOwner !== save) {
-    startupSkinPending = false;
+    const rollOnSwitch = startupRoll && settings.character === startupRoll.expectedCharacter ? startupRoll.roll : null;
+    startupRoll = null;
     // Another save: its stored loadout replaces the local one, which the previous save already holds.
     const stored = await call((api) => api.loadout());
     if (session !== current || gen !== generation) return;
     if (!stored) {
       // Nothing is pushed and no owner recorded; the next heartbeat that gets through refreshes again.
+      if (rollOnSwitch !== null) startupRoll = { expectedCharacter: settings.character, roll: rollOnSwitch };
       loadoutPending = true;
       return;
     }
     applyLoadout(stored);
+    if (rollOnSwitch !== null) {
+      const picked = pickRandomSkin(
+        settings.randomSkins,
+        (n) => knownCharacter(n) && ownsCharacter(n, collection.owned),
+        () => rollOnSwitch,
+      );
+      if (picked) settings.character = picked;
+    }
     sanitizeLoadout();
     // The board nick and opt-out belong to this device, not to the save: they count as pushed only as the save
     // holds them, and a difference goes to the save now rather than with the next local change.
     const local = localLoadout();
-    lastPushed = JSON.stringify({ ...local, nick: stored.nick ?? local.nick, board: stored.board ?? local.board });
+    lastPushed = JSON.stringify({
+      ...local,
+      character: stored.character || memberOf(settings.character),
+      nick: stored.nick ?? local.nick,
+      board: stored.board ?? local.board,
+    });
     setLoadoutOwner(save);
     if (JSON.stringify(local) !== lastPushed) void pushLoadout();
     return;

@@ -31,7 +31,10 @@ import { EMPTY, connect, findPair, type Point } from "./link";
 import LinkBoard, { type LinkGhost, type LinkLine } from "./LinkBoard.vue";
 import LinkPrizes from "./LinkPrizes.vue";
 import LinkResultCard from "./LinkResultCard.vue";
-import { generatePracticeBoard, pickPracticeEmotes, practiceLevels, removePracticePair, shufflePracticeBoard, type PracticeShift } from "./linkPractice";
+import {
+  generatePracticeBoard, linkPracticePending, linkPracticing, pickPracticeEmotes, practiceLevels,
+  removePracticePair, shufflePracticeBoard, type PracticeShift,
+} from "./linkPractice";
 import { raceClock } from "./raceFeed";
 
 /** The link and the pair it took stay on the board this long (LinkBoard runs them). */
@@ -122,7 +125,7 @@ useBand("link", () => ({
   timer: linkPlaying.value
     ? { label: "剩余", time: clockText.value }
     : practicing.value ? { label: "练习", time: raceClock(practiceSec.value) } : undefined,
-  info: { label: "奖励", open: () => (prizes.value = true) },
+  info: levels.value.length ? { label: "奖励", open: () => (prizes.value = true) } : undefined,
 }));
 
 // ---- tiles
@@ -231,6 +234,15 @@ function quitPractice() {
   practiceSec.value = 0;
   clearMarks();
 }
+watch(linkPracticePending, (pending) => {
+  if (!pending) return;
+  linkPracticePending.value = false;
+  if (!linkPlaying.value) startPractice();
+}, { immediate: true });
+watch(practicing, (on, was) => {
+  linkPracticing.value = on;
+  if (!on && was && active.value && cfg.value && !state.value) void loadLink();
+}, { immediate: true });
 
 function pickPractice(id: number) {
   const p = practice.value;
@@ -423,17 +435,18 @@ function enter() {
   if (active.value) return;
   active.value = true;
   sfx.prime();
-  void loadLink();
+  if (!practicing.value && cfg.value) void loadLink();
 }
 // A server that turned the link off is asked again only when the page comes back or its economy changes.
 watch(() => JSON.stringify(cfg.value), (key, was) => {
-  if (active.value && cfg.value && key !== was) void loadLink();
+  if (active.value && !practicing.value && cfg.value && key !== was) void loadLink();
 });
 onMounted(enter);
 onActivated(enter);
 onDeactivated(() => (active.value = false));
 onBeforeUnmount(() => {
   active.value = false;
+  linkPracticing.value = false;
   clock.stop();
   clearTimeout(armTimer);
   clearInterval(practiceTimer);

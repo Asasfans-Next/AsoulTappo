@@ -225,6 +225,11 @@ describe("desk settings persistence", () => {
     expect(isPartnerHidden("u1")).toBe(false);
     expect(togglePartnerHidden("u2")).toBe(true);
     expect(settings.hiddenPartners).toEqual(["nick:阿草", "u2"]);
+    settings.hiddenPartners = [];
+    for (let i = 0; i < 70; i++) expect(togglePartnerHidden(`p-${i}`)).toBe(true);
+    expect(settings.hiddenPartners).toHaveLength(70);
+    expect(isPartnerHidden("p-0")).toBe(true);
+    expect(isPartnerHidden("p-69")).toBe(true);
 
     expect(isRandomSkin("乃琳法师")).toBe(true);
     expect(toggleRandomSkin("乃琳法师")).toBe(false);

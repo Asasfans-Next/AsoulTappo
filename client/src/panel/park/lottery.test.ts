@@ -124,10 +124,12 @@ it("repeats nothing without last draw tickets or tickets left", () => {
   expect(repeatLastNumbers([{ number: "12" }, { number: "abc" }], [], 5)).toEqual([]);
 });
 
-it("repeats the last draw's numbers not yet bought again today, repeats kept", () => {
+it("repeats the last draw's numbers not yet bought again today, prioritizing unbought numbers before extra repeats", () => {
   const mine = [{ number: "123" }, { number: "123" }, { number: "456" }];
   expect(repeatLastNumbers(mine, [], 10)).toEqual(["123", "123", "456"]);
-  expect(repeatLastNumbers(mine, ["123"], 10)).toEqual(["123", "456"]);
+  expect(repeatLastNumbers(mine, ["123"], 10)).toEqual(["456", "123"]);
+  expect(repeatLastNumbers(mine, ["123"], 1)).toEqual(["456"]);
+  expect(repeatLastNumbers(mine, ["123", "456"], 10)).toEqual(["123"]);
   expect(repeatLastNumbers(mine, ["123", "123", "789"], 10)).toEqual(["456"]);
   expect(repeatLastNumbers([{ number: "123" }, { number: "x" }, { number: "456" }], ["456"], 10)).toEqual(["123"]);
 });
@@ -143,4 +145,64 @@ it("repeats no more than the tickets left", () => {
   expect(repeatLastNumbers(mine, [], 2)).toEqual(["111", "222"]);
   expect(repeatLastNumbers(mine, ["111"], 1)).toEqual(["222"]);
   expect(repeatLastNumbers(mine, ["111", "222", "333"], 2)).toEqual(["111", "222"]);
+});
+
+it("keeps 跟上期 visible and disabled when left is 0 before close, and hides it after sales close", async () => {
+  const { vi } = await import("vitest");
+  const nowSec = Math.floor(Date.now() / 1000);
+  const baseState = {
+    day: "2026-11-30",
+    open: true,
+    drawn: false,
+    closeAt: nowSec + 3600,
+    drawAt: nowSec + 7200,
+    nextDrawAt: nowSec + 7200,
+    tickets: ["123"],
+    left: 0,
+    prize: { top: 1000, second: 100, third: 10 },
+    last: { day: "2026-11-29", number: "999", top: [], winners: "无人中奖", each: 0, won: 0, mine: [{ number: "456", tier: null, prize: 0 }] },
+    board: [],
+    history: [],
+  };
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("requestAnimationFrame", () => 1);
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => baseState }) as Response);
+  try {
+    const { createSSRApp } = await import("vue");
+    const { renderToString } = await import("vue/server-renderer");
+    const { online, status } = await import("../../stores/player");
+    const { park } = await import("../../stores/park");
+    const { default: LotterySection } = await import("./LotterySection.vue");
+
+    online.value = true;
+    status.value = { player: "p1", shards: 100, park: { coins: 5 } } as never;
+    park.value = { unlocked: true, coins: 5, jackpot: 1000 } as never;
+
+    let bindings!: {
+      state: { value: unknown };
+      repeatPlan: { value: string[] };
+      repeatBatch: { value: string[] };
+      blocked: (n: number) => string | null;
+      stop: () => void;
+    };
+    await renderToString(createSSRApp({
+      setup() {
+        bindings = LotterySection.setup!({} as never, { emit() {}, expose() {}, attrs: {}, slots: {} } as never) as never;
+        return () => null;
+      },
+    }));
+
+    bindings.state.value = baseState;
+    online.value = true;
+    expect(bindings.repeatPlan.value).toEqual(["456"]);
+    expect(bindings.blocked(bindings.repeatBatch.value.length)).toBe("今日已买满");
+
+    bindings.state.value = { ...baseState, left: 3, open: false };
+    expect(bindings.repeatPlan.value).toEqual([]);
+    bindings.stop();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

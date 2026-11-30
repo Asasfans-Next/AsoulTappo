@@ -18,6 +18,7 @@ import { reducedMotion } from "../stores/theme";
 import { ACHAO } from "../ui/achao";
 import Icon from "../ui/Icon.vue";
 import { bandOf, clearFlash, flashedHost, flashHost, parkTab, type ParkTab } from "./park/band";
+import { linkPracticing, openLinkPractice } from "./park/linkPractice";
 import { popCoins } from "./park/pops";
 import ParkBand from "./park/ParkBand.vue";
 import ParkCoin from "./park/ParkCoin.vue";
@@ -38,8 +39,13 @@ const ALL_TABS: { id: ParkTab; label: string }[] = [
 ];
 /** The sections read the park's numbers from the server's economy: they open once it is known. */
 const ready = computed(() => !!economy.value?.park);
-/** Tile matching is shown only on servers whose economy has it. */
-const TABS = computed(() => ALL_TABS.filter((t) => t.id !== "link" || !!economy.value?.park?.link));
+const canOfflinePractice = computed(() => !noPark.value && (!economy.value?.park || !!economy.value?.park?.link));
+/** Tile matching is shown on servers whose economy has it, and while offline free practice is open. */
+const TABS = computed(() =>
+  linkPracticing.value && !ready.value
+    ? [{ id: "link" as ParkTab, label: "连连看" }]
+    : ALL_TABS.filter((t) => t.id !== "link" || !!economy.value?.park?.link),
+);
 const minTaps = computed(() => economy.value?.park?.coin.minTaps ?? 0);
 const RELOAD_MS = 15000;
 /** 阿草 takes today's free coin for this long. */
@@ -54,8 +60,14 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 // Shared through band.ts so a section can switch pages; a fresh park page opens on the coins, as before.
 const tab = parkTab;
 tab.value = "coin";
+const inOfflinePractice = computed(() => linkPracticing.value && tab.value === "link");
+function startOfflinePractice() {
+  tab.value = "link";
+  openLinkPractice();
+}
 // A server without tile matching: its page goes back to the coins.
 watch(TABS, (tabs) => {
+  if (inOfflinePractice.value) return;
   if (!tabs.some((t) => t.id === tab.value)) tab.value = "coin";
 });
 const taps = computed(() => status.value?.totals.taps ?? 0);
@@ -65,7 +77,7 @@ const lockPercent = computed(() => (minTaps.value ? Math.min(100, (taps.value / 
 /** The park could not be loaded: why, while there is nothing to show. */
 const loadError = ref("");
 
-const entry = computed(() => (noPark.value || locked.value ? {} : bandOf(tab.value)));
+const entry = computed(() => (noPark.value || (locked.value && !inOfflinePractice.value) ? {} : bandOf(tab.value)));
 const host = computed(() => {
   if (noPark.value) return HOST_CLOSED;
   return flashedHost.value || entry.value.host || HOST_IDLE;
@@ -76,7 +88,8 @@ let active = false;
 let entering = false;
 let loadedAt = 0;
 /** Tile matching is on show between games, its state loaded: its read brings the park (a closed one reads the park). */
-const linkReads = () => tab.value === "link" && !!economy.value?.park?.link && !linkPlaying.value && !!linkState.value;
+const linkReads = () =>
+  tab.value === "link" && !!economy.value?.park?.link && !linkPlaying.value && !linkPracticing.value && !!linkState.value;
 
 function celebrateGift(n: number) {
   popCoins(n);
@@ -96,7 +109,7 @@ function firstSight(key: string): boolean {
   return true;
 }
 async function enter() {
-  if (entering || noPark.value) return;
+  if (entering || noPark.value || (tab.value === "link" && linkPracticing.value)) return;
   entering = true;
   loadedAt = Date.now();
   try {
@@ -170,6 +183,9 @@ watch(() => [status.value?.player, taps.value >= minTaps.value] as const, ([play
 watch(status, () => {
   if (active && Date.now() - loadedAt >= RELOAD_MS) void enter();
 });
+watch(linkPracticing, (on, was) => {
+  if (!on && was && active && ready.value) void enter();
+});
 // The status that granted today's free coin. The same status can come again (the desk sends it on along with other
 // changes), so each grant is marked by save and day; one that arrives while the park is not shown is only marked.
 watch(() => status.value?.park?.gifted, (n) => {
@@ -192,8 +208,11 @@ watch(() => status.value?.park?.gifted, (n) => {
         <p v-if="noPark" class="closed" role="status">当前服务器未开放乐园</p>
         <template v-else>
           <p v-if="loadError" class="ui-error park-error" role="alert">{{ loadError }}</p>
-          <p v-if="!ready" class="closed" role="status">连接服务器后开放</p>
-          <div v-else-if="locked" class="lock" data-rise>
+          <div v-if="!ready && !inOfflinePractice" class="closed" role="status">
+            <p>连接服务器后开放</p>
+            <button v-if="canOfflinePractice" type="button" class="ui-btn offline-practice" @click="startOfflinePractice">连连看自由练习</button>
+          </div>
+          <div v-else-if="locked && !inOfflinePractice" class="lock" data-rise>
             <div class="lock-medallion" aria-hidden="true">
               <ParkCoin :size="112" grey />
               <span class="lock-seal"><Icon name="lock" :size="15" /></span>
@@ -206,6 +225,7 @@ watch(() => status.value?.park?.gifted, (n) => {
               </div>
               <div class="ui-bar"><i :style="{ width: `${lockPercent}%` }"></i></div>
             </div>
+            <button v-if="canOfflinePractice" type="button" class="ui-btn offline-practice" @click="startOfflinePractice">连连看自由练习</button>
           </div>
           <KeepAlive v-else>
             <CoinSection v-if="tab === 'coin'" @bought="popCoins" />
@@ -259,11 +279,19 @@ watch(() => status.value?.park?.gifted, (n) => {
   margin: 16px 22px 0;
 }
 .closed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   margin: 0;
   padding: 28px 22px;
   font: 700 var(--fs-strong)/1.5 var(--font);
   color: var(--ink-2);
   text-align: center;
+}
+.closed p {
+  margin: 0;
 }
 
 /* ---- The lock: a sealed medallion well, the tap threshold, and a tonal progress plaque. */

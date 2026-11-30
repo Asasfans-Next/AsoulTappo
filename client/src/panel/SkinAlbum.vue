@@ -18,17 +18,23 @@ const knownCharacters = new Set([
   ...manifest.characters.map((c) => c.name),
   ...manifest.skins.map((s) => s.name),
 ]);
+const randomItems = computed(() => [
+  ...manifest.characters.map((c) => ({ name: c.name, member: c.name })),
+  ...manifest.skins,
+]);
 const unlocked = computed(() => manifest.skins.filter((skin) => owned(skin.name)).length);
 const ownedRandomCount = computed(() =>
   new Set(settings.randomSkins.filter((n) => knownCharacters.has(n) && owned(n))).size,
 );
-const skins = computed(() =>
-  manifest.skins.filter((skin) => {
+const skins = computed(() => {
+  if (filter.value === "random") {
+    return randomItems.value.filter((item) => isRandomSkin(item.name) && owned(item.name));
+  }
+  return manifest.skins.filter((skin) => {
     if (filter.value === "all") return true;
-    if (filter.value === "random") return isRandomSkin(skin.name) && owned(skin.name);
     return owned(skin.name) === (filter.value === "owned");
-  }),
-);
+  });
+});
 const FILTERS: readonly { id: SkinFilter; label: string }[] = STANDALONE
   ? [{ id: "all", label: "全部" }, { id: "random", label: "开机随机" }]
   : [{ id: "all", label: "全部" }, { id: "owned", label: "已拥有" }, { id: "missing", label: "未拥有" }, { id: "random", label: "开机随机" }];

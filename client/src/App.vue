@@ -366,7 +366,7 @@ const remoteSize = computed<Size>(() => remotePetSize(settings.remoteScale, sett
 watch(roomId, (r) => enterRoom(r), { immediate: true });
 // also re-runs when positions are forgotten (enterRoom / tidyRemotes) with the same members
 watch(
-  () => [shownOthers.value.map(memberKey), remotePos.size] as const,
+  () => [others.value.map(memberKey), remotePos.size] as const,
   ([keys]) => {
     for (const key of keys) {
       if (remotePos.has(key)) continue;

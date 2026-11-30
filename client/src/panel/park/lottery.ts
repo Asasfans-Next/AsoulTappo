@@ -183,7 +183,8 @@ export function pickedNumber(picks: Picks): string | null {
 
 /**
  * The numbers 跟上期 buys: the last draw's tickets of this save ([lastMine], repeats kept) not yet bought again today,
- * counting each of [todayTickets] off once; when all are bought again, the whole of them once more. At most [left].
+ * prioritizing numbers absent from [todayTickets] before extra repeat copies; when all are bought again, the whole of
+ * them once more. At most [left].
  */
 export function repeatLastNumbers(
   lastMine: readonly { number: string }[] | null | undefined,
@@ -193,16 +194,22 @@ export function repeatLastNumbers(
   if (!lastMine?.length || left <= 0) return [];
   const prev = lastMine.map((t) => t.number).filter((n) => /^[0-9]{3}$/.test(n));
   if (!prev.length) return [];
+  const todaySet = new Set(todayTickets);
   const have = new Map<string, number>();
   for (const n of todayTickets) have.set(n, (have.get(n) ?? 0) + 1);
-  const missing = prev.filter((n) => {
+  const unseen: string[] = [];
+  const extraRepeats: string[] = [];
+  for (const n of prev) {
     const k = have.get(n) ?? 0;
     if (k > 0) {
       have.set(n, k - 1);
-      return false;
+    } else if (!todaySet.has(n)) {
+      unseen.push(n);
+    } else {
+      extraRepeats.push(n);
     }
-    return true;
-  });
+  }
+  const missing = [...unseen, ...extraRepeats];
   const candidates = missing.length ? missing : prev;
   return candidates.slice(0, Math.min(candidates.length, left));
 }

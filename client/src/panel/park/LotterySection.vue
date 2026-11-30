@@ -874,16 +874,22 @@ function buyPicked() {
 function buyRandom(n: number) {
   if (blocked(n) === null) void buy({ random: n }, "random");
 }
-/** 跟上期: the last draw's numbers not yet bought again today (lottery.ts repeatLastNumbers). */
+/** 跟上期: the last draw's numbers while sales are open (kept visible at left=0 so 今日已买满 disables it cleanly). */
 const repeatPlan = computed(() => {
   const s = state.value;
-  return s ? repeatLastNumbers(last.value?.mine, s.tickets, s.left) : [];
+  if (!s || s.drawn || closed.value) return [];
+  return repeatLastNumbers(last.value?.mine, s.tickets, Math.max(1, s.left));
 });
-/** What one press buys: as many as the coins cover; with none, the whole plan, held back by 驼币不足. */
-const repeatBatch = computed(() => (coins.value > 0 ? repeatPlan.value.slice(0, coins.value) : repeatPlan.value));
+/** What one press buys: as many as the coins cover; with none or left=0, the plan, held back by blocked(). */
+const repeatBatch = computed(() => {
+  if (!state.value?.left) return repeatPlan.value;
+  return coins.value > 0 ? repeatPlan.value.slice(0, coins.value) : repeatPlan.value;
+});
 function buyRepeat() {
   const numbers = repeatBatch.value;
-  if (numbers.length && blocked(numbers.length) === null) void buy({ numbers: [...numbers] }, "repeat");
+  if (state.value?.left && numbers.length && blocked(numbers.length) === null) {
+    void buy({ numbers: [...numbers] }, "repeat");
+  }
 }
 // A reason from the server holds until the state it was about changes.
 watch(() => [state.value?.left, closed.value, coins.value, online.value], () => { if (!busy.value) buyError.value = ""; });

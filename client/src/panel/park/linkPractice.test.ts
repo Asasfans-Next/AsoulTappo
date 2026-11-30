@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { manifest } from "../../manifest";
 import { EMPTY, applyShift, connect, findPair, removePair, type Shift } from "./link";
 import {
-  DEFAULT_PRACTICE_LEVELS, generatePracticeBoard, pickPracticeEmotes, practiceLevels, removePracticePair, shufflePracticeBoard,
+  DEFAULT_PRACTICE_LEVELS, generatePracticeBoard, linkPracticePending, linkPracticing, openLinkPractice,
+  pickPracticeEmotes, practiceLevels, removePracticePair, shufflePracticeBoard,
 } from "./linkPractice";
 
 /** A seeded generator (mulberry32), so a failure can be replayed. */
@@ -194,5 +195,51 @@ describe("pickPracticeEmotes", () => {
     expect(new Set(many).size).toBe(own.size + 8);
     expect(many.filter((k) => own.has(k))).toHaveLength(own.size);
     expect(many.every((k) => statics.has(k))).toBe(true);
+  });
+});
+
+describe("openLinkPractice", () => {
+  it("marks practice open and pending for offline ParkPage entry", () => {
+    linkPracticing.value = false;
+    linkPracticePending.value = false;
+    openLinkPractice();
+    expect(linkPracticing.value).toBe(true);
+    expect(linkPracticePending.value).toBe(true);
+    linkPracticing.value = false;
+    linkPracticePending.value = false;
+  });
+
+  it("offers offline practice on ParkPage without economy cache and suppresses polling while practicing", async () => {
+    const { createSSRApp, h } = await import("vue");
+    const { renderToString } = await import("vue/server-renderer");
+    const { economy } = await import("../../stores/economy");
+    const { default: ParkPage } = await import("../ParkPage.vue");
+
+    economy.value = null;
+    linkPracticing.value = false;
+    linkPracticePending.value = false;
+
+    const offlineHtml = await renderToString(createSSRApp({ render: () => h(ParkPage) }));
+    expect(offlineHtml).toContain("连接服务器后开放");
+    expect(offlineHtml).toContain("连连看自由练习");
+
+    let parkBindings!: {
+      startOfflinePractice: () => void;
+      inOfflinePractice: { value: boolean };
+      linkReads: () => boolean;
+      enter: () => Promise<void>;
+    };
+    await renderToString(createSSRApp({
+      setup() {
+        parkBindings = ParkPage.setup!({} as never, { emit() {}, expose() {}, attrs: {}, slots: {} } as never) as never;
+        return () => null;
+      },
+    }));
+    parkBindings.startOfflinePractice();
+    expect(parkBindings.inOfflinePractice.value).toBe(true);
+    expect(parkBindings.linkReads()).toBe(false);
+
+    linkPracticing.value = false;
+    linkPracticePending.value = false;
   });
 });

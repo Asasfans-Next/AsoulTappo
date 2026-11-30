@@ -112,6 +112,60 @@ describe("rollStartupCharacter", () => {
     rollStartupCharacter(() => 0.99);
     expect(settings.character).toBe(SKIN_B);
   });
+
+  it("preserves startup random roll and syncs it when an expired account falls back to guest save", async () => {
+    const store = new Map<string, string>([
+      ["asoultappo.account.v1", JSON.stringify({
+        server: "https://len5010.top/tappo",
+        token: "expired-jwt",
+        user: { id: 1, username: "u", email: "u@example.com" },
+      })],
+      ["asoultappo.loadoutOwner.v1", "https://len5010.top/tappo|acct-player"],
+    ]);
+    vi.stubGlobal("localStorage", {
+      getItem: withEconomy((k: string) => store.get(k) ?? null, "https://len5010.top/tappo"),
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
+
+    const pushed: unknown[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get("Authorization") ?? "";
+      if (auth === "Bearer expired-jwt") {
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ detail: { code: "account_expired", message: "登录已过期" } }),
+        } as Response;
+      }
+      if (url.endsWith("/collection")) return response({ owned: {}, recent: [] });
+      if (url.endsWith("/loadout") && init?.method === "POST") {
+        pushed.push(JSON.parse(String(init.body)));
+        return response({ ok: true });
+      }
+      if (url.endsWith("/loadout")) return response({ character: "贝拉", favorites: [], plate: null, showcase: [] });
+      return response({ player: "guest-player", shards: 0 });
+    });
+
+    const { settings } = await import("../stores/settings");
+    settings.serverUrl = "https://len5010.top/tappo";
+    settings.termsAgreed = TERMS_VERSION;
+    settings.statementSeen = APP_VERSION;
+    settings.character = "心宜";
+    settings.randomSkins = ["嘉然"];
+
+    const { refresh, rollStartupCharacter } = await import("../stores/player");
+    rollStartupCharacter(() => 0);
+    expect(settings.character).toBe("嘉然");
+
+    // First refresh sees account_expired and signs out to guest save; second refresh loads guest loadout ("贝拉")
+    // and must re-apply the startup roll ("嘉然") and push it to the guest save.
+    await refresh();
+    await refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settings.character).toBe("嘉然");
+    expect(pushed).toEqual([expect.objectContaining({ character: "嘉然" })]);
+  });
 });
 
 describe("SkinDetail random pool toggle", () => {
@@ -191,7 +245,12 @@ describe("SkinAlbum random pool filter, counter, and badges", () => {
     }));
     expect(setupState.ownedRandomCount.value).toBe(2);
     setupState.filter.value = "random";
-    expect(setupState.skins.value.map((s) => s.name)).toEqual([SKIN_A]);
+    expect(setupState.skins.value.map((s) => s.name)).toEqual(["嘉然", SKIN_A]);
+
+    // When only a base member is in the pool, random filter still displays it to match ownedRandomCount = 1.
+    settings.randomSkins = ["嘉然"];
+    expect(setupState.ownedRandomCount.value).toBe(1);
+    expect(setupState.skins.value.map((s) => s.name)).toEqual(["嘉然"]);
 
     settings.randomSkins = [SKIN_B!];
     expect(setupState.ownedRandomCount.value).toBe(0);

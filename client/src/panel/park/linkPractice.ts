@@ -3,11 +3,20 @@
 // board, the same shifts after a pair, and the shuffle of a stuck board that always leaves a linked pair. Tile ids
 // (one per tile, EMPTY where there is none) move with the tiles as stores/parkLink.ts moves linkTiles, so LinkBoard
 // slides each tile to its new cell. Nothing here asks a server.
+import { ref } from "vue";
 import { manifest } from "../../manifest";
 import { EMPTY, applyShift, connect, findPair, removePair, type Shift } from "./link";
 
 export type PracticeShift = Shift;
 export interface PracticeLevel { rows: number; cols: number; kinds: number; shift: PracticeShift }
+
+/** True while LinkSection's free-practice board is open, so ParkPage skips polling and allows offline practice. */
+export const linkPracticing = ref(false);
+export const linkPracticePending = ref(false);
+export function openLinkPractice(): void {
+  linkPracticing.value = true;
+  linkPracticePending.value = true;
+}
 
 /** The boards practice offers when the economy has no link levels (offline, or not loaded yet). */
 export const DEFAULT_PRACTICE_LEVELS: readonly PracticeLevel[] = [

@@ -189,7 +189,6 @@ export function setPartnerNames(s: Pick<Settings, "showNames" | "hideNicks">, v:
 }
 /** Longest skin note, in characters. */
 export const SKIN_NOTE_MAX = 10;
-export const HIDDEN_PARTNERS_MAX = 64;
 export const RANDOM_SKINS_MAX = 64;
 const LEGACY_SERVER_URL = "http://121.36.224.230:8000";
 
@@ -390,7 +389,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.captureW = Math.min(1600, Math.max(160, Math.round(out.captureW)));
   out.captureH = Math.min(1600, Math.max(160, Math.round(out.captureH)));
   out.skinNotes = cleanSkinNotes(out.skinNotes);
-  out.hiddenPartners = cleanStringList(out.hiddenPartners, HIDDEN_PARTNERS_MAX, 64);
+  out.hiddenPartners = cleanStringList(out.hiddenPartners, Infinity, 64);
   out.randomSkins = cleanStringList(out.randomSkins, RANDOM_SKINS_MAX, 32);
   // As long as the server takes them (stores/feedback.ts).
   out.feedbackText = out.feedbackText.slice(0, 1000);
@@ -414,8 +413,7 @@ export function togglePartnerHidden(key: string): boolean {
     settings.hiddenPartners = settings.hiddenPartners.filter((k) => k !== clean);
     return false;
   }
-  const next = [...settings.hiddenPartners, clean];
-  settings.hiddenPartners = next.slice(Math.max(0, next.length - HIDDEN_PARTNERS_MAX));
+  settings.hiddenPartners = [...settings.hiddenPartners, clean];
   return true;
 }
 
