@@ -2,6 +2,7 @@
 // token kept in localStorage (the server only stores its hash); a linked save by a main-site account token.
 import { APP_VERSION } from "../version";
 import { serverFetch } from "../edition";
+import type { OtaReleaseOffer } from "../otaContract";
 import type { Rarity } from "../manifest";
 import { MAX_SHOWCASE, type DdzLobby, type MemberProfile } from "./protocol";
 import type { Economy } from "../stores/economy";
@@ -195,9 +196,10 @@ export function authHeaders(credential: Credential): Record<string, string> {
   return typeof credential === "string" ? { "X-Player-Token": credential } : { Authorization: `Bearer ${credential.bearer}` };
 }
 
+export type { OtaReleaseOffer };
 export interface MainUser { id: string; username: string; email: string | null }
 export interface SaveSummary { shards: number; owned: number; taps: number; lastActive: number }
-export interface ServerInfo { accountLogin: boolean; mainApi: string | null }
+export interface ServerInfo { accountLogin: boolean; mainApi: string | null; packBase?: string | null }
 /** [daily]: shown again on the first panel opening of each China day until the player turns it off. */
 /** since: when the server first saved it (unix seconds), shown as its date; absent from servers before 1.2.4. */
 export interface Announcement { id: string; title: string; body: string; daily?: boolean; since?: number }
@@ -206,9 +208,24 @@ export interface ReleaseInfo {
   notes: string;
   /** Versions below this one are refused by the server and must update. */
   minVersion?: string | null;
+  /** Native shell versions below this one are refused by the server and must install a new shell. */
+  minShellVersion?: string | null;
   announcements?: Announcement[];
+  /** Incremental frontend OTA bundles keyed by `(baseShellVersion, baseBuildId)`. */
+  otaBundles?: OtaReleaseOffer[];
+  /** Revoked OTA `bundleVersion` strings that clients must roll back from and never install. */
+  otaRevoke?: string[];
 }
 export interface LinkResult { user: MainUser; save: SaveSummary; linkedGuest: boolean }
+
+let shellVersionHeader = "";
+/** Sets the native shell version sent as `X-Shell-Version` on every server request once known from Tauri. */
+export function setShellVersionForApi(version: string): void {
+  shellVersionHeader = version.trim();
+}
+export function getShellVersionForApi(): string {
+  return shellVersionHeader;
+}
 
 // AUTOMATED INPUT: these batches (taps, injected, session, sequence) are what the official server
 // (len5010.top/tappo) pays shards for and judges automated input on. Section 5 of the user agreement
@@ -243,7 +260,9 @@ export class Api {
       const res = await this.f(`${this.base().replace(/\/+$/, "")}${path}`, {
         method,
         headers: {
-          ...(headers ?? authHeaders(this.credential())), "X-Client-Version": APP_VERSION,
+          ...(headers ?? authHeaders(this.credential())),
+          "X-Client-Version": APP_VERSION,
+          ...(shellVersionHeader ? { "X-Shell-Version": shellVersionHeader } : {}),
           ...(body ? { "Content-Type": "application/json" } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,

@@ -1,6 +1,8 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, Channel } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { HitRect } from "../hit";
+import { STANDALONE } from "../edition";
+import type { OtaReleaseOffer, ShellUpdateInfo, UpdateProgressEvent } from "../otaContract";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const windowParam = typeof window !== "undefined" ? new URLSearchParams(window.location?.search ?? "").get("window") : null;
@@ -341,4 +343,72 @@ export function prepareWindow(kind: string): void {
   window.addEventListener("contextmenu", (e) => {
     if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
   });
+}
+
+// ---- updater & incremental frontend OTA bridge (online desktop edition only) ----
+
+export async function getShellUpdateInfo(): Promise<ShellUpdateInfo | null> {
+  if (!isTauri || STANDALONE) return null;
+  try {
+    return await invoke<ShellUpdateInfo>("shell_update_info");
+  } catch {
+    return null;
+  }
+}
+
+export async function prepareShellUpdate(
+  version: string,
+  onProgress?: (event: UpdateProgressEvent) => void,
+): Promise<boolean> {
+  if (!isTauri || STANDALONE) return false;
+  const onEvent = new Channel<UpdateProgressEvent>();
+  if (onProgress) onEvent.onmessage = onProgress;
+  return invoke<boolean>("prepare_shell_update", { version, onEvent });
+}
+
+export async function applyShellUpdate(
+  version: string,
+  onProgress?: (event: UpdateProgressEvent) => void,
+): Promise<boolean> {
+  if (!isTauri || STANDALONE) return false;
+  const onEvent = new Channel<UpdateProgressEvent>();
+  if (onProgress) onEvent.onmessage = onProgress;
+  return invoke<boolean>("apply_shell_update", { version, onEvent });
+}
+
+export async function prepareOtaUpdate(
+  offer: OtaReleaseOffer,
+  onProgress?: (event: UpdateProgressEvent) => void,
+): Promise<boolean> {
+  if (!isTauri || STANDALONE) return false;
+  const onEvent = new Channel<UpdateProgressEvent>();
+  if (onProgress) onEvent.onmessage = onProgress;
+  return invoke<boolean>("prepare_ota_update", { offer, onEvent });
+}
+
+export async function confirmOtaHealth(): Promise<boolean> {
+  if (!isTauri || STANDALONE) return false;
+  try {
+    return await invoke<boolean>("confirm_ota_health");
+  } catch {
+    return false;
+  }
+}
+
+export async function reportOtaFatal(reason: string): Promise<boolean> {
+  if (!isTauri || STANDALONE) return false;
+  try {
+    return await invoke<boolean>("report_ota_fatal", { reason });
+  } catch {
+    return false;
+  }
+}
+
+export async function revokeOtaVersions(versions: string[]): Promise<boolean> {
+  if (!isTauri || STANDALONE || !versions.length) return false;
+  try {
+    return await invoke<boolean>("revoke_ota_versions", { versions });
+  } catch {
+    return false;
+  }
 }

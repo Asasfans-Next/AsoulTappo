@@ -15,8 +15,22 @@ default = ["updater"]
 # Debug build for testers: more detailed log lines and a larger log file (src/applog.rs).
 # Built by .github/workflows/debug-build.yml, never by the release workflow.
 debug-log = []
-# The online edition's updater (src/update.rs). It is the only dependency with an HTTP client.
-updater = ["dep:tauri-plugin-updater"]
+# The online edition's updater and incremental frontend OTA (src/update.rs, src/ota.rs). It is the only feature
+# pulling HTTP or TLS dependencies; standalone builds disable it (`scripts/check_standalone.sh`).
+updater = [
+    "dep:tauri-plugin-updater",
+    "dep:reqwest",
+    "dep:rustls",
+    "dep:futures-util",
+    "dep:minisign-verify",
+    "dep:base64",
+    "dep:sha2",
+    "dep:hex",
+    "dep:flate2",
+    "dep:tar",
+    "dep:semver",
+    "dep:tempfile",
+]
 # The standalone edition: no updater, no race window, its own names (src/edition.rs). Built with
 # `--no-default-features --features standalone` and tauri.standalone.conf.json (scripts/check_standalone.sh).
 standalone = []
@@ -28,6 +42,17 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico", "macos-private-api"] }
 tauri-plugin-process = "2"
 tauri-plugin-updater = { version = "2", optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls-no-provider", "system-proxy"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring"], optional = true }
+futures-util = { version = "0.3", optional = true }
+minisign-verify = { version = "0.3", optional = true }
+base64 = { version = "0.23", optional = true }
+sha2 = { version = "0.10", optional = true }
+hex = { version = "0.4", optional = true }
+flate2 = { version = "1", optional = true }
+tar = { version = "0.4", optional = true }
+semver = { version = "1", features = ["serde"], optional = true }
+tempfile = { version = "3", optional = true }
 # The hide key (src/hotkey.rs).
 tauri-plugin-global-shortcut = "2"
 # Copying from the panel (copyText in src/composables/tauri.ts): WebKit refuses the web clipboard on the click

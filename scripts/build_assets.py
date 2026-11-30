@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUNDLE = ROOT / "client" / "public" / "assets"
 PACKS = ROOT / "assets-packs"
 CLIENT_MANIFEST = ROOT / "client" / "src" / "data" / "manifest.json"
+CLIENT_PACK_HASHES = ROOT / "client" / "src" / "data" / "pack-hashes.json"
 
 # compression recipe (see ASSETS.md)
 EMOTE_PX = 320
@@ -679,9 +680,12 @@ def series_list(cards: list[dict]) -> list[dict]:
 
 
 def write_manifests(manifest: dict) -> None:
+    index = build_index(manifest)
+    pack_hashes = {f["path"]: f["sha256"][:8] for p in index["packs"] for f in p["files"]}
     write_json(PACKS / "manifest.json", manifest)
     write_json(CLIENT_MANIFEST, manifest)
-    write_json(PACKS / "index.json", build_index(manifest))
+    write_json(PACKS / "index.json", index)
+    write_json(CLIENT_PACK_HASHES, dict(sorted(pack_hashes.items())))
 
 
 def main() -> None:
