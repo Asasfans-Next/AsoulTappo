@@ -17,7 +17,7 @@ it("folds only a strip that stays: a docked pet's strip has nothing to fold", as
   expect(docked).toContain("待办");
 });
 
-it("offers the strip back under a docked pet that has its plate on the desk", async () => {
+it("offers the strip back on a docked pet's plate without a fold entry", async () => {
   const html = await render({ plate: true, shardPop: false, docked: true });
   expect(html).toContain("换回任务栏");
   expect(html).not.toContain("换成铭牌");

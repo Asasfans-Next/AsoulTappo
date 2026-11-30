@@ -119,10 +119,20 @@ const reaching = (size: Size, reach: number): Size => ({ w: size.w + reach, h: s
 /** Height of the strip under the pet at full size, measured while it shows; drawn smaller with a shrunken strip. */
 const stripNatural = ref(STRIP_HEIGHT);
 const stripHeight = computed(() => stripNatural.value * bar.value.zoom);
-/** The own pet's size with the strip under it, which a docked or folded pet does not have. */
+/** The own name plate in the strip's place, as partners see it under this pet; like the strip, a docked pet tucks it away. */
+const plateShown = computed(() => settings.barPlate);
+const ownPlate = computed(() => getPlate(settings.plate)?.id);
+const ownPlateSize = computed(() => plateSize(settings.scale));
+const ownName = computed(() => nameBand(settings.scale));
+const ownUnderHeight = computed(() =>
+  plateShown.value
+    ? Math.max(stripHeight.value, ownPlate.value ? 3 + ownPlateSize.value.height : 2 + ownName.value.pill)
+    : stripHeight.value,
+);
+/** The own pet's size with the strip or name plate under it, which a docked or folded pet does not have. */
 const fullSize = computed<Size>(() => ({
   w: ownSize.value.w,
-  h: Math.round(PET_BASE.height * settings.scale) + stripHeight.value,
+  h: Math.round(PET_BASE.height * settings.scale) + ownUnderHeight.value,
 }));
 /** While the own pet is dragged: whether it would dock where it is now. Null when it is not dragged. */
 const dragDock = ref<boolean | null>(null);
@@ -172,12 +182,12 @@ const ownArea = computed(() => {
   return { pos: { x, y: pos.y }, size: { w: Math.max(pos.x + ownSize.value.w, left + bar.value.width) - x, h: ownSize.value.h } };
 });
 const ownPos = computed<Pos>(() => {
+  const size = { w: ownSize.value.w, h: Math.max(ownSize.value.h, fullSize.value.h) };
   if (settings.petDocked) {
     const x = keepOwn({ x: settings.petX, y: 0 }, ownSize.value).x;
-    return peek.value ? { x, y: clamp({ x, y: dockY(settings.scale) }, fullSize.value).y } : { x, y: dockY(settings.scale) };
+    return peek.value ? { x, y: clamp({ x, y: dockY(settings.scale) }, size).y } : { x, y: dockY(settings.scale) };
   }
   // Room for the strip is kept under the pet also while the strip is away, so a click can always show it.
-  const size = { w: ownSize.value.w, h: Math.max(ownSize.value.h, fullSize.value.h) };
   // Not placed yet: petY is -1. Its x may be below 0, the box standing out past the left edge.
   return settings.petY < 0 ? defaultPetPos(reaching(size, ownReach.value)) : keepOwn({ x: settings.petX, y: settings.petY }, size);
 });
@@ -222,12 +232,11 @@ function foldBar() {
   gripOpen.value = false;
   toggleFold();
 }
-/** Swaps the strip for the own name plate and back. A docked pet lets its strip go back at once, the plate over its desk. */
+/** Swaps the strip for the own name plate and back. */
 function swapPlate() {
   gripOpen.value = false;
   settings.barPlate = !settings.barPlate;
-  if (docked.value) peek.value = false;
-  else keepPeek();
+  keepPeek();
 }
 /**
  * The tomato timer's page, from its key on the quick emotes, the strip's menu or the countdown. A strip that is away
@@ -275,15 +284,6 @@ const pomodoroAt = computed(() => {
     top: `${Math.round(Math.max(0, PET_BASE.monitor.y * s - POMODORO_CHIP_H - 8))}px`,
   };
 });
-/** The own name plate in the strip's place, as partners see it under this pet; a docked pet has it on its desk. */
-const plateShown = computed(() => settings.barPlate && !docked.value);
-/**
- * The own name plate of a docked pet, over the desk's front as a docked partner's name (onDeskFront): there is no room
- * under the desk. It has no handle; a click on it is one on the pet, and it gives way to the strip a click brings out.
- */
-const deskPlateShown = computed(() => settings.barPlate && docked.value && !barShown.value && !settings.clickThrough);
-const ownPlate = computed(() => getPlate(settings.plate)?.id);
-const ownPlateSize = computed(() => plateSize(settings.scale));
 /** The own name plate (`.own-plate`) and its width with its sides, measured while it shows. */
 const plateEl = ref<HTMLElement | null>(null);
 const plateWidth = ref(0);
@@ -304,7 +304,6 @@ const plateShift = computed(() => {
   const left = ownAt.value.x + (ownWidth.value - plateWidth.value) / 2;
   return edgeShift(left, plateWidth.value - PLATE_GRIP, viewport.value.w, 0);
 });
-const ownName = computed(() => nameBand(settings.scale));
 const ownNick = computed(() => settings.nick.trim() || settings.character);
 // The room sees the status only while this desk is in one, so the own tag shows it only then too.
 const ownStatus = computed(() => (inRoom.value ? shownStatus.value : null));
@@ -460,9 +459,9 @@ function onRemoteMoved(m: RemoteMember, p: Pos) {
   const placed = placePet(p, reaching(remoteSize.value, remoteReach(m)), settings.remoteScale);
   placeRemote(memberKey(m), placed.docked ? { ...placed.pos, docked: true } : placed.pos);
 }
-/** A docked pet's name, the pet drawn at [scale]: it has no room under the desk, so it goes over the desk's front. */
-const onDeskFront = (scale: number) => ({ position: "absolute" as const, bottom: `${Math.round(DESK_GAP * scale) + 4}px` });
-const nameOnDesk = (m: RemoteMember) => (remoteDocked(m) ? onDeskFront(settings.remoteScale) : undefined);
+/** A docked partner's name has no room under the desk; it goes over the desk's front instead. */
+const nameOnDesk = (m: RemoteMember) =>
+  remoteDocked(m) ? { position: "absolute" as const, bottom: `${Math.round(DESK_GAP * settings.remoteScale) + 4}px` } : undefined;
 /** Where the duel bubbles go so they stay on screen: the key and the bets over a partner, the duel over the own pet. */
 const pickPlace = (m: RemoteMember) => bubblePlacement(remoteAt(m), remoteSize.value, pickSize(), viewport.value);
 /** The open dou dizhu table member [m] opened in the room, shown as a sign over its pet. */
@@ -754,12 +753,12 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
           />
         </component>
         <button
-          type="button" class="plate-grip" aria-label="任务栏" :title="barPinned ? '更多' : '固定'"
+          type="button" class="plate-grip" aria-label="任务栏" :title="barPinned || docked ? '更多' : '固定'"
           :data-guide="barPinned ? 'grip' : undefined"
-          :aria-expanded="barPinned ? gripOpen : undefined" @click="onGrip"
+          :aria-expanded="barPinned || docked ? gripOpen : undefined" @click="onGrip"
         ></button>
         <GripMenu
-          v-if="gripOpen" plate :shard-pop="settings.shardPop"
+          v-if="gripOpen" plate :docked="docked" :shard-pop="settings.shardPop"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
           @todo="openTodo"
         />
@@ -774,9 +773,8 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         @quick="toggleQuick" @menu="raisePanel" @resonance="openPanel('resonance')"
         :grip="barPinned || docked ? 'menu' : 'pin'" :grip-open="gripOpen" @grip="onGrip"
       >
-        <!-- With the plate set, the strip shows only under a docked pet: its menu then offers the strip back. -->
         <GripMenu
-          v-if="gripOpen" :plate="settings.barPlate" :docked="docked" :shard-pop="settings.shardPop"
+          v-if="gripOpen" :plate="false" :docked="docked" :shard-pop="settings.shardPop"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
           @todo="openTodo"
         />
@@ -787,17 +785,6 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
           :ceiling="plateCeiling" @pick="pickQuick" @status="statusOpen = true" @pomodoro="pomodoroOpen = true" @todo="openTodo"
         />
       </CounterBar>
-      <!-- A docked pet's own name plate, over its desk's front: no handle, a click on it is one on the pet. -->
-      <div v-else-if="deskPlateShown" key="desk-plate" class="desk-plate" :style="onDeskFront(settings.scale)">
-        <NamePlate
-          v-if="ownPlate" :card="ownPlate" :nick="ownNick" :color="characterColor(settings.character)"
-          :width="ownPlateSize.width" :height="ownPlateSize.height" :font="ownName.font" :status="ownStatus"
-        />
-        <NamePill
-          v-else :nick="ownNick" :color="characterColor(settings.character)" :width="PET_BASE.width * settings.scale"
-          :height="ownName.pill" :font="ownName.font" :status="ownStatus"
-        />
-      </div>
       </Transition>
 
     </PetActor>
@@ -829,9 +816,6 @@ html.browser-preview body {
 .strip-leave-active { transition: opacity var(--dur-fast) var(--ease-in), translate var(--dur-release) var(--ease-in); }
 /* A shrunken strip (CounterBar's --bar-zoom) slides by as much less. */
 .strip-enter-from, .strip-leave-to { opacity: 0; translate: 0 calc(-14px * var(--bar-zoom, 1)); }
-/* The plate on a docked pet's desk only fades: it does not come out from under the desk. */
-.desk-plate { display: flex; }
-.desk-plate.strip-enter-from, .desk-plate.strip-leave-to { translate: none; }
 .desk > :deep(*) { pointer-events: auto; }
 /* A layer of no size of its own; each sign stands on the top edge of its pet's box. */
 .signs, .sign-at { position: absolute; left: 0; top: 0; height: 0; }
