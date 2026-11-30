@@ -6,7 +6,7 @@ import { characterColor, memberOf, skinSeries, skinTitle } from "../manifest";
 import { getCharacter } from "../characters";
 import { ownsCharacter } from "../items";
 import { collection } from "../stores/player";
-import { SKIN_NOTE_MAX, settings } from "../stores/settings";
+import { SKIN_NOTE_MAX, isRandomSkin, settings, toggleRandomSkin } from "../stores/settings";
 import { setSkinNote, shownSkinName, skinNote } from "../stores/skinNotes";
 import { ui } from "../stores/ui";
 import { poolFor } from "../resonance";
@@ -96,7 +96,13 @@ watch(() => props.name, () => (formPin.value = null));
           </div>
           <small v-else>桌宠预览</small>
         </div>
-        <button v-if="owned" type="button" class="ui-btn primary equip" :disabled="equipped" @click="settings.character = name"><Icon name="shirt" :size="15" />{{ equipped ? '已装备' : '装备皮肤' }}</button>
+        <div v-if="owned" class="equip-row">
+          <button
+            type="button" class="ui-btn random-btn" :class="{ active: isRandomSkin(name) }"
+            :aria-pressed="isRandomSkin(name)" @click="toggleRandomSkin(name)"
+          ><Icon name="dice" :size="15" />{{ isRandomSkin(name) ? '已在随机池' : '开机随机' }}</button>
+          <button type="button" class="ui-btn primary equip" :disabled="equipped" @click="settings.character = name"><Icon name="shirt" :size="15" />{{ equipped ? '已装备' : '装备皮肤' }}</button>
+        </div>
         <button v-else type="button" class="ui-btn primary equip" @click="resonate"><Icon name="spark" :size="15" />去共鸣获取</button>
       </div>
     </div>
@@ -134,6 +140,11 @@ dt { color: var(--ink-3); } dd { margin: 0; font-weight: 700; }
 .live-preview { display: flex; flex: 1; width: 100%; align-items: center; justify-content: flex-end; flex-direction: column; padding: 12px 0; }
 .live-preview small { font-size: var(--fs-caption); color: var(--ink-3); }
 .form-keys { display: flex; gap: 8px; margin-top: 6px; }
+.equip-row { display: flex; gap: 8px; width: 100%; margin-top: auto; }
+.equip-row .equip { flex: 1; margin-top: 0; min-width: 0; }
+.random-btn { flex: none; padding: 0 12px; border: 1.5px solid transparent; }
+.random-btn.active:not(:disabled) { --key-top: var(--c-100); --key-bottom: var(--c-200); --key-lip: var(--c-500); border-color: var(--c-500); color: var(--c-700); }
+.random-btn.active:hover:not(:disabled) { --key-top: var(--c-50); --key-bottom: var(--c-100); }
 .equip { align-self: stretch; margin-top: auto; }
 @container panel (max-width: 660px) { .skin-detail { grid-template-columns: minmax(0, 1fr); gap: 20px; } .portrait { width: min(100%, 260px); justify-self: center; } }
 </style>
