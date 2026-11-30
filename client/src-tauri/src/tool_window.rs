@@ -69,6 +69,7 @@ pub fn keep(window: &tauri::WebviewWindow) -> tauri::Result<bool> {
             0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
+        let _ = crate::transparency::clear_border(hwnd);
     }
     Ok(true)
 }

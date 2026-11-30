@@ -9,11 +9,18 @@
 //! again. Setting them again changes nothing while they hold. Each step is logged, so the next report comes with the
 //! moments that led to it.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+#[cfg(target_os = "windows")]
+use std::{
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Mutex,
+    },
+    time::{Duration, Instant},
+};
 
+#[cfg(target_os = "windows")]
 use tauri::WebviewWindow;
+#[cfg(target_os = "windows")]
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller, ICoreWebView2Controller2, ICoreWebView2ProcessFailedEventArgs2, COREWEBVIEW2_COLOR,
     COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
@@ -22,27 +29,42 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
     COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_REASON,
 };
+#[cfg(target_os = "windows")]
 use webview2_com::{take_pwstr, ProcessFailedEventHandler};
+#[cfg(target_os = "windows")]
 use windows_core::{Interface, PWSTR};
+#[cfg(target_os = "windows")]
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::Graphics::Dwm::{DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND};
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::Graphics::Dwm::{
+    DwmEnableBlurBehindWindow, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWM_BB_BLURREGION,
+    DWM_BB_ENABLE, DWM_BLURBEHIND,
+};
+#[cfg(target_os = "windows")]
 use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, RedrawWindow, RDW_FRAME, RDW_INVALIDATE};
 
 /// When a restore runs after its cause: at once, and again once a restarted GPU process or a settled display mode
 /// may have undone it.
+#[cfg(target_os = "windows")]
 const AGAIN: [Duration; 3] = [Duration::ZERO, Duration::from_secs(1), Duration::from_secs(3)];
 /// A burst of causes (a display mode flipping back and forth) queues no more restores than this.
+#[cfg(target_os = "windows")]
 const MAX_PENDING: usize = 12;
 
 /// Restores waiting for their time, with their cause. The hit-test thread runs them (`due`).
+#[cfg(target_os = "windows")]
 static PENDING: Mutex<Vec<(Instant, String)>> = Mutex::new(Vec::new());
+#[cfg(target_os = "windows")]
 static HAS_PENDING: AtomicBool = AtomicBool::new(false);
 /// Causes not logged yet and when they came, and how many more came past `MAX_PENDING`. The hit-test thread logs them
 /// (`due`): the window's message handler, which asks for most restores, does not wait for the log file.
+#[cfg(target_os = "windows")]
 static NOTED: Mutex<Vec<(Instant, String)>> = Mutex::new(Vec::new());
+#[cfg(target_os = "windows")]
 static UNNOTED: AtomicUsize = AtomicUsize::new(0);
 
 /// Queues restores for [why]. Cheap and non-blocking, so the window's message handler may call it.
+#[cfg(target_os = "windows")]
 pub fn request(why: &str) {
     let now = Instant::now();
     if let Ok(mut noted) = NOTED.lock() {
@@ -63,6 +85,7 @@ pub fn request(why: &str) {
 }
 
 /// The cause of a restore whose time has come, taken off the queue. Logs the causes that came since the last call.
+#[cfg(target_os = "windows")]
 pub fn due() -> Option<String> {
     if !HAS_PENDING.load(Ordering::Acquire) {
         return None;
@@ -86,6 +109,7 @@ pub fn due() -> Option<String> {
 }
 
 /// Sets the window's transparency and the web view's transparent background again, on the main thread.
+#[cfg(target_os = "windows")]
 pub fn restore(window: &WebviewWindow, why: &str) {
     let shown = window.is_visible().unwrap_or(false);
     let hwnd = match window.hwnd() {
@@ -99,16 +123,18 @@ pub fn restore(window: &WebviewWindow, why: &str) {
     let sent = window.with_webview(move |webview| {
         // SAFETY: Tauri runs this on the main thread with the overlay's live window and web view.
         let blur = unsafe { blur_behind(hwnd as HWND) };
+        let border = unsafe { clear_border(hwnd as HWND) };
         let background = unsafe { clear_background(&webview.controller()) };
         unsafe {
             RedrawWindow(hwnd as HWND, std::ptr::null(), std::ptr::null_mut(), RDW_INVALIDATE | RDW_FRAME);
         }
         applog!(
             "overlay",
-            "transparency restored ({cause}, window {}): blur behind {}, web view background {}",
+            "transparency restored ({cause}, window {}): blur behind {}, web view background {}, DWM border {}",
             if shown { "shown" } else { "hidden" },
-            outcome(&blur),
-            outcome(&background)
+            outcome(blur.map(|()| "set")),
+            outcome(background.map(|()| "set")),
+            outcome(border)
         );
     });
     if let Err(e) = sent {
@@ -116,14 +142,31 @@ pub fn restore(window: &WebviewWindow, why: &str) {
     }
 }
 
-fn outcome(result: &Result<(), String>) -> String {
+#[cfg(target_os = "windows")]
+fn outcome(result: Result<&'static str, String>) -> String {
     match result {
-        Ok(()) => "set".into(),
+        Ok(status) => status.into(),
         Err(e) => format!("failed ({e})"),
     }
 }
 
+/// Disables the DWM-drawn frame border on Windows 11.
+#[cfg(target_os = "windows")]
+pub(crate) unsafe fn clear_border(hwnd: HWND) -> Result<&'static str, String> {
+    let color = DWMWA_COLOR_NONE;
+    let hr = unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR as u32,
+            std::ptr::from_ref(&color).cast(),
+            std::mem::size_of_val(&color) as u32,
+        )
+    };
+    border_attr_outcome(hr)
+}
+
 /// tao's own call (window.rs `on_create`): blur behind an empty region, which leaves the window fully transparent.
+#[cfg(target_os = "windows")]
 unsafe fn blur_behind(hwnd: HWND) -> Result<(), String> {
     let region = unsafe { CreateRectRgn(0, 0, -1, -1) };
     let bb = DWM_BLURBEHIND {
@@ -142,6 +185,7 @@ unsafe fn blur_behind(hwnd: HWND) -> Result<(), String> {
 }
 
 /// wry's transparent background (webview2/mod.rs `set_background_color` with alpha 0).
+#[cfg(target_os = "windows")]
 unsafe fn clear_background(controller: &ICoreWebView2Controller) -> Result<(), String> {
     let controller2: ICoreWebView2Controller2 = controller.cast().map_err(|e| e.to_string())?;
     unsafe { controller2.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { R: 0, G: 0, B: 0, A: 0 }) }
@@ -149,6 +193,7 @@ unsafe fn clear_background(controller: &ICoreWebView2Controller) -> Result<(), S
 }
 
 /// Logs each WebView2 process failure of [window]'s web view and queues restores after it.
+#[cfg(target_os = "windows")]
 pub fn watch_process_failures(window: &WebviewWindow) {
     let sent = window.with_webview(|webview| {
         let handler = ProcessFailedEventHandler::create(Box::new(|_, args| {
@@ -191,6 +236,7 @@ pub fn watch_process_failures(window: &WebviewWindow) {
     }
 }
 
+#[cfg(target_os = "windows")]
 fn kind_name(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> String {
     match kind {
         COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED => "GPU process exited".into(),
@@ -200,5 +246,38 @@ fn kind_name(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> String {
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => "render process unresponsive".into(),
         COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED => "utility process exited".into(),
         other => format!("process kind {} exited", other.0),
+    }
+}
+
+fn border_attr_outcome(hr: i32) -> Result<&'static str, String> {
+    const E_INVALIDARG: i32 = 0x80070057u32 as i32;
+    const E_NOTIMPL: i32 = 0x80004001u32 as i32;
+
+    match hr {
+        0..=i32::MAX => Ok("set"),
+        E_INVALIDARG | E_NOTIMPL => Ok("unsupported"),
+        _ => Err(format!("{hr:#010x}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::border_attr_outcome;
+
+    #[test]
+    fn border_attribute_accepts_success_codes() {
+        assert_eq!(border_attr_outcome(0), Ok("set"));
+        assert_eq!(border_attr_outcome(1), Ok("set"));
+    }
+
+    #[test]
+    fn border_attribute_recognizes_unsupported_codes() {
+        assert_eq!(border_attr_outcome(0x80070057u32 as i32), Ok("unsupported"));
+        assert_eq!(border_attr_outcome(0x80004001u32 as i32), Ok("unsupported"));
+    }
+
+    #[test]
+    fn border_attribute_reports_other_failures_in_hex() {
+        assert_eq!(border_attr_outcome(0x80004005u32 as i32), Err("0x80004005".into()));
     }
 }
