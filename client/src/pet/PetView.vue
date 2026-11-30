@@ -13,6 +13,7 @@ import Icon from "../ui/Icon.vue";
 import type { EmoteFrame } from "./EmotePlayer";
 import type { ComboFrame } from "./TapCombo";
 import { SkinForm } from "./SkinForm";
+import { loopGrid, loopImgStyle, useSheetLoop } from "./loopSheet";
 import { pawPainter, type PawPose } from "./pawPaint";
 import { usePartnerLoops } from "./partnerLoops";
 
@@ -145,13 +146,17 @@ const sized = (p: { bg: string; bgSmall: string; bgMedium: string }) =>
   (s.value <= 1 ? p.bgSmall : s.value <= 2 ? p.bgMedium : p.bg);
 // The frames sit on the second picture, which is drawn at the canvas width from the bottom up.
 const loop = computed(() => assets.value?.form?.loop);
+const loopGridMode = computed(() => !!loop.value?.cell && loopGrid(loop.value).rows > 1);
+const loopSheetStyle = computed(() => loopImgStyle(loop.value));
+const loopImg = ref<HTMLImageElement>();
+useSheetLoop(loopImg, () => loop.value, () => formOn.value && active.value);
 const loopStyle = computed(() => {
   const l = loop.value;
   if (!l) return {};
   const k = (PET_BASE.width * s.value) / l.width;
   return {
     left: `${l.x * k}px`, bottom: `${(l.height - l.y - l.h) * k}px`, width: `${l.w * k}px`, height: `${l.h * k}px`,
-    "--loop-steps": l.frames, "--loop-dur": `${l.frames * l.ms}ms`,
+    ...(loopGridMode.value ? {} : { "--loop-steps": l.frames, "--loop-dur": `${l.frames * l.ms}ms` }),
   };
 });
 
@@ -192,7 +197,10 @@ watch(() => props.sip, (n) => {
   sipTimer = setTimeout(() => (sipShown.value = 0), SIP_MS);
 });
 
-const box = computed(() => ({ width: u(PET_BASE.width), height: u(PET_BASE.height) }));
+const box = computed(() => ({
+  width: `${Math.round(PET_BASE.width * s.value)}px`,
+  height: `${Math.round(PET_BASE.height * s.value)}px`,
+}));
 const kbStyle = computed(() => {
   const k = PET_BASE.keyboard;
   const box = { left: u(k.x), top: u(k.y), width: u(k.size), height: u(k.size) };
@@ -206,6 +214,12 @@ const mouseStyle = computed(() => {
 });
 const clickColor = computed(() => characterColor(assets.value?.name ?? props.character));
 const clickMask = (src: string) => ({ maskImage: `url("${src}")`, WebkitMaskImage: `url("${src}")` });
+const leftClickStyle = computed(() => (assets.value
+  ? { ...mouseStyle.value, ...clickMask(assets.value.leftClick), backgroundColor: clickColor.value }
+  : mouseStyle.value));
+const rightClickStyle = computed(() => (assets.value
+  ? { ...mouseStyle.value, ...clickMask(assets.value.rightClick), backgroundColor: clickColor.value }
+  : mouseStyle.value));
 
 const head = computed(() => headAnchor(props.character));
 
@@ -223,17 +237,17 @@ const bubbleAnchor = computed(() => ({
       <div class="still">
         <img class="layer bg" :class="{ under: formOn }" :src="sized(assets)" :style="{ width: box.width }" draggable="false" alt="" />
         <Transition :name="loop?.entrance === 'summon' ? 'loop-summon' : 'loop'">
-          <span v-if="loop?.behind && formOn && active" class="layer loop" :style="loopStyle"><img :src="loop.src" draggable="false" alt="" /></span>
+          <span v-if="loop?.behind && formOn && active" class="layer loop" :style="loopStyle"><img ref="loopImg" :class="{ 'grid-loop': loopGridMode }" :style="loopSheetStyle" :src="loop.src" draggable="false" alt="" /></span>
         </Transition>
         <img v-if="assets.form" class="layer bg form" :class="{ shown: formOn }" :src="sized(assets.form)" :style="{ width: box.width }" draggable="false" alt="" />
         <Transition :name="loop?.entrance === 'summon' ? 'loop-summon' : 'loop'">
-          <span v-if="loop && !loop.behind && formOn && active" class="layer loop" :style="loopStyle"><img :src="loop.src" draggable="false" alt="" /></span>
+          <span v-if="loop && !loop.behind && formOn && active" class="layer loop" :style="loopStyle"><img ref="loopImg" :class="{ 'grid-loop': loopGridMode }" :style="loopSheetStyle" :src="loop.src" draggable="false" alt="" /></span>
         </Transition>
       </div>
       <img class="layer kb" :class="direct ? undefined : { down: pressed }" :src="assets.keyboard" :style="kbStyle" draggable="false" alt="" />
       <img class="layer mouse" :src="assets.mouse" :style="mouseStyle" draggable="false" alt="" />
-      <span v-if="direct || leftDown" class="layer mouse click" :class="{ 'click-left': direct }" :style="[mouseStyle, clickMask(assets.leftClick), { backgroundColor: clickColor }]" />
-      <span v-if="direct || rightDown" class="layer mouse click" :class="{ 'click-right': direct }" :style="[mouseStyle, clickMask(assets.rightClick), { backgroundColor: clickColor }]" />
+      <span v-if="direct || leftDown" class="layer mouse click" :class="{ 'click-left': direct }" :style="leftClickStyle" />
+      <span v-if="direct || rightDown" class="layer mouse click" :class="{ 'click-right': direct }" :style="rightClickStyle" />
     </div>
     <div v-else class="missing">?</div>
     <template v-if="formOn && active">
@@ -260,17 +274,18 @@ const bubbleAnchor = computed(() => ({
 .layer { position: absolute; pointer-events: none; }
 /* The pictures and the second form's moving part, without the paws: an outline put on the pet goes round this, so it
    runs round body and wings as one, and the paws moving never redraw it. */
-.still { position: absolute; inset: 0; pointer-events: none; }
+.still { position: absolute; inset: 0; pointer-events: none; transform: translateZ(0); backface-visibility: hidden; }
 /* Width only, bottom-aligned: a picture taller than the canvas holds headwear above it and draws past the top. */
-.bg { left: 0; bottom: 0; height: auto; }
+.bg { left: 0; bottom: 0; height: auto; transform: translateZ(0); backface-visibility: hidden; }
 /* The second form fades in over the first, which then hides; going back, the first shows before the fade out. */
 .bg.under { visibility: hidden; transition: visibility 0s linear var(--dur-slow); }
-.bg.form { opacity: 0; transition: opacity var(--dur-slow) var(--ease-out); }
+.bg.form { opacity: 0; will-change: opacity; transition: opacity var(--dur-slow) var(--ease-out); }
 .bg.form.shown { opacity: 1; }
-/* The frames of the loop side by side in one picture, moved a frame at a time behind a window one frame wide.
+/* The frames of the loop in one picture, moved a frame at a time behind a window one frame wide.
    Only there while the second form shows, so nothing runs otherwise; it comes and goes with the same fade. */
 .loop { overflow: hidden; }
-.loop img { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; animation: loop-steps var(--loop-dur) steps(var(--loop-steps)) infinite; }
+.loop img { position: absolute; left: 0; top: 0; max-width: none; height: 100%; will-change: transform; animation: loop-steps var(--loop-dur) steps(var(--loop-steps)) infinite; }
+.loop img.grid-loop { animation: none; }
 @keyframes loop-steps {
   to { transform: translateX(-100%); }
 }

@@ -598,9 +598,12 @@ def build(skin: str, loop: Flame | Armillary, source_dir: Path, preview: Path | 
         body = Image.open(folder / "formImage.webp").convert("RGBA")
         frames, box = armillary_frames(loop)
     cw, ch = frames[0].size
-    strip = Image.new("RGBA", ((cw + GAP) * loop.frames, ch), (*loop.glow, 0) if behind else (0, 0, 0, 0))
+    cols = 8
+    rows = math.ceil(loop.frames / cols)
+    stride_x, stride_y = cw + GAP, ch + GAP
+    strip = Image.new("RGBA", (stride_x * cols, stride_y * rows), (*loop.glow, 0) if behind else (0, 0, 0, 0))
     for k, im in enumerate(frames):
-        strip.paste(im, (k * (cw + GAP), 0))
+        strip.paste(im, ((k % cols) * stride_x, (k // cols) * stride_y))
 
     if isinstance(loop, Flame):
         # The part is painted soft, so the strip takes lossy colour with exact alpha.
@@ -609,9 +612,9 @@ def build(skin: str, loop: Flame | Armillary, source_dir: Path, preview: Path | 
         # The glow needs smooth alpha, which costs most of the file kept exactly; at this quality the ink's edge
         # still shows no fringe. `exact` keeps the colour put under the clear pixels.
         strip.save(folder / "formLoop.webp", "WEBP", quality=82, alpha_quality=70, method=6, exact=True)
-    # Where a frame goes on the second picture, in its pixels; the strip is the frames side by side, at any size.
-    spec = {"x": box[0], "y": box[1], "w": box[2] - box[0], "h": box[3] - box[1], "frames": loop.frames, "ms": loop.ms,
-            "width": body.width, "height": body.height}
+    # Where a frame goes on the second picture, in its pixels; the sheet packs frames in a compact grid.
+    spec = {"x": box[0], "y": box[1], "w": box[2] - box[0], "h": box[3] - box[1], "frames": loop.frames,
+            "cols": cols, "cell": [cw, ch], "ms": loop.ms, "width": body.width, "height": body.height}
     if behind:
         # Under the second picture, and coming and going with a spin and a flash instead of a fade.
         spec["behind"] = True

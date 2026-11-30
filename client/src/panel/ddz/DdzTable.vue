@@ -745,7 +745,7 @@ onBeforeUnmount(() => {
             </template>
             <PetView
               v-else :character="settings.character" :scale="OWN_PET" :min-emote="52"
-              :key-down="pet.keyDown" :form-press="pet.formPress" :mouse-dx="pet.dx" :mouse-dy="pet.dy" :left-down="pet.left" :right-down="pet.right"
+              :pose="pet"
               :emote="localPet.emote" :win="localPet.win" :pulse="localPet.pulse"
             />
             <div class="mine">

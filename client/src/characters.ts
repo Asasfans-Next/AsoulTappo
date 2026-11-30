@@ -23,6 +23,10 @@ export interface FormLoopSpec {
   w: number;
   h: number;
   frames: number;
+  /** frames per row in formLoop.webp; omitted means all frames sit in one row */
+  cols?: number;
+  /** cell content width and height (px) in formLoop.webp before the 4px gap; omitted for one-row strips */
+  cell?: readonly [number, number];
   /** each frame shows this long */
   ms: number;
   width: number;

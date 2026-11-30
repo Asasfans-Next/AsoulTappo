@@ -162,18 +162,20 @@ def build(source_dir):
         union = ImageChops.lighter(union, frame.getchannel("A"))
     x, y, right, bottom = union.getbbox()
     w, h = right - x, bottom - y
-    # Five-eighths scale fits all 19 poses in a single WebP strip.
+    # Five-eighths scale packed into a 5x4 grid keeps the GPU texture well under untiled layer limits.
     w, h = (w + 7) // 8 * 8, (h + 7) // 8 * 8
     size = (5 * w // 8, 5 * h // 8)
-    stride = size[0] + GAP
-    strip = Image.new("RGBA", (stride * COUNT, size[1]))
+    cols = 5
+    rows = math.ceil(COUNT / cols)
+    stride_x, stride_y = size[0] + GAP, size[1] + GAP
+    strip = Image.new("RGBA", (stride_x * cols, stride_y * rows))
     for i, frame in enumerate(frames):
         cell = frame.crop((x, y, x + w, y + h)).resize(size, Image.Resampling.HAMMING)
-        strip.paste(cell, (i * stride, 0))
+        strip.paste(cell, ((i % cols) * stride_x, (i // cols) * stride_y))
     encoded = BytesIO()
-    strip.save(encoded, format="WEBP", quality=91, alpha_quality=100, method=6)
+    strip.save(encoded, format="WEBP", quality=92, alpha_quality=100, method=6)
     (SKIN / "formLoop.webp").write_bytes(encoded.getvalue())
-    spec = dict(x=x, y=y, w=w, h=h, frames=COUNT, ms=MS, width=body.width, height=body.height)
+    spec = dict(x=x, y=y, w=w, h=h, frames=COUNT, cols=cols, cell=list(size), ms=MS, width=body.width, height=body.height)
     (SKIN / "formLoop.json").write_text(json.dumps(spec) + "\n")
 
 

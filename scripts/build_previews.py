@@ -25,8 +25,19 @@ def save(im: Image.Image, out: Path, size: tuple[int, int]) -> None:
 
 
 def save_width(im: Image.Image, out: Path, width: int) -> None:
-    """Scale to a fixed width. Pet pictures taller than the canvas keep their extra height."""
-    save(im, out, (width, 1 << 16))
+    """Scale to a fixed width. Pet pictures taller than the canvas keep their extra height, padded with clear
+    rows at the top so 240px on the desk lands on a whole CSS pixel."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    im = im.convert("RGBA")
+    height = max(1, round(im.height * width / im.width))
+    scaled = im.resize((width, height), Image.Resampling.LANCZOS) if im.size != (width, height) else im
+    step = max(1, width // 240)
+    pad = (-height) % step
+    if pad:
+        padded = Image.new("RGBA", (width, height + pad), (0, 0, 0, 0))
+        padded.paste(scaled, (0, pad))
+        scaled = padded
+    scaled.save(out, "WEBP", quality=86, method=6)
 
 
 def build_emote_covers(manifest: dict) -> int:

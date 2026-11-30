@@ -1,1 +1,1 @@
-{"x": 822, "y": -91, "w": 438, "h": 431, "frames": 64, "ms": 60, "width": 1280, "height": 719, "behind": true, "entrance": "summon"}
+{"x": 822, "y": -91, "w": 438, "h": 431, "frames": 64, "cols": 8, "cell": [197, 194], "ms": 60, "width": 1280, "height": 719, "behind": true, "entrance": "summon"}

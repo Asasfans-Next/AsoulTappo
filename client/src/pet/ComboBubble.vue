@@ -18,11 +18,12 @@ defineProps<{ frame: ComboFrame | null; x: number; y: number; size: number; icon
 
 <style scoped>
 .anchor { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 4; }
-.combo { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
+.combo { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); white-space: nowrap; will-change: transform, opacity; }
 .num {
   display: inline-flex; align-items: center; gap: 0.1em;
   font-family: var(--font-latin); font-weight: 800; color: var(--c-600);
   -webkit-text-stroke: 4px var(--surface); paint-order: stroke fill; text-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.25);
+  will-change: transform;
   animation: beat var(--dur-base) var(--ease-pop);
 }
 /* The same white outline as the digits, drawn as a drop shadow because SVG strokes cannot take a text stroke. */
