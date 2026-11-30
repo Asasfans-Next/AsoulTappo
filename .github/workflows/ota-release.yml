@@ -156,7 +156,7 @@ jobs:
                           lines[i] = "version = <app>"
               elif name == "Cargo.lock":
                   for i, l in enumerate(lines[:-1]):
-                      if l.strip() == 'name = "asoultappo"' and re.match(r'^\s*version\s*=', lines[i + 1]):
+                      if l.strip() in ('name = "asoultappo"', 'name = "asoultappo-client"') and re.match(r'^\s*version\s*=', lines[i + 1]):
                           lines[i + 1] = "version = <app>"
               elif re.fullmatch(r"tauri(\.[a-z]+)?\.conf\.json", name):
                   for i, l in enumerate(lines):
