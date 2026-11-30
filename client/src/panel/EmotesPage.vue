@@ -6,7 +6,7 @@ import { characters } from "../characters";
 import { assetUrl } from "../asset";
 import { getItem, ownsCharacter, ownsEmote, starterEmotesOf, type Item } from "../items";
 import { collection, error } from "../stores/player";
-import { settings } from "../stores/settings";
+import { isRandomSkin, settings, toggleRandomSkin } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import { sendEmote } from "../stores/room";
 import { ui } from "../stores/ui";
@@ -70,6 +70,13 @@ const skinRank = (name: string) => {
 
 // Dynamic pet skins from characters.ts: owned ones first, each group in canonical member order (supports future outfits/skins)
 const lockedRank = (name: string) => Number(!ownsCharacter(name, collection.owned));
+const knownCharacters = new Set([
+  ...manifest.characters.map((c) => c.name),
+  ...manifest.skins.map((s) => s.name),
+]);
+const ownedRandomCount = computed(() =>
+  new Set(settings.randomSkins.filter((n) => knownCharacters.has(n) && ownsCharacter(n, collection.owned))).size,
+);
 const petSkins = computed(() =>
   Object.values(characters)
     .filter((c) => inMember(c.name) && (!query.value || c.name.includes(query.value)))
@@ -283,22 +290,38 @@ function fireEmote(key: string) {
     <div ref="root" class="scroller ui-scroll" @dragend="dragDepth = 0">
       <div ref="listing" class="shelves">
         <section v-if="showPets && petSkins.length" class="shelf">
-          <h4 class="ui-label shelf-head"><span>桌宠形象</span><small>{{ petSkins.length }}</small></h4>
+          <div class="shelf-head shelf-row">
+            <h4 class="ui-label"><span>桌宠形象</span><small>{{ petSkins.length }}</small></h4>
+            <div v-if="ownedRandomCount > 0" class="random-bar">
+              <span class="ui-tag rand-count"><Icon name="dice" :size="11" />开机随机 {{ ownedRandomCount }}</span>
+              <button type="button" class="ui-btn small ghost rand-clear" @click="settings.randomSkins = []">清空</button>
+            </div>
+          </div>
           <div class="pet-grid">
-            <button
-              v-for="skin in petSkins" :key="`pet:${skin.name}`" type="button"
-              class="pet-card ui-tile" :class="{ picked: settings.character === skin.name, locked: !ownsCharacter(skin.name, collection.owned) }"
-              :disabled="!ownsCharacter(skin.name, collection.owned)"
-              :title="`${ownsCharacter(skin.name, collection.owned) ? '切换桌宠' : '未解锁'}：${shownSkinName(skin.name)}`" data-rise
-              @click="settings.character = skin.name; pokeStage()"
-            >
-              <span class="pet-well ui-frame ui-well">
-                <PetBust class="pet-svg" :src="skin.bg" />
-                <span v-if="settings.character === skin.name" class="badge in-use" aria-label="当前使用"><Icon name="check" :size="11" /></span>
-                <span v-else-if="!ownsCharacter(skin.name, collection.owned)" class="badge lock" aria-label="未解锁"><Icon name="lock" :size="11" /></span>
-              </span>
-              <b class="ui-tile-name"><i :style="{ background: characterColor(skin.name) }" aria-hidden="true"></i>{{ shownSkinName(skin.name) }}</b>
-            </button>
+            <div v-for="skin in petSkins" :key="`pet:${skin.name}`" class="pet-cell" data-rise>
+              <button
+                type="button"
+                class="pet-card ui-tile" :class="{ picked: settings.character === skin.name, locked: !ownsCharacter(skin.name, collection.owned) }"
+                :disabled="!ownsCharacter(skin.name, collection.owned)"
+                :title="`${ownsCharacter(skin.name, collection.owned) ? '切换桌宠' : '未解锁'}：${shownSkinName(skin.name)}`"
+                @click="settings.character = skin.name; pokeStage()"
+              >
+                <span class="pet-well ui-frame ui-well">
+                  <PetBust class="pet-svg" :src="skin.bg" />
+                  <span v-if="settings.character === skin.name" class="badge in-use" aria-label="当前使用"><Icon name="check" :size="11" /></span>
+                  <span v-else-if="!ownsCharacter(skin.name, collection.owned)" class="badge lock" aria-label="未解锁"><Icon name="lock" :size="11" /></span>
+                </span>
+                <b class="ui-tile-name"><i :style="{ background: characterColor(skin.name) }" aria-hidden="true"></i>{{ shownSkinName(skin.name) }}</b>
+              </button>
+              <button
+                v-if="ownsCharacter(skin.name, collection.owned)" type="button"
+                class="rand-mini ui-btn small" :class="{ on: isRandomSkin(skin.name) }"
+                :aria-pressed="isRandomSkin(skin.name)"
+                :title="isRandomSkin(skin.name) ? '移出开机随机' : '加入开机随机'"
+                :aria-label="`${skin.name} ${isRandomSkin(skin.name) ? '移出开机随机' : '加入开机随机'}`"
+                @click.stop="toggleRandomSkin(skin.name)"
+              ><Icon name="dice" :size="12" /></button>
+            </div>
           </div>
         </section>
 
@@ -603,10 +626,76 @@ function fireEmote(key: string) {
 .shelf-head {
   margin: 0 0 10px;
 }
+.shelf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.shelf-row .ui-label {
+  margin: 0;
+}
+.random-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rand-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  line-height: 22px;
+}
+.rand-clear {
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--fs-caption);
+}
 .pet-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 12px;
+}
+.pet-cell {
+  position: relative;
+  min-width: 0;
+  display: flex;
+}
+.pet-cell .pet-card {
+  width: 100%;
+}
+.pet-well .badge {
+  left: 6px;
+  right: auto;
+}
+.rand-mini {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  z-index: 4;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  opacity: 0;
+  color: var(--ink-2);
+  transition: opacity var(--dur-fast), transform var(--dur-release) var(--ease-spring), box-shadow var(--dur-release) var(--ease-spring), color var(--dur-fast);
+}
+.pet-cell:hover .rand-mini,
+.pet-cell:focus-within .rand-mini,
+.rand-mini:focus-visible,
+.rand-mini.on {
+  opacity: 1;
+}
+.rand-mini.on:not(:disabled) {
+  --key-top: var(--c-400);
+  --key-bottom: var(--c-500);
+  --key-lip: var(--c-600);
+  color: var(--ink);
+}
+.rand-mini.on:hover:not(:disabled) {
+  --key-top: color-mix(in oklab, var(--c-400) 70%, #fff);
+  --key-bottom: var(--c-400);
 }
 .pet-card {
   --radius: var(--radius-m);
