@@ -189,6 +189,8 @@ def test_admin_policy_is_stored_and_published_separately_from_notice(policy_env)
     {"otaRevoke": ["latest"]},
     {"otaBundles": [{"version": "1.3.2"}]},
     {"otaBundles": [{**BUNDLE, "version": "web-v1.3.2"}]},
+    {"otaBundles": [{**BUNDLE, "version": "1.3.1-ota.1"}]},
+    {"otaBundles": [{**BUNDLE, "version": "1.3.1"}]},
     {"otaBundles": [{**BUNDLE, "baseShellVersion": "latest"}]},
     {"otaBundles": [{**BUNDLE, "baseBuildId": "0123"}]},
     {"otaBundles": [{**BUNDLE, "baseBuildId": "0123456789abcde/"}]},

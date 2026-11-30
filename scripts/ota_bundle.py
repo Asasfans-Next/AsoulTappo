@@ -36,6 +36,7 @@ OFFICIAL_REPO = "LEN5010/AsoulTappo"
 
 # Vite's default [hash] is eight URL-safe characters before the extension.
 VITE_HASH = re.compile(r"-[A-Za-z0-9_-]{8}(?=\.[^.]+(?:\.[^.]+)*$)")
+SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 MAC_ARCH = re.compile(r"(?<![a-z0-9])(aarch64|arm64|x86_64|x64|universal)(?![a-z0-9])")
 OTHER_WINDOWS_ARCH = re.compile(r"(?<![a-z0-9])(aarch64|arm64|i[356]86|x86(?!_64))(?![a-z0-9])")
 
@@ -95,10 +96,23 @@ def make_archive(path: Path, dist: Path, files: dict) -> None:
                         archive.addfile(member, content)
 
 
+def version_key(text: str) -> tuple:
+    match = SEMVER.fullmatch(text)
+    if not match or any(part == "" for part in (match.group(4) or "").split(".") if match.group(4)):
+        raise ValueError(f"invalid SemVer version: {text!r}")
+    pre = match.group(4)
+    ids = tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in pre.split(".")) if pre else ()
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3)), 0 if pre else 1, ids)
+
+
 def build(args: argparse.Namespace) -> None:
     base = read_manifest(args.base_manifest.read_bytes(), BASE_KIND)
     if base["shellVersion"] != args.base_shell_version:
         raise ValueError(f"base shellVersion {base['shellVersion']!r} does not match {args.base_shell_version!r}")
+    if version_key(args.bundle_version) <= version_key(args.base_shell_version):
+        raise ValueError(
+            f"bundleVersion {args.bundle_version!r} must be newer than baseShellVersion {args.base_shell_version!r}"
+        )
     if not args.dist.is_dir():
         raise ValueError(f"dist directory does not exist: {args.dist}")
 

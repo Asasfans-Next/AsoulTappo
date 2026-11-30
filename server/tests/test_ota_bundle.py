@@ -132,6 +132,8 @@ def test_unhashed_asset_changes_require_opt_in(tmp_path):
     (dist / name).unlink()
     bundle(dist, base, out)
     assert json.loads((out / MANIFEST).read_bytes())["files"][hashed]["in"] == "ota"
+    run("build", "--dist", dist, "--base-manifest", base, "--bundle-version", f"{SHELL}-ota.1",
+        "--base-shell-version", SHELL, "--out-dir", out, error="must be newer than baseShellVersion")
 
 
 @pytest.fixture(scope="module")

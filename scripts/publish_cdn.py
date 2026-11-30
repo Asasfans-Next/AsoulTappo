@@ -11,7 +11,7 @@ ASOULTAPPO_CDN_BASE, e.g. https://dl.len5010.top/tappo):
 
 Usage:
     publish_cdn.py [--if-configured] upload-shell --version 1.3.1 --artifacts-dir shell --manifest latest.cdn.json
-    publish_cdn.py [--if-configured] upload-ota --version 1.3.1-ota.1 --dir ota-out
+    publish_cdn.py [--if-configured] upload-ota --version 1.3.2 --dir ota-out
     publish_cdn.py [--if-configured] sync-packs --packs-dir assets-packs
 
 Credentials, from the environment (empty values count as unset, as unset GitHub secrets arrive empty):
@@ -62,7 +62,7 @@ SHORT_NAMES = frozenset({"latest.json", "ota-manifest.json", "ota-manifest.json.
 PACK_INDEXES = ("index.json", "manifest.json")
 
 OTA_FILES = ("ota-bundle.tar.gz", "ota-manifest.json.sig", "ota-manifest.json")
-VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$")
+VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
 
 # aws picks Content-Type from the extension; a few release files would otherwise get a wrong or no type.
 CONTENT_TYPES = {

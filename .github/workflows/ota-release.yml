@@ -3,9 +3,9 @@ name: OTA release
 # 只改前端（含新皮肤素材）时发增量热更新，不重新编译原生壳，几分钟内完成。
 # 增量包以某个已发布壳 v<base_shell_version> 的前端产物（Release 上的 ota-base.json）为基线，只装有变化的文件，
 # 用更新器的同一把私钥签名，传到 GitHub 预发布 web-v<bundle_version> 和多吉云 CDN，再向房间服务端登记（notice.py ota-put）。
-# 两种用法：
-# - 推标签 web-v<bundle_version>，例如 web-v1.3.1-ota.1。基线壳版本取 tauri.conf.json 的 version，说明取附注标签的内容。
-# - 手动：gh workflow run ota-release.yml -f bundle_version=1.3.1-ota.1 [-f base_shell_version=1.3.1] [-f urgent=true] [-f notes=...]
+# 两种用法（增量包版本在 SemVer 上必须高于基线壳版本；例如基线壳 1.3.1 时用 1.3.2 或 1.3.2-ota.1，不能用 1.3.1-ota.1）：
+# - 推标签 web-v<bundle_version>，例如 web-v1.3.2。基线壳版本自动取最近的已发布壳标签 v*，说明取附注标签的内容。
+# - 手动：gh workflow run ota-release.yml -f bundle_version=1.3.2 [-f base_shell_version=1.3.1] [-f urgent=true] [-f notes=...]
 # 原生代码、权限配置或 @tauri-apps 依赖相对基线有改动时直接失败，这类改动要发完整的 v* 版本。
 on:
   push:
@@ -14,11 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       bundle_version:
-        description: 增量包版本，例如 1.3.1-ota.1（Release 标签为 web-v<版本>）
+        description: 增量包版本（须高于基线壳版本），例如 1.3.2 或 1.3.2-ota.1（Release 标签为 web-v<版本>）
         required: true
         type: string
       base_shell_version:
-        description: 基线壳版本，例如 1.3.1；留空取 tauri.conf.json 的 version
+        description: 基线壳版本，例如 1.3.1；留空自动取最近的已发布壳版本
         required: false
         type: string
       urgent:
@@ -68,7 +68,15 @@ jobs:
           python3 - <<'EOF'
           import json, os, re, subprocess, sys
 
-          VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$")
+          VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
+
+          def version_key(text):
+              m = VERSION.fullmatch(text)
+              if not m or (m.group(4) and any(p == "" for p in m.group(4).split("."))):
+                  return None
+              pre = m.group(4)
+              ids = tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in pre.split(".")) if pre else ()
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if pre else 1, ids)
 
           def git(*args):
               return subprocess.run(["git", *args], capture_output=True, text=True)
@@ -88,12 +96,20 @@ jobs:
               urgent = os.environ.get("INPUT_URGENT", "") == "true"
               notes = os.environ.get("INPUT_NOTES", "").replace("\r\n", "\n").strip()
           if not base:
-              base = json.load(open("client/src-tauri/tauri.conf.json", encoding="utf-8"))["version"]
+              conf_ver = json.load(open("client/src-tauri/tauri.conf.json", encoding="utf-8"))["version"]
+              if conf_ver != bundle and git("rev-parse", "-q", "--verify", f"refs/tags/v{conf_ver}^{{commit}}").returncode == 0:
+                  base = conf_ver
+              else:
+                  described = git("describe", "--tags", "--match", "v[0-9]*", "--abbrev=0", "HEAD")
+                  base = described.stdout.strip().removeprefix("v") if described.returncode == 0 else conf_ver
           for name, value in (("bundle_version", bundle), ("base_shell_version", base)):
-              if not VERSION.match(value):
-                  sys.exit(f"::error::{name} {value!r} is not a version like 1.3.1 or 1.3.1-ota.1")
-          if bundle == base:
-              sys.exit(f"::error::bundle_version must differ from the shell version {base}, e.g. {base}-ota.1")
+              if version_key(value) is None:
+                  sys.exit(f"::error::{name} {value!r} is not a SemVer version like 1.3.2 or 1.3.2-ota.1")
+          if version_key(bundle) <= version_key(base):
+              sys.exit(
+                  f"::error::bundle_version {bundle} must be newer than base_shell_version {base} in SemVer "
+                  f"(note: '{base}-ota.1' sorts below '{base}'; use e.g. next patch or '<next>-ota.1')"
+              )
           tag = f"web-v{bundle}"
           head = git("rev-parse", "HEAD").stdout.strip()
           existing = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}").stdout.strip()

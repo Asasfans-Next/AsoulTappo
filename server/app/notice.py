@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 from pydantic import (
     AfterValidator, AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError,
-    field_validator,
+    field_validator, model_validator,
 )
 
 KEY = "notice"
@@ -105,6 +105,13 @@ class _OtaBundle(BaseModel):
     @classmethod
     def _shorten_notes(cls, notes: str) -> str:
         return notes[:4000]
+
+    @model_validator(mode="after")
+    def _newer_than_base(self) -> "_OtaBundle":
+        have, base = version_key(self.version), version_key(self.baseShellVersion)
+        if have is None or base is None or have <= base:
+            raise ValueError("OTA bundle version must be newer than baseShellVersion")
+        return self
 
 
 class ReleasePolicy(BaseModel):
