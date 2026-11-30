@@ -295,6 +295,7 @@ describe("resolveMemberStripe & formatEventSummary", () => {
       title: "晚间歌回",
       location: "B站直播间",
       memberIds: ["diana"],
+      links: { live: "https://live.bilibili.com/22637261", original: null, replay: null },
     });
     const summary = formatEventSummary(ev);
     expect(summary).toContain("【直播】晚间歌回");

@@ -41,23 +41,16 @@ export function normalizeBiliLiveRoomUrl(raw: string | null | undefined): string
   }
 }
 
-/** Resolves the primary live room URL for an event if unambiguous. */
+/** Resolves the server-authoritative primary live room URL for an event, respecting admin overrides (links.live = null). */
 export function primaryLiveUrl(
   event: CalendarEventItem,
-  members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
+  _members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
 ): string | null {
-  const explicit =
+  if (!event.links.live) return null;
+  return (
     normalizeBiliLiveRoomUrl(event.links.live) ??
-    (event.links.live && isAllowedLiveUrl(event.links.live) ? event.links.live.trim() : null);
-  if (explicit) return explicit;
-  const fromOrig = normalizeBiliLiveRoomUrl(event.links.original);
-  if (fromOrig) return fromOrig;
-  if (event.kind !== "live") return null;
-  if (event.memberIds.length === 1) {
-    const room = members[event.memberIds[0]!]?.roomId;
-    if (room && /^\d+$/.test(room)) return `https://live.bilibili.com/${room}`;
-  }
-  return null;
+    (isAllowedLiveUrl(event.links.live) ? event.links.live.trim() : null)
+  );
 }
 
 /** Resolves per-member live room links in event.memberIds order for live events. */

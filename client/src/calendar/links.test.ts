@@ -137,50 +137,26 @@ describe("primaryLiveUrl", () => {
     expect(primaryLiveUrl(short)).toBe("https://b23.tv/live123");
   });
 
-  it("falls back to original link when it is a live room", () => {
-    const ev = makeEvent({
-      memberIds: ["diana", "bella"],
-      links: { live: null, original: "https://live.bilibili.com/h5/22632424", replay: null },
+  it("respects server links.live = null (e.g. admin liveUrl override cleared or multi-member without host) and rejects disallowed live urls", () => {
+    const clearedSingle = makeEvent({
+      kind: "live",
+      memberIds: ["diana"],
+      links: { live: null, original: "https://live.bilibili.com/h5/22637261", replay: null },
     });
-    expect(primaryLiveUrl(ev)).toBe("https://live.bilibili.com/22632424");
+    expect(primaryLiveUrl(clearedSingle)).toBeNull();
 
     const badLive = makeEvent({
-      memberIds: ["diana", "bella"],
+      memberIds: ["diana"],
       links: { live: "http://evil.com/live", original: "https://live.bilibili.com/22632424", replay: null },
     });
-    expect(primaryLiveUrl(badLive)).toBe("https://live.bilibili.com/22632424");
-  });
+    expect(primaryLiveUrl(badLive)).toBeNull();
 
-  it("falls back to member room for single-member live and asoul live events", () => {
-    const diana = makeEvent({
+    const serverFilledSingle = makeEvent({
       kind: "live",
       memberIds: ["diana"],
-      links: { live: null, original: "https://t.bilibili.com/123456", replay: null },
+      links: { live: `https://live.bilibili.com/${DEFAULT_CALENDAR_MEMBERS.diana!.roomId}`, original: "https://t.bilibili.com/123456", replay: null },
     });
-    expect(primaryLiveUrl(diana)).toBe(`https://live.bilibili.com/${DEFAULT_CALENDAR_MEMBERS.diana!.roomId}`);
-
-    const asoul = makeEvent({
-      kind: "live",
-      memberIds: ["asoul"],
-      links: { live: null, original: null, replay: null },
-    });
-    expect(primaryLiveUrl(asoul)).toBe(`https://live.bilibili.com/${DEFAULT_CALENDAR_MEMBERS.asoul!.roomId}`);
-  });
-
-  it("returns null for multi-member live events without explicit live link and for other events", () => {
-    const duo = makeEvent({
-      kind: "live",
-      memberIds: ["diana", "bella"],
-      links: { live: null, original: "https://t.bilibili.com/123456", replay: null },
-    });
-    expect(primaryLiveUrl(duo)).toBeNull();
-
-    const other = makeEvent({
-      kind: "other",
-      memberIds: ["diana"],
-      links: { live: null, original: "https://t.bilibili.com/123456", replay: null },
-    });
-    expect(primaryLiveUrl(other)).toBeNull();
+    expect(primaryLiveUrl(serverFilledSingle)).toBe(`https://live.bilibili.com/${DEFAULT_CALENDAR_MEMBERS.diana!.roomId}`);
   });
 });
 

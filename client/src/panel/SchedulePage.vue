@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   FOLLOWABLE_MEMBER_IDS,
   type CalendarEventItem,
+  type CalendarResponse,
   type FollowableMemberId,
 } from "../calendar/types";
 import { copyText } from "../composables/tauri";
@@ -100,8 +101,26 @@ function clearFilters() {
   onlyFollowed.value = false;
 }
 
-const membersMap = computed(() => liveCalendar.value.snapshot?.members ?? DEFAULT_CALENDAR_MEMBERS);
-const allEvents = computed(() => liveCalendar.value.snapshot?.events ?? []);
+const extraSnapshot = ref<CalendarResponse | null>(null);
+let windowReqSeq = 0;
+
+const membersMap = computed(() => ({
+  ...DEFAULT_CALENDAR_MEMBERS,
+  ...(extraSnapshot.value?.members ?? {}),
+  ...(liveCalendar.value.snapshot?.members ?? {}),
+}));
+const allEvents = computed(() => {
+  const base = liveCalendar.value.snapshot?.events ?? [];
+  const extra = extraSnapshot.value?.events ?? [];
+  if (!extra.length) return base;
+  const byId = new Map<string, CalendarEventItem>();
+  for (const ev of extra) byId.set(ev.id, ev);
+  for (const ev of base) {
+    const prev = byId.get(ev.id);
+    if (!prev || ev.revision >= prev.revision) byId.set(ev.id, ev);
+  }
+  return [...byId.values()];
+});
 
 const filteredEvents = computed(() =>
   filterScheduleEvents(
@@ -160,11 +179,19 @@ const reminderCount = computed(() =>
   settings.liveRemind ? settings.liveFollowMembers.length + settings.liveStarred.length : 0,
 );
 
-function maybeLoadWindow(from: string, until: string) {
+async function maybeLoadWindow(from: string, inclusiveEnd: string, force = false) {
+  const until = shiftDateKey(inclusiveEnd, 1);
   const win = liveCalendar.value.snapshot?.window;
-  if (!win || from < win.from || until > win.until) {
-    void loadLiveCalendar({ from, until });
+  if (!force && win && from >= win.from && until <= win.until) {
+    extraSnapshot.value = null;
+    return;
   }
+  if (!force && extraSnapshot.value && from >= extraSnapshot.value.window.from && until <= extraSnapshot.value.window.until) {
+    return;
+  }
+  const seq = ++windowReqSeq;
+  const res = await loadLiveCalendar({ force, from, until });
+  if (seq === windowReqSeq && res) extraSnapshot.value = res;
 }
 
 function selectDay(date: string) {
@@ -243,8 +270,18 @@ async function copyFailedLink() {
 function refresh() {
   linkErrorUrl.value = "";
   void loadLiveCalendar({ force: true });
+  const from = monthCells.value[0]?.date;
+  const last = monthCells.value[41]?.date;
+  const win = liveCalendar.value.snapshot?.window;
+  if (from && last && win && (from < win.from || shiftDateKey(last, 1) > win.until)) {
+    void maybeLoadWindow(from, last, true);
+  }
 }
 
+onMounted(() => {
+  void loadLiveCalendar();
+  startClock();
+});
 onActivated(() => {
   void loadLiveCalendar();
   startClock();
