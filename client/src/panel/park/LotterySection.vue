@@ -2376,6 +2376,8 @@ function onPopKey(e: KeyboardEvent) {
   }
   .park-actions > .park-actions-main {
     gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .past-key {
     width: 32px;
