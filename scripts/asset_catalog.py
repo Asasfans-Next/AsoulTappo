@@ -369,12 +369,13 @@ THEME_RARITY = "rare"
 STARTER_EMOTES = 4
 # Pet skins. `name` is the id: the asset folder, the save's char:<name> item and the room's character field, so it
 # never changes; it is the member followed by the series. `title` is what the screen shows instead, when set: the
-# member followed by the skin's own name from SKIN_TITLES.
+# member followed by the skin's own name from SKIN_TITLES. `series` overrides the folder's series when set (SKIN_SERIES).
 # `since` is the release (x.y.z) that ships the skin's picture: the server keeps the skin out of the resonance pool of
 # clients older than it, and the skins sharing the newest `since` are the launch spotlight (client/src/stores/spotlight.ts).
 SKIN_TITLES = {"嘉然山海经": "帝江", "贝拉山海经": "毕方", "乃琳山海经": "九尾狐",
                "嘉然2025生日": "小画嘉", "贝拉2025生日": "小滑板", "乃琳2025生日": "酒馆",
                "思诺2025生日": "2026生日"}
+SKIN_SERIES = {"思诺2025生日": "2026生日"}
 
 
 def skin(member: str, series: str, since: str | None = None) -> dict:
@@ -382,6 +383,8 @@ def skin(member: str, series: str, since: str | None = None) -> dict:
     out = {"name": name, "member": member}
     if name in SKIN_TITLES:
         out["title"] = f"{member}{SKIN_TITLES[name]}"
+    if name in SKIN_SERIES:
+        out["series"] = SKIN_SERIES[name]
     if since:
         out["since"] = since
     return out

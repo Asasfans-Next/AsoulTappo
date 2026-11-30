@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSkin } from "./skin";
-import { characterColor, getCard, getDecor, getEmote, getTheme, manifest, resolveAsset, skinTitle } from "./manifest";
+import { characterColor, getCard, getDecor, getEmote, getTheme, manifest, resolveAsset, skinSeries, skinTitle } from "./manifest";
 import { economy } from "./stores/economy";
 
 describe("resolveAsset", () => {
@@ -36,12 +36,17 @@ describe("manifest", () => {
     expect(characterColor("贝拉山海经")).toBe(characterColor("贝拉"));
     expect(characterColor("???")).toBe("#ff6b9d");
   });
-  it("shows a skin by its title and anything else by its name", () => {
+  it("shows a skin by its title and series, and anything else by its name", () => {
     expect(skinTitle("嘉然山海经")).toBe("嘉然帝江");
     expect(skinTitle("乃琳2025生日")).toBe("乃琳酒馆");
+    expect(skinTitle("思诺2025生日")).toBe("思诺2026生日");
     expect(skinTitle("嘉然冬日奇迹")).toBe("嘉然冬日奇迹");
     expect(skinTitle("嘉然")).toBe("嘉然");
     expect(skinTitle("???")).toBe("???");
+    expect(skinSeries("思诺2025生日")).toBe("2026生日");
+    expect(skinSeries("心宜2025生日")).toBe("2025生日");
+    expect(skinSeries("乃琳2025生日")).toBe("2025生日");
+    expect(skinSeries("嘉然山海经")).toBe("山海经");
   });
   it("default theme is fully bundled; unknown ids fall back to it", () => {
     const d = getTheme(manifest.defaultTheme);

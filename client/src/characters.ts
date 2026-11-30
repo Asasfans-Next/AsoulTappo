@@ -127,9 +127,6 @@ export function formReach(name: string): number {
   return l ? Math.max(0, ((l.x + l.w) / l.width - 1) * PET_BASE.width) : 0;
 }
 
-/** Skin folder names are the member name followed by the collection name. */
-export const skinSeries = (name: string) => name.slice(memberNameOf(name).length);
-
 // Layout of the layers on the 240x135 base canvas.
 export const PET_BASE = {
   width: 240,

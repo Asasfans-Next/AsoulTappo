@@ -2,8 +2,8 @@
 // Skin detail. With the album's skins it steps through the owned ones, and the artwork opens in a full-panel viewer.
 // An owned skin can be given a note, shown instead of its title (stores/skinNotes.ts); the title then sits in the table.
 import { computed, nextTick, ref, watch } from "vue";
-import { characterColor, memberOf, skinTitle } from "../manifest";
-import { getCharacter, skinSeries } from "../characters";
+import { characterColor, memberOf, skinSeries, skinTitle } from "../manifest";
+import { getCharacter } from "../characters";
 import { ownsCharacter } from "../items";
 import { collection } from "../stores/player";
 import { SKIN_NOTE_MAX, settings } from "../stores/settings";

@@ -17,9 +17,9 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { assetUrl } from "../asset";
-import { formReach, getCharacter, headAnchor, PET_BASE, skinSeries } from "../characters";
+import { formReach, getCharacter, headAnchor, PET_BASE } from "../characters";
 import { cardLabel } from "../cards";
-import { characterColor, emoteCover, getCard, manifest, memberOf, RARITY_ORDER } from "../manifest";
+import { characterColor, emoteCover, getCard, manifest, memberOf, RARITY_ORDER, skinSeries } from "../manifest";
 import { collectible, RARITY_LABEL, type Item } from "../items";
 import type { Rarity } from "../manifest";
 import { bannerBaseRates, featuredItems } from "../resonance";

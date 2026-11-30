@@ -118,8 +118,8 @@ export interface Manifest {
   decor: ManifestDecor[];
   accessories: ManifestAccessory[];
   starter: { emotes: string[]; theme: string };
-  /** `name` is the id (folder, save item, room field); `title` replaces it on screen; `since` is the release that ships it. */
-  skins: { name: string; member: string; title?: string; since?: string }[];
+  /** `name` is the id (folder, save item, room field); `title` replaces it on screen; `series` overrides the folder's series; `since` is the release that ships it. */
+  skins: { name: string; member: string; title?: string; series?: string; since?: string }[];
   plates: ManifestPlate[];
   photocards: ManifestPhotoSeries[];
 }
@@ -146,6 +146,8 @@ export const memberOf = (name: string) =>
 const skinIndex = new Map(manifest.skins.map((s) => [s.name, s]));
 /** What the screen calls a character or skin: a skin's title when it has one, else its name. */
 export const skinTitle = (name: string) => skinIndex.get(name)?.title ?? name;
+/** Collection a skin belongs to: `series` when overridden in the manifest, else the folder name past the member. */
+export const skinSeries = (name: string) => skinIndex.get(name)?.series ?? name.slice(memberOf(name).length);
 
 export const characterColor = (name: string) =>
   manifest.characters.find((c) => c.name === memberOf(name))?.color ?? "#ff6b9d";

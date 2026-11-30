@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A skin bust in its series slot. The wrapper keeps PetBust's 132:120 frame so the crop is not letterboxed.
-import { FACE_CROP, getCharacter, skinSeries } from "../characters";
+import { FACE_CROP, getCharacter } from "../characters";
+import { skinSeries } from "../manifest";
 import PetBust from "./PetBust.vue";
 defineProps<{ name: string; owned?: boolean; detail?: boolean }>();
 const frameRatio = `${FACE_CROP.w} / ${FACE_CROP.h + 8}`;

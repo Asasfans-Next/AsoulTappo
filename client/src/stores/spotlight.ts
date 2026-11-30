@@ -5,20 +5,20 @@
 // never show again, and a fresh install sees the newest batch once. Closing it is remembered with the server
 // announcements (`skins:<since>` in the same read list), so a test build of the release shows it too.
 import { computed } from "vue";
-import { skinSeries } from "../characters";
-import { manifest } from "../manifest";
+import { manifest, skinSeries } from "../manifest";
 import { compareVersions } from "../semver";
 import { noticeBoardShown, noticeSeen, readNotice, updateDialogOpen } from "./update";
 
 export interface Spotlight { id: string; title: string; skins: string[] }
 
-export function spotlightOf(skins: readonly { name: string; since?: string }[]): Spotlight | null {
+export function spotlightOf(skins: readonly { name: string; series?: string; since?: string }[]): Spotlight | null {
   const newest = skins.reduce<string | undefined>(
     (top, s) => (s.since && (!top || (compareVersions(s.since, top) ?? 0) > 0) ? s.since : top), undefined);
   if (!newest) return null;
-  const batch = skins.filter((s) => s.since && compareVersions(s.since, newest) === 0).map((s) => s.name);
-  const series = new Set(batch.map(skinSeries));
-  return { id: `skins:${newest}`, title: series.size === 1 ? skinSeries(batch[0]!) : "新皮肤", skins: batch };
+  const batch = skins.filter((s) => s.since && compareVersions(s.since, newest) === 0);
+  const seriesOf = (s: { name: string; series?: string }) => s.series ?? skinSeries(s.name);
+  const series = new Set(batch.map(seriesOf));
+  return { id: `skins:${newest}`, title: series.size === 1 ? seriesOf(batch[0]!) : "新皮肤", skins: batch.map((s) => s.name) };
 }
 
 export const spotlight = spotlightOf(manifest.skins);
