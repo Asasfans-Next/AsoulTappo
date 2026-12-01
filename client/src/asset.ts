@@ -101,18 +101,25 @@ export function assetUrl(ref: string | null | undefined): string {
 }
 
 const blobs = new Map<string, Promise<Blob | null>>();
+const MAX_BLOBS = 24;
 
 /**
  * A fresh URL for an animated image, so it plays from its first frame every time
  * (the same URL shares one animation timeline). Falls back to the plain URL.
  */
 export async function freshAnimationUrl(url: string): Promise<{ url: string; release(): void }> {
-  if (!blobs.has(url)) {
-    blobs.set(url, localFetch(url).then((r) => (r.ok ? r.blob() : null), () => null));
-  }
-  const blob = await blobs.get(url)!;
-  if (!blob) {
+  let pending = blobs.get(url);
+  if (pending) {
     blobs.delete(url);
+    blobs.set(url, pending);
+  } else {
+    pending = localFetch(url).then((r) => (r.ok ? r.blob() : null), () => null);
+    blobs.set(url, pending);
+    while (blobs.size > MAX_BLOBS) blobs.delete(blobs.keys().next().value!);
+  }
+  const blob = await pending;
+  if (!blob) {
+    if (blobs.get(url) === pending) blobs.delete(url);
     return { url, release() {} };
   }
   const u = URL.createObjectURL(blob);

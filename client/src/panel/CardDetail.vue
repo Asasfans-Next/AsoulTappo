@@ -2,7 +2,7 @@
 // Card detail: the artwork beside its facts. Videos start with sound when the card audio setting is on.
 // With the album's cards it steps through the owned ones, and the artwork opens in a full-panel viewer.
 // An owned holo version (镭射款) shows first and leans toward the pointer; a key turns back to the plain card.
-import { computed, nextTick, onMounted, ref, watch, type ObjectDirective } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { assetUrl, warmVideo } from "../asset";
 import { cardFrame, cardLabel, ownsHolo, playsCardVideo, poolName, TIER_LABEL } from "../cards";
@@ -21,6 +21,7 @@ import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
 import Modal from "../ui/Modal.vue";
 import { flyFrom } from "../ui/motion";
+import { vReleaseVideo } from "../ui/releaseVideo";
 import { stepIndex } from "./album";
 import ArtViewer from "./ArtViewer.vue";
 import StepKeys from "./StepKeys.vue";
@@ -128,14 +129,6 @@ function togglePlay() {
   if (v.paused) void v.play();
   else v.pause();
 }
-/** Lets go of a video's decoder when its card or view changes; WebKit holds on to it otherwise. */
-const vReleaseVideo: ObjectDirective<HTMLVideoElement> = {
-  beforeUnmount(v) {
-    v.pause();
-    v.removeAttribute("src");
-    v.load();
-  },
-};
 </script>
 
 <template>

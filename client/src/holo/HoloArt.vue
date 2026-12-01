@@ -77,7 +77,7 @@ async function load() {
 }
 
 watch(() => [props.art, props.mask], () => void load());
-watch(() => [props.tilt, props.lit, props.shine], draw);
+watch(() => [props.tilt.rx, props.tilt.ry, props.lit, props.shine], draw);
 
 onMounted(() => {
   void load();

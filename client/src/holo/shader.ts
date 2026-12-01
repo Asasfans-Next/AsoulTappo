@@ -41,6 +41,12 @@ vec3 rgb2hsv(vec3 c) {
 void main() {
   vec3 base = texture2D(u_art, v_uv).rgb;
   float m = texture2D(u_mask, v_uv).r;
+  if (m < 0.004) {
+    vec2 d = (v_uv - u_light) * vec2(1.0, 1.5);
+    vec3 col = base + vec3(exp(-dot(d, d) * 5.0) * 0.05 * u_on);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
 
   vec3 hsv = rgb2hsv(base);
   float luma = dot(base, vec3(0.299, 0.587, 0.114));

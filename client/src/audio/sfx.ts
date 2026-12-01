@@ -41,17 +41,21 @@ watch(() => settings.volume, (v) => { if (output) output.gain.value = v; });
 
 /**
  * Plays [media] [gain] times louder than its own full volume, which an element cannot do alone.
- * True when it now plays through the shared output, which applies settings.volume to it.
+ * Returns a cleanup callback that disconnects the WebAudio nodes when [media] unmounts, or null on fallback.
  */
-export function boost(media: HTMLMediaElement, gain: number): boolean {
+export function boost(media: HTMLMediaElement, gain: number): (() => void) | null {
   const ac = context();
-  if (!ac || !output) return false;
+  if (!ac || !output) return null;
   try {
     const level = ac.createGain();
     level.gain.value = gain;
-    ac.createMediaElementSource(media).connect(level).connect(output);
-    return true;
-  } catch { return false; /* already routed, or the browser refuses: it plays at its own volume */ }
+    const source = ac.createMediaElementSource(media);
+    source.connect(level).connect(output);
+    return () => {
+      source.disconnect();
+      level.disconnect();
+    };
+  } catch { return null; /* already routed, or the browser refuses: it plays at its own volume */ }
 }
 
 /** Gain envelope: quick attack, exponential tail. */
@@ -97,7 +101,18 @@ const LATE_S = 0.25;
 export function decoded(ac: AudioContext, name: string): Promise<AudioBuffer | null> {
   let buffer = buffers.get(name);
   if (!buffer) {
-    buffer = fetch(URLS[name]!).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => null);
+    const url = URLS[name];
+    if (!url) return Promise.resolve(null);
+    buffer = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`sfx ${name}: ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((b) => ac.decodeAudioData(b))
+      .catch(() => {
+        if (buffers.get(name) === buffer) buffers.delete(name);
+        return null;
+      });
     buffers.set(name, buffer);
   }
   return buffer;

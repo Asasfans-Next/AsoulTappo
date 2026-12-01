@@ -19,10 +19,17 @@ export function playCardVideo(video: HTMLVideoElement, onMuted?: () => void, rou
   });
 }
 
+const cleanups = new WeakMap<HTMLVideoElement, () => void>();
+
 /** `v-card-sound` on a card `<video>` without `autoplay`/`muted`; a value above 1 plays it louder. */
 export const vCardSound: Directive<HTMLVideoElement, number | undefined> = {
   mounted: (video, binding) => {
-    const routed = !!binding.value && binding.value !== 1 && boost(video, binding.value);
-    playCardVideo(video, undefined, routed);
+    const disconnect = binding.value && binding.value !== 1 ? boost(video, binding.value) : null;
+    if (disconnect) cleanups.set(video, disconnect);
+    playCardVideo(video, undefined, !!disconnect);
+  },
+  beforeUnmount: (video) => {
+    cleanups.get(video)?.();
+    cleanups.delete(video);
   },
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAT, frameKey, lightOf, MAX_TILT, sameFrame, tiltToward } from "./shader";
+import { FLAT, FRAG, frameKey, lightOf, MAX_TILT, sameFrame, tiltToward } from "./shader";
 
 describe("holo lean", () => {
   it("leans at most MAX_TILT either way toward the pointer", () => {
@@ -14,6 +14,16 @@ describe("holo lean", () => {
     expect(right.x).toBeGreaterThan(0.9);
     expect(right.y).toBe(0.5);
     expect(lightOf({ rx: 40, ry: -40 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it("short-circuits non-foil pixels before HSV conversion and 8-tap blur", () => {
+    const earlyIdx = FRAG.indexOf("if (m < 0.004)");
+    const hsvIdx = FRAG.indexOf("rgb2hsv(base)");
+    expect(earlyIdx).toBeGreaterThan(0);
+    expect(earlyIdx).toBeLessThan(hsvIdx);
+    const earlyBlock = FRAG.slice(earlyIdx, hsvIdx);
+    expect(earlyBlock).toContain("exp(-dot(d, d) * 5.0) * 0.05 * u_on");
+    expect(earlyBlock).toContain("return;");
   });
 });
 

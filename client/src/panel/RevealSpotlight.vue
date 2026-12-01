@@ -16,6 +16,7 @@ import { FLAT, MAX_TILT, type Tilt } from "../holo/shader";
 import { characterColor } from "../manifest";
 import { EASE_IN_OUT, EASE_OUT } from "../ui/motion";
 import Icon from "../ui/Icon.vue";
+import { vReleaseVideo } from "../ui/releaseVideo";
 import type { BoardEntry } from "./reveal-board";
 import FormOverlay from "./FormOverlay.vue";
 
@@ -256,14 +257,20 @@ function target(now: number): Pose {
 }
 function step(now: number) {
   const el = tilt.value;
-  if (!el) return;
+  if (!el) {
+    frame = 0;
+    last = 0;
+    return;
+  }
   const dt = Math.min(64, now - (last || now));
   last = now;
   const keys = ["rx", "ry", "px", "py"] as const;
+  let flattened = false;
   if (leaving.value) {
     const t = Math.min(1, (now - leaveAt) / FLATTEN_MS);
     const eased = t * t * (3 - 2 * t);
     for (const key of keys) pose[key] = leaveFrom[key] + (REST[key] - leaveFrom[key]) * eased;
+    flattened = t >= 1;
   } else {
     const to = target(now);
     const k = now < swingUntil ? 1 : 1 - Math.exp(-dt / (aim ? FOLLOW_MS : SETTLE_MS));
@@ -273,6 +280,11 @@ function step(now: number) {
   el.style.setProperty("--px", pose.px.toFixed(3));
   el.style.setProperty("--py", pose.py.toFixed(3));
   if (foil.value) foilTilt.value = { rx: pose.rx, ry: pose.ry };
+  if (flattened) {
+    frame = 0;
+    last = 0;
+    return;
+  }
   frame = requestAnimationFrame(step);
 }
 function startSway() {
@@ -393,10 +405,12 @@ defineExpose({ close, requestClose, stepForm });
             </template>
             <span v-else-if="card" ref="cardEl" class="card" :class="frameTier">
               <i v-if="frameTier" class="metal" aria-hidden="true"></i>
-              <img class="art" :src="entry.art" :alt="entry.title" draggable="false" />
-              <span v-if="foil" class="art"><HoloArt :art="assetUrl(card.full)" :mask="assetUrl(foil.mask)" :shine="foil.shine" :tilt="foilTilt" lit /></span>
+              <img v-if="!foil" class="art" :src="entry.art" :alt="entry.title" draggable="false" />
+              <span v-if="foil" class="art holo-wrap" :style="{ backgroundImage: `url(${entry.art})` }">
+                <HoloArt :art="assetUrl(card.full)" :mask="assetUrl(foil.mask)" :shine="foil.shine" :tilt="foilTilt" :alt="entry.title" lit />
+              </span>
               <img v-else-if="!card.video" class="art full" :class="{ ready: fullReady }" :src="assetUrl(card.full)" alt="" draggable="false" @load="fullReady = true" />
-              <video v-if="playing" v-card-sound="DRAWN_GAIN" class="art" :src="assetUrl(card.video)" :poster="entry.art" loop playsinline></video>
+              <video v-if="playing" v-card-sound="DRAWN_GAIN" v-release-video class="art" :src="assetUrl(card.video)" :poster="entry.art" loop playsinline></video>
               <i v-if="hidden" ref="holo" class="holo" aria-hidden="true"></i>
               <i ref="glare" class="glare" aria-hidden="true"></i>
               <i class="sheen" aria-hidden="true"></i>
@@ -656,6 +670,9 @@ defineExpose({ close, requestClose, stepForm });
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.holo-wrap {
+  background: center / cover no-repeat;
 }
 .full {
   opacity: 0;

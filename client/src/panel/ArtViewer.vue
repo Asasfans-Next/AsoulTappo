@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { reducedMotion } from "../stores/theme";
 import { takeFocus, trapTab } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
+import { releaseVideoElement } from "../ui/releaseVideo";
 import type { Tilt } from "../holo/shader";
 import { clampPan, FIT, fitSize, zoomAt, type Size, type View } from "./album";
 import StepKeys from "./StepKeys.vue";
@@ -136,6 +137,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey, true);
   observer?.disconnect();
   release?.();
+  for (const v of root.value?.querySelectorAll("video") ?? []) releaseVideoElement(v);
 });
 </script>
 
