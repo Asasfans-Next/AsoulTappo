@@ -15,7 +15,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 from typing import Awaitable, Callable, Literal, TypeVar
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
@@ -143,6 +143,18 @@ TAP_RATE = 15.0  # room taps per second one member may broadcast (matches activi
 TAP_BURST = 75.0  # taps that may pile up while idle, a few seconds' worth
 
 PACKS_DIR = find_packs_dir()
+
+
+def _pack_ids(packs: Path) -> dict[str, str]:
+    """Pack path -> the first 8 hex digits of its SHA-256 (assets-packs/index.json): what clients send as ?v=."""
+    try:
+        index = json.loads((packs / "index.json").read_text(encoding="utf-8"))
+        return {f["path"]: f["sha256"][:8] for p in index["packs"] for f in p["files"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+PACK_IDS = _pack_ids(Path(PACKS_DIR))
 # ASOULTAPPO_ECONOMY: the economy file (app/economy.py); the server does not start without it.
 manifest = Manifest.load(PACKS_DIR / "manifest.json")
 # The manifest does not change while the server runs: its answer is encoded once and tagged for conditional requests.
@@ -333,10 +345,17 @@ app.add_middleware(
 )
 
 
+PACK_KEEP = b"public, max-age=31536000, immutable"
+
+
 class PackHeaders:
     """Pack files answer every request with `Access-Control-Allow-Origin: *` and `Vary: Accept-Encoding`, so the
     copy a plain <img> cached also serves the CORS request the holo shading makes (WebGL needs CORS), and a 304
-    rewrites the `Vary: Origin` of copies cached before. Added after CORSMiddleware, so it runs outside it."""
+    rewrites the `Vary: Origin` of copies cached before. Added after CORSMiddleware, so it runs outside it.
+
+    Clients from 1.3.1 ask for a file with `?v=<first 8 hex digits of its SHA-256>`. When that matches the file this
+    server has and the file is served (200, 206, 304), the answer may be kept for good; otherwise (a client newer
+    than this server's packs, or an error) it is `no-store`, so nothing wrong is kept under that URL."""
 
     def __init__(self, app):
         self.app = app
@@ -344,12 +363,19 @@ class PackHeaders:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or not scope["path"].startswith("/packs/"):
             return await self.app(scope, receive, send)
+        wanted = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("v", [""])[0]
+        expected = PACK_IDS.get(scope["path"][len("/packs/"):]) if wanted else None
+        matches = expected is not None and wanted == expected
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
-                headers = [(k, v) for k, v in message.get("headers", [])
-                           if k.lower() not in (b"access-control-allow-origin", b"vary")]
+                cache = None if expected is None else (
+                    PACK_KEEP if matches and message.get("status") in (200, 206, 304) else b"no-store")
+                drop = (b"access-control-allow-origin", b"vary") + ((b"cache-control",) if cache else ())
+                headers = [(k, v) for k, v in message.get("headers", []) if k.lower() not in drop]
                 headers += [(b"access-control-allow-origin", b"*"), (b"vary", b"Accept-Encoding")]
+                if cache:
+                    headers.append((b"cache-control", cache))
                 message = {**message, "headers": headers}
             await send(message)
 

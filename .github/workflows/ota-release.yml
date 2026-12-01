@@ -274,8 +274,10 @@ jobs:
             --bundle-version "$BUNDLE" --base-shell-version "$BASE" --out-dir ota-out \
             --notes-file ota-notes.md "${urgent[@]}"
           python3 scripts/ota_bundle.py sign --manifest ota-out/ota-manifest.json --out ota-out/ota-manifest.json.sig
+          # 增量包的文件名带 sha256 前 16 位（ota-bundle-<...>.tar.gz），名字写在清单里。
+          archive="ota-out/$(jq -r .archive.name ota-out/ota-manifest.json)"
           python3 scripts/ota_bundle.py verify --manifest ota-out/ota-manifest.json \
-            --sig ota-out/ota-manifest.json.sig --archive ota-out/ota-bundle.tar.gz
+            --sig ota-out/ota-manifest.json.sig --archive "$archive"
           ls -l ota-out
 
       - name: summary
@@ -289,9 +291,10 @@ jobs:
           manifest = json.load(open("ota-out/ota-manifest.json", encoding="utf-8"))
           files = manifest.get("files", {})
           shipped = {k: v for k, v in files.items() if v.get("in") == "ota"}
-          with tarfile.open("ota-out/ota-bundle.tar.gz") as tar:
+          archive = os.path.join("ota-out", manifest["archive"]["name"])
+          with tarfile.open(archive) as tar:
               members = [m for m in tar.getmembers() if m.isfile()]
-          size = os.path.getsize("ota-out/ota-bundle.tar.gz")
+          size = os.path.getsize(archive)
           print(f"### OTA web-v{os.environ['BUNDLE']}\n")
           print("| | |\n| --- | --- |")
           print(f"| 基线壳 | v{os.environ['BASE']} (`{os.environ['BUILD_ID'][:16]}`) |")
@@ -307,6 +310,9 @@ jobs:
           cat "$GITHUB_STEP_SUMMARY"
 
       # 预发布不会成为 releases/latest，1.3.0 客户端读的 latest.json 不受影响。清单最后传。
+      # 增量包按内容命名，同一份就不重传。一个增量包版本的清单传上去以后不再改：重跑时清单相同就保留原来的清单和签名
+      # （签名缺了才补一份），不同（重新构建、改了说明或紧急标记）就在动任何文件之前失败，要换一个版本号重发。
+      # 不要删掉预发布再用同一个版本号重发：CDN 上可能还留着旧的清单和签名。
       - name: upload to GitHub
         env:
           EVENT: ${{ github.event_name }}
@@ -325,9 +331,34 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${target[@]}" --prerelease --latest=false \
               --title "AsoulTappo web-v$BUNDLE" --notes-file release-notes.md
           fi
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            ota-out/ota-bundle.tar.gz ota-out/ota-manifest.json.sig
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ota-out/ota-manifest.json
+          archive="ota-out/$(jq -r .archive.name ota-out/ota-manifest.json)"
+          python3 scripts/release_assets.py guard --repo "$GITHUB_REPOSITORY" --tag "$TAG" ota-out/ota-manifest.json
+          python3 scripts/release_assets.py upload --repo "$GITHUB_REPOSITORY" --tag "$TAG" "$archive"
+          # has：0 已有且相同，3 没有，1 内容不同或查询失败。只有确认没有时才传清单。
+          state=0
+          python3 scripts/release_assets.py has --repo "$GITHUB_REPOSITORY" --tag "$TAG" ota-out/ota-manifest.json || state=$?
+          case "$state" in
+            0)
+              echo "ota-manifest.json is already on $TAG; keeping it and its signature"
+              sig=0
+              python3 scripts/release_assets.py has --any-content --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+                ota-out/ota-manifest.json.sig || sig=$?
+              if [ "$sig" = 3 ]; then
+                gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" ota-out/ota-manifest.json.sig
+              elif [ "$sig" != 0 ]; then
+                exit 1
+              fi
+              ;;
+            3)
+              # 没有清单时，留下的旧签名没人会用，可以覆盖；清单不带 --clobber，已有同名文件时宁可失败。
+              gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ota-out/ota-manifest.json.sig
+              gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" ota-out/ota-manifest.json
+              ;;
+            *)
+              echo "::error::could not tell whether $TAG has this ota-manifest.json"
+              exit 1
+              ;;
+          esac
 
       - name: upload to the CDN
         env:
@@ -341,6 +372,7 @@ jobs:
           CDN_S3_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
           CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
         # 新皮肤的媒体在资源包 assets-packs 里，和增量包一起传，前端引用的素材在 CDN 上先就位。
+        # 多吉云模式下每条命令传完都会刷新、从 CDN 读回核对；核对不过这一步失败，下一步不登记，客户端收不到这个增量包。
         run: |
           set -euo pipefail
           python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" sync-packs --packs-dir assets-packs

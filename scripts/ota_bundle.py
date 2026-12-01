@@ -27,7 +27,11 @@ from urllib.parse import quote
 TAURI_CONFIG = Path(__file__).resolve().parents[1] / "client/src-tauri/tauri.conf.json"
 BASE_MANIFEST = "ota-base.json"
 BUNDLE_MANIFEST = "ota-manifest.json"
-ARCHIVE = "ota-bundle.tar.gz"
+# The archive's name carries the start of its SHA-256, so a CDN never holds two different files under one URL.
+ARCHIVE_PREFIX = "ota-bundle-"
+ARCHIVE_SUFFIX = ".tar.gz"
+# Hex digits of a file's SHA-256 used in its name or CDN path.
+CONTENT_ID_LEN = 16
 BASE_KIND = "asoultappo.ota.base.v1"
 BUNDLE_KIND = "asoultappo.ota.v1"
 APP_IDENTIFIER = "io.github.len5010.asoultappo"
@@ -51,6 +55,10 @@ def read_manifest(data: bytes, kind: str) -> dict:
     if not isinstance(manifest, dict) or manifest.get("kind") != kind:
         raise ValueError(f"expected manifest kind {kind}")
     return manifest
+
+
+def archive_name(sha256: str) -> str:
+    return f"{ARCHIVE_PREFIX}{sha256[:CONTENT_ID_LEN]}{ARCHIVE_SUFFIX}"
 
 
 def write_json(path: Path, value: dict) -> None:
@@ -135,7 +143,9 @@ def build(args: argparse.Namespace) -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out_dir) as directory:
         staged = Path(directory)
-        make_archive(staged / ARCHIVE, args.dist, files)
+        make_archive(staged / "archive", args.dist, files)
+        packed = file_entry(staged / "archive")
+        archive = {"name": archive_name(packed["sha256"]), **packed}
         manifest = {
             "kind": BUNDLE_KIND,
             "identifier": args.identifier,
@@ -144,11 +154,11 @@ def build(args: argparse.Namespace) -> None:
             "baseBuildId": base["baseBuildId"],
             "notes": release_notes(args),
             "urgent": args.urgent,
-            "archive": {"name": ARCHIVE, **file_entry(staged / ARCHIVE)},
+            "archive": archive,
             "files": files,
         }
         write_json(staged / BUNDLE_MANIFEST, manifest)
-        (staged / ARCHIVE).replace(args.out_dir / ARCHIVE)
+        (staged / "archive").replace(args.out_dir / archive["name"])
         (staged / BUNDLE_MANIFEST).replace(args.out_dir / BUNDLE_MANIFEST)
 
 
@@ -318,6 +328,7 @@ def shell_artifact_type(path: Path) -> str | None:
 
 
 def shell_artifacts(root: Path) -> dict:
+    """Platform -> (path of the signed updater artifact, its signature)."""
     candidates = {}
     for path in sorted(root.rglob("*")):
         artifact_type = shell_artifact_type(path.relative_to(root))
@@ -326,7 +337,7 @@ def shell_artifacts(root: Path) -> dict:
             signature = sig.read_bytes().decode("utf-8")
             if not signature.strip():
                 raise ValueError(f"empty shell signature: {sig}")
-            candidates.setdefault(artifact_type, []).append((path.name, signature))
+            candidates.setdefault(artifact_type, []).append((path, signature))
 
     universal = candidates.get("universal", [])
     if not universal and len(candidates.get("unnamed-mac", [])) == 1:
@@ -347,13 +358,17 @@ def make_shell_manifests(args: argparse.Namespace) -> None:
     pub_date = args.pub_date or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     common = {"version": version, "notes": release_notes(args), "pub_date": pub_date}
     tag = quote(f"v{version}", safe="")
-    for path, base in (
-        (args.out_cdn, f"{args.cdn_base.rstrip('/')}/shell/{tag}"),
-        (args.out_github, f"https://github.com/{args.repo}/releases/download/{tag}"),
+    cdn = f"{args.cdn_base.rstrip('/')}/shell/{tag}"
+    github = f"https://github.com/{args.repo}/releases/download/{tag}"
+    # On the CDN each file sits in a directory named after its content: a rebuild of the same version gets new
+    # URLs, so no node can answer with a copy of the earlier build. GitHub keeps the plain names.
+    ids = {path: file_entry(path)["sha256"][:CONTENT_ID_LEN] for path, _ in platforms.values()}
+    for out, url in (
+        (args.out_cdn, lambda path: f"{cdn}/{ids[path]}/{quote(path.name, safe='')}"),
+        (args.out_github, lambda path: f"{github}/{quote(path.name, safe='')}"),
     ):
-        entries = {name: {"signature": sig, "url": f"{base}/{quote(filename, safe='')}"}
-                   for name, (filename, sig) in platforms.items()}
-        write_json(path, {**common, "platforms": entries})
+        entries = {name: {"signature": sig, "url": url(path)} for name, (path, sig) in platforms.items()}
+        write_json(out, {**common, "platforms": entries})
 
 
 def main() -> None:

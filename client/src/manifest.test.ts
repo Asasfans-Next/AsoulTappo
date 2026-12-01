@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSkin } from "./skin";
-import { characterColor, getCard, getDecor, getEmote, getTheme, manifest, resolveAsset, skinSeries, skinTitle } from "./manifest";
+import { characterColor, getCard, getDecor, getEmote, getTheme, manifest, packHash, resolveAsset, skinSeries, skinTitle } from "./manifest";
 import { economy } from "./stores/economy";
 
 describe("resolveAsset", () => {
@@ -11,6 +11,29 @@ describe("resolveAsset", () => {
     expect(resolveAsset("pack:cards/s/a.mp4", "")).toBe("");
     expect(resolveAsset(null, "")).toBe("");
     expect(resolveAsset("https://e/x.png", "")).toBe("https://e/x.png");
+  });
+
+  it("maps pack: on the CDN under the start of the file's SHA-256", () => {
+    const cdn = "https://cdn.test/tappo/packs/";
+    const card = "cards/bloom/c1700742793002.webp";
+    const hash = packHash(card);
+    expect(hash).toMatch(/^[0-9a-f]{8}$/);
+    expect(resolveAsset(`pack:${card}`, "http://h:8000", "/", cdn)).toBe(`https://cdn.test/tappo/packs/${hash}/${card}`);
+    expect(resolveAsset("pack:not/in/the/index.webp", "http://h:8000", "/", cdn))
+      .toBe("http://h:8000/packs/not/in/the/index.webp");
+    // The room server gets the hash as a query, so a changed file has a new URL there too.
+    expect(resolveAsset(`pack:${card}`, "http://h:8000")).toBe(`http://h:8000/packs/${card}?v=${hash}`);
+  });
+
+  it("finds a pack hash without Object.hasOwn", () => {
+    const hasOwn = Object.hasOwn;
+    try {
+      Reflect.deleteProperty(Object, "hasOwn");
+      expect(packHash("index.json")).toMatch(/^[0-9a-f]{8}$/);
+      expect(packHash("toString")).toBeUndefined();
+    } finally {
+      Object.hasOwn = hasOwn;
+    }
   });
 });
 

@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import packHashes from "./data/pack-hashes.json";
 
 const ROOM = "https://room.test/tappo";
 const CDN = "https://cdn.test/packs";
 const PATH = "cards/bloom/c1700742793002.webp";
 const PACK = `pack:${PATH}`;
-const ROOM_ASSET = `${ROOM}/packs/${PATH}`;
-const CDN_ASSET = `${CDN}/${PATH}?v=4c728bbd`;
+const HASHES = packHashes as Record<string, string>;
+const HASH = HASHES[PATH];
+const ROOM_ASSET = `${ROOM}/packs/${PATH}?v=${HASH}`;
+const CDN_ASSET = `${CDN}/${HASH}/${PATH}`;
+const INDEX_HASH = HASHES["index.json"];
 const RETRY_MS = 10 * 60_000;
 
 async function setup({ standalone = false, consent = true } = {}) {
@@ -57,7 +61,7 @@ describe("pack assets", () => {
     fetch.mockReturnValueOnce(probe.promise);
     expect(assetUrl(PACK)).toBe(ROOM_ASSET);
     await settle();
-    expect(fetch).toHaveBeenNthCalledWith(2, `${CDN}/index.json`, expect.objectContaining({
+    expect(fetch).toHaveBeenNthCalledWith(2, `${CDN}/${INDEX_HASH}/index.json`, expect.objectContaining({
       method: "HEAD", mode: "cors", signal: expect.any(AbortSignal),
     }));
     expect(activePackBase.value).toBe("");
@@ -66,7 +70,8 @@ describe("pack assets", () => {
     await settle();
     expect(activePackBase.value).toBe(CDN);
     expect(assetUrl(PACK)).toBe(CDN_ASSET);
-    expect(assetUrl("pack:missing-hash.webp")).toBe(`${CDN}/missing-hash.webp`);
+    // A file this build has no hash for is not asked of the CDN.
+    expect(assetUrl("pack:missing-hash.webp")).toBe(`${ROOM}/packs/missing-hash.webp`);
   });
 
   it("keeps using the room after CORS failure, then probes again after ten minutes", async () => {
@@ -95,6 +100,30 @@ describe("pack assets", () => {
     expect(assetUrl(PACK)).toBe(ROOM_ASSET);
     await vi.advanceTimersByTimeAsync(RETRY_MS - 1);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back when a pack file from the CDN fails to load, and not for other failures", async () => {
+    const listen = vi.fn();
+    vi.stubGlobal("document", { addEventListener: listen });
+    const { assetUrl, activePackBase, setConfiguredPackBase, fetch } = await setup();
+    expect(listen).toHaveBeenCalledExactlyOnceWith("error", expect.any(Function), true);
+    const failed = (target: object | null) => listen.mock.calls[0][1]({ target } as unknown as Event);
+    fetch.mockResolvedValueOnce(ok());
+    setConfiguredPackBase(ROOM, CDN);
+    await settle();
+    failed({ src: "https://elsewhere.test/a.webp" });
+    failed({ src: ROOM_ASSET });
+    failed(null);
+    expect(activePackBase.value).toBe(CDN);
+    failed({ currentSrc: "", src: assetUrl(PACK) });  // an <img> or <source>
+    expect(activePackBase.value).toBe("");
+    expect(assetUrl(PACK)).toBe(ROOM_ASSET);
+    // the probe tries the CDN again ten minutes later
+    fetch.mockResolvedValueOnce(ok());
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(assetUrl(PACK)).toBe(CDN_ASSET);
+    failed({ currentSrc: assetUrl(PACK), src: "" });  // a <video> fed by a <source>
+    expect(assetUrl(PACK)).toBe(ROOM_ASSET);
   });
 
   it("aborts the probe after five seconds and keeps serving room URLs", async () => {
@@ -127,10 +156,10 @@ describe("pack assets", () => {
     expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
     oldProbe.resolve(ok());
     await settle();
-    expect(assetUrl(PACK)).toBe(`${nextRoom}/packs/${PATH}`);
+    expect(assetUrl(PACK)).toBe(`${nextRoom}/packs/${PATH}?v=${HASH}`);
     nextProbe.resolve(ok());
     await settle();
-    expect(assetUrl(PACK)).toBe(`${nextCdn}/${PATH}?v=4c728bbd`);
+    expect(assetUrl(PACK)).toBe(`${nextCdn}/${HASH}/${PATH}`);
   });
 
   it("waits for consent before probing a configured CDN", async () => {

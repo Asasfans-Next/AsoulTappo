@@ -212,3 +212,26 @@ def test_pack_files_share_one_cache_entry_for_plain_and_cors_requests():
         assert r.headers["vary"] == "Accept-Encoding"
     api = c.get("/api/manifest", headers={"Origin": "http://tauri.localhost"})
     assert "Origin" in api.headers["vary"]
+
+
+def test_pack_files_asked_by_hash_are_kept_only_when_the_hash_matches():
+    c = TestClient(main.app)
+    first = c.get("/packs/index.json").json()["packs"][0]["files"][0]
+    path, right = "/packs/" + first["path"], first["sha256"][:8]
+    assert "cache-control" not in c.get(path).headers
+    kept = c.get(f"{path}?v={right}")
+    assert kept.status_code == 200 and kept.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert kept.headers["access-control-allow-origin"] == "*"
+    # a client newer than this server's packs: the old file, but not kept under the new URL
+    newer = c.get(f"{path}?v=00000000")
+    assert newer.status_code == 200 and newer.headers["cache-control"] == "no-store"
+    assert c.get(f"{path}?v={right}", headers={"If-None-Match": kept.headers["etag"]}).headers["cache-control"] == \
+        "public, max-age=31536000, immutable"
+    # files the index does not list are left as they were
+    assert "cache-control" not in c.get("/packs/index.json?v=00000000").headers
+
+
+def test_a_listed_pack_file_that_is_missing_is_not_kept(monkeypatch):
+    monkeypatch.setitem(main.PACK_IDS, "pending.webp", "12345678")
+    r = TestClient(main.app).get("/packs/pending.webp?v=12345678")
+    assert r.status_code == 404 and r.headers["cache-control"] == "no-store"

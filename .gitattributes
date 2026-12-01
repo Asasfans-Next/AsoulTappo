@@ -1,0 +1,4 @@
+# The SHA-256 of assets-packs/index.json's bytes is built into the client and names its CDN path
+# (scripts/publish_cdn.py), so the generated JSON keeps LF line ends on every checkout.
+assets-packs/*.json text eol=lf
+client/src/data/*.json text eol=lf

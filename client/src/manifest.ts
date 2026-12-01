@@ -153,7 +153,8 @@ export const characterColor = (name: string) =>
   manifest.characters.find((c) => c.name === memberOf(name))?.color ?? "#ff6b9d";
 
 export function packHash(path: string): string | undefined {
-  return Object.hasOwn(packHashes, path) ? (packHashes as Record<string, string>)[path] : undefined;
+  // Not Object.hasOwn: WebKit before Safari 15.4 (macOS 10.15 and 11) lacks it, and asset.ts asks at load time.
+  return Object.prototype.hasOwnProperty.call(packHashes, path) ? (packHashes as Record<string, string>)[path] : undefined;
 }
 
 /** Resolve a `bundle:` / `pack:` reference to a URL. */
@@ -165,11 +166,12 @@ export function resolveAsset(ref: string | null | undefined, serverBase: string,
   if (scheme === "bundle") return `${appBase.replace(/\/?$/, "/")}assets/${path}`;
   if (scheme === "pack") {
     if (STANDALONE) return `${appBase.replace(/\/?$/, "/")}packs/${path}`;
-    if (packBase) {
-      const hash = packHash(path);
-      return `${packBase.replace(/\/+$/, "")}/${path}${hash ? `?v=${hash}` : ""}`;
-    }
-    return serverBase ? `${serverBase.replace(/\/+$/, "")}/packs/${path}` : "";
+    // On the CDN each file sits under the start of its SHA-256 (scripts/publish_cdn.py), so a changed file has a
+    // new URL; the room server gets the hash as ?v= for the same reason. A file this build has no hash for comes
+    // from the room server under its plain path.
+    const hash = packHash(path);
+    if (hash && packBase) return `${packBase.replace(/\/+$/, "")}/${hash}/${path}`;
+    return serverBase ? `${serverBase.replace(/\/+$/, "")}/packs/${path}${hash ? `?v=${hash}` : ""}` : "";
   }
   return ref;
 }

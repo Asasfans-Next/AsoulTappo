@@ -77,11 +77,14 @@ pub(crate) fn http_client() -> Result<reqwest::Client, String> {
     builder.build().map_err(|e| e.to_string())
 }
 
-/// The `latest.json` of one version, in the order the sources are tried.
+/// The updater manifests of one version, in the order the sources are tried. The release's `latest.json` may point
+/// at the CDN (that is what clients before 1.3.1 read), so the GitHub source is `latest.github.json`, which always
+/// points at the release's own files; `latest.json` is the last resort for a release that has no such file.
 pub(crate) fn shell_sources(cdn_base: &str, version: &str) -> Vec<(&'static str, String)> {
     vec![
         ("cdn", format!("{}/shell/v{version}/latest.json", cdn_base.trim_end_matches('/'))),
-        ("github", format!("{RELEASE_BASE}/v{version}/latest.json")),
+        ("github", format!("{RELEASE_BASE}/v{version}/latest.github.json")),
+        ("github-latest", format!("{RELEASE_BASE}/v{version}/latest.json")),
     ]
 }
 
@@ -398,7 +401,14 @@ mod tests {
             sources,
             vec![
                 ("cdn", "https://cdn.example/tappo/shell/v1.4.0/latest.json".to_string()),
-                ("github", "https://github.com/LEN5010/AsoulTappo/releases/download/v1.4.0/latest.json".to_string()),
+                (
+                    "github",
+                    "https://github.com/LEN5010/AsoulTappo/releases/download/v1.4.0/latest.github.json".to_string()
+                ),
+                (
+                    "github-latest",
+                    "https://github.com/LEN5010/AsoulTappo/releases/download/v1.4.0/latest.json".to_string()
+                ),
             ]
         );
         let official = shell_sources(DEFAULT_CDN_BASE, "1.3.1");

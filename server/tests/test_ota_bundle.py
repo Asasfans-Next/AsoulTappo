@@ -17,8 +17,15 @@ TOOL = ROOT / "scripts/ota_bundle.py"
 TAURI = ROOT / "client/src-tauri/tauri.conf.json"
 PLUGIN = (ROOT / "client/otaBasePlugin.js").as_uri()
 SHELL = json.loads(TAURI.read_bytes())["version"]
-ARCHIVE = "ota-bundle.tar.gz"
+# A bundle version newer than the shell's, whatever tauri.conf.json says when the tests run.
+_MAJOR, _MINOR, _PATCH = (int(part) for part in SHELL.split("-")[0].split("."))
+BUNDLE = f"{_MAJOR}.{_MINOR}.{_PATCH + 1}"
 MANIFEST = "ota-manifest.json"
+
+
+def archive_of(out):
+    """The archive the bundle in `out` names; its name carries the start of its SHA-256."""
+    return out / json.loads((out / MANIFEST).read_bytes())["archive"]["name"]
 
 
 def run(*args, env=None, error=None):
@@ -50,7 +57,7 @@ def baseline(dist, files):
 
 
 def bundle(dist, base, out, *flags, error=None):
-    run("build", "--dist", dist, "--base-manifest", base, "--bundle-version", "1.3.1",
+    run("build", "--dist", dist, "--base-manifest", base, "--bundle-version", BUNDLE,
         "--base-shell-version", SHELL, "--out-dir", out, *flags, error=error)
 
 
@@ -96,24 +103,26 @@ def test_vite_base_id_and_incremental_archive(tmp_path):
     out = tmp_path / "bundle"
     bundle(dist, base, out, "--notes-file", notes, "--urgent")
     result = json.loads((out / MANIFEST).read_bytes())
-    packed = (out / ARCHIVE).read_bytes()
+    archive_path = archive_of(out)
+    packed = archive_path.read_bytes()
+    assert archive_path.name == f"ota-bundle-{hashlib.sha256(packed).hexdigest()[:16]}.tar.gz"
     assert result == {
         "kind": "asoultappo.ota.v1", "identifier": "io.github.len5010.asoultappo",
-        "bundleVersion": "1.3.1", "baseShellVersion": SHELL, "baseBuildId": manifest["baseBuildId"],
-        "notes": "前端更新\n", "urgent": True, "archive": {"name": ARCHIVE, **entry(packed)},
+        "bundleVersion": BUNDLE, "baseShellVersion": SHELL, "baseBuildId": manifest["baseBuildId"],
+        "notes": "前端更新\n", "urgent": True, "archive": {"name": archive_path.name, **entry(packed)},
         "files": {**{name: {**metadata, "in": "base"} for name, metadata in expected.items()
                      if name not in changes and (dist / name).is_file()},
                   **{name: {**entry(data), "in": "ota"} for name, data in changes.items()}},
     }
     assert packed[4:8] == bytes(4)  # gzip mtime
-    with tarfile.open(out / ARCHIVE, "r:gz") as archive:
+    with tarfile.open(archive_path, "r:gz") as archive:
         assert archive.getnames() == sorted(changes)
         for member in archive:
             assert (member.mtime, member.uid, member.gid, member.uname, member.gname) == (0, 0, 0, "", "")
             assert archive.extractfile(member).read() == changes[member.name]
     os.utime(dist / "index.html", (100, 100))
     bundle(dist, base, out, "--notes-file", notes, "--urgent")
-    assert (out / ARCHIVE).read_bytes() == packed
+    assert archive_of(out) == archive_path and archive_path.read_bytes() == packed
     assert json.loads((out / MANIFEST).read_bytes()) == result
 
 
@@ -133,7 +142,7 @@ def test_unhashed_asset_changes_require_opt_in(tmp_path):
     (dist / name).unlink()
     bundle(dist, base, out)
     assert json.loads((out / MANIFEST).read_bytes())["files"][new_hashed]["in"] == "ota"
-    run("build", "--dist", dist, "--base-manifest", base, "--bundle-version", f"{SHELL}-ota.1",
+    run("build", "--dist", dist, "--base-manifest", base, "--bundle-version", SHELL,
         "--base-shell-version", SHELL, "--out-dir", out, error="must be newer than baseShellVersion")
 
 
@@ -174,7 +183,7 @@ def small_bundle(tmp_path):
     put(dist, "capture.html", b"capture")
     out = tmp_path / "bundle"
     bundle(dist, base, out, "--notes", "update")
-    return out / MANIFEST, out / ARCHIVE
+    return out / MANIFEST, archive_of(out)
 
 
 @pytest.mark.parametrize("password", [None, "", "测试密码"])
@@ -221,8 +230,12 @@ def test_verify_checks_signed_archive_entries(small_bundle, key_material, name, 
 
 
 def shell_bundle(root, name, signature):
-    put(root, name, b"installer")
+    put(root, name, f"installer {name}".encode())
     return put(root, name + ".sig", signature)
+
+
+def content_id(root, name):
+    return hashlib.sha256((root / name).read_bytes()).hexdigest()[:16]
 
 
 def shell_manifests(root, out, *flags, error=None):
@@ -247,16 +260,20 @@ def test_make_shell_manifests_dual_source_and_missing_platform(tmp_path):
     cdn, github = shell_manifests(artifacts, out, "--notes-file", notes, "--pub-date", date,
                                  "--cdn-base", "https://cdn.example.test/tappo/", "--repo", "example/client")
     files = {
-        "windows-x86_64": ("AsoulTappo_1.3.1_x64-setup.exe", "windows signature\r\n"),
-        "darwin-aarch64": ("AsoulTappo%20ARM.app.tar.gz", "arm signature"),
-        "darwin-x86_64": ("AsoulTappo_x86_64.app.tar.gz", "intel signature"),
+        "windows-x86_64": ("windows/AsoulTappo_1.3.1_x64-setup.exe", "AsoulTappo_1.3.1_x64-setup.exe",
+                           "windows signature\r\n"),
+        "darwin-aarch64": ("darwin-aarch64/AsoulTappo ARM.app.tar.gz", "AsoulTappo%20ARM.app.tar.gz", "arm signature"),
+        "darwin-x86_64": ("other/AsoulTappo_x86_64.app.tar.gz", "AsoulTappo_x86_64.app.tar.gz", "intel signature"),
     }
-    for result, prefix in ((cdn, "https://cdn.example.test/tappo/shell/v1.3.1"),
-                           (github, "https://github.com/example/client/releases/download/v1.3.1")):
+    # The CDN copy of each file sits in a directory named after its content; GitHub keeps the plain name.
+    for result, url in ((cdn, lambda path, filename: "https://cdn.example.test/tappo/shell/v1.3.1/"
+                                                     f"{content_id(artifacts, path)}/{filename}"),
+                        (github, lambda path, filename: "https://github.com/example/client/releases/download/"
+                                                        f"v1.3.1/{filename}")):
         assert result == {
             "version": "1.3.1", "notes": "壳升级\n", "pub_date": date,
-            "platforms": {name: {"url": f"{prefix}/{filename}", "signature": signature}
-                          for name, (filename, signature) in files.items()},
+            "platforms": {name: {"url": url(path, filename), "signature": signature}
+                          for name, (path, filename, signature) in files.items()},
         }
     intel.write_bytes(b" \n")
     shell_manifests(artifacts, out, error="empty shell signature")
@@ -270,8 +287,10 @@ def test_make_shell_manifests_accepts_universal_mac_and_nsis_zip(tmp_path, mac_n
     shell_bundle(artifacts, "AsoulTappo_x64.nsis.zip", b"windows signature")
     shell_bundle(artifacts, mac_name, b"universal signature")
     cdn, github = shell_manifests(artifacts, tmp_path / "manifests")
-    for manifest in (cdn, github):
+    for manifest, mac_dir, win_dir in ((cdn, f"/{content_id(artifacts, mac_name)}",
+                                        f"/{content_id(artifacts, 'AsoulTappo_x64.nsis.zip')}"),
+                                       (github, "", "")):
         platforms = manifest["platforms"]
         assert platforms["darwin-aarch64"] == platforms["darwin-x86_64"]
-        assert platforms["darwin-aarch64"]["url"].endswith(f"/v1.3.1/{mac_name}")
-        assert platforms["windows-x86_64"]["url"].endswith("/v1.3.1/AsoulTappo_x64.nsis.zip")
+        assert platforms["darwin-aarch64"]["url"].endswith(f"/v1.3.1{mac_dir}/{mac_name}")
+        assert platforms["windows-x86_64"]["url"].endswith(f"/v1.3.1{win_dir}/AsoulTappo_x64.nsis.zip")

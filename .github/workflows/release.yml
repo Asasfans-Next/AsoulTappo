@@ -167,7 +167,7 @@ jobs:
     name: Publish
     needs: [windows-nsis, macos-dmg]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
     env:
@@ -231,50 +231,94 @@ jobs:
           EOF
 
       # Release 已存在（重跑，或在网页上建过、改过说明）时沿用页面上的说明；否则按 .github/release-notes.md 建一个草稿，
-      # 文件都传完、latest.json 最后传，再转为正式发布，1.3.0 的客户端不会在中途读到缺文件的 latest.json。
-      # releases/tags/<tag> 查不到草稿，所以从列表里找。
+      # 文件都传完、latest.json 定下来以后才公开，1.3.0 的客户端不会在中途读到缺文件的 latest.json。
+      # releases/tags/<tag> 查不到草稿，所以从列表里找。任务被取消或超时时草稿留着，老客户端照常读上一版；重跑即可。
       - name: find or create the release
+        id: release
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
             --jq '.[] | select(.tag_name == env.TAG) | {id, draft, body}' > existing.jsonl
           if [ -s existing.jsonl ]; then
             python3 - <<'EOF'
-          import json
+          import json, os
           release = json.loads(open("existing.jsonl", encoding="utf-8").readline())
           body = (release.get("body") or "").replace("\r\n", "\n").strip()
           if not body:
               body = open(".github/release-notes.md", encoding="utf-8").read().strip()
           open("notes.md", "w", encoding="utf-8").write(body + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"draft={'true' if release['draft'] else 'false'}\n")
           print(f"release {release['id']} exists (draft={release['draft']}); its notes are kept")
           EOF
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
               --title "AsoulTappo $TAG" --notes-file .github/release-notes.md
             cp .github/release-notes.md notes.md
+            echo "draft=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # pub_date 取标签提交的时间，同一个标签重跑时清单逐字节相同，Release 上的清单就不用重传。
       - name: make latest.json for the CDN and for GitHub
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          set -euo pipefail
+          pub_date="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)"
           python3 scripts/ota_bundle.py make-shell-manifests --version "$VERSION" --artifacts-dir shell \
-            --out-cdn latest.cdn.json --out-github latest.github.json \
+            --out-cdn latest.cdn.json --out-github latest.github.json --pub-date "$pub_date" \
             --cdn-base "$CDN_BASE" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
 
-      # Release 上的 latest.json 用 github.com 的下载地址，是新客户端的第二个更新源；ota-base.json 给 ota-release.yml 当增量基线。
+      # 安装包和签名按内容比对：Release 上已有一样的文件就不重传（重传会先删再传，正在下载的人会断）；已公开的 Release
+      # 上同名文件内容不同时整步失败、什么都不传，因为玩家手里的 latest.json 是给原来那份签的，重新构建要发新版本号。
+      # latest.github.json 一直指向 Release 自己的文件，是 1.3.1 起客户端的 GitHub 更新源。Release 公开后留着首份不换：
+      # 已公开的安装包不能再换，重跑时它只可能改说明，不值得冒替换中途读不到的风险。ota-base.json 给 ota-release.yml
+      # 当增量基线，和 latest.json 一样内容变了才传（--mutable）：已公开的 Release 上先以 <名字>.new 传上去，再删旧的、
+      # 改名，读不到的时间只有一次接口调用。
       - name: upload to the release
+        id: upload
+        env:
+          DRAFT: ${{ steps.release.outputs.draft }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shell/* base/windows/ota-base.json
-          mkdir -p github-latest
-          cp latest.github.json github-latest/latest.json
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber github-latest/latest.json
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          python3 scripts/release_assets.py upload --repo "$GITHUB_REPOSITORY" --tag "$TAG" shell/*
+          python3 scripts/release_assets.py upload --mutable --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+            base/windows/ota-base.json
+          if [ "$DRAFT" = true ]; then
+            python3 scripts/release_assets.py upload --mutable --repo "$GITHUB_REPOSITORY" --tag "$TAG" latest.github.json
+          else
+            state=0
+            python3 scripts/release_assets.py has --any-content --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+              latest.github.json || state=$?
+            case "$state" in
+              0) echo "latest.github.json is on the published $TAG; keeping it" ;;
+              3) python3 scripts/release_assets.py upload --repo "$GITHUB_REPOSITORY" --tag "$TAG" latest.github.json ;;
+              *) exit 1 ;;
+            esac
+          fi
 
-      # 没配多吉云或 S3 密钥时打印提示并跳过，发版照常完成。
-      - name: upload to the CDN
-        id: cdn
+      # 没配多吉云或 S3 密钥时打印提示并跳过。这两步失败不挡发版：Release 照常公开，老客户端留在 GitHub，最后一步把任务标红。
+      # 资源包先传：文件都在 packs/<sha256 前 8 位>/ 下，索引 packs/<索引的前 8 位>/index.json 最后传，客户端找到索引才用 CDN。
+      - name: upload the asset packs to the CDN
+        id: cdn_packs
+        continue-on-error: true
+        env:
+          DOGE_ACCESS_KEY: ${{ secrets.DOGE_ACCESS_KEY }}
+          DOGE_SECRET_KEY: ${{ secrets.DOGE_SECRET_KEY }}
+          DOGE_BUCKET: ${{ secrets.DOGE_BUCKET }}
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          CDN_S3_BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          CDN_S3_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
+          CDN_S3_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
+          CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
+        run: python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" sync-packs --packs-dir assets-packs
+
+      # 安装包放在 shell/v<版本>/<sha256 前 16 位>/ 下，换了内容就换地址，CDN 节点不可能拿旧文件顶替。
+      # 多吉云模式下传完会刷新、从 CDN 逐个读回核对、再预热（scripts/publish_cdn.py），核对通过才输出 verified=true。
+      # CDN 上的 latest.json 这里不传，等 Release 公开后再传（见 upload latest.json to the CDN）。
+      - name: upload the installers to the CDN
+        id: cdn_shell
+        continue-on-error: true
         env:
           VERSION: ${{ steps.version.outputs.version }}
           DOGE_ACCESS_KEY: ${{ secrets.DOGE_ACCESS_KEY }}
@@ -286,21 +330,57 @@ jobs:
           CDN_S3_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
           CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
         run: |
-          set -euo pipefail
           python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" \
-            upload-shell --version "$VERSION" --artifacts-dir shell --manifest latest.cdn.json
-          python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" \
-            sync-packs --packs-dir assets-packs
+            upload-shell --version "$VERSION" --artifacts-dir shell --manifest latest.cdn.json --part files
 
-      # 1.3.0 及更早的客户端只认 Release 上的 latest.json。仓库变量 ASOULTAPPO_LEGACY_LATEST_FROM_CDN 设为 true 时，
-      # CDN 上传成功后把 Release 上的 latest.json 换成 CDN 下载地址的版本，让这些客户端也走 CDN；它们就没有 GitHub 备用源了。
-      - name: point old clients at the CDN
-        if: ${{ steps.cdn.outputs.uploaded == 'true' && vars.ASOULTAPPO_LEGACY_LATEST_FROM_CDN == 'true' }}
+      # 1.3.0 及更早的客户端只认 Release 上的 latest.json。仓库变量 ASOULTAPPO_LEGACY_LATEST_FROM_CDN 为 true、且上一步
+      # 从 CDN 读回核对过时，放 CDN 下载地址的版本，这些客户端就没有 GitHub 备用源了；否则放 GitHub 版本。
+      # CDN 出问题（比如余额用完）时把变量改成 false 再重跑 Publish，老客户端就回到 GitHub。
+      - name: set latest.json
+        id: latest
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        env:
+          USE_CDN: ${{ steps.cdn_shell.outcome == 'success' && steps.cdn_shell.outputs.verified == 'true' && vars.ASOULTAPPO_LEGACY_LATEST_FROM_CDN == 'true' }}
         run: |
           set -euo pipefail
-          mkdir -p cdn-latest
-          cp latest.cdn.json cdn-latest/latest.json
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber cdn-latest/latest.json
+          mkdir -p pick
+          if [ "$USE_CDN" = true ]; then source=latest.cdn.json; else source=latest.github.json; fi
+          cp "$source" pick/latest.json
+          echo "latest.json <- $source"
+          for attempt in 1 2 3; do
+            if python3 scripts/release_assets.py upload --mutable --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+              pick/latest.json; then break; fi
+            echo "upload failed; again in 10s"
+            sleep 10
+          done
+          python3 scripts/release_assets.py check --repo "$GITHUB_REPOSITORY" --tag "$TAG" pick/latest.json shell/*
+
+      # 只公开这次之前还是草稿的 Release；重跑旧版本的标签不会动已公开的 Release。
+      - name: publish the release
+        id: publish
+        if: ${{ !cancelled() && steps.latest.outcome == 'success' && steps.release.outputs.draft == 'true' }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+      # 1.3.1 起的客户端从房间服务端得知新版本后，先读 CDN 上的 shell/v<版本>/latest.json。它在 Release 公开后才传：
+      # 草稿还能换构建，先传的话客户端可能装上没公开的那份；公开后同名文件不能再换。没传成时客户端读不到，
+      # 转去 GitHub 的 latest.github.json。主站在这之后才收到通知。
+      - name: upload latest.json to the CDN
+        id: cdn_manifest
+        if: ${{ !cancelled() && steps.cdn_shell.outcome == 'success' && steps.cdn_shell.outputs.uploaded == 'true' && steps.latest.outcome == 'success' && (steps.release.outputs.draft != 'true' || steps.publish.outcome == 'success') }}
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DOGE_ACCESS_KEY: ${{ secrets.DOGE_ACCESS_KEY }}
+          DOGE_SECRET_KEY: ${{ secrets.DOGE_SECRET_KEY }}
+          DOGE_BUCKET: ${{ secrets.DOGE_BUCKET }}
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          CDN_S3_BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          CDN_S3_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
+          CDN_S3_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
+          CDN_S3_REGION: ${{ secrets.CDN_S3_REGION }}
+        run: |
+          python3 scripts/publish_cdn.py --if-configured --cdn-base "$CDN_BASE" \
+            upload-shell --version "$VERSION" --artifacts-dir shell --manifest latest.cdn.json --part manifest
 
       # 主站仓库收到 repository_dispatch（tappo-release）后同步下载页的发版列表。没配令牌时跳过。
       - name: notify the main site
@@ -320,3 +400,19 @@ jobs:
             -f "client_payload[version]=$VERSION" \
             -f "client_payload[repo]=$GITHUB_REPOSITORY"
           echo "dispatched tappo-release to $MAIN_REPO"
+
+      - name: fail when a CDN step failed
+        if: ${{ !cancelled() && (steps.cdn_packs.outcome == 'failure' || steps.cdn_shell.outcome == 'failure' || steps.cdn_manifest.outcome == 'failure') }}
+        env:
+          PACKS: ${{ steps.cdn_packs.outcome }}
+          SHELL: ${{ steps.cdn_shell.outcome }}
+          MANIFEST: ${{ steps.cdn_manifest.outcome }}
+        run: |
+          echo "::error::CDN 上传或核对失败（资源包 $PACKS，安装包 $SHELL，CDN 上的 latest.json $MANIFEST，日志在对应的一步）。"
+          echo "::error::Release 已公开，老客户端从 GitHub 更新，新客户端缺的部分走房间服务端和 GitHub；修好后重跑 Publish。"
+          exit 1
+
+      # 替换 Release 上的清单时先传 <名字>.new 再删旧的、改名。任务恰好停在删和改名之间（包括被取消）时，这一步把它补完。
+      - name: repair half-swapped manifests
+        if: ${{ always() && steps.release.outcome == 'success' }}
+        run: python3 scripts/release_assets.py repair --repo "$GITHUB_REPOSITORY" --tag "$TAG" latest.json latest.github.json ota-base.json

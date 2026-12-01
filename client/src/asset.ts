@@ -1,6 +1,6 @@
 // Asset URL resolution against the applied server (reactive when used in templates).
 import { computed, ref, watch } from "vue";
-import { resolveAsset } from "./manifest";
+import { packHash, resolveAsset } from "./manifest";
 import { Api } from "./net/api";
 import { toHttpBase } from "./net/protocol";
 import { settings } from "./stores/settings";
@@ -11,6 +11,8 @@ import { localFetch, serverFetch, STANDALONE } from "./edition";
 export const serverBase = computed(() => (agreed.value ? toHttpBase(settings.serverUrl) : ""));
 
 const PACK_PROBE_TIMEOUT_MS = 5000;
+/** This build's pack index on the CDN. It goes up after every file it lists, so finding it means they are all there. */
+const PACK_INDEX_HASH = packHash("index.json");
 const PACK_RETRY_MS = 10 * 60_000;
 const packCdnHealthy = ref(false);
 let packConfig: { server: string; base: string } | undefined;
@@ -29,12 +31,14 @@ function resetPackProbe(): void {
 }
 
 async function probePackCdn(base: string): Promise<void> {
+  if (!PACK_INDEX_HASH) return;
   const controller = new AbortController();
   packProbe = controller;
   const timer = setTimeout(() => controller.abort(), PACK_PROBE_TIMEOUT_MS);
   let healthy = false;
   try {
-    const response = await serverFetch(`${base}/index.json`, { method: "HEAD", mode: "cors", signal: controller.signal });
+    const response = await serverFetch(`${base}/${PACK_INDEX_HASH}/index.json`,
+      { method: "HEAD", mode: "cors", signal: controller.signal });
     healthy = response.ok && !controller.signal.aborted;
   } catch {
     // A failed CORS or network check leaves URLs on the room server.
@@ -57,6 +61,21 @@ export function markPackCdnFailed(): void {
       void probePackCdn(base);
     }, PACK_RETRY_MS);
   }
+}
+
+/** A pack file the CDN did not deliver (an <img>, <video>, <audio> or <source> whose load failed) sends pack URLs back
+ * to the room server, as a failed probe does; the probe tries the CDN again later. Error events do not bubble, so
+ * the listener captures. */
+function onResourceError(event: Event): void {
+  const base = activePackBase.value;
+  const el = event.target as { currentSrc?: unknown; src?: unknown } | null;
+  if (!base || !el) return;
+  const src = typeof el.currentSrc === "string" && el.currentSrc ? el.currentSrc : el.src;
+  if (typeof src === "string" && src.startsWith(`${base}/`)) markPackCdnFailed();
+}
+
+if (!STANDALONE && typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("error", onResourceError, true);
 }
 
 let packInfoRevision = 0;

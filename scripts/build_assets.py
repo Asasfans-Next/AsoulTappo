@@ -617,8 +617,10 @@ def listed_last(emotes: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- manifest
 def write_json(path: Path, data) -> None:
+    """UTF-8 with LF line ends on every system: the client and the CDN path carry the SHA-256 of index.json's bytes."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=False) + "\n", encoding="utf-8",
+                    newline="\n")
 
 
 def collect_pack_files(manifest: dict) -> dict[str, list[str]]:
@@ -685,6 +687,8 @@ def write_manifests(manifest: dict) -> None:
     write_json(PACKS / "manifest.json", manifest)
     write_json(CLIENT_MANIFEST, manifest)
     write_json(PACKS / "index.json", index)
+    # The client finds this set of packs on the CDN at packs/<this>/index.json (scripts/publish_cdn.py).
+    pack_hashes["index.json"] = hashlib.sha256((PACKS / "index.json").read_bytes()).hexdigest()[:8]
     write_json(CLIENT_PACK_HASHES, dict(sorted(pack_hashes.items())))
 
 
