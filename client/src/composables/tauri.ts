@@ -3,7 +3,6 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isAllowedLiveUrl } from "../calendar/links";
 import { STANDALONE } from "../edition";
 import type { HitRect } from "../hit";
-import { STANDALONE } from "../edition";
 import type { OtaReleaseOffer, ShellUpdateInfo, UpdateProgressEvent } from "../otaContract";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
