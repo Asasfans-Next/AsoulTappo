@@ -5,6 +5,9 @@
 // either: they uncover a board of identical backs, and only turning a tile shows what it is.
 // A repeat has already turned into shards on the server; once its face is up the board stamps it
 // and throws the shards into the counter, so nothing about repeats shows before a turn.
+// Over the Aulos pool (`night`) it is laid in the stage's night, a dark glass over the stage, which spreads over the
+// whole panel under it and plays on with its sound (ground.drawNight); under a spotlight the stage goes silent
+// (stageHush) and its sound comes back as the spotlight closes.
 import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { assetUrl } from "../asset";
 import * as sfx from "../audio/sfx";
@@ -13,7 +16,7 @@ import type { Drop } from "../net/api";
 import { warmHolo } from "../holo/renderer";
 import { DEAL_LIMIT, newItems } from "../reveal";
 import { reducedMotion } from "../stores/theme";
-import { ui } from "../stores/ui";
+import { ground, stageHush, ui } from "../stores/ui";
 import { takeFocus, trapTab } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
 import { createImagePreloader } from "../ui/imagePreloader";
@@ -57,6 +60,8 @@ const SHARD_SVG = '<svg viewBox="-2 0 28 24"><path d="M12 3l6 7-6 11-6-11z"/><pa
 const SETTLE_BEAT_MS = 260;
 
 const calm = computed(() => reducedMotion.value);
+/** Drawn from the Aulos pool, over its stage. */
+const night = ground.aulos;
 const phase = ref<"cover" | "board">("cover");
 const asking = ref(1);
 const drops = shallowRef<Drop[]>([]);
@@ -316,6 +321,7 @@ async function run(count = props.remaining ?? 1) {
   list.forEach((e, i) => (!e.sealed || calm.value) && opened.add(i));
   boardReadyAt = performance.now() + (calm.value ? 120 : SETTLE_BEAT_MS);
   phase.value = "board";
+  if (night) ground.drawNight = true;
   frozen.value = null;
   await nextTick();
   // Tiles dealt face up (common ones in a grouped board) are stamped once they have landed.
@@ -328,6 +334,7 @@ function showSpot(index: number): Promise<void> {
   preload(entries.value, index);
   sfx.stopTheme();
   sfx.lift();
+  stageHush.value = true;
   // Cards bring their own sound to the spotlight; a skin has none, so it gets a theme.
   if (entries.value[index]?.item.kind === "character") sfx.startTheme();
   spot.value = { index, tile: root.value?.querySelectorAll<HTMLElement>(".tile")[index] ?? null };
@@ -335,6 +342,7 @@ function showSpot(index: number): Promise<void> {
 }
 function spotClosed() {
   sfx.stopTheme();
+  stageHush.value = false;
   spot.value = null;
   boardReadyAt = performance.now() + (calm.value ? 120 : SETTLE_BEAT_MS);
   void nextTick(focusPrimary);
@@ -423,6 +431,8 @@ async function fadeOut() {
     return;
   }
   closing.value = true;
+  // The page comes back under the scene as it fades.
+  ground.drawNight = false;
   await wait(OUT_MS + Math.min(entries.value.length, 14) * 18);
   if (alive) emit("close");
 }
@@ -528,6 +538,8 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   alive = false;
+  if (night) ground.drawNight = false;
+  stageHush.value = false;
   stopExchange();
   artPreloader.clear();
   sfx.stopTheme(0.2);
@@ -546,7 +558,7 @@ onDeactivated(() => {
 <template>
   <Teleport defer to=".panel-overlay">
     <div
-      ref="root" class="reveal" :class="[`phase-${phase}`, { calm, closing }]" data-overlay
+      ref="root" class="reveal" :class="[`phase-${phase}`, { calm, closing, night }]" data-overlay
       role="dialog" aria-modal="true" aria-label="共鸣结果" tabindex="-1"
     >
       <section v-if="phase === 'board'" class="board" :class="{ grouped, single }">
@@ -628,7 +640,7 @@ onDeactivated(() => {
         />
       </section>
 
-      <RevealBands v-if="!calm" ref="bands" :count="asking" />
+      <RevealBands v-if="!calm" ref="bands" :count="asking" :night="night" />
     </div>
   </Teleport>
 </template>
@@ -650,6 +662,11 @@ onDeactivated(() => {
   background: var(--c-50);
 }
 
+/* Over the Aulos pool: a dark glass over its stage, which plays on under it. */
+.reveal.night.phase-board,
+.reveal.night.calm {
+  background: rgb(6 6 7 / 0.5);
+}
 /* A warm floor under the board, so the page is not bare white. */
 .board {
   position: absolute;
@@ -657,6 +674,64 @@ onDeactivated(() => {
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--c-200) 75%, transparent));
+}
+
+/* In the night the board's floor darkens toward the bar, its strip and its bar are the action bar's graphite glass
+ * lettered in silver with the title's fire for coral (as ResonancePage.vue's .console.night), and the captions under
+ * the cards are silver; the cards stay as they are. */
+.night .board {
+  background: linear-gradient(180deg, transparent 40%, rgb(0 0 0 / 0.45));
+}
+.night .head,
+.night .foot,
+.night .deal :deep(.caption) {
+  --ink: #ececef;
+  --ink-2: #b9b8c0;
+  --ink-3: #8b8a93;
+  --c-100: rgb(255 150 70 / 0.16);
+  --c-200: rgb(255 255 255 / 0.14);
+  --c-300: #ff9646;
+  --c-500: #ff9646;
+  --c-700: #ffb27a;
+}
+.night .head {
+  --surface: rgb(22 22 25 / 0.8);
+  --shadow-paper: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.night .deal :deep(.caption) {
+  color: var(--ink);
+}
+.night .hit-pill.legendary,
+.night .hit-pill.legendary b {
+  color: #3a222b;
+}
+.night .head .paid {
+  box-shadow: inset 0 0 0 1.5px rgb(255 150 70 / 0.35);
+}
+.night .head .paid.active {
+  box-shadow: inset 0 0 0 1.5px #ff9646;
+}
+.night .foot {
+  background: linear-gradient(180deg, rgb(25 25 28 / 0.88), rgb(15 15 17 / 0.92));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 -10px 28px -18px rgb(0 0 0 / 0.8);
+  color: var(--ink);
+}
+.night .foot .ui-btn:not(.primary):not(:disabled) {
+  --key-top: rgb(255 255 255 / 0.16);
+  --key-bottom: rgb(255 255 255 / 0.07);
+  --key-lip: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+.night .foot .ui-btn:not(.primary):hover:not(:disabled) {
+  --key-top: rgb(255 255 255 / 0.22);
+  --key-bottom: rgb(255 255 255 / 0.1);
+}
+.night .foot .ui-btn.primary {
+  color: #3a222b;
+}
+/* A spotlight lifts its card off the board through the same dark glass, a little deeper. */
+.night :deep(.spot .veil) {
+  background: rgb(6 6 7 / 0.78);
 }
 
 /* Top summary strip for 10-pull and multi-pull boards: obtained count, flip progress, highlights and total converted shards. */

@@ -5,7 +5,7 @@ import { characters } from "../characters";
 import { manifest } from "../manifest";
 import { setEconomy, type Banner } from "../stores/economy";
 import { settings } from "../stores/settings";
-import { readSpotlight, spotlightShown } from "../stores/spotlight";
+import { readSpotlight, signalUp, spotlightShown } from "../stores/spotlight";
 import { reducedMotion } from "../stores/theme";
 import { exampleEconomy } from "../test/economy";
 
@@ -29,8 +29,8 @@ interface Stage {
   memories: Ref<{ kind: string; src: string }[]>;
   wide: Ref<boolean>; wideArt: Ref<string>; keysGround: Ref<string>; developing: Ref<boolean>; whole: Ref<boolean>; tears: Ref<boolean>;
   titleJitters: Ref<boolean>; night: Ref<boolean>; standee: Ref<{ src: string; color: string } | null>;
-  stageClip: Ref<{ src: string } | undefined>; filming: Ref<boolean>; landing: Ref<boolean>; gate: Ref<number>;
-  openingEnd: () => void; filmGated: () => void; filmLand: () => void; filmLanded: () => void;
+  stageClip: Ref<{ src: string } | undefined>; filming: Ref<boolean>; landing: Ref<boolean>; skip: Ref<boolean>;
+  openingEnd: () => void; filmSeen: () => void; filmLand: () => void; filmLanded: () => void;
 }
 
 async function stage(banner: Banner, paused = false): Promise<Stage> {
@@ -155,7 +155,8 @@ function withKeyVisual(run: () => Promise<void>) {
 }
 
 it("lays the Aulos pool on the night of its stage: its stage video, its title and its standees", async () => {
-  // The new skins' spotlight is over the panel (until a test below reads it): the film holds back.
+  // The new skins' takeover is over the panel (until a test below reads it): the film holds back.
+  signalUp.value = true;
   const s = await stage(dawn("dawn-plain"));
   expect(s.wide.value).toBe(false);
   expect(s.showcased.value).toBe(true);
@@ -211,10 +212,11 @@ it("lays a series' key visual over the whole stage, with or without the pool's l
 }));
 
 it("opens on the key visual once a pool after the app starts, and not under a dialog", withKeyVisual(async () => {
-  // The new skins' spotlight covers the panel: it waits for that too.
+  // The new skins' takeover covers the panel: it waits for that too.
   expect(spotlightShown.value).toBe(true);
   expect((await stage(dawn("dawn-c"))).whole.value).toBe(false);
   readSpotlight();
+  signalUp.value = false;
   const first = await stage(dawn("dawn-c"));
   expect(first.whole.value).toBe(true);
   expect(first.developing.value).toBe(true);
@@ -235,15 +237,14 @@ it("opens the Aulos pool on its film over the whole panel each time, then pushes
   settings.openingsSeen = [];
   try {
     const s = await stage(dawn("dawn-first"));
-    // The film is up at once, in place of the PV. The first time it plays 8 seconds before it may be cut short.
+    // The film is up at once, in place of the PV. The first time it may not be cut short.
     expect(s.filming.value).toBe(true);
     expect(s.pvOn.value).toBe(false);
-    expect(s.gate.value).toBe(8000);
+    expect(s.skip.value).toBe(false);
     expect(settings.openingsSeen).toEqual([]);
-    // Past the gate it has been seen, though it plays on.
-    s.filmGated();
+    // Played to its end, it has been seen.
+    s.filmSeen();
     expect(settings.openingsSeen).toEqual(["嘉然锚定黎明"]);
-    expect(s.filming.value).toBe(true);
     // Cut short or played through, it pushes into the stage as the page comes back.
     s.filmLand();
     expect(s.filming.value).toBe(false);
@@ -253,7 +254,7 @@ it("opens the Aulos pool on its film over the whole panel each time, then pushes
     // It plays each time the pool comes on screen, and once seen may be cut short at once.
     const again = await stage(dawn("dawn-again"));
     expect(again.filming.value).toBe(true);
-    expect(again.gate.value).toBe(0);
+    expect(again.skip.value).toBe(true);
     // Anything that stops the stage takes it away at once.
     again.openingEnd();
     expect(again.filming.value).toBe(false);

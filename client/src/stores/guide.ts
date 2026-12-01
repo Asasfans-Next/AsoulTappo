@@ -7,7 +7,7 @@ import { agreed } from "../legal/consent";
 import { guideDue, startGuide, withDone, type Card } from "../guide";
 import { settings } from "./settings";
 import { status } from "./player";
-import { readSpotlight, spotlightUnread } from "./spotlight";
+import { readSpotlight, signalUp, spotlightAhead } from "./spotlight";
 import { noticeBoardShown, quietBacklog, releaseChecked, updateDialogOpen, updateOffer } from "./update";
 
 /** What the desk knows of the panel. */
@@ -94,13 +94,15 @@ watch(agreed, (ok) => {
   clearTimeout(statusTimer);
   if (ok) statusTimer = setTimeout(() => { statusWaited.value = true; }, STATUS_WAIT_MS);
 }, { immediate: true });
+/** The save's status has come, or the wait for it is over: whether there is an update reward is known. */
+export const rewardKnown = computed(() => !!status.value || statusWaited.value);
 /**
  * The panel is still on what it opens with: the terms or the statement, the update check and what it brings (the
  * update, announcements, new skins, the update reward), or a reveal.
  */
 export const panelQueueBusy = computed(() =>
-  !agreed.value || !releaseChecked.value || (!status.value && !statusWaited.value)
-  || (updateDialogOpen.value && !!updateOffer.value) || noticeBoardShown.value || spotlightUnread.value
+  !agreed.value || !releaseChecked.value || !rewardKnown.value
+  || (updateDialogOpen.value && !!updateOffer.value) || noticeBoardShown.value || spotlightAhead.value || signalUp.value
   || panelQueue.reward || panelQueue.reveal);
 
 /** How long the queue stays empty before the desk hears of it: one dialog closing as the next opens is no gap. */

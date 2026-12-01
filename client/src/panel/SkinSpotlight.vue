@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The launch spotlight (stores/spotlight.ts): the release's new skins, once per device.
+// The launch spotlight (stores/spotlight.ts): the release's new skins, once per device. A batch that takes the panel
+// over has SignalSpotlight.vue instead.
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
 import SkinArt from "./SkinArt.vue";
@@ -18,7 +19,7 @@ function resonate() {
 </script>
 
 <template>
-  <Modal v-if="spotlight && spotlightShown" :key="spotlight.id" :title="spotlight.title" heading wide @close="readSpotlight">
+  <Modal v-if="spotlight && !spotlight.signal && spotlightShown" :key="spotlight.id" :title="spotlight.title" heading wide @close="readSpotlight">
     <span v-if="spotlight.title !== '新皮肤'" class="ui-tag gold">新皮肤</span>
     <ul class="lineup">
       <li v-for="(name, i) in spotlight.skins" :key="name" :style="{ '--tilt': `${TILTS[i % TILTS.length]}deg`, '--i': i }">

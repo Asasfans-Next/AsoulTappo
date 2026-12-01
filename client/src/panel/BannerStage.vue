@@ -41,7 +41,7 @@ import { collection } from "../stores/player";
 import type { Banner } from "../stores/economy";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
-import { ground } from "../stores/ui";
+import { ground, stageCue } from "../stores/ui";
 import { spotlightShown } from "../stores/spotlight";
 import { noticeBoardShown, updateDialogOpen } from "../stores/update";
 import { arrowSelect } from "../ui/focus";
@@ -313,6 +313,8 @@ watch(() => props.busy, () => (pointing.value = false));
 // A detail sheet hands focus back to the card that opened it: that is not the keyboard walking the strip.
 watch(() => props.paused, (paused) => { if (!paused) stripKeyed.value = false; }, { flush: "post" });
 const playing = computed(() => pageActive.value && !reducedMotion.value && !props.busy && !props.paused);
+/** The stage plays on through a draw, whose reveal is laid over it in its night (RevealScene.vue). */
+const stagePlaying = computed(() => pageActive.value && !reducedMotion.value && !props.paused);
 
 // The PV plays each time the pool comes on screen, once; the featured items wait for it before taking turns (`.pv`
 // stops their ticks). Anything that stops the stage (a draw, a detail sheet, the page or window going away) ends it,
@@ -332,11 +334,12 @@ function playOn(e: Event, should: boolean) {
 
 // A series' stage video (characters.ts `stage`) is its pool's film each time the pool comes on screen, in place of the
 // PV: the page is out of the way at once (ground.film) and the film is up over the whole panel with its sound, the
-// picture breaking up as it comes. The first time (settings.openingsSeen) it plays FIRST_GATE_MS before a press or a
-// key may cut it short, and is seen from then; later at once. Cut short or played through, it pushes into the stage
-// and the page comes back around it, and it plays on there; anything that stops the stage takes the film away at once.
+// picture breaking up as it comes. It ends on its own FILM_END_S into the clip. The first time (settings.openingsSeen)
+// it plays to there and is seen from then; later a press or a key may cut it short at once. Cut short or played
+// through, it pushes into the stage and the page comes back around it, and it plays on there; anything that stops the
+// stage takes the film away at once.
 // Muted (settings.stageMuted, the action bar's key) it plays silent, and the pool opens on the stage with no film.
-const FIRST_GATE_MS = 8000;
+const FILM_END_S = 13;
 /** On the stage the window follows the members along the series' camera (stage.json); off, it stays in the clip's
  *  middle. */
 const FOLLOW_MEMBERS = false;
@@ -344,8 +347,8 @@ const FOLLOW_MEMBERS = false;
 const filming = ref(false);
 /** The film is pushing into the stage. */
 const landing = ref(false);
-/** How long this film plays before it may be cut short. */
-const gate = ref(0);
+/** This film may be cut short. */
+const skip = ref(false);
 /** The stage video would not play: the poster stays. */
 const stageBroken = ref(false);
 /** The stage video plays: on the stage night, laid on the ground. */
@@ -366,12 +369,12 @@ function openingStart(): boolean {
   const skin = showSkin.value?.name;
   const covered = updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value;
   if (!staged.value || stacked.value || stageBroken.value || settings.stageMuted || !skin || covered) return false;
-  gate.value = settings.openingsSeen.includes(skin) ? 0 : FIRST_GATE_MS;
+  skip.value = settings.openingsSeen.includes(skin);
   filming.value = true;
   return true;
 }
-/** The film has played long enough to be cut short: it has been seen. */
-function filmGated() {
+/** The film has played to its end: it has been seen. */
+function filmSeen() {
   const skin = showSkin.value?.name;
   if (skin && !settings.openingsSeen.includes(skin)) settings.openingsSeen = [...settings.openingsSeen, skin];
 }
@@ -416,6 +419,8 @@ function pvPlaying() {
   pvStall = 0;
 }
 watch(pageActive, (on) => { if (on) pvStart(); }, { immediate: true });
+// Asked to play its film again on screen (the panel coming back from dark into it).
+watch(stageCue, () => { if (pageActive.value && staged.value) pvStart(); });
 watch(playing, (on) => {
   if (on) return;
   openingEnd();
@@ -568,10 +573,9 @@ const STAGE_REACH = 0.9;
 const filmBoxes = computed(() => {
   const b = grounded.value;
   if (!b) return null;
-  return {
-    art: { x: -b.left, y: 0, w: Math.round(b.groundW * STAGE_REACH), h: b.height },
-    ground: { x: -b.left, y: -b.top, w: b.groundW, h: b.groundH + b.top },
-  };
+  const whole = { x: -b.left, y: -b.top, w: b.groundW, h: b.groundH + b.top };
+  // Under a draw's reveal it spreads over the whole panel, fading only at its right and bottom edges.
+  return { art: ground.drawNight ? whole : { x: -b.left, y: 0, w: Math.round(b.groundW * STAGE_REACH), h: b.height }, ground: whole };
 });
 const groundBox = computed(() => {
   const b = grounded.value;
@@ -762,6 +766,7 @@ watch([titleHost, titleJitters], ([el, on]) => {
   const k = jitterKeyframes(), options = { duration: JITTER_MS, iterations: Infinity };
   const run = (target: Element | null, frames: Keyframe[]) => { if (target) jolts.push(target.animate(frames, options)); };
   run(el.querySelector(":scope > img.word"), k.word);
+  run(el.querySelector(":scope > img.flame"), k.word);
   run(el.querySelector(".jolt-ghost.cyan"), k.cyan);
   run(el.querySelector(".jolt-ghost.magenta"), k.magenta);
   el.querySelectorAll(".jolt-slice").forEach((slice, i) => run(slice, k.slices[i]!));
@@ -904,11 +909,11 @@ onBeforeUnmount(() => {
             </div>
             <StageFilm
               v-if="stageOn && stageClip && filmBoxes" :src="stageClip.src" :camera="stageClip.camera" :art="filmBoxes.art"
-              :ground="filmBoxes.ground" :follow="FOLLOW_MEMBERS" :film="filming" :gate="gate" :on="playing"
-              @land="filmLand" @landed="filmLanded" @gated="filmGated" @broken="stageFailed"
+              :ground="filmBoxes.ground" :follow="FOLLOW_MEMBERS" :film="filming" :skip="skip" :until="FILM_END_S"
+              :on="stagePlaying" @land="filmLand" @landed="filmLanded" @seen="filmSeen" @broken="stageFailed"
             />
             <div
-              v-if="titleArt" ref="posterTitleEl" class="poster-title" :class="{ veiled: pvOn || filming || landing, burning: !!titleFlame }"
+              v-if="titleArt" ref="posterTitleEl" class="poster-title" :class="{ veiled: pvOn || filming || landing || ground.drawNight, burning: !!titleFlame }"
               :style="{ '--art': `url(${titleArt})` }"
             >
               <img v-if="titleFlame" class="flame" :src="titleFlame" alt="" draggable="false" />
@@ -1320,8 +1325,9 @@ onBeforeUnmount(() => {
   --mist: 10 10 11;
   --edge: 4 4 5;
 }
-/* A title drawn burning is its own light: no shadow on its lines, its flames playing under it, and on the stage's night
- * no mist under it either (over a clip fading into the paper it keeps the stage's dark). */
+/* A title drawn burning is its own light: no shadow on its lines, and on the stage's night no mist under it either (over a
+ * clip fading into the paper it keeps the stage's dark). Its burning is the whole title, played in place of the still
+ * word, which shows with motion reduced and is what the jitter's copies are cut from. */
 .night .poster-title.burning::before {
   content: none;
 }
@@ -1330,11 +1336,19 @@ onBeforeUnmount(() => {
 }
 .poster-title .flame {
   position: absolute;
+  z-index: 1;
   inset: 0;
   height: 100%;
+  mix-blend-mode: screen;
+}
+.poster-title.burning .word {
+  opacity: 0;
 }
 .calm .poster-title .flame {
   display: none;
+}
+.calm .poster-title.burning .word {
+  opacity: 1;
 }
 /* The skin on show's full-length picture, standing on the right as tall as the stage and the pool keys' row, the item
  * on show in front of it at its feet, both on a pool of its member's light. */

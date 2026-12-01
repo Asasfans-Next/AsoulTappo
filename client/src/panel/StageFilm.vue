@@ -1,18 +1,20 @@
 <script setup lang="ts">
 // A series' stage clip (characters.ts `stage`), one player from the film to the stage so the song never breaks: as the
 // pool opens, the film is up over the whole panel at once, the picture breaking up as if the signal were taken over
-// (filmGlitch.ts); a press or a key (once `gate` has passed) or the film's end pushes it into the stage, across the
+// (filmGlitch.ts); a press or a key (where `skip` lets it) or the film's end at `until` pushes it into the stage, across the
 // left of the pool under the sidebar, where it plays on cut to the stage's shape, over and over from the end of the
 // intro: the window stays in
 // the clip's middle, or with `follow` the camera (stageCamera.ts) moves it after the members. It lies on the page's
 // ground with the poster spread (BannerStage.vue); `art` is the stage's box and `ground` the whole panel's, both from
-// the spread's top left.
+// the spread's top left. On the stage a new box is eased into (a draw's reveal spreads it over the panel), and under a
+// reveal's spotlight (stageHush) it plays on silent.
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { playCardVideo } from "../audio/cardSound";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
+import { stageHush } from "../stores/ui";
 import aulosMark from "../assets/brand/aulos-logo.svg?url";
-import { cropPlace, easeInOut, fitPlace, mixPlace, type Place, type Rect, type StageCamera } from "./stageCamera";
+import { cropPlace, easeInOut, fitPlace, mixPlace, mixRect, type Place, type Rect, type StageCamera } from "./stageCamera";
 import { burstAt, CLIP_BURSTS, ENTRY_BURSTS, FilmGlitch, PUSH_BURST } from "./filmGlitch";
 
 const props = defineProps<{
@@ -24,8 +26,10 @@ const props = defineProps<{
   ground: Rect;
   /** The film is up over the whole panel: from false to true it starts again from its first frame. */
   film: boolean;
-  /** How long the film plays before a press may cut it short (ms). */
-  gate: number;
+  /** A press may cut the film short; otherwise it plays to its end. */
+  skip: boolean;
+  /** Where the film ends on its own and pushes into the stage, in seconds into the clip. */
+  until: number;
   /** It may play. */
   on: boolean;
 }>();
@@ -33,8 +37,8 @@ const emit = defineEmits<{
   /** The film starts pushing into the stage, and once it is there. */
   land: [];
   landed: [];
-  /** The gate has passed: a press may cut the film short. */
-  gated: [];
+  /** The film has played to its end. */
+  seen: [];
   /** The clip would not play. */
   broken: [];
 }>();
@@ -45,6 +49,8 @@ const PUSH_MS = 1100;
 const STALL_MS = 4000;
 /** On the stage the clip fades out across its box's right: from this part of its width to its edge. */
 const FADE_FROM = 0.72;
+/** How long the stage takes to ease into a new box. */
+const RESHAPE_MS = 700;
 
 const phase = ref<"film" | "push" | "stage">(props.film ? "film" : "stage");
 const skippable = ref(false);
@@ -66,6 +72,9 @@ let started = false;
 let frame = 0;
 let lastStep = "";
 let timers: number[] = [];
+/** The box the stage is easing from, and since when. */
+let artFrom: Rect | null = null;
+let artStart = 0;
 /** What was last written to each element's style: written again only when it changes. */
 const written = new WeakMap<HTMLElement, Record<string, string>>();
 function put(el: HTMLElement, prop: "transform" | "clipPath" | "maskImage" | "webkitMaskImage" | "opacity" | "visibility", value: string) {
@@ -77,8 +86,21 @@ function put(el: HTMLElement, prop: "transform" | "clipPath" | "maskImage" | "we
 }
 
 const groundBox = (): Rect => ({ x: 0, y: 0, w: props.ground.w, h: props.ground.h });
+/** The stage's box as it is now, easing into a new one. */
+function artNow(now = performance.now()): Rect {
+  if (!artFrom) return props.art;
+  const p = (now - artStart) / RESHAPE_MS;
+  if (p >= 1) {
+    artFrom = null;
+    return props.art;
+  }
+  return mixRect(artFrom, props.art, easeInOut(Math.max(0, p)));
+}
 /** The stage's box, from the ground's top left. */
-const stageBox = (): Rect => ({ x: props.art.x - props.ground.x, y: props.art.y - props.ground.y, w: props.art.w, h: props.art.h });
+function stageBox(): Rect {
+  const a = artNow();
+  return { x: a.x - props.ground.x, y: a.y - props.ground.y, w: a.w, h: a.h };
+}
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 /** Lays the clip, its cut and its fades for where it is: over the whole panel (p 0), in the stage (p 1), or between. */
@@ -148,25 +170,26 @@ function tick(now: number) {
     pushStart = 0;
     emit("landed");
   }
+  reachEnd();
   paint(now);
   glitchFrame(now);
-  if (phase.value !== "stage" || !v.paused) frame = requestAnimationFrame(tick);
+  if (phase.value !== "stage" || !v.paused || artFrom) frame = requestAnimationFrame(tick);
 }
 function kick() {
   if (!frame) frame = requestAnimationFrame(tick);
 }
 
-/** Plays with its sound as the cards' videos do, or silent where the stage is muted. */
+/** Plays with its sound as the cards' videos do, or silent where the stage is muted or hushed. */
 function play(v: HTMLVideoElement) {
-  if (!settings.stageMuted) return playCardVideo(v);
+  if (!settings.stageMuted && !stageHush.value) return playCardVideo(v);
   v.muted = true;
   void v.play().catch(() => {});
 }
-watch(() => settings.stageMuted, (muted) => {
+watch(() => [settings.stageMuted, stageHush.value], ([muted, hush]) => {
   const v = video.value;
   if (!v) return;
   v.volume = settings.volume;
-  v.muted = muted || !settings.cardAudio;
+  v.muted = !!muted || !!hush || !settings.cardAudio;
 });
 
 function later(ms: number, fn: () => void) {
@@ -194,8 +217,17 @@ function onKey(e: KeyboardEvent) {
 function openGate() {
   if (phase.value !== "film" || skippable.value) return;
   skippable.value = true;
-  emit("gated");
   listen(true);
+}
+/** The film has played to its end: it pushes into the stage. */
+function filmDone() {
+  if (phase.value !== "film") return;
+  emit("seen");
+  land();
+}
+function reachEnd() {
+  const v = video.value;
+  if (v && phase.value === "film" && v.currentTime >= props.until) filmDone();
 }
 
 function startFilm() {
@@ -208,7 +240,7 @@ function startFilm() {
   pushStart = 0;
   started = false;
   skippable.value = false;
-  if (props.gate <= 0) openGate();
+  if (props.skip) openGate();
   v.currentTime = 0;
   play(v);
   later(STALL_MS, () => { if (!started && phase.value === "film") emit("broken"); });
@@ -241,16 +273,14 @@ function cut() {
 }
 
 function onPlaying() {
-  if (started) return;
   started = true;
-  if (phase.value === "film" && props.gate > 0) later(props.gate, openGate);
 }
 /** On the stage it goes round from the end of the intro; the film's end pushes it there. */
 function onEnded() {
   const v = video.value;
   if (!v) return;
   v.currentTime = cam.intro.end;
-  if (phase.value === "film") land();
+  filmDone();
   if (phase.value !== "stage" || props.on) play(v);
 }
 /** The browser pauses a player moved on the page (the poster spread going onto the ground): it plays on. */
@@ -273,7 +303,21 @@ watch(() => props.on, (on) => {
     kick();
   }
 });
-watch(() => [props.art, props.ground], () => paint(performance.now()), { deep: true, flush: "post" });
+let groundWas = { w: props.ground.w, h: props.ground.h };
+watch(() => props.art, (to, from) => {
+  // On the stage it eases into a new box of the same panel from where it is; a resized panel, a film or a push takes it
+  // as it comes.
+  const same = props.ground.w === groundWas.w && props.ground.h === groundWas.h;
+  groundWas = { w: props.ground.w, h: props.ground.h };
+  if (same && phase.value === "stage" && !reducedMotion.value && from && (to.w !== from.w || to.h !== from.h)) {
+    const now = performance.now();
+    artFrom = artFrom ? mixRect(artFrom, from, easeInOut(Math.min(1, (now - artStart) / RESHAPE_MS))) : { ...from };
+    artStart = now;
+    kick();
+  }
+  paint(performance.now());
+}, { flush: "post" });
+watch(() => props.ground, () => paint(performance.now()), { deep: true, flush: "post" });
 
 onMounted(() => {
   const c = canvas.value;
@@ -309,7 +353,7 @@ defineExpose({ phase, skippable, land });
         <div ref="reel" class="film-reel">
           <video
             ref="video" :src="src" preload="auto" playsinline disablepictureinpicture
-            @playing="onPlaying" @play="kick" @ended="onEnded" @pause="onPause" @error="emit('broken')"
+            @playing="onPlaying" @play="kick" @timeupdate="reachEnd" @ended="onEnded" @pause="onPause" @error="emit('broken')"
           ></video>
           <canvas ref="canvas" width="960" height="400"></canvas>
         </div>

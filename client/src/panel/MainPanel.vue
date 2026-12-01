@@ -22,6 +22,7 @@ import AlpacaEasterEgg from "./AlpacaEasterEgg.vue";
 import NoticeBoard from "./NoticeBoard.vue";
 import UpdateRewardDialog from "./UpdateRewardDialog.vue";
 import SkinSpotlight from "./SkinSpotlight.vue";
+import SignalSpotlight from "./SignalSpotlight.vue";
 import TermsDialog from "./TermsDialog.vue";
 import { guideLink, reportPanelQueue } from "../stores/guide";
 import { agreed } from "../legal/consent";
@@ -233,7 +234,8 @@ async function turnPage() {
     return;
   }
   if (ui.page === shown.value) return;
-  if (reducedMotion.value) {
+  // With motion reduced, or behind a panel gone dark (ground.cut), the page swaps with no shutter.
+  if (reducedMotion.value || ground.cut) {
     shown.value = ui.page;
     return;
   }
@@ -380,10 +382,13 @@ function badgeOf(id: Page): number {
     }"
   >
     <span class="glow" aria-hidden="true"></span>
+    <!-- What is left as the face goes dark like an old screen switched off. -->
+    <i v-if="ground.cut" class="cut-dark" aria-hidden="true"></i>
 
     <div
       class="face"
-      :class="[{ dark: ground.dark || ground.banner, whole: ground.whole, film: ground.film, calm: reducedMotion, aulos: ground.aulos }, ground.quake && `quake-${ground.quake}`]"
+      :class="[{ dark: ground.dark || ground.banner, whole: ground.whole, film: ground.film || ground.drawNight, calm: reducedMotion, aulos: ground.aulos },
+        ground.quake && `quake-${ground.quake}`, ground.cut && `cut-${ground.cut}`]"
     >
       <div class="main">
         <!-- A page that lies on something else than paper puts it here; the sidebar lies over it. -->
@@ -473,6 +478,7 @@ function badgeOf(id: Page): number {
         <UpdateDialog />
         <NoticeBoard v-if="noticeBoardShown" />
         <SkinSpotlight v-if="agreed" />
+        <SignalSpotlight v-if="agreed" />
         <UpdateRewardDialog v-if="agreed" />
       </template>
       <TermsDialog v-if="!agreed" />
@@ -733,8 +739,9 @@ function badgeOf(id: Page): number {
   opacity: 0;
   transition: opacity 260ms var(--ease-out);
 }
-/* A pool's film is up over the whole panel: the page, the sidebar and the balance are gone in the same frame, and come
- * back as it pushes into the stage, the page fading in and the sidebar sliding back. */
+/* A pool's film is up over the whole panel, or a reveal over its stage (ground.drawNight): the page, the sidebar and the
+ * balance are gone in the same frame, and come back as it pushes into the stage or the reveal leaves, the page fading in
+ * and the sidebar sliding back. */
 .body {
   transition: opacity 700ms var(--ease-out) 250ms;
 }
@@ -1036,6 +1043,31 @@ nav button.on .pip {
   animation: none;
 }
 
+/* Switched off like an old screen: the picture squeezes into a white-hot line, the line into a point, and the dark
+ * behind the face is left; it stays dark until the face is let back (SignalSpotlight.vue). */
+.cut-dark {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  background: #000;
+}
+.face.cut-off {
+  animation: cut-off 720ms cubic-bezier(0.55, 0, 0.8, 0.3) forwards;
+}
+.face.cut-black {
+  opacity: 0;
+}
+@keyframes cut-off {
+  0% { transform: none; filter: none; }
+  10% { transform: scale(1.01, 0.96); filter: brightness(1.5) contrast(1.3); }
+  46% { transform: scale(1, 0.006); filter: brightness(4) saturate(0); opacity: 1; }
+  74% { transform: scale(0.012, 0.006); filter: brightness(6) saturate(0); opacity: 1; }
+  100% { transform: scale(0, 0.006); filter: brightness(6) saturate(0); opacity: 0; }
+}
+.calm.cut-off {
+  animation: none;
+  opacity: 0;
+}
 /* The panel jolting for a moment as the Aulos pool's film lands in its stage: its colours go wrong, bars of it
  * inverted or tinted and slipped sideways. */
 .face.quake-small {
