@@ -73,5 +73,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <KeepAlive><MainPanel v-if="ui.panelOpen && !ui.panelMinimized" @reset-pet="resetOwnPet" /></KeepAlive>
+  <!-- Keep the panel for minimize/restore, but release its pages when it is closed. -->
+  <KeepAlive v-if="ui.panelOpen">
+    <MainPanel v-if="!ui.panelMinimized" @reset-pet="resetOwnPet" />
+  </KeepAlive>
 </template>

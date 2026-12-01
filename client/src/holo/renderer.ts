@@ -133,8 +133,31 @@ export function release(r: HoloRenderer): void {
   else r.dispose();
 }
 
-const images = new Map<string, Promise<HTMLImageElement>>();
+interface CachedImage {
+  promise: Promise<HTMLImageElement>;
+  pixels: number;
+}
+
+const images = new Map<string, CachedImage>();
 const IMAGES = 24;
+// Full-size artwork varies in resolution. Cap the decoded cache at roughly 64 MiB of RGBA pixels.
+const IMAGE_PIXELS = 16 * 1024 * 1024;
+let cachedPixels = 0;
+
+function trimImages(): void {
+  for (const [url, image] of images) {
+    if (images.size <= IMAGES && cachedPixels <= IMAGE_PIXELS) break;
+    cachedPixels -= image.pixels;
+    images.delete(url);
+  }
+}
+
+/** Drop the panel's artwork and idle WebGL contexts when its view is closed. */
+export function clearHoloCache(): void {
+  images.clear();
+  cachedPixels = 0;
+  for (const renderer of spare.splice(0)) renderer.dispose();
+}
 
 function fetchImage(url: string): Promise<HTMLImageElement> {
   return new Promise((ok, bad) => {
@@ -157,14 +180,21 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
   if (had) {
     images.delete(url);
     images.set(url, had);
-    return had;
+    return had.promise;
   }
   const retry = () => fetchImage(`${url}${url.includes("?") ? "&" : "?"}cors=1`);
-  const p = fetchImage(url).catch(retry);
-  p.catch(() => images.delete(url));
-  images.set(url, p);
-  while (images.size > IMAGES) images.delete(images.keys().next().value!);
-  return p;
+  const image: CachedImage = { promise: fetchImage(url).catch(retry), pixels: 0 };
+  images.set(url, image);
+  void image.promise.then((loaded) => {
+    if (images.get(url) !== image) return;
+    image.pixels = loaded.naturalWidth * loaded.naturalHeight;
+    cachedPixels += image.pixels;
+    trimImages();
+  }, () => {
+    if (images.get(url) === image) images.delete(url);
+  });
+  trimImages();
+  return image.promise;
 }
 
 /** Fetches a holo card's images ahead of its showing. */

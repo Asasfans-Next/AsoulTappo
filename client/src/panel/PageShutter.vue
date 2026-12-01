@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Two bands that sweep out from behind the sidebar. cover() ends with the page
 // hidden, which is when MainPanel swaps it; reveal() carries on off to the right.
-import { ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import { EASE_IN_OUT as EASE } from "../ui/motion";
 
 defineProps<{ title: string; label: string }>();
@@ -69,6 +69,8 @@ function rewind() {
   rewound = true;
   held.forEach((a) => a.reverse());
 }
+
+onBeforeUnmount(() => held.forEach((animation) => animation.cancel()));
 
 defineExpose({ hold, cover, reveal, rewind });
 </script>

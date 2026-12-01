@@ -9,7 +9,23 @@ const RISE_MS = 360;
 const RISE_STEP_MS = 18;
 const RISE_MAX_STEPS = 10;
 
-export const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+export function nextFrame(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      signal?.removeEventListener("abort", cancel);
+      resolve();
+    });
+    const cancel = () => {
+      cancelAnimationFrame(frame);
+      resolve();
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+  });
+}
 
 /**
  * Carries a copy of `src` from the `from` box onto `target`, then uncovers `target`. The copy
