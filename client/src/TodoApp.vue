@@ -28,10 +28,28 @@ const toFrame = (message: FrameMessage) =>
 if (!isTauri) document.documentElement.classList.add("browser-preview");
 if (framed) document.documentElement.classList.add("framed");
 
-// ---- the clock: the desk's ticks do not reach this window
+// ---- the clock: the desk's ticks do not reach this window; paused whenever hidden
 const CLOCK_MS = 15_000;
 const now = () => { todoNow.value = Date.now(); };
 let clock: ReturnType<typeof setInterval> | undefined;
+let hiddenByClose = false;
+function stopClock() {
+  if (clock === undefined) return;
+  clearInterval(clock);
+  clock = undefined;
+}
+function startClock() {
+  if (clock !== undefined || document.hidden || hiddenByClose) return;
+  now();
+  clock = setInterval(now, CLOCK_MS);
+}
+function onVisibilityChange() {
+  if (document.hidden) stopClock();
+  else {
+    hiddenByClose = false;
+    startClock();
+  }
+}
 
 // ---- the list
 const open = computed(() => sortTodos(todos.value.filter((t) => t.doneAt == null), todoNow.value));
@@ -205,6 +223,8 @@ function resize(e: PointerEvent) {
 }
 function hide() {
   closePops();
+  hiddenByClose = true;
+  stopClock();
   if (isTauri) void invoke("hide_todo");
   else if (framed) toFrame({ type: "todo:hide" });
   else window.close();
@@ -220,7 +240,9 @@ function onEsc() {
   hide();
 }
 function onWindowFocus() {
-  now();
+  hiddenByClose = false;
+  if (clock === undefined) startClock();
+  else now();
   if (!document.activeElement || document.activeElement === document.body) box.value?.focus();
 }
 
@@ -243,16 +265,20 @@ function flipPin() {
 }
 
 onMounted(async () => {
-  clock = setInterval(now, CLOCK_MS);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  startClock();
   window.addEventListener("focus", onWindowFocus);
   document.addEventListener("pointerdown", onPointerDown, true);
   box.value?.focus();
   // Created hidden; shown once mounted, as the panel is (a hidden page gets no animation frames to wait for).
   if (isTauri) await invoke("show_todo").catch(() => {});
+  hiddenByClose = false;
+  startClock();
   box.value?.focus();
 });
 onBeforeUnmount(() => {
-  clearInterval(clock);
+  stopClock();
+  document.removeEventListener("visibilitychange", onVisibilityChange);
   window.removeEventListener("focus", onWindowFocus);
   document.removeEventListener("pointerdown", onPointerDown, true);
   for (const [id, timer] of timers) {

@@ -668,3 +668,34 @@ it("drops the taps of a signed-out account once the server refuses its token, an
   await vi.advanceTimersByTimeAsync(40000);
   expect(activities.filter((c) => c === "Bearer acct").length).toBeGreaterThan(2);
 });
+
+it("keeps the same status reference on equivalent heartbeats and updates when any field changes", async () => {
+  let shards = 320;
+  let news: { id: number; ts: number; kind: string; nick: string }[] = [{ id: 1, ts: 100, kind: "big", nick: "a" }];
+  vi.stubGlobal("fetch", async (url: string) => response(
+    url.endsWith("/collection")
+      ? { owned: {}, recent: [] }
+      : { player: "p1", shards, park: { coins: 2, news: news.map((n) => ({ ...n })) } },
+  ));
+  const { watch } = await import("vue");
+  const { p } = await setup();
+  await vi.advanceTimersByTimeAsync(0);
+  const firstRef = p.status.value;
+  expect(firstRef).not.toBeNull();
+  let changes = 0;
+  const stop = watch(p.status, () => { changes += 1; }, { flush: "sync" });
+  await vi.advanceTimersByTimeAsync(40000);
+  expect(p.status.value).toBe(firstRef);
+  expect(changes).toBe(0);
+  shards = 350;
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(p.status.value).not.toBe(firstRef);
+  expect(p.status.value?.shards).toBe(350);
+  expect(changes).toBe(1);
+  const secondRef = p.status.value;
+  news = [...news, { id: 2, ts: 200, kind: "big", nick: "b" }];
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(p.status.value).not.toBe(secondRef);
+  expect(changes).toBe(2);
+  stop();
+});

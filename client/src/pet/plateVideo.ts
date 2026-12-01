@@ -2,9 +2,23 @@
 // own canvas, so a room where several partners wear the same card decodes it once.
 
 type Paint = (video: HTMLVideoElement) => void;
-interface Feed { paints: Set<Paint>; stop(): void }
+interface Feed {
+  src: string;
+  video: HTMLVideoElement;
+  paints: Set<Paint>;
+  releaseTimer?: ReturnType<typeof setTimeout>;
+  resume(): void;
+  pause(): void;
+  destroy(): void;
+}
+
+/** How long an unsubscribed video stays warm-paused before its decoder is torn down. */
+const WARM_GRACE_MS = 60_000;
+/** Maximum number of warm-paused <video> decoders kept in memory at once. */
+const MAX_WARM_FEEDS = 3;
 
 const feeds = new Map<string, Feed>();
+const warmPool = new Set<Feed>();
 let shelf: HTMLElement | null = null;
 
 /** The videos stay in the document and inside the viewport, or the webview may stop decoding them. */
@@ -30,29 +44,79 @@ function open(src: string): Feed {
   video.src = src;
   shelfEl().append(video);
   const paints = new Set<Paint>();
-  let live = true;
+  let live = false;
+  let vfcId: number | null = null;
+  let rafId: number | null = null;
+  const cancelLoop = () => {
+    if (vfcId !== null && "cancelVideoFrameCallback" in video) video.cancelVideoFrameCallback(vfcId);
+    vfcId = null;
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+  };
   const next = () => {
     if (!live) return;
-    if ("requestVideoFrameCallback" in video) video.requestVideoFrameCallback(frame);
-    else requestAnimationFrame(frame);
+    if ("requestVideoFrameCallback" in video) vfcId = video.requestVideoFrameCallback(frame);
+    else rafId = requestAnimationFrame(frame);
   };
   const frame = () => {
+    vfcId = null;
+    rafId = null;
     if (!live) return;
     if (video.readyState >= 2) for (const paint of paints) paint(video);
     next();
   };
-  next();
-  void video.play().catch(() => {});
-  return {
+  const feed: Feed = {
+    src,
+    video,
     paints,
-    stop() {
+    resume() {
+      if (feed.releaseTimer !== undefined) {
+        clearTimeout(feed.releaseTimer);
+        feed.releaseTimer = undefined;
+      }
+      warmPool.delete(feed);
+      if (live) return;
+      live = true;
+      next();
+      void video.play().catch(() => {});
+    },
+    pause() {
       live = false;
+      cancelLoop();
+      video.pause();
+    },
+    destroy() {
+      if (feed.releaseTimer !== undefined) {
+        clearTimeout(feed.releaseTimer);
+        feed.releaseTimer = undefined;
+      }
+      warmPool.delete(feed);
+      if (feeds.get(src) === feed) feeds.delete(src);
+      live = false;
+      cancelLoop();
       video.pause();
       video.removeAttribute("src");
       video.load();
       video.remove();
     },
   };
+  return feed;
+}
+
+function parkWarm(feed: Feed): void {
+  feed.pause();
+  warmPool.delete(feed);
+  warmPool.add(feed);
+  if (feed.releaseTimer !== undefined) clearTimeout(feed.releaseTimer);
+  feed.releaseTimer = setTimeout(() => {
+    feed.releaseTimer = undefined;
+    if (feed.paints.size === 0) feed.destroy();
+  }, WARM_GRACE_MS);
+  while (warmPool.size > MAX_WARM_FEEDS) {
+    const oldest = warmPool.values().next().value;
+    if (!oldest) break;
+    oldest.destroy();
+  }
 }
 
 /** Calls `paint` with the video on every new frame of `src`; the returned function stops it. */
@@ -64,10 +128,11 @@ export function followVideo(src: string, paint: Paint): () => void {
   }
   const own = feed;
   own.paints.add(paint);
+  own.resume();
+  if (own.video.readyState >= 2) paint(own.video);
   return () => {
-    own.paints.delete(paint);
+    if (!own.paints.delete(paint)) return;
     if (own.paints.size || feeds.get(src) !== own) return;
-    own.stop();
-    feeds.delete(src);
+    parkWarm(own);
   };
 }
