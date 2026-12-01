@@ -36,7 +36,9 @@ In 多吉云 mode, after the uploads the script
        re-upload would otherwise stay; a refresh that keeps failing is an error;
     2. reads each of those URLs back through the CDN until it serves the uploaded bytes (JSON and .sig files) or
        length (the rest), with `Access-Control-Allow-Origin: *`; still wrong after VERIFY_ROUNDS rounds is an error;
-    3. asks the CDN to prefetch the installers and bundles. A failed prefetch only warns.
+    3. asks the CDN to prefetch the installers, the bundles and every pack file, PREFETCH_BATCH URLs a request. A pack
+       file's URL is new whenever its content is, so right after a release no node holds the changed ones, and every
+       player updating at once would wait for the origin. A failed prefetch only warns.
 
 With --if-configured and neither group set, the script prints a notice and exits 0. A group that is only partly
 set, a failed upload, refresh or check, or a missing file exits non-zero. Uploads go through the `aws` CLI
@@ -47,6 +49,7 @@ true only when every URL was read back correctly through the CDN.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import hmac
 import json
@@ -93,6 +96,8 @@ VERIFY_ROUNDS = 10
 VERIFY_WAIT_S = 30
 REFRESH_ATTEMPTS = 3
 REFRESH_WAIT_S = 10
+# URLs in one prefetch request.
+PREFETCH_BATCH = 100
 USER_AGENT = "AsoulTappo-release (+https://github.com/LEN5010/AsoulTappo)"
 VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
 
@@ -272,6 +277,8 @@ class Uploader:
         # Keys written with `put`, relative to the prefix, and the local file each holds.
         self.uploaded: list[str] = []
         self.files: list[tuple[str, Path]] = []
+        # Keys written with `put_tree`, relative to the prefix.
+        self.tree_files: list[str] = []
 
     def key(self, rel: str) -> str:
         rel = rel.lstrip("/")
@@ -333,6 +340,10 @@ class Uploader:
         for pattern in exclude:
             args += ["--exclude", pattern]
         self._aws(args, f"{local}/ -> {self.key(rel_dir)}/")
+        for f in sorted(local.rglob("*")):
+            rel = f.relative_to(local).as_posix()
+            if f.is_file() and not any(fnmatch.fnmatchcase(rel, pattern) for pattern in exclude):
+                self.tree_files.append(f"{rel_dir}/{rel}")
 
 
 def check_version(version: str) -> str:
@@ -655,9 +666,11 @@ def main(argv: list[str] | None = None, run: Runner = subprocess.run, opener: Op
         return 1
     write_output(verified=True)
     big = [url for url in urls if not url.endswith(SMALL_SUFFIXES)]
+    big += [cdn_url(args.cdn_base, rel) for rel in up.tree_files]
     if big:
         try:
-            doge_refresh(env, big, opener, rtype="prefetch")
+            for i in range(0, len(big), PREFETCH_BATCH):
+                doge_refresh(env, big[i:i + PREFETCH_BATCH], opener, rtype="prefetch")
             print(f"CDN prefetch requested for {len(big)} URL(s)", flush=True)
         except CdnError as e:
             print(f"::warning::CDN prefetch failed: {e}", flush=True)

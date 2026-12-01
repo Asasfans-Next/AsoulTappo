@@ -577,7 +577,11 @@ def test_sync_packs_stages_content_paths_and_uploads_the_index_last(tmp_path, mo
     assert not list(tmp_path.glob("packs-*"))
 
 
-def test_sync_packs_in_doge_mode_checks_the_index_and_prefetches_nothing(tmp_path, monkeypatch, aws_present):
+def pack_urls():
+    return [cdn.cdn_url(CDN_BASE, f"packs/{sha256(data).hexdigest()[:8]}/{path}") for path, data in PACK_FILES.items()]
+
+
+def test_sync_packs_in_doge_mode_checks_the_index_and_prefetches_the_files(tmp_path, monkeypatch, aws_present):
     set_doge(monkeypatch)
     out = tmp_path / "gh-out"
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
@@ -590,10 +594,23 @@ def test_sync_packs_in_doge_mode_checks_the_index_and_prefetches_nothing(tmp_pat
     assert cdn.main(["--cdn-base", CDN_BASE, "sync-packs", "--packs-dir", str(packs), "--client-hashes", str(hashes)],
                     run=FakeRun(), opener=net, sleep=no_sleep) == 0
     calls = net.api_calls("/cdn/refresh/add.json")
-    assert [c["rtype"] for c in calls] == [["url"]]
+    # the index is refreshed and read back; the files, at new URLs, are only prefetched, after the check
+    assert [c["rtype"] for c in calls] == [["url"], ["prefetch"]]
     assert json.loads(calls[0]["urls"][0]) == [index]
+    assert sorted(json.loads(calls[1]["urls"][0])) == sorted(pack_urls())
     assert net.reads[index] == 2
     assert out.read_text() == "uploaded=true\nverified=true\n"
+
+
+def test_the_pack_files_are_prefetched_in_batches(tmp_path, monkeypatch, aws_present):
+    set_doge(monkeypatch)
+    monkeypatch.setattr(cdn, "PREFETCH_BATCH", 1)
+    packs, hashes, index_id = make_packs(tmp_path)
+    net = FakeNet(doge_api(), serve({f"packs/{index_id}/index.json": packs / "index.json"}))
+    assert cdn.main(["--cdn-base", CDN_BASE, "sync-packs", "--packs-dir", str(packs), "--client-hashes", str(hashes)],
+                    run=FakeRun(), opener=net, sleep=no_sleep) == 0
+    prefetch = [json.loads(c["urls"][0]) for c in net.api_calls("/cdn/refresh/add.json") if c["rtype"] == ["prefetch"]]
+    assert all(len(batch) == 1 for batch in prefetch) and sorted(u for b in prefetch for u in b) == sorted(pack_urls())
 
 
 @pytest.mark.parametrize("break_it,message", [
