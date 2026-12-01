@@ -72,6 +72,7 @@ class FakeApi:
 class FakeRun:
     def __init__(self, fail_on: str | None = None):
         self.calls: list[tuple[list[str], dict]] = []
+        self.configs: list[str | None] = []
         self.fail_on = fail_on
 
         # For each recursive copy: relative path -> bytes of the directory it copied, read at the time.
@@ -79,6 +80,8 @@ class FakeRun:
 
     def __call__(self, cmd, env=None, check=False):
         self.calls.append((cmd, env))
+        # the config file only exists while the command runs
+        self.configs.append(Path(env["AWS_CONFIG_FILE"]).read_text() if env and "AWS_CONFIG_FILE" in env else None)
         if "--recursive" in cmd:
             root = Path(cmd[3])
             self.trees.append({f.relative_to(root).as_posix(): f.read_bytes() for f in root.rglob("*") if f.is_file()})
@@ -357,6 +360,9 @@ def test_upload_shell_in_doge_mode(tmp_path, monkeypatch, aws_present):
     assert env["AWS_SESSION_TOKEN"] == "tokenTemp" and env["AWS_DEFAULT_REGION"] == "ap-chengdu"
     assert "tokenTemp" not in " ".join(cmd) and "secretTemp" not in " ".join(cmd)
     assert cmd[cmd.index("--endpoint-url") + 1] == "https://cos.ap-chengdu.myqcloud.com"
+    # COS refuses path-style requests, which the CLI sends to an --endpoint-url unless told otherwise
+    assert all("addressing_style = virtual" in config for config in run.configs)
+    assert not Path(env["AWS_CONFIG_FILE"]).exists()
     assert cmd[cmd.index("--cache-control") + 1] == cdn.IMMUTABLE
     last_cmd = run.calls[-1][0]
     assert last_cmd[last_cmd.index("--cache-control") + 1] == cdn.SHORT
@@ -624,10 +630,11 @@ def test_s3_mode_is_never_verified(tmp_path, monkeypatch, aws_present):
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
     make_ota(tmp_path)
     set_s3(monkeypatch)
-    net = FakeNet({})
+    net, run = FakeNet({}), FakeRun()
     assert cdn.main(["upload-ota", "--version", OTA_VERSION, "--dir", str(tmp_path)],
-                    run=FakeRun(), opener=net, sleep=no_sleep) == 0
+                    run=run, opener=net, sleep=no_sleep) == 0
     assert net.requests == []
+    assert run.configs and all("addressing_style = auto" in config for config in run.configs)
     assert out.read_text() == "uploaded=true\nverified=false\n"
 
 

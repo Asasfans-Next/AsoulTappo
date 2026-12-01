@@ -126,6 +126,9 @@ class Target:
     access_key_id: str
     secret_access_key: str
     session_token: str | None = None
+    # How the aws CLI names the bucket: "virtual" puts it in the host name, "auto" lets the CLI choose (path style
+    # whenever --endpoint-url is given).
+    addressing_style: str = "auto"
 
 
 def cache_control(rel: str) -> str:
@@ -227,7 +230,9 @@ def parse_tmp_token(data: dict, bucket: str) -> Target:
     s3_bucket = str(match.get("s3Bucket") or "")
     if not endpoint or not s3_bucket:
         raise CdnError(f"多吉云 tmp_token: bucket {bucket!r} has no s3Bucket or s3Endpoint")
-    return Target("doge", s3_bucket, endpoint, region_from_endpoint(endpoint), key_id, secret, token)
+    # Tencent COS answers path-style requests with PathStyleDomainForbidden.
+    return Target("doge", s3_bucket, endpoint, region_from_endpoint(endpoint), key_id, secret, token,
+                  addressing_style="virtual")
 
 
 def doge_target(env: Mapping[str, str], prefix: str, opener: Opener = urllib.request.urlopen) -> Target:
@@ -275,7 +280,9 @@ class Uploader:
     def uri(self, rel: str) -> str:
         return f"s3://{self.target.bucket}/{self.key(rel)}"
 
-    def env(self) -> dict[str, str]:
+    def env(self, config: Path) -> dict[str, str]:
+        """The aws CLI environment, with `config` written as its only config file (nothing from ~/.aws applies)."""
+        config.write_text(f"[default]\ns3 =\n    addressing_style = {self.target.addressing_style}\n")
         env = dict(os.environ)
         for name in ("AWS_PROFILE", "AWS_SESSION_TOKEN"):
             env.pop(name, None)
@@ -288,6 +295,7 @@ class Uploader:
             "AWS_REQUEST_CHECKSUM_CALCULATION": "when_required",
             "AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required",
             "AWS_EC2_METADATA_DISABLED": "true",
+            "AWS_CONFIG_FILE": str(config),
         })
         if self.target.session_token:
             env["AWS_SESSION_TOKEN"] = self.target.session_token
@@ -299,7 +307,8 @@ class Uploader:
         if self.dry_run:
             print("  " + " ".join(cmd), flush=True)
             return
-        done = self.run(cmd, env=self.env(), check=False)
+        with tempfile.TemporaryDirectory(prefix="aws-") as tmp:
+            done = self.run(cmd, env=self.env(Path(tmp) / "config"), check=False)
         if done.returncode != 0:
             raise CdnError(f"aws s3 {args[0]} {what} failed with exit code {done.returncode}")
 
