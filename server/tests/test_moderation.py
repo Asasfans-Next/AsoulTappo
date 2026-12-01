@@ -45,7 +45,10 @@ def _unescape(cell: str) -> str:
 
 
 def test_protocol_table_matches_the_vectors():
-    doc = (Path(__file__).resolve().parents[2] / "protocol" / "PROTOCOL.md").read_text(encoding="utf-8")
+    path = Path(__file__).resolve().parents[2] / "protocol" / "PROTOCOL.md"
+    if not path.is_file():
+        pytest.skip("protocol/PROTOCOL.md is a local document, not in the repository")
+    doc = path.read_text(encoding="utf-8")
     section = doc.split("### 昵称屏蔽", 1)[1].split("\n## ", 1)[0]
     header = section.index("| 输入 |")
     rows = []

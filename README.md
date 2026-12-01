@@ -52,7 +52,7 @@ xattr -dr com.apple.quarantine /Applications/AsoulTappo.app
 使用 DS4Windows 等工具把 PS 手柄映射成 Xbox 手柄时，在 HidHide 中隐藏实体手柄，并将映射工具加入允许访问的应用列表。桌宠通过 XInput 读取映射后的输入，同一次按键计数一次。[HidHide 配置说明](https://github.com/nefarius/HidHide#user-guide)
 
 <details>
-<summary>此间共鸣与碎片规则</summary>
+<summary>常驻共鸣与碎片规则</summary>
 
 五位成员共用一个卡池。各档概率、两项保底的次数和重复物品兑换的碎片数以客户端共鸣页的概率表为准。两项保底分别计数；小隐藏与跳舞卡集齐后这一档仍保留原概率，出的都是重复，自动兑换成碎片。衣橱限定卡没有保底，不能兑换，36 张集齐后这一档并入普通档。
 
@@ -105,10 +105,7 @@ npm test
 | `server/` | 房间与存档服务，SQLite 存储 |
 | `assets-packs/` | 服务端提供下载的高清卡面与主题素材 |
 | `scripts/` | 素材压缩与 manifest 生成 |
-| `protocol/` | HTTP 与 WebSocket 协议 |
 | `deploy/` | Docker Compose 与 Caddy 配置 |
-
-相关文档：[素材构建](ASSETS.md)、[协议](protocol/PROTOCOL.md)、[架构](docs/ARCHITECTURE.md)。
 
 </details>
 

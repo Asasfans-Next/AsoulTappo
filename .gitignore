@@ -130,11 +130,21 @@ global_config.json
 *.pem
 /.local/
 
-# docs/ holds local working notes (plans, designs, measurements) and stays out of the repository.
-# The exceptions are the architecture overview the README links to and the operations handbook.
-/docs/*
-!/docs/ARCHITECTURE.md
-!/docs/OPERATIONS.md
+# Documentation stays local: plans, designs, measurements, the architecture overview, the operations handbook,
+# the protocol and the asset notes. README.md is the only document in the repository.
+/docs/
+/protocol/
+/ASSETS.md
+
+# Private material: keys, credentials, the editor's session data. The live economy is below (server/config/).
+*.key
+*.p12
+*.pfx
+server.env
+/.claude/
+
+# uv's lockfile; the server installs from requirements.txt
+/server/uv.lock
 
 # server runtime data (sqlite)
 /server/data/
