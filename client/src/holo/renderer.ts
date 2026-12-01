@@ -16,6 +16,8 @@ export interface HoloFrame {
 export class HoloRenderer {
   readonly canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext;
+  private prog: WebGLProgram;
+  private buf: WebGLBuffer;
   private u = {} as Record<Uniform, WebGLUniformLocation | null>;
   private tex: [WebGLTexture, WebGLTexture];
   /** What the textures hold, so the same card is not uploaded twice. */
@@ -39,12 +41,19 @@ export class HoloRenderer {
       return s;
     };
     const prog = gl.createProgram()!;
-    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+    const vs = shader(gl.VERTEX_SHADER, VERT);
+    const fs = shader(gl.FRAGMENT_SHADER, FRAG);
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
     gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "program");
+    this.prog = prog;
     gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buf = gl.createBuffer()!;
+    this.buf = buf;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, "a");
     gl.enableVertexAttribArray(loc);
@@ -104,7 +113,13 @@ export class HoloRenderer {
   }
 
   dispose(): void {
-    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (this.lost) return;
+    const gl = this.gl;
+    for (const t of this.tex) gl.deleteTexture(t);
+    gl.deleteBuffer(this.buf);
+    gl.deleteProgram(this.prog);
+    this.loaded = ["", ""];
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
     this.lost = true;
   }
 }
@@ -112,25 +127,59 @@ export class HoloRenderer {
 const spare: HoloRenderer[] = [];
 /** Spare canvases kept for the next holo view; more than this are let go. */
 const SPARE = 2;
+/** Idle pool timeout: reclaim GPU contexts and cached CORS images once unused. */
+const IDLE_RECLAIM_MS = 45_000;
+let activeCount = 0;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let unsupported = false;
+
+function cancelReclaim(): void {
+  if (idleTimer !== undefined) {
+    clearTimeout(idleTimer);
+    idleTimer = undefined;
+  }
+}
+
+function scheduleReclaim(): void {
+  cancelReclaim();
+  if (activeCount > 0 || (!spare.length && !images.size)) return;
+  idleTimer = setTimeout(() => {
+    idleTimer = undefined;
+    if (activeCount > 0) return;
+    while (spare.length) spare.pop()!.dispose();
+    images.clear();
+  }, IDLE_RECLAIM_MS);
+}
 
 /** A canvas to draw on, or null where WebGL is not available. */
 export function acquire(): HoloRenderer | null {
   if (unsupported) return null;
-  for (let r = spare.pop(); r; r = spare.pop()) if (!r.lost) return r;
+  cancelReclaim();
+  for (let r = spare.pop(); r; r = spare.pop()) {
+    if (!r.lost) {
+      activeCount++;
+      return r;
+    }
+  }
   try {
-    return new HoloRenderer();
+    const r = new HoloRenderer();
+    activeCount++;
+    return r;
   } catch {
     unsupported = true;
+    scheduleReclaim();
     return null;
   }
 }
 
 export function release(r: HoloRenderer): void {
+  activeCount = Math.max(0, activeCount - 1);
   r.canvas.remove();
-  if (r.lost) return;
-  if (spare.length < SPARE) spare.push(r);
-  else r.dispose();
+  if (!r.lost) {
+    if (spare.length < SPARE) spare.push(r);
+    else r.dispose();
+  }
+  scheduleReclaim();
 }
 
 const images = new Map<string, Promise<HTMLImageElement>>();
@@ -157,13 +206,17 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
   if (had) {
     images.delete(url);
     images.set(url, had);
+    if (activeCount === 0) scheduleReclaim();
     return had;
   }
   const retry = () => fetchImage(`${url}${url.includes("?") ? "&" : "?"}cors=1`);
   const p = fetchImage(url).catch(retry);
-  p.catch(() => images.delete(url));
+  p.catch(() => {
+    if (images.get(url) === p) images.delete(url);
+  });
   images.set(url, p);
   while (images.size > IMAGES) images.delete(images.keys().next().value!);
+  if (activeCount === 0) scheduleReclaim();
   return p;
 }
 

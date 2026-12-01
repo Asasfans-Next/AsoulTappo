@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The save's own drops (behind the clock key in the resonance page's bottom bar): one row a drop, newest first under
 // the day it came on, more pages as the list is scrolled to its end.
-import { computed, nextTick, onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, shallowRef } from "vue";
 import { byDay, clockOf, rowsOf, type HistoryRow } from "../history";
 import { loadHistory } from "../stores/player";
 import { reducedMotion } from "../stores/theme";
@@ -10,7 +10,17 @@ import Modal from "../ui/Modal.vue";
 
 defineEmits<{ close: [] }>();
 
-const rows = ref<HistoryRow[]>([]);
+interface DisplayRow extends HistoryRow {
+  clock: string;
+}
+interface DisplayDay {
+  key: string;
+  label: string;
+  rows: DisplayRow[];
+}
+
+const days = shallowRef<DisplayDay[]>([]);
+const empty = ref(true);
 /** The page to ask next; null at the end of the history. */
 let next: number | null | undefined;
 const loading = ref(false);
@@ -18,7 +28,6 @@ const ended = ref(false);
 const error = ref("");
 const list = ref<HTMLElement>();
 const now = Date.now();
-const days = computed(() => byDay(rows.value, now));
 
 /** How near its end (px) the list asks for the next page. */
 const NEAR = 240;
@@ -32,7 +41,21 @@ async function more() {
     error.value = r.message;
     return;
   }
-  rows.value.push(...rowsOf(r.page.drops));
+  const added = rowsOf(r.page.drops);
+  if (added.length) {
+    const nextDays = days.value.slice();
+    for (const day of byDay(added, now)) {
+      const mapped: DisplayRow[] = day.rows.map((row) => ({ ...row, clock: clockOf(row.ts) }));
+      const last = nextDays.at(-1);
+      if (last?.key === day.key) {
+        nextDays[nextDays.length - 1] = { ...last, rows: [...last.rows, ...mapped] };
+      } else {
+        nextDays.push({ key: day.key, label: day.label, rows: mapped });
+      }
+    }
+    days.value = nextDays;
+    empty.value = false;
+  }
   next = r.page.next;
   ended.value = next === null;
   // A page of drops this client cannot show leaves the list short of its end: go on.
@@ -40,8 +63,9 @@ async function more() {
   fill();
 }
 function fill() {
+  if (loading.value || ended.value || error.value) return;
   const el = list.value;
-  if (el && !error.value && el.scrollTop + el.clientHeight > el.scrollHeight - NEAR) void more();
+  if (el && el.scrollTop + el.clientHeight > el.scrollHeight - NEAR) void more();
 }
 onMounted(more);
 </script>
@@ -49,10 +73,10 @@ onMounted(more);
 <template>
   <Modal title="共鸣记录" heading @close="$emit('close')">
     <div ref="list" class="list ui-scroll" @scroll.passive="fill">
-      <section v-for="d in days" :key="d.key">
+      <section v-for="d in days" :key="d.key" v-memo="[d.rows.length]">
         <h4 class="day">{{ d.label }}</h4>
         <ol>
-          <li v-for="r in d.rows" :key="r.id" class="row" :class="r.rarity">
+          <li v-for="r in d.rows" :key="r.id" v-memo="[r.id]" class="row" :class="r.rarity">
             <span class="art"><ItemArt :item="r.item" :size="36" /></span>
             <span class="meta">
               <b class="name">{{ r.item.name }}</b>
@@ -63,7 +87,7 @@ onMounted(more);
               </span>
             </span>
             <i v-if="r.fresh" class="ui-tag">新</i>
-            <time>{{ clockOf(r.ts) }}</time>
+            <time>{{ r.clock }}</time>
           </li>
         </ol>
       </section>
@@ -71,7 +95,7 @@ onMounted(more);
         <span class="ui-error">{{ error }}</span>
         <button type="button" class="ui-btn small" @click="more">重试</button>
       </p>
-      <p v-else-if="ended && !rows.length" class="foot empty">还没有记录</p>
+      <p v-else-if="ended && empty" class="foot empty">还没有记录</p>
       <p v-else-if="loading" class="foot" role="status" aria-label="加载中"><i class="dots" :class="{ calm: reducedMotion }" aria-hidden="true"></i></p>
     </div>
   </Modal>
@@ -106,6 +130,8 @@ ol {
   gap: 10px;
   padding: 6px 0;
   box-shadow: inset 0 -1px 0 var(--c-100);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 .row:last-child {
   box-shadow: none;

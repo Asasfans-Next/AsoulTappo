@@ -11,6 +11,7 @@ import type { Item } from "../items";
 import { reducedMotion } from "../stores/theme";
 import { arrowSelect } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
+import { vReleaseVideo } from "../ui/releaseVideo";
 
 /**
  * [hold] stops the rotation's clock, as [busy] and [paused] do. [crest] is the word on the cards' top edge. [bare]
@@ -168,7 +169,7 @@ onBeforeUnmount(() => {
           <span class="face">
             <span class="art ui-frame">
               <video
-                v-if="!f.step && f.card?.video && playing" :key="f.card.id"
+                v-if="!f.step && f.card?.video && playing" :key="f.card.id" v-release-video
                 :src="assetUrl(f.card.video)" :poster="assetUrl(f.card.thumb)" autoplay loop muted playsinline
               ></video>
               <img
