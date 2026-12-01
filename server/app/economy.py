@@ -90,7 +90,8 @@ Weights are percentages unless said otherwise.
   cards; a save buys ``daily`` boxes of a series a China day, and 0 keeps the series on the shelf but sells none. With
   ``sure`` one card of a box is rare for certain and each other one at ``rare`` percent; without it each card is.
   What a rare card is goes by the weights of ``split`` ({duo, group, sign}), and neither a duo nor a group card repeats
-  before the save holds all of its kind. ``weight`` (optional) weighs a card against the others of its kind by its id,
+  before the save holds all of its kind. ``sureSplit`` (optional, only with ``sure``) weighs the certain card's kind
+  apart, the same way; the signed-card pity then leaves that card alone (photo_deal.deal). ``weight`` (optional) weighs a card against the others of its kind by its id,
   1 for those it leaves out; a signed card is any of them evenly. The ``signPity``-th box since the last one with a
   signed card has one for certain until the save holds them all. A repeat
   solo card turns into ``refund.solo`` shards, a repeat duo or group card into ``refund.rare``; ``swap`` repeats of
@@ -109,7 +110,7 @@ from pathlib import Path
 from typing import Any
 
 from .cards import DropConfig
-from .photo_deal import RARE_KINDS
+from .photo_deal import RARE_KINDS, odds as photo_odds
 
 ENV = "ASOULTAPPO_ECONOMY"
 EXAMPLE = Path(__file__).resolve().parent.parent / "economy.example.json"
@@ -211,6 +212,14 @@ def check_photocards(shelf: Any) -> None:
             raise ValueError(f"{name}.split must give a weight to each of {', '.join(RARE_KINDS)}")
         if not 0 < sum(split.values()) < math.inf:
             raise ValueError(f"{name}.split must not be all zero or add up to more than a number holds")
+        if "sureSplit" in cfg:
+            own = cfg["sureSplit"]
+            if not cfg["sure"]:
+                raise ValueError(f"{name}.sureSplit goes only with sure")
+            if not isinstance(own, dict) or set(own) != set(RARE_KINDS) or not all(map(_number, own.values())):
+                raise ValueError(f"{name}.sureSplit must give a weight to each of {', '.join(RARE_KINDS)}")
+            if not 0 < sum(own.values()) < math.inf:
+                raise ValueError(f"{name}.sureSplit must not be all zero or add up to more than a number holds")
         refund = cfg.get("refund")
         for key in ("solo", "rare"):
             _whole(refund.get(key) if isinstance(refund, dict) else None, f"{name}.refund.{key}", 0)
@@ -276,6 +285,14 @@ def drop_config(anti: dict[str, Any]) -> DropConfig:
     return DropConfig(**anti)
 
 
+def _photo_view(cfg: dict[str, Any]) -> dict[str, Any]:
+    """A photocard series as the client gets it (client_view)."""
+    out = {k: v for k, v in cfg.items() if k not in ("weight", "sureSplit")}
+    if "sureSplit" in cfg:
+        out["split"] = {k: round(v, 6) for k, v in photo_odds(cfg).items()}
+    return out
+
+
 def client_view(economy: dict[str, Any], cfg: DropConfig,
                 pool: dict[str, list[dict]] | None = None, holo: bool = True,
                 banners: list[dict[str, Any]] | None = None, held: list[str] | None = None) -> dict[str, Any]:
@@ -284,11 +301,13 @@ def client_view(economy: dict[str, Any], cfg: DropConfig,
     that gets no holo versions) the holo chance is left out. The economy's own list of limited pools never goes out:
     the client gets [banners], those it can draw from now or within the hour, and [held], the items kept out of the
     standing pool for a banner. A photocard series' `weight` stays on the server: the client shows each kind's odds
-    whole."""
+    whole. So does `sureSplit`: for a series with it, `split` goes out as the percent of cards each kind is
+    (photo_deal.odds), which the client's odds table, the same in clients from before it, turns back into those
+    percents."""
     out = {**economy, "tapGuard": {"fastPerSecond": cfg.fast_taps_per_sec, "fastStreakSec": cfg.fast_streak_sec,
                                    "cooldownSec": cfg.tap_cooldown_sec}}
     if isinstance(economy.get("photocards"), list):
-        out["photocards"] = [{k: v for k, v in c.items() if k != "weight"} for c in economy["photocards"]]
+        out["photocards"] = [_photo_view(c) for c in economy["photocards"]]
     res = economy.get("resonance")
     if not res:
         return out

@@ -148,6 +148,11 @@ def test_the_series_holds_the_official_cards():
     (lambda c: c["split"].update(sign=-1), "split"),
     (lambda c: c.update(split={"duo": 0, "group": 0, "sign": 0}), "split must not be all zero"),
     (lambda c: c.update(split={"duo": 1e308, "group": 1e308, "sign": 1}), "split must not"),
+    (lambda c: c.update(sureSplit={"duo": 1, "group": 1}), "sureSplit must give"),
+    (lambda c: c.update(sureSplit=[1, 1, 0]), "sureSplit must give"),
+    (lambda c: c.update(sureSplit={"duo": -1, "group": 1, "sign": 0}), "sureSplit must give"),
+    (lambda c: c.update(sureSplit={"duo": 0, "group": 0, "sign": 0}), "sureSplit must not be all zero"),
+    (lambda c: c.update(sure=False, sureSplit={"duo": 1, "group": 1, "sign": 0}), "sureSplit goes only with sure"),
     (lambda c: c["refund"].update(rare=-1), "refund.rare"),
     (lambda c: c.pop("refund"), "refund.solo"),
     # Repeats that pay a box back, by the solo cards alone or by the rare ones.
@@ -426,6 +431,73 @@ def test_a_deal_without_weights_is_the_one_it_always_was():
         plain = deal(cfg(rare=30), SERIES, (), 3, rng)
         rng.setstate(state)
         assert deal(cfg(rare=30, weight={}), SERIES, (), 3, rng) == plain
+
+
+# One duo or group card in every box and the other bags at their own chance (economy sureSplit).
+DUO_GROUP = {"duo": 2.82, "group": 1.88, "sign": 0}
+APART = {"rare": 5, "split": {"duo": 2.82, "group": 1.88, "sign": 0.3}, "sureSplit": DUO_GROUP}
+
+
+def test_a_certain_card_weighed_apart_is_accepted():
+    economy.check_photocards([CFG, {**CFG2, **APART}])
+
+
+def test_the_certain_card_goes_by_its_own_weights():
+    rng = random.Random(13)
+    kinds = Counter()
+    for _ in range(3000):
+        pulls = deal(cfg(rare=0, sureSplit=DUO_GROUP), SERIES, SERIES.items, 0, rng)
+        rare = [p.kind for p in pulls if p.kind != "solo"]
+        assert len(rare) == 1
+        kinds[rare[0]] += 1
+    assert set(kinds) == {"duo", "group"} and kinds["duo"] / 3000 == pytest.approx(0.6, abs=0.03)
+
+
+def test_the_kinds_dealt_with_a_certain_card_apart_are_the_odds_sent_out():
+    rng = random.Random(14)
+    c = cfg(**APART, signPity=999)
+    kinds = Counter(p.kind for _ in range(12000) for p in deal(c, SERIES, SERIES.items, 0, rng))
+    n = sum(kinds.values())
+    for k, v in photo_deal.odds(c).items():
+        assert 100 * kinds[k] / n == pytest.approx(v, abs=0.25)
+
+
+def test_the_odds_of_twenty_bags_with_one_duo_or_group_card_for_certain():
+    # The numbers of the live box: 20 bags, one duo or group card for certain, each other bag rare at 5 percent.
+    got = photo_deal.odds({**CFG, **APART, "size": 20})
+    assert got == pytest.approx({"duo": 5.679, "group": 3.786, "sign": 0.285})
+    assert sum(got.values()) == pytest.approx((100 + 19 * 5) / 20)
+
+
+def test_with_a_certain_card_apart_the_pity_takes_a_plain_bag():
+    places = Counter()
+    for seed in range(1500):
+        alone = deal(cfg(rare=0, sureSplit=DUO_GROUP), SERIES, (), 0, random.Random(seed))
+        pulls = deal(cfg(rare=0, sureSplit=DUO_GROUP), SERIES, (), CFG["signPity"] - 1, random.Random(seed))
+        kinds = [p.kind for p in pulls]
+        # The certain card keeps its place and kind; the signed card comes on top of it.
+        assert [(i, k) for i, k in enumerate(kinds) if k != "solo" and k != "sign"] == \
+            [(i, p.kind) for i, p in enumerate(alone) if p.kind != "solo"]
+        assert kinds.count("sign") == 1
+        places[kinds.index("sign")] += 1
+    assert len(places) == SIZE and max(places.values()) < 2 * min(places.values())
+    # With no plain bag left it takes another rare one, never the certain card.
+    full = deal(cfg(rare=100, split={"duo": 1, "group": 0, "sign": 0}, sureSplit={"duo": 0, "group": 1, "sign": 0}),
+                SERIES, (), 99, SeqRng(0.0))
+    assert [p.kind for p in full] == ["group", "sign"] + ["duo"] * (SIZE - 2)
+
+
+def test_the_client_gets_a_certain_card_apart_as_the_odds_of_each_kind(monkeypatch):
+    apart = {**CFG, **APART}
+    monkeypatch.setattr(main, "manifest", two_series(apart, CFG2))
+    got = TestClient(main.app).get("/api/economy").json()["photocards"]
+    assert got[1] == CFG2
+    assert {k: v for k, v in got[0].items() if k != "split"} == {k: v for k, v in CFG.items() if k != "split"}
+    # What client/src/photocards.ts photoOdds makes of it, in clients from before sureSplit too.
+    shown = (100 + (apart["size"] - 1) * apart["rare"]) / apart["size"]
+    total = sum(got[0]["split"].values())
+    for k, v in photo_deal.odds(apart).items():
+        assert shown * got[0]["split"][k] / total == pytest.approx(v, abs=1e-5)
 
 
 # ------------------------------------------------------------------------ buying

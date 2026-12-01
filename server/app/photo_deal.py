@@ -93,28 +93,50 @@ def _choose(rng: Rng, cards: list[str] | tuple[str, ...], weight: dict[str, floa
     return cards[pick_weighted(ws, rng) if any(w != 1 for w in ws) else _pick(rng, len(cards))]
 
 
+def odds(cfg: dict[str, Any]) -> dict[str, float]:
+    """Percent of all cards that are each rare kind, the certain card of a box included and the signed-card pity not:
+    what the client's odds table shows (client/src/photocards.ts photoOdds)."""
+    size, rare, split = cfg["size"], cfg["rare"], cfg["split"]
+    total = sum(split.values())
+    if not cfg["sure"]:
+        return {k: rare * split[k] / total for k in RARE_KINDS}
+    own = cfg.get("sureSplit") or split
+    own_total = sum(own.values())
+    return {k: (100 * own[k] / own_total + (size - 1) * rare * split[k] / total) / size for k in RARE_KINDS}
+
+
 def deal(cfg: dict[str, Any], series: Series, owned: Collection[str], dry: int, rng: Rng) -> list[Pull]:
     """The cards of one box in the order they are opened, for a save that holds [owned] and bought [dry] boxes since
     the last one with a signed card.
 
     With `sure` one bag, at a random place, is rare for certain and each other one at `rare` percent; without it each
-    bag is. A rare card's kind is drawn by the weights of `split`. A duo or group card is one the save lacks while its
-    kind has one left, so a box repeats neither kind before it is whole; after that it is any of the kind. Within its
-    kind a card goes by `weight`, a signed card always evenly. The other bags hold the solo cards. The signPity-th box
-    since the last signed card has one for certain, until the save holds every signed card; it may be one the save
-    holds. It is in the bag that is rare for certain, or without one in any of the plain bags."""
+    bag is. A rare card's kind is drawn by the weights of `split`, the certain one's by `sureSplit` when the series
+    has it. A duo or group card is one the save lacks while its kind has one left, so a box repeats neither kind
+    before it is whole; after that it is any of the kind. Within its kind a card goes by `weight`, a signed card always
+    evenly. The other bags hold the solo cards. The signPity-th box since the last signed card has one for certain,
+    until the save holds every signed card; it may be one the save holds. It is in the bag that is rare for certain,
+    or without one in any of the plain bags. With `sureSplit` the certain card keeps its kind and the signed card
+    takes a plain bag, or another rare one when none is plain."""
     size = cfg["size"]
     sure = _pick(rng, size)
     certain = cfg["sure"]
+    own = cfg.get("sureSplit")
     weights = [cfg["split"][k] for k in RARE_KINDS]
+    sure_weights = [own[k] for k in RARE_KINDS] if own is not None else weights
     kinds = ["solo"] * size
     for i in range(size):
-        if (certain and i == sure) or rng.random() * 100 < cfg["rare"]:
+        if certain and i == sure:
+            kinds[i] = RARE_KINDS[pick_weighted(sure_weights, rng)]
+        elif rng.random() * 100 < cfg["rare"]:
             kinds[i] = RARE_KINDS[pick_weighted(weights, rng)]
     have = set(owned)
     if dry + 1 >= cfg["signPity"] and "sign" not in kinds and not have.issuperset(series.sign):
         plain = [i for i, k in enumerate(kinds) if k == "solo"]
-        kinds[sure if certain or not plain else plain[_pick(rng, len(plain))]] = "sign"
+        if certain and own is not None:
+            plain = plain or [i for i in range(size) if i != sure] or [sure]
+            kinds[plain[_pick(rng, len(plain))]] = "sign"
+        else:
+            kinds[sure if certain or not plain else plain[_pick(rng, len(plain))]] = "sign"
     weight = cfg.get("weight") or {}
     out = []
     for kind in kinds:
