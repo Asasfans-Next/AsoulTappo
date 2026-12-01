@@ -62,8 +62,9 @@ watch([playing, plate, canvas, inner], () => {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cvs.width = Math.round(w * dpr);
   cvs.height = Math.round(h * dpr);
+  const staticArt: ArtBox | null = fixed ?? (cr && !cr.pan ? plateArt(videoFace(cr, 0), w, h) : null);
   stop = followVideo(assetUrl(src), (video) => {
-    const art: ArtBox = fixed ?? plateArt(videoFace(cr!, performance.now()), w, h);
+    const art: ArtBox = staticArt ?? plateArt(videoFace(cr!, performance.now()), w, h);
     const k = video.videoWidth / art.width;
     ctx.drawImage(video, -art.left * k, -art.top * k, w * k, h * k, 0, 0, cvs.width, cvs.height);
     drawn.value = true;

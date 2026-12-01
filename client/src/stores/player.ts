@@ -121,6 +121,25 @@ export const draws = computed(() => {
 const presenceSession = newToken();
 let heartbeatBusy = false;
 
+/** Structural equality for JSON-shaped PlayerStatus payloads, avoiding redundant reactive churn on 20s heartbeats. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameJson(a[i], b[i])) return false;
+    return true;
+  }
+  const ao = a as Record<string, unknown>;
+  const bo = b as Record<string, unknown>;
+  const keys = Object.keys(ao);
+  if (keys.length !== Object.keys(bo).length) return false;
+  for (const k of keys) {
+    if (!Object.prototype.hasOwnProperty.call(bo, k) || !sameJson(ao[k], bo[k])) return false;
+  }
+  return true;
+}
+
 export async function heartbeat(): Promise<void> {
   if (heartbeatBusy) return;
   heartbeatBusy = true;
@@ -129,7 +148,7 @@ export async function heartbeat(): Promise<void> {
   try {
     const result = await serial(session, () => session.api.presence(presenceSession));
     if (session === current && gen === generation) {
-      status.value = result;
+      if (!sameJson(status.value, result)) status.value = result;
       online.value = true;
       error.value = "";
       if (loadoutPending || refreshPending) {
