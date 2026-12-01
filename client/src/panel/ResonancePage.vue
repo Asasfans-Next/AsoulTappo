@@ -3,7 +3,8 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onDeactivated, onMount
 import { usePageActive } from "../composables/usePageActive";
 import { prime } from "../audio/sfx";
 import { getCard, type ManifestCard, type Rarity } from "../manifest";
-import { economy } from "../stores/economy";
+import { type Banner, economy } from "../stores/economy";
+import { getCharacter } from "../characters";
 import { type Item, RARITY_DESC, RARITY_LABEL } from "../items";
 import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, heldItems, pityOpen, poolDone, poolOf, effectiveRates, runningBanners } from "../resonance";
 import { formatCount, nextTapText, todayIncome } from "../income";
@@ -74,8 +75,12 @@ const banner = computed(() => banners.value.find((b) => b.id === poolId.value) ?
 const pools = computed(() => [
   { id: "", name: "常驻共鸣" },
   ...(photoOn.value ? [{ id: PHOTO_POOL, name: "官周小卡", fresh: shopFresh.value }] : []),
-  ...banners.value.map((b) => ({ id: b.id, name: b.name, left: bannerLeft(b, now.value) })),
+  ...banners.value.map((b) => ({ id: b.id, name: b.name, left: bannerLeft(b, now.value), signal: signalPool(b) })),
 ]);
+/** A pool of a series with a stage video (Aulos'): its key is haunted by the series' signal (PoolTabs.vue). */
+function signalPool(b: Banner): boolean {
+  return featuredItems(b).some((it) => it.kind === "character" && !!getCharacter(it.ref)?.stage);
+}
 // A picked pool that ended while it was on show hands the page back to the default.
 watch(banner, (b) => { if (!b && ui.pool && ui.pool !== PHOTO_POOL && economy.value) ui.pool = null; });
 // Their page is fetched while another pool is on show, so switching to it waits for nothing.
