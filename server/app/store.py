@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from typing import Any, Callable, Iterable, Iterator
 
 from .store_admin import AdminStore
+from .store_calendar import CalendarStore
 from .store_ddz import DdzStore
 from .store_feedback import FeedbackStore
 from .store_park import ParkStore
@@ -34,7 +35,7 @@ def day_of(ts: float) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(ts + DAY_OFFSET))
 
 
-class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore):
+class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, CalendarStore):
     """Thread-safe wrapper around one sqlite3 connection (":memory:" for tests)."""
 
     def __init__(self, path: str = ":memory:") -> None:

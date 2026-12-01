@@ -1,7 +1,8 @@
 import { invoke, Channel } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { HitRect } from "../hit";
+import { isAllowedLiveUrl } from "../calendar/links";
 import { STANDALONE } from "../edition";
+import type { HitRect } from "../hit";
 import type { OtaReleaseOffer, ShellUpdateInfo, UpdateProgressEvent } from "../otaContract";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -77,7 +78,7 @@ export async function listenInput(cb: (e: InputEvent) => void): Promise<() => vo
   };
 }
 
-export type TrayAction = "toggle-panel" | "open-panel" | "raise-panel" | "toggle-click-through" | "reset-position" |
+export type TrayAction = "toggle-panel" | "open-panel" | "raise-panel" | "open-schedule" | "toggle-click-through" | "reset-position" |
   "toggle-capture" | "toggle-pomodoro";
 
 export async function listenTray(cb: (a: TrayAction) => void): Promise<UnlistenFn> {
@@ -316,6 +317,24 @@ export function openAboutLink(url: string): void {
 }
 
 const describe = (reason: unknown) => (reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason));
+
+/** Opens an allowlisted external live/calendar link (Bilibili live room, dynamic, replay search) outside the app. */
+export async function openLiveLink(url: string): Promise<boolean> {
+  if (STANDALONE || !isAllowedLiveUrl(url)) return false;
+  const clean = url.trim();
+  if (isTauri) {
+    try {
+      await invoke("open_live_link", { url: clean });
+      return true;
+    } catch (e) {
+      writeLog("link", `open_live_link failed: ${describe(e)}`);
+      return false;
+    }
+  }
+  if (typeof window === "undefined" || typeof window.open !== "function") return false;
+  window.open(clean, "_blank", "noopener,noreferrer");
+  return true;
+}
 
 /**
  * Puts text on the system clipboard. The desktop app writes it natively: WebKit refuses

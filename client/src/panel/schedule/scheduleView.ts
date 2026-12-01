@@ -1,0 +1,659 @@
+import {
+  DEFAULT_CALENDAR_MEMBERS,
+  type CalendarEventItem,
+  type CalendarMember,
+} from "../../calendar/types";
+import { isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
+import { MEMBER_COLORS, MEMBER_NAMES } from "../../characterMeta";
+
+/** Beijing Time (Asia/Shanghai) fixed UTC+8 offset in seconds. */
+export const BJ_OFFSET_SEC = 8 * 3600;
+
+/** Lead window before stream start during which a ticket enters the "live" state (15 min). */
+export const PRE_LIVE_LEAD_SEC = 900;
+
+/** Weekday short labels, Monday first. */
+export const WEEKDAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"] as const;
+
+/** Weekday labels with prefix, Monday first. */
+export const WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
+
+/** Core five member accent colors in canonical MEMBER_NAMES order. */
+export const FIVE_MEMBER_COLORS: readonly string[] = MEMBER_NAMES.map((name) => MEMBER_COLORS[name]!);
+
+/** CSS conic-gradient representing all 5 members (for circular dots and A-SOUL badge). */
+export const FIVE_MEMBER_DOT_BG =
+  `conic-gradient(${FIVE_MEMBER_COLORS.map((c, i) => `${c} ${i * 72}deg ${(i + 1) * 72}deg`).join(", ")})`;
+
+/** CSS vertical equal-split ribbon representing all 5 members (for 4px bars and chips). */
+export const FIVE_MEMBER_BAR_BG = buildVerticalStripe(FIVE_MEMBER_COLORS);
+
+const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MAX_EVENT_SPAN_DAYS = 90;
+
+export type TicketState = "live" | "upcoming" | "ended" | "cancelled";
+export type ScheduleCategoryFilter = "all" | "live" | "other";
+
+export interface ScheduleFilter {
+  category: ScheduleCategoryFilter;
+  memberIds: readonly string[];
+  onlyFollowed: boolean;
+}
+
+export interface CalendarDayCell {
+  date: string;
+  year: number;
+  month: number;
+  day: number;
+  /** 0 = Monday .. 6 = Sunday. */
+  weekday: number;
+  weekdayShort: string;
+  inMonth: boolean;
+  isToday: boolean;
+  isSelected: boolean;
+  isWeekend: boolean;
+  /** Non-cancelled events falling on this Beijing date. */
+  count: number;
+  /** Up to 3 distinct CSS backgrounds for member color dots on this day. */
+  dots: string[];
+  /** Whether this day contains any non-ended, non-cancelled followed/starred event. */
+  hasFollowedActive: boolean;
+  /** Whether this day contains any event currently in the "live" state. */
+  hasLive: boolean;
+}
+
+export interface UpcomingScheduleItem {
+  date: string;
+  event: CalendarEventItem;
+}
+
+export interface DayAgendaResult {
+  date: string;
+  dayEvents: CalendarEventItem[];
+  upcomingAfter: UpcomingScheduleItem[];
+}
+
+export interface WeekAgendaDay {
+  date: string;
+  weekday: number;
+  weekdayName: string;
+  shortDate: string;
+  isToday: boolean;
+  isSelected: boolean;
+  isWeekend: boolean;
+  events: CalendarEventItem[];
+}
+
+export interface CalendarViewOptions {
+  todayKey: string;
+  selectedDate: string;
+  nowSec: number;
+  isFollowed: (event: CalendarEventItem) => boolean;
+  members?: Readonly<Record<string, CalendarMember>>;
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function buildVerticalStripe(colors: readonly string[]): string {
+  if (colors.length <= 1) return colors[0] ?? "var(--c-400)";
+  const n = colors.length;
+  const stops = colors.map((c, i) => {
+    const start = ((i * 100) / n).toFixed(2);
+    const end = (((i + 1) * 100) / n).toFixed(2);
+    return `${c} ${start}% ${end}%`;
+  });
+  return `linear-gradient(180deg, ${stops.join(", ")})`;
+}
+
+/** Formats (year, month 1..12, day 1..31) into "YYYY-MM-DD". */
+export function formatDateKey(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, "0")}-${pad2(month)}-${pad2(day)}`;
+}
+
+/** Parses a valid "YYYY-MM-DD" date key; returns null if malformed. */
+export function parseDateKey(key: string | null | undefined): { year: number; month: number; day: number } | null {
+  if (!key) return null;
+  const m = DATE_KEY_RE.exec(key);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) return null;
+  return { year, month, day };
+}
+
+/** Converts a Unix timestamp in seconds to its Beijing Time "YYYY-MM-DD" date key. */
+export function toBeijingDateKey(unixSec: number): string {
+  const d = new Date((unixSec + BJ_OFFSET_SEC) * 1000);
+  return formatDateKey(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+/** Converts a Unix timestamp in seconds to Beijing Time "HH:mm". */
+export function formatBeijingTime(unixSec: number): string {
+  const d = new Date((unixSec + BJ_OFFSET_SEC) * 1000);
+  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** Shifts a "YYYY-MM-DD" date key by `deltaDays` calendar days. */
+export function shiftDateKey(key: string, deltaDays: number): string {
+  const p = parseDateKey(key);
+  if (!p) return key;
+  const d = new Date(Date.UTC(p.year, p.month - 1, p.day + deltaDays));
+  return formatDateKey(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+/** Shifts (year, month 1..12) by `deltaMonths`. */
+export function shiftMonth(year: number, month: number, deltaMonths: number): { year: number; month: number } {
+  const d = new Date(Date.UTC(year, month - 1 + deltaMonths, 1));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+}
+
+/** Day difference `to - from` between two "YYYY-MM-DD" keys. */
+export function diffDateKeys(fromKey: string, toKey: string): number {
+  const a = parseDateKey(fromKey);
+  const b = parseDateKey(toKey);
+  if (!a || !b) return 0;
+  const msA = Date.UTC(a.year, a.month - 1, a.day);
+  const msB = Date.UTC(b.year, b.month - 1, b.day);
+  return Math.round((msB - msA) / 86_400_000);
+}
+
+/** Weekday of a "YYYY-MM-DD" key, Monday = 0 .. Sunday = 6. */
+export function weekdayOfDateKey(key: string): number {
+  const p = parseDateKey(key);
+  if (!p) return 0;
+  return (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7;
+}
+
+/** Formats "YYYY-MM-DD" as "M月D日". */
+export function formatShortDate(key: string): string {
+  const p = parseDateKey(key);
+  return p ? `${p.month}月${p.day}日` : key;
+}
+
+/** Formats "YYYY-MM-DD" as "YYYY年M月D日（周X）". */
+export function formatFullDateWithWeekday(key: string): string {
+  const p = parseDateKey(key);
+  if (!p) return key;
+  return `${p.year}年${p.month}月${p.day}日（${WEEKDAY_NAMES[weekdayOfDateKey(key)]}）`;
+}
+
+/**
+ * Returns every Beijing date key ("YYYY-MM-DD") that an event belongs to.
+ * For timed events, an exclusive `endAt` (including exact Beijing 00:00:00) resolves its last day via `endAt - 1`
+ * so midnight-ending events never bleed into the following day.
+ * For all-day events, an exclusive `endDate` (> `startDate`) resolves its last day via `shiftDateKey(endDate, -1)`.
+ */
+export function eventDateKeys(event: Pick<CalendarEventItem, "allDay" | "startAt" | "endAt" | "startDate" | "endDate">): string[] {
+  let startKey: string | null = null;
+  let endKey: string | null = null;
+
+  if (event.allDay) {
+    const startParsed = parseDateKey(event.startDate);
+    if (startParsed) {
+      startKey = formatDateKey(startParsed.year, startParsed.month, startParsed.day);
+      const endParsed = parseDateKey(event.endDate);
+      if (endParsed) {
+        const rawEnd = formatDateKey(endParsed.year, endParsed.month, endParsed.day);
+        endKey = rawEnd > startKey ? shiftDateKey(rawEnd, -1) : startKey;
+      } else {
+        endKey = startKey;
+      }
+    } else if (event.startAt != null) {
+      startKey = toBeijingDateKey(event.startAt);
+      endKey = event.endAt != null && event.endAt > event.startAt
+        ? toBeijingDateKey(event.endAt - 1)
+        : startKey;
+    }
+  } else if (event.startAt != null) {
+    startKey = toBeijingDateKey(event.startAt);
+    endKey = event.endAt != null && event.endAt > event.startAt
+      ? toBeijingDateKey(event.endAt - 1)
+      : startKey;
+  } else if (event.startDate) {
+    const startParsed = parseDateKey(event.startDate);
+    if (startParsed) {
+      startKey = formatDateKey(startParsed.year, startParsed.month, startParsed.day);
+      endKey = startKey;
+    }
+  }
+
+  if (!startKey) return [];
+  if (!endKey || endKey < startKey) return [startKey];
+
+  const span = Math.min(MAX_EVENT_SPAN_DAYS - 1, Math.max(0, diffDateKeys(startKey, endKey)));
+  const keys: string[] = [];
+  for (let i = 0; i <= span; i++) {
+    keys.push(shiftDateKey(startKey, i));
+  }
+  return keys;
+}
+
+/** Resolves the effective exclusive end timestamp for a timed event (defaults to startAt + 2h if omitted). */
+function effectiveTimedEnd(event: Pick<CalendarEventItem, "startAt" | "endAt">): number | null {
+  if (event.startAt == null) return null;
+  return event.endAt != null ? event.endAt : event.startAt + 7200;
+}
+
+/** Computes the four-state ticket status for an event at `nowSec` (Unix seconds). */
+export function getTicketState(
+  event: Pick<CalendarEventItem, "status" | "allDay" | "startAt" | "endAt" | "startDate" | "endDate">,
+  nowSec: number,
+): TicketState {
+  if (event.status === "cancelled") return "cancelled";
+  if (event.allDay) {
+    const keys = eventDateKeys(event);
+    const todayKey = toBeijingDateKey(nowSec);
+    if (keys.length > 0) {
+      const lastKey = keys[keys.length - 1]!;
+      return lastKey < todayKey ? "ended" : "upcoming";
+    }
+    if (event.endAt != null && nowSec >= event.endAt) return "ended";
+    return "upcoming";
+  }
+  if (event.startAt == null) return "upcoming";
+  const end = effectiveTimedEnd(event)!;
+  if (nowSec >= end) return "ended";
+  if (event.startAt - PRE_LIVE_LEAD_SEC <= nowSec && nowSec < end) return "live";
+  return "upcoming";
+}
+
+/** Whether a "live"-state timed event is still in its 15-minute pre-start lead window. */
+export function isPreLive(
+  event: Pick<CalendarEventItem, "status" | "allDay" | "startAt" | "endAt" | "startDate" | "endDate">,
+  nowSec: number,
+): boolean {
+  return getTicketState(event, nowSec) === "live" && event.startAt != null && nowSec < event.startAt;
+}
+
+/** Produces a compact Chinese status / countdown label for a ticket. */
+export function formatTicketStatus(
+  event: Pick<CalendarEventItem, "kind" | "status" | "allDay" | "startAt" | "endAt" | "startDate" | "endDate">,
+  nowSec: number,
+): string {
+  const state = getTicketState(event, nowSec);
+  if (state === "cancelled") return "已取消";
+  if (state === "ended") return "已结束";
+
+  if (state === "live") {
+    if (event.startAt != null && nowSec < event.startAt) {
+      const mins = Math.max(1, Math.ceil((event.startAt - nowSec) / 60));
+      return `还有 ${mins} 分钟`;
+    }
+    return event.kind === "live" ? "直播时段中" : "进行中";
+  }
+
+  // state === "upcoming"
+  if (event.allDay) {
+    const keys = eventDateKeys(event);
+    const todayKey = toBeijingDateKey(nowSec);
+    if (keys.length > 0) {
+      const firstKey = keys[0]!;
+      const lastKey = keys[keys.length - 1]!;
+      if (firstKey <= todayKey && todayKey <= lastKey) return "今日全天";
+      const days = diffDateKeys(todayKey, firstKey);
+      if (days === 1) return "明天";
+      if (days > 1) return `${days} 天后`;
+    }
+    return "全天";
+  }
+
+  if (event.startAt != null) {
+    const diffSec = Math.max(1, event.startAt - nowSec);
+    const diffMin = Math.ceil(diffSec / 60);
+    if (diffMin < 60) return `${diffMin} 分钟后`;
+    const diffHours = Math.floor(diffSec / 3600);
+    if (diffHours < 24) return `${diffHours} 小时后`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays} 天后`;
+  }
+  return "待开始";
+}
+
+/** Formats the secondary end-time text on a timed ticket stub (e.g. "22:00", or "24:00" for exact same-day midnight). */
+export function formatStubEndTime(event: Pick<CalendarEventItem, "startAt" | "endAt">): string {
+  if (event.startAt == null || event.endAt == null || event.endAt <= event.startAt) return "";
+  const startKey = toBeijingDateKey(event.startAt);
+  const endLastKey = toBeijingDateKey(event.endAt - 1);
+  const endClock = formatBeijingTime(event.endAt);
+  if (startKey === endLastKey && endClock === "00:00") return "24:00";
+  return endClock;
+}
+
+/** Formats the Beijing time range for the detail modal and copied summary. */
+export function formatEventTimeRange(
+  event: Pick<CalendarEventItem, "allDay" | "startAt" | "endAt" | "startDate" | "endDate">,
+): string {
+  if (event.allDay) {
+    const keys = eventDateKeys(event);
+    if (!keys.length) return "全天";
+    if (keys.length === 1) return `${formatFullDateWithWeekday(keys[0]!)} 全天`;
+    return `${formatFullDateWithWeekday(keys[0]!)} – ${formatShortDate(keys[keys.length - 1]!)} 全天`;
+  }
+  if (event.startAt == null) return "时间待定";
+  const startKey = toBeijingDateKey(event.startAt);
+  const startTime = formatBeijingTime(event.startAt);
+  if (event.endAt == null || event.endAt <= event.startAt) {
+    return `${formatFullDateWithWeekday(startKey)} ${startTime}`;
+  }
+  const endLastKey = toBeijingDateKey(event.endAt - 1);
+  const endClock = formatBeijingTime(event.endAt);
+  if (endLastKey === startKey) {
+    const shownEnd = endClock === "00:00" ? "24:00" : endClock;
+    return `${formatFullDateWithWeekday(startKey)} ${startTime} – ${shownEnd}`;
+  }
+  const endActualKey = toBeijingDateKey(event.endAt);
+  return `${formatFullDateWithWeekday(startKey)} ${startTime} – ${formatShortDate(endActualKey)} ${endClock}`;
+}
+
+/** Resolves a single member's accent color from MEMBER_COLORS (returns null for asoul or unknown). */
+export function memberColorForId(
+  memberId: string,
+  members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
+): string | null {
+  const m = members[memberId] ?? DEFAULT_CALENDAR_MEMBERS[memberId];
+  if (!m) return null;
+  if (m.characterId && MEMBER_COLORS[m.characterId]) return MEMBER_COLORS[m.characterId]!;
+  if (MEMBER_COLORS[m.name]) return MEMBER_COLORS[m.name]!;
+  return null;
+}
+
+/** Resolves display name for a calendar member id. */
+export function memberNameForId(
+  memberId: string,
+  members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
+): string {
+  return members[memberId]?.name ?? DEFAULT_CALENDAR_MEMBERS[memberId]?.name ?? memberId;
+}
+
+/**
+ * Resolves the left 4px stripe CSS background for a ticket card:
+ * - Ended / cancelled -> var(--c-200)
+ * - 5+ members or includes "asoul" -> 5-member equal-split vertical ribbon
+ * - 2..4 members -> equal-split vertical member colors
+ * - 1 member -> single solid member color
+ * - No matched member color -> var(--c-400)
+ */
+export function resolveMemberStripe(
+  memberIds: readonly string[],
+  muted: boolean,
+  members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
+): string {
+  if (muted) return "var(--c-200)";
+  if (memberIds.includes("asoul") || memberIds.length >= 5) return FIVE_MEMBER_BAR_BG;
+  const colors: string[] = [];
+  for (const id of memberIds) {
+    const color = memberColorForId(id, members);
+    if (color && !colors.includes(color)) colors.push(color);
+  }
+  if (colors.length >= 5) return FIVE_MEMBER_BAR_BG;
+  if (colors.length === 0) return "var(--c-400)";
+  return buildVerticalStripe(colors);
+}
+
+/** Resolves a single CSS background for a calendar day dot representing a member id. */
+function dotColorForMember(
+  memberId: string,
+  members: Readonly<Record<string, CalendarMember>>,
+): string {
+  if (memberId === "asoul") return FIVE_MEMBER_DOT_BG;
+  return memberColorForId(memberId, members) ?? "var(--c-400)";
+}
+
+/** Stable chronological comparator for events within a day or agenda. */
+export function compareEvents(a: CalendarEventItem, b: CalendarEventItem): number {
+  if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+  if (a.allDay && b.allDay) {
+    const ka = eventDateKeys(a)[0] ?? "";
+    const kb = eventDateKeys(b)[0] ?? "";
+    if (ka !== kb) return ka < kb ? -1 : 1;
+  } else {
+    const sa = a.startAt ?? Number.MAX_SAFE_INTEGER;
+    const sb = b.startAt ?? Number.MAX_SAFE_INTEGER;
+    if (sa !== sb) return sa - sb;
+  }
+  const ca = a.status === "cancelled" ? 1 : 0;
+  const cb = b.status === "cancelled" ? 1 : 0;
+  if (ca !== cb) return ca - cb;
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Tests whether an event matches the active schedule filters. */
+export function matchesScheduleFilter(
+  event: CalendarEventItem,
+  filter: ScheduleFilter,
+  isFollowed: (event: CalendarEventItem) => boolean,
+): boolean {
+  if (filter.category !== "all" && event.kind !== filter.category) return false;
+  if (filter.memberIds.length > 0) {
+    if (!event.memberIds.some((id) => filter.memberIds.includes(id))) return false;
+  }
+  if (filter.onlyFollowed && !isFollowed(event)) return false;
+  return true;
+}
+
+/** Filters events by category, multi-select members (including "asoul"), and onlyFollowed. */
+export function filterScheduleEvents(
+  events: readonly CalendarEventItem[],
+  filter: ScheduleFilter,
+  isFollowed: (event: CalendarEventItem) => boolean,
+): CalendarEventItem[] {
+  return events.filter((ev) => matchesScheduleFilter(ev, filter, isFollowed));
+}
+
+/** Indexes events by their Beijing date keys, sorted chronologically per day. */
+function indexEventsByDate(events: readonly CalendarEventItem[]): Map<string, CalendarEventItem[]> {
+  const map = new Map<string, CalendarEventItem[]>();
+  for (const ev of events) {
+    for (const key of eventDateKeys(ev)) {
+      const bucket = map.get(key);
+      if (bucket) bucket.push(ev);
+      else map.set(key, [ev]);
+    }
+  }
+  for (const list of map.values()) list.sort(compareEvents);
+  return map;
+}
+
+function buildCalendarDayCell(
+  date: string,
+  refYear: number,
+  refMonth: number,
+  weekday: number,
+  byDate: Map<string, CalendarEventItem[]>,
+  opts: CalendarViewOptions,
+): CalendarDayCell {
+  const parsed = parseDateKey(date)!;
+  const members = opts.members ?? DEFAULT_CALENDAR_MEMBERS;
+  const dayEvents = byDate.get(date) ?? [];
+  const active = dayEvents.filter((ev) => ev.status !== "cancelled");
+
+  const dots: string[] = [];
+  let hasFollowedActive = false;
+  let hasLive = false;
+
+  for (const ev of active) {
+    const state = getTicketState(ev, opts.nowSec);
+    if (state === "live") hasLive = true;
+    if (state !== "ended" && opts.isFollowed(ev)) hasFollowedActive = true;
+
+    if (dots.length < 3) {
+      if (ev.memberIds.length > 0) {
+        for (const mid of ev.memberIds) {
+          if (dots.length >= 3) break;
+          const color = dotColorForMember(mid, members);
+          if (!dots.includes(color)) dots.push(color);
+        }
+      } else {
+        const fallback = "var(--c-400)";
+        if (!dots.includes(fallback)) dots.push(fallback);
+      }
+    }
+  }
+
+  return {
+    date,
+    year: parsed.year,
+    month: parsed.month,
+    day: parsed.day,
+    weekday,
+    weekdayShort: WEEKDAY_SHORT[weekday]!,
+    inMonth: parsed.year === refYear && parsed.month === refMonth,
+    isToday: date === opts.todayKey,
+    isSelected: date === opts.selectedDate,
+    isWeekend: weekday >= 5,
+    count: active.length,
+    dots,
+    hasFollowedActive,
+    hasLive,
+  };
+}
+
+/**
+ * Generates a fixed 42-cell month grid (6 weeks, Monday through Sunday),
+ * padded with trailing days of the previous month and leading days of the next month.
+ */
+export function buildMonthGrid(
+  year: number,
+  month: number,
+  events: readonly CalendarEventItem[],
+  opts: CalendarViewOptions,
+): CalendarDayCell[] {
+  const byDate = indexEventsByDate(events);
+  const firstKey = formatDateKey(year, month, 1);
+  const lead = weekdayOfDateKey(firstKey);
+  const startKey = shiftDateKey(firstKey, -lead);
+
+  const cells: CalendarDayCell[] = [];
+  for (let i = 0; i < 42; i++) {
+    const date = shiftDateKey(startKey, i);
+    cells.push(buildCalendarDayCell(date, year, month, i % 7, byDate, opts));
+  }
+  return cells;
+}
+
+/** Generates the 7-cell week strip (Monday through Sunday) containing `anchorDate`. */
+export function buildWeekStrip(
+  anchorDate: string,
+  events: readonly CalendarEventItem[],
+  opts: CalendarViewOptions,
+): CalendarDayCell[] {
+  const byDate = indexEventsByDate(events);
+  const parsed = parseDateKey(anchorDate) ?? parseDateKey(opts.todayKey)!;
+  const normalizedAnchor = formatDateKey(parsed.year, parsed.month, parsed.day);
+  const weekStart = shiftDateKey(normalizedAnchor, -weekdayOfDateKey(normalizedAnchor));
+
+  const cells: CalendarDayCell[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = shiftDateKey(weekStart, i);
+    cells.push(buildCalendarDayCell(date, parsed.year, parsed.month, i, byDate, opts));
+  }
+  return cells;
+}
+
+/**
+ * Builds the single-day agenda:
+ * - `dayEvents`: filtered events occurring on `selectedDate`
+ * - `upcomingAfter`: nearest up to 3 unstarted, non-cancelled filtered events strictly after `selectedDate`
+ */
+export function buildDayAgenda(
+  filteredEvents: readonly CalendarEventItem[],
+  selectedDate: string,
+  nowSec: number,
+  limit = 3,
+): DayAgendaResult {
+  const todayKey = toBeijingDateKey(nowSec);
+  const dayEvents: CalendarEventItem[] = [];
+  const dayEventIds = new Set<string>();
+  const upcomingCandidates: UpcomingScheduleItem[] = [];
+
+  for (const ev of filteredEvents) {
+    const keys = eventDateKeys(ev);
+    if (keys.includes(selectedDate)) {
+      dayEvents.push(ev);
+      dayEventIds.add(ev.id);
+    }
+  }
+  dayEvents.sort(compareEvents);
+
+  for (const ev of filteredEvents) {
+    if (ev.status === "cancelled" || dayEventIds.has(ev.id)) continue;
+    const keys = eventDateKeys(ev);
+    const firstKey = keys[0];
+    if (!firstKey || firstKey <= selectedDate) continue;
+
+    if (ev.allDay) {
+      const lastKey = keys[keys.length - 1]!;
+      if (lastKey < todayKey) continue;
+    } else {
+      if (ev.startAt == null || ev.startAt <= nowSec) continue;
+    }
+    upcomingCandidates.push({ date: firstKey, event: ev });
+  }
+
+  upcomingCandidates.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return compareEvents(a.event, b.event);
+  });
+
+  return {
+    date: selectedDate,
+    dayEvents,
+    upcomingAfter: upcomingCandidates.slice(0, limit),
+  };
+}
+
+/** Groups filtered events by day across the Monday–Sunday week containing `selectedDate`. */
+export function buildWeekAgenda(
+  filteredEvents: readonly CalendarEventItem[],
+  selectedDate: string,
+  todayKey: string,
+): WeekAgendaDay[] {
+  const byDate = indexEventsByDate(filteredEvents);
+  const parsed = parseDateKey(selectedDate) ?? parseDateKey(todayKey)!;
+  const normalized = formatDateKey(parsed.year, parsed.month, parsed.day);
+  const weekStart = shiftDateKey(normalized, -weekdayOfDateKey(normalized));
+
+  const days: WeekAgendaDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = shiftDateKey(weekStart, i);
+    days.push({
+      date,
+      weekday: i,
+      weekdayName: WEEKDAY_NAMES[i]!,
+      shortDate: formatShortDate(date),
+      isToday: date === todayKey,
+      isSelected: date === normalized,
+      isWeekend: i >= 5,
+      events: byDate.get(date) ?? [],
+    });
+  }
+  return days;
+}
+
+/** Builds a clean plain-text schedule summary for clipboard copy. */
+export function formatEventSummary(
+  event: CalendarEventItem,
+  members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
+): string {
+  const tag = event.label?.trim() || (event.kind === "live" ? "直播" : "日程");
+  const lines: string[] = [`【${tag}】${event.title}`];
+  lines.push(`时间：${formatEventTimeRange(event)}（北京时间）`);
+  if (event.memberIds.length > 0) {
+    lines.push(`成员：${event.memberIds.map((id) => memberNameForId(id, members)).join("、")}`);
+  }
+  if (event.location.trim()) {
+    lines.push(`地点：${event.location.trim()}`);
+  }
+  const link = primaryLiveUrl(event, members)
+    ?? (event.links.original && isAllowedLiveUrl(event.links.original) ? event.links.original : null);
+  if (link) {
+    lines.push(`链接：${link}`);
+  }
+  return lines.join("\n");
+}

@@ -18,16 +18,37 @@ describe("skins", () => {
     expect(getCharacter("思诺新皮肤")).toBe(characters["思诺"]);
   });
   it("keep an official poster to the skin whose folder has one", () => {
-    expect(Object.values(characters).filter((c) => c.poster).map((c) => c.name)).toEqual(["心宜2026生日"]);
+    expect(Object.values(characters).filter((c) => c.poster).map((c) => c.name)).toEqual(["嘉然锚定黎明", "心宜2026生日"]);
   });
   it("keep the poster's title lettering with what it reads", () => {
     expect(Object.values(characters).filter((c) => c.posterTitle).map((c) => [c.name, c.posterTitle!.text]))
-      .toEqual([["心宜2026生日", "心之轨迹"]]);
+      .toEqual([["嘉然锚定黎明", "Aulos"], ["心宜2026生日", "心之轨迹"]]);
     expect(characters["心宜2026生日"]!.posterTitle!.src).toBeTruthy();
+    // The Aulos lettering is wider than the slot's default; it says how much. It is drawn for a digital jitter.
+    expect(characters["嘉然锚定黎明"]!.posterTitle!.ratio).toBeGreaterThan(1);
+    expect(Object.values(characters).filter((c) => c.posterTitle?.jitter).map((c) => c.name)).toEqual(["嘉然锚定黎明"]);
+    // It is drawn burning, its flames playing under it.
+    expect(Object.values(characters).filter((c) => c.posterTitle?.flame).map((c) => c.name)).toEqual(["嘉然锚定黎明"]);
+  });
+  it("keep no landscape key visual while the Aulos series' poster is still being drawn", () => {
+    expect(Object.values(characters).filter((c) => c.posterWide || c.posterWhole).map((c) => c.name)).toEqual([]);
   });
   it("keep a clip of the official PV to the skin whose folder has one, and to no skin borrowing its member's", () => {
     expect(Object.values(characters).filter((c) => c.pv).map((c) => c.name)).toEqual(["心宜2026生日"]);
     expect(characters["心宜"]!.pv).toBeUndefined();
+  });
+  it("keep the Aulos stage video and its camera with the series' poster, and a full-length picture to each of its skins", async () => {
+    expect(Object.values(characters).filter((c) => c.stage).map((c) => c.name)).toEqual(["嘉然锚定黎明"]);
+    // The camera says where the member followed stands for each frame of the whole song, framing the logo until the
+    // first bar line.
+    const cam = await characters["嘉然锚定黎明"]!.stage!.camera();
+    expect(cam.x.length).toBeGreaterThan(178 * cam.fps);
+    expect(cam.intro.end).toBeCloseTo(197 / 30, 3);
+    expect(Math.min(...cam.x)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...cam.x)).toBeLessThanOrEqual(cam.width);
+    expect(Object.values(characters).filter((c) => c.standee).map((c) => c.name).sort())
+      .toEqual(["乃琳锚定黎明", "嘉然锚定黎明", "贝拉锚定黎明"].sort());
+    expect(characters["嘉然"]!.standee).toBeUndefined();
   });
   it.each([["贝拉2025生日", "贝拉"], ["嘉然2025生日", "嘉然"], ["乃琳2025生日", "乃琳"], ["心宜2026生日", "心宜"]])("ships %s with previews and %s's input layers", (name, member) => {
     const skin = characters[name]!;
@@ -64,6 +85,10 @@ describe("two-form skins", () => {
   it("are the only skins with a second picture", () => {
     expect(Object.values(characters).filter((c) => c.form).map((c) => c.name).sort())
       .toEqual(["乃琳法师", "乃琳锚定黎明", "嘉然然龙", "嘉然锚定黎明", "贝拉炎头队长", "贝拉锚定黎明"].sort());
+  });
+  it("tear into the other form only for the 锚定黎明 series", () => {
+    expect(Object.values(characters).filter((c) => c.form?.glitch).map((c) => c.name).sort())
+      .toEqual(["乃琳锚定黎明", "嘉然锚定黎明", "贝拉锚定黎明"].sort());
   });
   it("are the only skins with a moving part", () => {
     expect(Object.values(characters).filter((c) => c.form?.loop).map((c) => c.name).sort())

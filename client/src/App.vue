@@ -57,8 +57,11 @@ import PokeBubble from "./pet/PokeBubble.vue";
 import NudgeBubble from "./pet/NudgeBubble.vue";
 import TodoFrame from "./pet/TodoFrame.vue";
 import RaceBubble, { RACE_HEIGHT, RACE_WIDTH } from "./pet/RaceBubble.vue";
+import LiveBubble, { LIVE_HEIGHT, LIVE_WIDTH } from "./pet/LiveBubble.vue";
 import PomodoroChip from "./pet/PomodoroChip.vue";
-import { NUDGE_HEIGHT, NUDGE_WIDTH, noteNudgeInput, nudge, startNudges } from "./stores/nudge";
+import { NUDGE_HEIGHT, NUDGE_WIDTH, noteNudgeInput, nudge, playerAway, startNudges } from "./stores/nudge";
+import { noCalendar, startLiveCalendarSync } from "./stores/liveCalendar";
+import { activeLiveAlert, noteLiveCalendarInput, startLiveCalendarClock } from "./stores/liveCalendarClock";
 import { noteAwayInput, shownStatus, startAway } from "./stores/away";
 import { beginPomodoro, endPomodoro, focusing, notePomodoroPress, pomodoro, startPomodoroClock } from "./stores/pomodoro";
 import { todoNow, todos } from "./stores/todo";
@@ -523,6 +526,7 @@ const duelPlace = ownBubble.place({ w: DUEL_WIDTH, h: DUEL_HEIGHT });
 const ddzPlace = ownBubble.place({ w: DDZ_WIDTH, h: DDZ_HEIGHT });
 const pokedPlace = ownBubble.place({ w: POKED_WIDTH, h: POKED_HEIGHT });
 const racePlace = ownBubble.place({ w: RACE_WIDTH, h: RACE_HEIGHT });
+const livePlace = ownBubble.place({ w: LIVE_WIDTH, h: LIVE_HEIGHT });
 const nudgePlace = ownBubble.place({ w: NUDGE_WIDTH, h: NUDGE_HEIGHT });
 const autoNotePlace = ownBubble.place({ w: AUTO_NOTE_WIDTH, h: AUTO_NOTE_HEIGHT });
 /** The own pet's middle and the screen's width, for the bubbles over it that size to their text (pet/centredShift.ts). */
@@ -558,6 +562,8 @@ let stopNudges: (() => void) | undefined;
 let stopAway: (() => void) | undefined;
 let stopPomodoro: (() => void) | undefined;
 let stopTodos: (() => void) | undefined;
+let stopLiveCalendar: (() => void) | undefined;
+let stopLiveCalendarClock: (() => void) | undefined;
 let unTodoMoved: (() => void) | undefined;
 // The desk window watches the server's minimum version itself; the panel, which holds the dialog, may never be opened.
 watch(updateForced, (must) => { if (must) openPanel(); });
@@ -627,15 +633,20 @@ onMounted(async () => {
     // tomato timer's focus and while a todo waits to go up.
     stopNudges = startNudges(() =>
       !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value || accessHint.value || autoShown.value || autoNote.value || tapCooldown.value > Date.now()
-        || !!deskCardShown.value,
+        || !!deskCardShown.value || !!activeLiveAlert.value,
     () => focusing.value || todosWaiting());
     stopPomodoro = startPomodoroClock();
     stopTodos = startTodoClock();
     stopAway = startAway();
+    if (!STANDALONE) {
+      stopLiveCalendar = startLiveCalendarSync();
+      stopLiveCalendarClock = startLiveCalendarClock({ isAway: playerAway });
+    }
     unInput = await listenInput((e) => {
       onInput(e);
       noteNudgeInput();
       noteAwayInput(e);
+      if (!STANDALONE && !("injected" in e && e.injected)) noteLiveCalendarInput();
       if (agreed.value && (e.kind === "key_down" || e.kind === "mouse_down")) guideRun.tapped = true;
     });
     unOutside = await listenOutsideClick(closeQuickAway);
@@ -645,6 +656,7 @@ onMounted(async () => {
       if (a === "toggle-panel") togglePanel();
       else if (a === "open-panel") openPanel();
       else if (a === "raise-panel") raisePanel();
+      else if (a === "open-schedule") openPanel(noCalendar.value ? undefined : "schedule");
       else if (a === "reset-position") resetOwnPet();
       else if (a === "toggle-capture") settings.captureOpen = !settings.captureOpen;
       else if (a === "toggle-pomodoro") togglePomodoro();
@@ -709,6 +721,8 @@ onBeforeUnmount(() => {
   stopAway?.();
   stopPomodoro?.();
   stopTodos?.();
+  stopLiveCalendar?.();
+  stopLiveCalendarClock?.();
   unTodoMoved?.();
   clearTimeout(todoMoved);
   unAccess?.();
@@ -779,7 +793,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       <!-- The standalone edition has no cooldown, no server notes and no room: only the local bubbles. -->
       <template v-if="!STANDALONE">
         <CooldownBubble :until="autoShown || autoNote ? 0 : tapCooldown" :auto="autoCooling" :middle="ownMiddle" />
-        <ParkNewsBubble :paused="!!duel || !!ddzBubble || !!adminHint || accessHint || autoShown || autoNote || !!nudge || !!deskCardShown" :middle="ownMiddle" />
+        <ParkNewsBubble :paused="!!duel || !!ddzBubble || !!adminHint || accessHint || autoShown || autoNote || !!nudge || !!deskCardShown || !!activeLiveAlert" :middle="ownMiddle" />
       </template>
       <AdminBubble v-if="adminHint" :hint="adminHint" :middle="ownMiddle" @close="adminHint = null" />
       <template v-if="!STANDALONE">
@@ -795,7 +809,8 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         <PokeBubble v-if="!duel && !ddzBubble" v-bind="pokedPlace" />
       </template>
       <NudgeBubble v-if="!duel && !ddzBubble && !poked" v-bind="nudgePlace" @todos="openTodo" />
-      <RaceBubble v-if="!STANDALONE" v-bind="racePlace" :paused="!!duel || !!ddzBubble || !!poked || !!nudge || autoNote || !!deskCardShown" />
+      <RaceBubble v-if="!STANDALONE" v-bind="racePlace" :paused="!!duel || !!ddzBubble || !!poked || !!nudge || autoNote || !!deskCardShown || !!activeLiveAlert" />
+      <LiveBubble v-if="!STANDALONE" v-bind="livePlace" :paused="!!duel || !!ddzBubble || !!poked || !!adminHint || accessHint || autoShown || autoNote || !!deskCardShown" />
       <!-- macOS: the first run of the guide keeps it up. -->
       <AccessBubble v-if="accessHint" :closable="!guideRun.started" :middle="ownMiddle" @close="accessHint = false" />
       <DeskGuide v-if="guideOn" :held="guideHeld" :cooldown="tapCooldown" v-bind="guidePlace" :scope="deskEl" :tick="guideTick" />
@@ -824,7 +839,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         <GripMenu
           v-if="gripOpen" plate :docked="docked" :shard-pop="settings.shardPop"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
-          @todo="openTodo"
+          @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')"
         />
         <PomodoroDock v-if="pomodoroOpen" :ceiling="plateCeiling" @done="closePomodoro" />
         <StatusDock v-else-if="statusOpen && inRoom" :model-value="settings.status" :ceiling="plateCeiling" @update:model-value="pickStatus" />
@@ -840,7 +855,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         <GripMenu
           v-if="gripOpen" :plate="false" :docked="docked" :shard-pop="settings.shardPop"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
-          @todo="openTodo"
+          @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')"
         />
         <PomodoroDock v-if="ui.quickOpen && pomodoroOpen" :ceiling="plateCeiling" @done="closePomodoro" />
         <StatusDock v-else-if="ui.quickOpen && statusOpen" :model-value="settings.status" :ceiling="plateCeiling" @update:model-value="pickStatus" />

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The diagonal coral stage curtains, played for a draw: three pleats sweep across the scene with a
 // travelling silk gleam while the request runs, then peel away to the right to unveil the board.
-// They say nothing about the result; every tile is face down until it is turned.
+// They say nothing about the result; every tile is face down until it is turned. Over the Aulos pool (`night`) they are
+// of its stage's dark, seamed and lettered in its title's fire.
 import { ref } from "vue";
 import { EASE_IN_OUT } from "../ui/motion";
 import Icon from "../ui/Icon.vue";
 
-defineProps<{ count: number }>();
+defineProps<{ count: number; night?: boolean }>();
 
 const LEFT = "translateX(-115%)";
 const HOME = "translateX(0)";
@@ -56,7 +57,7 @@ defineExpose({ cover, leave });
 </script>
 
 <template>
-  <div ref="root" class="bands" aria-hidden="true">
+  <div ref="root" class="bands" :class="{ night }" aria-hidden="true">
     <div ref="under" class="band under"></div>
     <div ref="mid" class="band mid"></div>
     <div ref="over" class="band over">
@@ -177,6 +178,45 @@ defineExpose({ cover, leave });
   height: 1.5px;
   border-radius: 1px;
   background: rgba(var(--c-900-rgb), 0.28);
+}
+
+/* Of the Aulos stage's dark: graphite pleats, their seams and the travelling gleam in the title's fire. */
+.night .under {
+  background: #141416;
+}
+.night .mid {
+  background: linear-gradient(108deg, #1c1c20, #29292e);
+}
+.night .over {
+  background: linear-gradient(108deg, #26262b 0%, #141416 55%, #0a0a0b 100%);
+}
+.night .gleam {
+  background-image: linear-gradient(
+    108deg,
+    transparent 32%,
+    rgb(255 150 70 / 0.08) 41%,
+    rgb(255 170 90 / 0.3) 48%,
+    rgb(255 150 70 / 0.06) 54%,
+    transparent 63%
+  );
+}
+.night .seam-top,
+.night .seam-bot {
+  background: linear-gradient(90deg, transparent, rgb(255 150 70 / 0.55) 25%, rgb(255 150 70 / 0.55) 75%, transparent);
+}
+.night .letters {
+  text-shadow: 0 0 18px rgb(255 120 40 / 0.45);
+}
+.night .sub {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  color: #ececef;
+}
+.night .sub :deep(svg) {
+  fill: #ff9646;
+}
+.night .rule {
+  background: rgb(255 150 70 / 0.5);
 }
 
 @keyframes gleam-sweep {

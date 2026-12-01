@@ -173,3 +173,78 @@ describe("reading the log back", () => {
     expect(done).toEqual(["once", "export_log"]);
   });
 });
+
+describe("openLiveLink", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    invokeMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.doUnmock("../edition");
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("blocks disallowed urls without calling invoke or window.open", async () => {
+    const openMock = vi.fn();
+    vi.resetModules();
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: {}, location: { search: "" }, open: openMock });
+    const { openLiveLink } = await import("./tauri");
+
+    for (const bad of [
+      "",
+      "http://live.bilibili.com/22637261",
+      "https://evil.example.com/22637261",
+      "https://live.bilibili.com/22637261\r\nURL=file:///calc.exe",
+      "https://user:pass@live.bilibili.com/22637261",
+      "https://live.bilibili.com:8443/22637261",
+    ]) {
+      expect(await openLiveLink(bad), bad).toBe(false);
+    }
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it("opens allowlisted urls via window.open in browser preview mode", async () => {
+    const openMock = vi.fn();
+    vi.resetModules();
+    vi.stubGlobal("window", { location: { search: "" }, open: openMock });
+    const { openLiveLink } = await import("./tauri");
+
+    expect(await openLiveLink("  https://live.bilibili.com/22637261  ")).toBe(true);
+    expect(openMock).toHaveBeenCalledWith("https://live.bilibili.com/22637261", "_blank", "noopener,noreferrer");
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("invokes open_live_link in Tauri and logs then returns false on error", async () => {
+    const { openLiveLink } = await loadTauri("panel");
+
+    expect(await openLiveLink("  https://live.bilibili.com/22637261  ")).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith("open_live_link", { url: "https://live.bilibili.com/22637261" });
+
+    invokeMock.mockReset();
+    invokeMock.mockImplementation(async (cmd: unknown) => {
+      if (cmd === "open_live_link") throw new Error("spawn failed");
+      return undefined;
+    });
+    expect(await openLiveLink("https://b23.tv/abc")).toBe(false);
+    expect(invokeMock).toHaveBeenCalledWith("open_live_link", { url: "https://b23.tv/abc" });
+    expect(invokeMock).toHaveBeenCalledWith("write_log", {
+      tag: "link",
+      msg: expect.stringContaining("spawn failed"),
+    });
+  });
+
+  it("returns false immediately in standalone edition without calling invoke or window.open", async () => {
+    const openMock = vi.fn();
+    vi.resetModules();
+    vi.doMock("../edition", () => ({ STANDALONE: true }));
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: {}, location: { search: "" }, open: openMock });
+    const { openLiveLink } = await import("./tauri");
+
+    expect(await openLiveLink("https://live.bilibili.com/22637261")).toBe(false);
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+});

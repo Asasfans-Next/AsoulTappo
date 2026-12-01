@@ -12,13 +12,14 @@ import secrets
 import signal
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, unquote
 from typing import Awaitable, Callable, Literal, TypeVar
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import Path as PathParam
 import starlette.websockets
 from starlette.websockets import WebSocketState
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +32,7 @@ from . import analytics
 from . import banners as banner_file
 from . import economy as economy_file
 from .accounts import MainAccounts, http_me
+from .calendar import CalendarConfig, CalendarManualBody, CalendarOverrideBody, CalendarService
 from .ddz import Bank as DdzBank, Tables
 from . import feedback
 from .duel import Duels
@@ -124,12 +126,19 @@ async def _lifespan(_app: FastAPI):
     _note_rooms_on_stop()
     sampler = asyncio.create_task(_sample_rooms())
     loops = [asyncio.create_task(loop()) for loop in PARK_LOOPS]
+    calendar_task = None
+    if calendar_service.enabled and calendar_service.source_url and game.store.path != ":memory:":
+        calendar_task = asyncio.create_task(calendar_service.run())
     try:
         yield
     finally:
         sampler.cancel()
         for task in loops:
             task.cancel()
+        if calendar_task is not None:
+            calendar_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await calendar_task
         game.tracker.flush()
         if _stopping_rooms is not None:
             game.store.save_rooms(_stopping_rooms, game.now())
@@ -165,6 +174,7 @@ _manifest_headers = {"ETag": _manifest_etag, "Cache-Control": "public, no-cache"
 # ASOULTAPPO_GUARD: the file with the rules that tell automatic input from a hand (app/guard.py); none judges nothing.
 game = Game(Store(os.environ.get("ASOULTAPPO_DB", "data/asoultappo.db")), manifest,
             economy_file.drop_config(manifest.anti_cheat), guard=guard_file.load())
+calendar_service = CalendarService(game.store, CalendarConfig.load(), now=lambda: game.now())
 # 1.1: repeats turn into shards when drawn; cards kept as repeats before that are paid out once.
 _paid_players, _paid_shards = game.refund_duplicate_cards()
 if _paid_players:
@@ -342,6 +352,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["ETag"],
 )
 
 
@@ -1198,6 +1209,26 @@ async def api_account_link(x_player_token: str = Header(default=""), authorizati
     return await run_in_threadpool(_guard, _link, x_player_token, user)
 
 
+def _calendar_view(view: Callable, first: str | None, until: str | None) -> dict:
+    try:
+        return view(first, until)
+    except ValueError as exc:
+        raise HTTPException(422, detail={"code": "bad_calendar_window", "message": str(exc)}) from exc
+
+
+@app.get("/api/calendar")
+def api_calendar(first: str | None = Query(default=None, alias="from"), until: str | None = None,
+                 if_none_match: str = Header(default="")) -> Response:
+    if not calendar_service.enabled:
+        raise HTTPException(404, detail={"code": "no_calendar", "message": "直播日历未启用"})
+    payload = _calendar_view(calendar_service.public_view, first, until)
+    tag = f'"{payload["version"]}"'
+    headers = {"ETag": f"W/{tag}", "Cache-Control": "public, max-age=60"}
+    if any(item.strip() == "*" or item.strip().removeprefix("W/") == tag for item in if_none_match.split(",")):
+        return Response(status_code=304, headers=headers)
+    return JSONResponse(payload, headers=headers)
+
+
 # ------------------------------------------------------------------ admin
 def admin(x_admin_key: str = Header(default="")) -> None:
     if not ADMIN_KEY or not secrets.compare_digest(x_admin_key.encode(), ADMIN_KEY.encode()):
@@ -1210,6 +1241,63 @@ MAX_ACTOR = 64
 def actor(x_admin_actor: str = Header(default="")) -> str:
     """The main site's admin making the change, percent-encoded by the main site; kept in the admin log."""
     return unquote(x_admin_actor).strip()[:MAX_ACTOR]
+
+
+@app.get("/admin/calendar", dependencies=[Depends(admin)])
+def admin_calendar(first: str | None = Query(default=None, alias="from"), until: str | None = None) -> dict:
+    return _calendar_view(calendar_service.admin_view, first, until)
+
+
+def _no_calendar_event() -> HTTPException:
+    return HTTPException(409, detail={"code": "no_event", "message": "场次不存在"})
+
+
+@app.put("/admin/calendar/overrides/{event_id}", dependencies=[Depends(admin)])
+def admin_calendar_override(event_id: str, body: CalendarOverrideBody, who: str = Depends(actor)) -> dict:
+    try:
+        entry = calendar_service.put_override(event_id, body)
+    except ValueError as exc:
+        raise HTTPException(409, detail={"code": "bad_calendar_time", "message": str(exc)}) from exc
+    if entry is None:
+        raise _no_calendar_event()
+    game.admin_note(who, "calendar_override", {"id": event_id, "hidden": body.hidden, "pinned": body.pinned})
+    return entry
+
+
+@app.delete("/admin/calendar/overrides/{event_id}", dependencies=[Depends(admin)])
+def admin_calendar_delete_override(event_id: str, who: str = Depends(actor)) -> dict:
+    removed = calendar_service.store.calendar_delete_override(event_id)
+    if removed:
+        game.admin_note(who, "calendar_override_delete", {"id": event_id})
+    return {"id": event_id, "removed": removed}
+
+
+@app.put("/admin/calendar/manual/{event_id}", dependencies=[Depends(admin)])
+def admin_calendar_manual(body: CalendarManualBody, event_id: str = PathParam(pattern=r"^manual_[A-Za-z0-9_-]{1,48}$"),
+                          who: str = Depends(actor)) -> dict:
+    try:
+        entry = calendar_service.put_manual(event_id, body)
+    except ValueError as exc:
+        raise HTTPException(409, detail={"code": "bad_calendar_time", "message": str(exc)}) from exc
+    game.admin_note(who, "calendar_manual", {"id": event_id})
+    return entry
+
+
+@app.delete("/admin/calendar/manual/{event_id}", dependencies=[Depends(admin)])
+def admin_calendar_delete_manual(event_id: str, who: str = Depends(actor)) -> dict:
+    if not calendar_service.store.calendar_delete_manual(event_id):
+        raise _no_calendar_event()
+    game.admin_note(who, "calendar_manual_delete", {"id": event_id})
+    return {"id": event_id, "deleted": True}
+
+
+@app.post("/admin/calendar/sync", dependencies=[Depends(admin)])
+async def admin_calendar_sync(who: str = Depends(actor)) -> dict:
+    if not calendar_service.source_url:
+        raise HTTPException(409, detail={"code": "no_calendar_source", "message": "尚未配置直播日历来源"})
+    result = await calendar_service.sync()
+    await run_in_threadpool(game.admin_note, who, "calendar_sync", {"status": result["status"], "stale": result["stale"]})
+    return result
 
 
 class ShardsBody(BaseModel):

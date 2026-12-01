@@ -6,9 +6,17 @@
 // second picture, side by side, that play over it while it shows (formLoop.json says where; scripts/make_form_loop.py).
 // A skin may also have poster.webp, its official poster cut to spread over the left of a limited pool's stage,
 // posterTitle.webp, the poster's title cut out (its lettering with the domes, rings and English line around it), with
-// posterTitle.json saying what the lettering reads, and pv.mp4, a clip
+// posterTitle.json saying what the lettering reads (and whether it jolts with a digital jitter now and then), with
+// posterFlame.webp, the flames off its lines (an animation under it) where it is drawn burning, and pv.mp4, a clip
 // of its official PV cut to the poster's shape, played there before the poster comes in (panel/BannerStage.vue).
+// stage.mp4 is a whole stage video of its series, played over the whole panel as its pool opens and then on the left of
+// the stage with its sound, cut there by the camera in stage.json (panel/stageCamera.ts), and standee.webp is the
+// skin's full-length picture, standing on the stage while the skin is on show.
+// posterWide.webp is a series' landscape key visual instead, spread over the whole stage of a limited pool featuring the
+// skin, behind the paper, and posterWhole.webp a cut of it that fills the whole panel while the pool opens on it; a
+// series keeps them in one of its skins' folders.
 import { memberNameOf } from "./characterMeta";
+import type { StageCamera } from "./panel/stageCamera";
 
 const files = import.meta.glob("./assets/characters/*/*.webp", {
   eager: true,
@@ -38,11 +46,17 @@ export interface FormLoopSpec {
   entrance?: "summon";
 }
 const loops = import.meta.glob("./assets/characters/*/formLoop.json", { eager: true, import: "default" }) as Record<string, FormLoopSpec>;
-/** What the lettering of the title cut out of a skin's poster (posterTitle.webp) reads. */
+/** What the lettering of the title cut out of a skin's poster (posterTitle.webp) reads, its width over its height, and
+ *  whether it jitters. */
 const posterTitles = import.meta.glob("./assets/characters/*/posterTitle.json", { eager: true, import: "default" }) as
-  Record<string, { text: string }>;
+  Record<string, { text: string; ratio?: number; jitter?: boolean }>;
 const pvs = import.meta.glob("./assets/characters/*/pv.mp4", { eager: true, query: "?url", import: "default" }) as
   Record<string, string>;
+const stages = import.meta.glob("./assets/characters/*/stage.mp4", { eager: true, query: "?url", import: "default" }) as
+  Record<string, string>;
+/** The cameras load when a stage first plays: each is a number per frame of its clip. */
+const stageCameras = import.meta.glob("./assets/characters/*/stage.json", { import: "default" }) as
+  Record<string, () => Promise<StageCamera>>;
 
 const previews = import.meta.glob("./assets/previews/characters/*/*.webp", {
   eager: true, query: "?url", import: "default",
@@ -60,15 +74,29 @@ export interface CharacterAssets {
   leftClick: string;
   rightClick: string;
   /** The second picture of a two-form skin, in the same three sizes as `bg`. */
-  form?: { bg: string; bgSmall: string; bgMedium: string; loop?: FormLoopSpec & { src: string } };
+  form?: { bg: string; bgSmall: string; bgMedium: string; loop?: FormLoopSpec & { src: string }; glitch?: boolean };
   /** The skin's official poster, spread over the left of a limited pool's stage. Only the skin's own folder counts: a
    *  member never lends its poster to its skins. */
   poster?: string;
-  /** The title cut out of that poster, and what its lettering reads: a limited pool of that name shows it as its title. */
-  posterTitle?: { src: string; text: string };
+  /** The title cut out of that poster, and what its lettering reads: a limited pool of that name shows it as its title.
+   *  `jitter`: drawn for a digital jitter, it jolts with one now and then (panel/titleJitter.ts). `flame`: an animation
+   *  of the flames off its lines, the same size, played under it. */
+  posterTitle?: { src: string; text: string; ratio?: number; jitter?: boolean; flame?: string };
   /** A clip of the skin's official PV, played where its poster spreads before the poster comes in. Its own folder only. */
   pv?: string;
+  /** A whole stage video of its series: over the whole panel as its pool opens, then where its poster spreads, cut by
+   *  `camera`. Its own folder only. */
+  stage?: { src: string; camera: () => Promise<StageCamera> };
+  /** The skin's full-length picture, standing on a showcased pool's stage while it is on show. Its own folder only. */
+  standee?: string;
+  /** Its series' landscape key visual, spread over the whole stage of a limited pool featuring it. Its own folder only. */
+  posterWide?: string;
+  /** A cut of that key visual filling the whole panel while the pool opens on it. Its own folder only. */
+  posterWhole?: string;
 }
+
+/** Two-form skins that change form with a digital tear rather than a fade (pet/PetView.vue): the Aulos series (folders named 锚定黎明). */
+const GLITCH_FORMS = new Set(["嘉然锚定黎明", "乃琳锚定黎明", "贝拉锚定黎明"]);
 
 function build(): Record<string, CharacterAssets> {
   const tmp: Record<string, Record<string, string>> = {};
@@ -83,6 +111,8 @@ function build(): Record<string, CharacterAssets> {
     const loop = loops[`./assets/characters/${name}/formLoop.json`];
     const title = posterTitles[`./assets/characters/${name}/posterTitle.json`];
     const pv = pvs[`./assets/characters/${name}/pv.mp4`];
+    const stage = stages[`./assets/characters/${name}/stage.mp4`];
+    const stageCamera = stageCameras[`./assets/characters/${name}/stage.json`];
     if (!f.bgImage || !f.keyboardImage || !f.mouseImage) continue;
     out[name] = {
       name,
@@ -95,14 +125,19 @@ function build(): Record<string, CharacterAssets> {
       leftClick: f.leftClickImage ?? f.mouseImage,
       rightClick: f.rightClickImage ?? f.mouseImage,
       ...(own.poster ? { poster: own.poster } : {}),
-      ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text } } : {}),
+      ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}) } } : {}),
       ...(pv ? { pv } : {}),
+      ...(stage && stageCamera ? { stage: { src: stage, camera: stageCamera } } : {}),
+      ...(own.standee ? { standee: own.standee } : {}),
+      ...(own.posterWide ? { posterWide: own.posterWide } : {}),
+      ...(own.posterWhole ? { posterWhole: own.posterWhole } : {}),
       ...(own.formImage ? {
         form: {
           bg: own.formImage,
           bgSmall: preview(name, "form-480") ?? own.formImage,
           bgMedium: preview(name, "form-960") ?? own.formImage,
           ...(own.formLoop && loop ? { loop: { ...loop, src: own.formLoop } } : {}),
+          ...(GLITCH_FORMS.has(name) ? { glitch: true } : {}),
         },
       } : {}),
     };

@@ -6,10 +6,11 @@ import { onMounted, ref } from "vue";
 import Icon from "../ui/Icon.vue";
 import { edgeShift } from "./lift";
 import { STANDALONE } from "../edition";
+import { noCalendar } from "../stores/liveCalendar";
 
 /** `plate`: the own name plate stands in the strip's place. `docked`: the strip of a docked pet. */
 defineProps<{ plate: boolean; shardPop: boolean; docked?: boolean }>();
-defineEmits<{ fold: []; swap: []; shardPop: []; pomodoro: []; todo: [] }>();
+defineEmits<{ fold: []; swap: []; shardPop: []; pomodoro: []; todo: []; schedule: [] }>();
 
 const root = ref<HTMLElement>();
 const down = ref(false);
@@ -46,6 +47,9 @@ onMounted(() => {
     </button>
     <button type="button" role="menuitem" @click="$emit('todo')">
       <Icon name="todo" :size="16" /><span>待办</span>
+    </button>
+    <button v-if="!STANDALONE && !noCalendar" type="button" role="menuitem" @click="$emit('schedule')">
+      <Icon name="tv" :size="16" /><span>直播日程</span>
     </button>
   </div>
 </template>

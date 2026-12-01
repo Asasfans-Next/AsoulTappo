@@ -1,9 +1,9 @@
-import { reactive, watch } from "vue";
+import { reactive, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { isPanelWindow, isTauri } from "../composables/tauri";
 import { settings } from "./settings";
 import { STANDALONE } from "../edition";
-export type Page = "emotes" | "resonance" | "dex" | "checkin" | "park" | "room" | "cheer" | "settings";
+export type Page = "emotes" | "resonance" | "dex" | "checkin" | "schedule" | "park" | "room" | "cheer" | "settings";
 /** The standalone edition's pages (src/edition.ts), in nav order: the backpack, the album and the settings. */
 export const STANDALONE_PAGES: readonly Page[] = ["emotes", "dex", "settings"];
 export const ui = reactive({
@@ -19,8 +19,21 @@ export const ui = reactive({
   ddzSeen: false,
 });
 /** The page in the panel lies on a picture rather than on paper (panel/photo/PhotoBackdrop.vue). `dark`: it is dark under
- *  the window's keys. `whole`: it is seen by itself, over the whole panel. */
-export const ground = reactive({ dark: false, whole: false });
+ *  the window's keys. `whole`: it is seen by itself, over the whole panel. `banner`: a limited pool's key visual lies
+ *  under the window's keys (panel/BannerStage.vue), which is dark too. `aulos`: the Aulos pool is on screen, and the
+ *  sidebar takes its stage's night and its name (MainPanel.vue). `film`: that pool's film is up over the whole panel,
+ *  and the page and the sidebar are gone at once. `quake`: the panel jolts for a moment as the film lands. `cut`: the
+ *  panel goes dark as an old screen switched off, and stays dark (SignalSpotlight.vue). `drawNight`: a draw's reveal is
+ *  up over the Aulos pool in its night (RevealScene.vue): the page and the sidebar are gone under it, and the stage
+ *  spreads over the whole panel and plays on. */
+export const ground = reactive({
+  dark: false, whole: false, banner: false, aulos: false, film: false, quake: "" as "" | "small", cut: "" as "" | "off" | "black",
+  drawNight: false,
+});
+/** A reveal's spotlight is up: the pool's stage plays on silent under it (RevealScene.vue, StageFilm.vue). */
+export const stageHush = ref(false);
+/** Asks the pool on screen to play its film again, as if it had just come on screen (SignalSpotlight.vue). */
+export const stageCue = ref(0);
 // The scratch page became part of the park: a page named the old way (from the other window, say) opens the park.
 watch(() => ui.page as string, (page) => { if (page === "scratch") ui.page = "park"; }, { flush: "sync", immediate: true });
 // The standalone edition: a key or a message that asks for any other page (the strip's draw key, a detail's way to

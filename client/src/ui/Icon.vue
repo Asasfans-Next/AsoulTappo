@@ -84,6 +84,7 @@ const PATHS: Record<string, string[]> = {
   ],
   music: ["M9 17V5l11-2v12", "M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M17 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
   tv: ["M4 7h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z", "M8 3l4 4 4-4", "M10.5 10.5v5l4-2.5z"],
+  external: ["M14 4h6v6", "M20 4l-9 9", "M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"],
   // Watching a dou dizhu table: Tabler Icons' eye (MIT).
   eye: ["M10 12a2 2 0 1 0 4 0a2 2 0 0 0-4 0", "M21 12c-2.4 4-5.4 6-9 6s-6.6-2-9-6c2.4-4 5.4-6 9-6s6.6 2 9 6"],
   "eye-off": [

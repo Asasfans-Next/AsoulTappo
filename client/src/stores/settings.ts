@@ -7,6 +7,7 @@ import { roomStatus } from "../roomStatus";
 import { isTauri, windowLabel } from "../composables/tauri";
 import { STANDALONE } from "../edition";
 import { cleanGuide, mergeGuide, type Guide } from "../guide";
+import { LIVE_REMIND_LEADS, type LiveRemindLead, type LiveStarItem } from "../calendar/types";
 
 export interface Settings {
   serverUrl: string;
@@ -94,6 +95,18 @@ export interface Settings {
   todoNotify: boolean;
   /** The pet says so when a dumpling race starts, with a key to watch it (pet/RaceBubble.vue). */
   raceRemind: boolean;
+  /** Live broadcast calendar reminders over the own pet (pet/LiveBubble.vue). */
+  liveRemind: boolean;
+  /** Lead time in minutes before a stream starts (0, 5, 15 or 30). */
+  liveRemindMin: LiveRemindLead;
+  /** A short tune when a followed or starred live stream comes due. */
+  liveSound: boolean;
+  /** A system notification when a followed or starred live stream comes due. */
+  liveNotify: boolean;
+  /** Followed calendar member ids (e.g. "diana", "asoul") whose streams automatically alert. */
+  liveFollowMembers: string[];
+  /** Individually starred calendar events, pruned once past endAt. */
+  liveStarred: LiveStarItem[];
   /** The todos' window stays over other windows. */
   todoPinned: boolean;
   /** Where the todos' window was left: its top left corner in screen pixels; both -1 before it was first moved. */
@@ -170,6 +183,11 @@ export interface Settings {
   hiddenPartners: string[];
   /** Character and skin names in the startup random pool; when non-empty, one owned entry is picked on start. */
   randomSkins: string[];
+  /** Skins whose series' film has been seen over the panel (panel/BannerStage.vue): the first time it plays a while
+   *  before it may be cut short, later it may be cut short at once. */
+  openingsSeen: string[];
+  /** A series' stage video plays silent, and its pool opens on the stage without the film (panel/BannerStage.vue). */
+  stageMuted: boolean;
   /** The first-run guide's progress (src/guide.ts); replaced as a whole, never changed in place. */
   guide: Guide;
 }
@@ -248,6 +266,12 @@ export const DEFAULT_SETTINGS: Settings = {
   todoSound: true,
   todoNotify: false,
   raceRemind: false,
+  liveRemind: true,
+  liveRemindMin: 5,
+  liveSound: true,
+  liveNotify: false,
+  liveFollowMembers: [],
+  liveStarred: [],
   todoPinned: true,
   todoX: -1,
   todoY: -1,
@@ -283,6 +307,8 @@ export const DEFAULT_SETTINGS: Settings = {
   skinNotes: {},
   hiddenPartners: [],
   randomSkins: [],
+  openingsSeen: [],
+  stageMuted: false,
   guide: cleanGuide(undefined),
 };
 
@@ -312,6 +338,34 @@ function cleanStringList(raw: unknown, maxCount: number, maxLen: number): string
     if (out.length >= maxCount) break;
   }
   return out;
+}
+
+function cleanLiveFollowMembers(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const id = item.trim();
+    if (!id || id.length > 24 || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+function cleanLiveStarred(raw: unknown): LiveStarItem[] {
+  if (!Array.isArray(raw)) return [];
+  const map = new Map<string, number>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const { id, endAt } = item as { id?: unknown; endAt?: unknown };
+    if (typeof id !== "string" || !id.trim() || id.length > 128) continue;
+    if (typeof endAt !== "number" || !Number.isFinite(endAt) || endAt <= 0) continue;
+    map.set(id.trim(), Math.round(endAt));
+  }
+  return [...map.entries()].slice(-100).map(([id, endAt]) => ({ id, endAt }));
 }
 
 function defaultStorage(): Pick<Storage, "getItem" | "setItem"> | undefined {
@@ -391,6 +445,10 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.skinNotes = cleanSkinNotes(out.skinNotes);
   out.hiddenPartners = cleanStringList(out.hiddenPartners, Infinity, 64);
   out.randomSkins = cleanStringList(out.randomSkins, RANDOM_SKINS_MAX, 32);
+  out.openingsSeen = cleanStringList(out.openingsSeen, 32, 32);
+  if (!(LIVE_REMIND_LEADS as readonly number[]).includes(out.liveRemindMin)) out.liveRemindMin = 5;
+  out.liveFollowMembers = cleanLiveFollowMembers(out.liveFollowMembers);
+  out.liveStarred = cleanLiveStarred(out.liveStarred);
   // As long as the server takes them (stores/feedback.ts).
   out.feedbackText = out.feedbackText.slice(0, 1000);
   out.feedbackContact = out.feedbackContact.slice(0, 100);

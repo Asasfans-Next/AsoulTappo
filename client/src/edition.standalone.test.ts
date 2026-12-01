@@ -114,7 +114,7 @@ describe("standalone edition", () => {
     const { STANDALONE_PAGES, ui, openPanel } = await import("./stores/ui");
     expect(STANDALONE_PAGES).toEqual(["emotes", "dex", "settings"]);
     expect(ui.page).toBe("emotes");
-    for (const page of ["resonance", "checkin", "park", "room", "cheer"] as const) {
+    for (const page of ["resonance", "checkin", "schedule", "park", "room", "cheer"] as const) {
       openPanel(page);
       expect(ui.page).toBe("emotes");
     }
@@ -122,6 +122,22 @@ describe("standalone edition", () => {
     expect(ui.page).toBe("dex");
     ui.page = "settings";
     expect(ui.page).toBe("settings");
+  });
+
+  it("disables live calendar sync and reminder clock with zero network requests", async () => {
+    const liveCalendar = await import("./stores/liveCalendar");
+    const liveCalendarClock = await import("./stores/liveCalendarClock");
+    const { ui, openPanel } = await import("./stores/ui");
+    expect(liveCalendar.noCalendar.value).toBe(true);
+    expect(await liveCalendar.loadLiveCalendar({ force: true })).toBeNull();
+    const stopSync = liveCalendar.startLiveCalendarSync();
+    const stopClock = liveCalendarClock.startLiveCalendarClock();
+    openPanel("schedule");
+    expect(ui.page).toBe("emotes");
+    expect(liveCalendarClock.activeLiveAlert.value).toBeNull();
+    stopClock();
+    stopSync();
+    expect(calls).toEqual({ fetch: [], sockets: [] });
   });
 
   it("refuses server and external addresses at the entry points and lets the app's own files through", async () => {

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The layered desk pet (background, keyboard paw, mouse paw, click images) plus the emote bubble and the tap
 // combo. A two-form skin lays its second picture over the first and shows it while the player keeps typing; a part of
-// the second picture may move there, in frames stepped through over it.
+// the second picture may move there, in frames stepped through over it. A skin marked to (characters.ts) changes form
+// with a short digital tear instead of the fade: bands of the two pictures slip sideways over each other between a cyan
+// and a magenta copy of its outline, and are gone again within TEAR_MS.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { remoteMotion } from "../net/MotionFrames";
@@ -16,6 +18,8 @@ import { SkinForm } from "./SkinForm";
 import { loopGrid, loopImgStyle, useSheetLoop } from "./loopSheet";
 import { pawPainter, type PawPose } from "./pawPaint";
 import { usePartnerLoops } from "./partnerLoops";
+import { formTear, TEAR_MS, type FormTear } from "./formTear";
+import { reducedMotion } from "../stores/theme";
 
 const props = withDefaults(
   defineProps<{
@@ -144,6 +148,22 @@ watch(() => props.pulse, () => {
 });
 const sized = (p: { bg: string; bgSmall: string; bgMedium: string }) =>
   (s.value <= 1 ? p.bgSmall : s.value <= 2 ? p.bgMedium : p.bg);
+
+// ---- the digital tear of a skin that changes form so (formTear.ts): only on a change of form while it is seen
+const glitch = computed(() => !!assets.value?.form?.glitch && !reducedMotion.value);
+const tear = ref<FormTear & { run: number } | null>(null);
+let tearRun = 0;
+let tearTimer: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(tearTimer));
+watch([formOn, () => props.character], ([on, name], [was, wasName]) => {
+  const a = assets.value;
+  const pictures = glitch.value && a?.form ? { first: sized(a), second: sized(a.form) } : null;
+  const next = active.value ? formTear({ on, name }, { on: was, name: wasName }, pictures) : null;
+  if (!next) return;
+  tear.value = { ...next, run: ++tearRun };
+  clearTimeout(tearTimer);
+  tearTimer = setTimeout(() => (tear.value = null), TEAR_MS);
+});
 // The frames sit on the second picture, which is drawn at the canvas width from the bottom up.
 const loop = computed(() => assets.value?.form?.loop);
 const loopGridMode = computed(() => !!loop.value?.cell && loopGrid(loop.value).rows > 1);
@@ -235,14 +255,19 @@ const bubbleAnchor = computed(() => ({
   <div ref="root" class="pet" :class="{ 'smooth-mouse': smoothMouse, 'remote-motion': !!motionId, 'direct-pose': direct }" :style="box">
     <div v-if="assets" class="art" :style="opacity !== undefined && opacity < 1 ? { opacity } : undefined">
       <div class="still">
-        <img class="layer bg" :class="{ under: formOn }" :src="sized(assets)" :style="{ width: box.width }" draggable="false" alt="" />
+        <img class="layer bg" :class="{ under: formOn, cut: glitch }" :src="sized(assets)" :style="{ width: box.width }" draggable="false" alt="" />
         <Transition :name="loop?.entrance === 'summon' ? 'loop-summon' : 'loop'">
           <span v-if="loop?.behind && formOn && active" class="layer loop" :style="loopStyle"><img ref="loopImg" :class="{ 'grid-loop': loopGridMode }" :style="loopSheetStyle" :src="loop.src" draggable="false" alt="" /></span>
         </Transition>
-        <img v-if="assets.form" class="layer bg form" :class="{ shown: formOn }" :src="sized(assets.form)" :style="{ width: box.width }" draggable="false" alt="" />
+        <img v-if="assets.form" class="layer bg form" :class="{ shown: formOn, cut: glitch }" :src="sized(assets.form)" :style="{ width: box.width }" draggable="false" alt="" />
         <Transition :name="loop?.entrance === 'summon' ? 'loop-summon' : 'loop'">
           <span v-if="loop && !loop.behind && formOn && active" class="layer loop" :style="loopStyle"><img ref="loopImg" :class="{ 'grid-loop': loopGridMode }" :style="loopSheetStyle" :src="loop.src" draggable="false" alt="" /></span>
         </Transition>
+        <span v-if="tear" :key="tear.run" class="tear" :style="{ '--tear-ms': `${TEAR_MS}ms` }" aria-hidden="true">
+          <i class="ghost cyan" :style="{ maskImage: `url(&quot;${tear.to}&quot;)`, WebkitMaskImage: `url(&quot;${tear.to}&quot;)` }"></i>
+          <i class="ghost magenta" :style="{ maskImage: `url(&quot;${tear.to}&quot;)`, WebkitMaskImage: `url(&quot;${tear.to}&quot;)` }"></i>
+          <img v-for="(band, i) in tear.bands" :key="i" class="band" :src="i % 2 ? tear.from : tear.to" :style="band" draggable="false" alt="" />
+        </span>
       </div>
       <img class="layer kb" :class="direct ? undefined : { down: pressed }" :src="assets.keyboard" :style="kbStyle" draggable="false" alt="" />
       <img class="layer mouse" :src="assets.mouse" :style="mouseStyle" draggable="false" alt="" />
@@ -281,6 +306,42 @@ const bubbleAnchor = computed(() => ({
 .bg.under { visibility: hidden; transition: visibility 0s linear var(--dur-slow); }
 .bg.form { opacity: 0; will-change: opacity; transition: opacity var(--dur-slow) var(--ease-out); }
 .bg.form.shown { opacity: 1; }
+/* A skin that tears into its other form changes at once: the tear covers the change. */
+.bg.cut, .bg.under.cut { transition: none; }
+/* The tear stays in the picture's box (with room above it for headwear), so nothing of it reaches past the pet. */
+.tear { position: absolute; inset: -30% 0 0 0; overflow: hidden; pointer-events: none; }
+.tear .ghost, .tear .band { position: absolute; left: 0; bottom: 0; width: 100%; }
+/* The outlines lie behind the pictures (`.still` is their stacking context): only their offset edges show. */
+.tear .ghost {
+  z-index: -1;
+  height: 100%;
+  mask-size: 100% auto; mask-position: 0 100%; mask-repeat: no-repeat;
+  -webkit-mask-size: 100% auto; -webkit-mask-position: 0 100%; -webkit-mask-repeat: no-repeat;
+  opacity: 0;
+  animation: tear-ghost var(--tear-ms) steps(1, end) both;
+}
+.tear .cyan { background: rgb(64 236 255 / 0.55); --gx: -1.2%; }
+.tear .magenta { background: rgb(255 52 196 / 0.55); --gx: 1.2%; animation-delay: 30ms; }
+@keyframes tear-ghost {
+  0% { opacity: 1; translate: var(--gx) 0; }
+  22% { opacity: 0.85; translate: calc(var(--gx) * -0.6) 0; }
+  46% { opacity: 0.7; translate: calc(var(--gx) * 1.4) 0; }
+  72% { opacity: 0.4; translate: calc(var(--gx) * 0.4) 0; }
+  100% { opacity: 0; translate: 0 0; }
+}
+.tear .band {
+  height: auto;
+  clip-path: inset(var(--top) 0 var(--bottom) 0);
+  animation: tear-band var(--tear-ms) steps(1, end) both;
+}
+@keyframes tear-band {
+  0% { translate: var(--a) 0; }
+  18% { translate: var(--b) 0; }
+  40% { translate: calc(var(--a) * -1) 0; }
+  62% { translate: calc(var(--b) * 0.5) 0; }
+  82% { translate: calc(var(--a) * 0.3) 0; opacity: 1; }
+  100% { translate: 0 0; opacity: 0; }
+}
 /* The frames of the loop in one picture, moved a frame at a time behind a window one frame wide.
    Only there while the second form shows, so nothing runs otherwise; it comes and goes with the same fade. */
 .loop { overflow: hidden; }

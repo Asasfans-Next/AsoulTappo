@@ -5,6 +5,7 @@ import EmoteBubble from "../pet/EmoteBubble.vue";
 import { EmotePlayer, type EmoteFrame } from "../pet/EmotePlayer";
 import { alpacaLine } from "../stores/alpaca";
 import { reducedMotion } from "../stores/theme";
+import { ground } from "../stores/ui";
 import { ACHAO } from "../ui/achao";
 
 const emotes = Object.entries(ACHAO).map(([name, src]) => ({ src, name }));
@@ -12,7 +13,14 @@ const shown = ref<(typeof emotes)[number] | null>(null);
 const frame = ref<EmoteFrame | null>(null);
 const player = new EmotePlayer((value) => (frame.value = value), () => 2500);
 
+/** On the Aulos pool it is the black alpaca, and says only this. */
+const AULOS_LINE = "AULOS不灭!";
+
 function surprise() {
+  if (ground.aulos) {
+    say(AULOS_LINE);
+    return;
+  }
   silly();
   said.value = "";
   shown.value = emotes[Math.floor(Math.random() * emotes.length)]!;
@@ -24,11 +32,13 @@ const SAY_MS = 3600;
 const said = ref("");
 const button = ref<HTMLButtonElement>();
 let hush: ReturnType<typeof setTimeout> | undefined;
-watch(alpacaLine, (line) => {
-  if (!line) return;
+const sayKey = ref(0);
+watch(alpacaLine, (line) => { if (line) say(line.text); });
+function say(text: string) {
   silly();
   player.clear();
-  said.value = line.text;
+  said.value = text;
+  sayKey.value += 1;
   clearTimeout(hush);
   hush = setTimeout(() => (said.value = ""), SAY_MS);
   if (reducedMotion.value) return;
@@ -38,7 +48,7 @@ watch(alpacaLine, (line) => {
     { transform: "rotate(-5deg) translateY(0) scale(0.96, 1.04)", offset: 0.7 },
     { transform: "rotate(-5deg)" },
   ], { duration: 460, easing: "ease-out" });
-});
+}
 function quiet() {
   player.clear();
   clearTimeout(hush);
@@ -56,7 +66,7 @@ onDeactivated(quiet);
     </div>
     <div class="say-anchor" role="status">
       <Transition name="say">
-        <p v-if="said" :key="alpacaLine?.at" class="say">{{ said }}</p>
+        <p v-if="said" :key="sayKey" class="say">{{ said }}</p>
       </Transition>
     </div>
   </div>

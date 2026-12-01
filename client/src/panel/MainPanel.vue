@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onActivated, onBeforeUnmount,
 import { settings } from "../stores/settings";
 import { draws, online, shards, status } from "../stores/player";
 import { noPark } from "../stores/park";
+import { activeLiveCount, noCalendar } from "../stores/liveCalendar";
 import { incomeTip } from "../income";
 import { inRoom, members } from "../stores/room";
 import { reducedMotion, skinVars } from "../stores/theme";
@@ -21,6 +22,7 @@ import AlpacaEasterEgg from "./AlpacaEasterEgg.vue";
 import NoticeBoard from "./NoticeBoard.vue";
 import UpdateRewardDialog from "./UpdateRewardDialog.vue";
 import SkinSpotlight from "./SkinSpotlight.vue";
+import SignalSpotlight from "./SignalSpotlight.vue";
 import TermsDialog from "./TermsDialog.vue";
 import { guideLink, reportPanelQueue } from "../stores/guide";
 import { agreed } from "../legal/consent";
@@ -31,11 +33,13 @@ import {
 
 // Every page is a chunk of its own. Opening the panel loads the page it opens on; a page turn loads its page
 // behind the shutter, and the rest are fetched one by one once the first page is up.
+const scheduleLoader = STANDALONE ? null : () => import("./SchedulePage.vue");
 const PAGES = {
   emotes: () => import("./EmotesPage.vue"),
   resonance: () => import("./ResonancePage.vue"),
   dex: () => import("./CollectionPage.vue"),
   checkin: () => import("./CheckinPage.vue"),
+  schedule: () => (scheduleLoader ? scheduleLoader() : Promise.resolve()),
   park: () => import("./ParkPage.vue"),
   room: () => import("./OnlinePage.vue"),
   cheer: () => import("./CheerPage.vue"),
@@ -45,6 +49,7 @@ const EmotesPage = defineAsyncComponent(PAGES.emotes);
 const ResonancePage = defineAsyncComponent(PAGES.resonance);
 const CollectionPage = defineAsyncComponent(PAGES.dex);
 const CheckinPage = defineAsyncComponent(PAGES.checkin);
+const SchedulePage = scheduleLoader ? defineAsyncComponent(scheduleLoader) : () => null;
 const ParkPage = defineAsyncComponent(PAGES.park);
 const OnlinePage = defineAsyncComponent(PAGES.room);
 const CheerPage = defineAsyncComponent(PAGES.cheer);
@@ -124,15 +129,22 @@ const ALL_NAV: { id: Page; label: string; en: string; icon: string }[] = [
   { id: "resonance", label: "共鸣", en: "RESONANCE", icon: "card-spark" },
   { id: "dex", label: "图鉴", en: "CODEX", icon: "codex" },
   { id: "checkin", label: "签到", en: "CHECK-IN", icon: "calendar" },
+  { id: "schedule", label: "日程", en: "SCHEDULE", icon: "tv" },
   { id: "park", label: "乐园", en: "PARK", icon: "ferris" },
   { id: "room", label: "联机", en: "ONLINE", icon: "people" },
   { id: "cheer", label: "排行", en: "RANKING", icon: "crown" },
   { id: "settings", label: "设置", en: "SETTINGS", icon: "gear" },
 ];
-/** The park leaves the nav on a server without one, once another page is open. */
+/** The park leaves the nav once another page is open; an unsupported schedule hides and turns back to emotes at once. */
 const NAV = computed(() => STANDALONE
   ? ALL_NAV.filter((n) => STANDALONE_PAGES.includes(n.id))
-  : ALL_NAV.filter((n) => n.id !== "park" || !noPark.value || ui.page === "park"));
+  : ALL_NAV.filter((n) =>
+    (n.id !== "park" || !noPark.value || ui.page === "park") &&
+    (n.id !== "schedule" || !noCalendar.value),
+  ));
+watch(noCalendar, (off) => {
+  if (off && ui.page === "schedule") ui.page = "emotes";
+}, { immediate: true });
 /**
  * `dwell` keeps the covered shutter up so its title can be read; a slow mount eats into it.
  * `rise` starts the new page once the bands are on their way out.
@@ -222,7 +234,8 @@ async function turnPage() {
     return;
   }
   if (ui.page === shown.value) return;
-  if (reducedMotion.value) {
+  // With motion reduced, or behind a panel gone dark (ground.cut), the page swaps with no shutter.
+  if (reducedMotion.value || ground.cut) {
     shown.value = ui.page;
     return;
   }
@@ -330,9 +343,32 @@ const updatePillTip = computed(() => {
   return updateReady.value ? `新版本 ${updateOffer.value.version} 已就绪，点击更新` : `发现新版本 ${updateOffer.value.version}`;
 });
 
+/** Where the quake's bars cross the panel (top and height in % of it), how far they slip, and when they first show. */
+const QUAKE_BARS = ([
+  [8, 3, 14, 0, "flip"], [19, 7, -26, 60, "tint"], [33, 2, 40, 0, "flip"], [41, 11, -18, 140, "tint"],
+  [58, 4, 30, 30, "flip"], [66, 2, -44, 90, "flip"], [77, 8, 22, 200, "tint"], [90, 3, -12, 110, "flip"],
+] as const).map(([y, h, dx, at, kind]) => ({ kind, style: { top: `${y}%`, height: `${h}%`, "--dx": `${dx}px`, "--at": `${at}ms` } }));
+
+// The Aulos pool turns the sidebar's A-SOUL into AULOS, as the series' stage video opens on (`ground.aulos`): the two
+// marks flicker into each other through a jolt of split colour, MARK_SWAP_MS, and back as the pool goes.
+const MARK_SWAP_MS = 460;
+const markSwap = ref(false);
+let markSwapTimer = 0;
+watch(() => ground.aulos, () => {
+  window.clearTimeout(markSwapTimer);
+  if (reducedMotion.value) return;
+  markSwap.value = false;
+  void nextTick(() => {
+    markSwap.value = true;
+    markSwapTimer = window.setTimeout(() => (markSwap.value = false), MARK_SWAP_MS);
+  });
+});
+onBeforeUnmount(() => window.clearTimeout(markSwapTimer));
+
 function badgeOf(id: Page): number {
   if (id === "resonance") return draws.value;
   if (id === "checkin") return status.value?.checkin?.available ? 1 : 0;
+  if (id === "schedule") return activeLiveCount();
   if (id === "room" && inRoom.value) return members.size;
   return 0;
 }
@@ -346,8 +382,14 @@ function badgeOf(id: Page): number {
     }"
   >
     <span class="glow" aria-hidden="true"></span>
+    <!-- What is left as the face goes dark like an old screen switched off. -->
+    <i v-if="ground.cut" class="cut-dark" aria-hidden="true"></i>
 
-    <div class="face" :class="{ dark: ground.dark, whole: ground.whole, calm: reducedMotion }">
+    <div
+      class="face"
+      :class="[{ dark: ground.dark || ground.banner, whole: ground.whole, film: ground.film || ground.drawNight, calm: reducedMotion, aulos: ground.aulos },
+        ground.quake && `quake-${ground.quake}`, ground.cut && `cut-${ground.cut}`]"
+    >
       <div class="main">
         <!-- A page that lies on something else than paper puts it here; the sidebar lies over it. -->
         <div class="page-ground" aria-hidden="true"></div>
@@ -388,6 +430,7 @@ function badgeOf(id: Page): number {
             <EmotesPage v-if="shown === 'emotes'" />
             <CollectionPage v-else-if="shown === 'dex'" />
             <CheckinPage v-else-if="shown === 'checkin'" />
+            <SchedulePage v-else-if="!STANDALONE && shown === 'schedule'" />
             <ParkPage v-else-if="shown === 'park'" />
             <ResonancePage v-else-if="shown === 'resonance'" />
             <OnlinePage v-else-if="shown === 'room'" class="form-page ui-scroll" />
@@ -400,8 +443,14 @@ function badgeOf(id: Page): number {
       <PageShutter ref="shutter" :title="nextNav.en" :label="nextNav.label" />
 
       <aside class="side" :inert="ground.whole">
-        <div class="logo" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
-          <span class="logo-mark" role="img" aria-label="A-SOUL"></span>
+        <div
+          class="logo" :class="{ swap: markSwap }"
+          @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up"
+        >
+          <span class="marks">
+            <span class="logo-mark" :class="{ gone: ground.aulos }" role="img" aria-label="A-SOUL" :aria-hidden="ground.aulos || undefined"></span>
+            <span class="logo-mark aulos-mark" :class="{ gone: !ground.aulos }" role="img" aria-label="AULOS" :aria-hidden="!ground.aulos || undefined"></span>
+          </span>
           <span class="logo-word">TAPPO</span>
         </div>
 
@@ -429,10 +478,15 @@ function badgeOf(id: Page): number {
         <UpdateDialog />
         <NoticeBoard v-if="noticeBoardShown" />
         <SkinSpotlight v-if="agreed" />
+        <SignalSpotlight v-if="agreed" />
         <UpdateRewardDialog v-if="agreed" />
       </template>
       <TermsDialog v-if="!agreed" />
       <div class="panel-overlay"></div>
+      <!-- Bars of a screen breaking down, over everything while the panel quakes. -->
+      <i v-if="ground.quake && !reducedMotion" class="quake-bars" :class="ground.quake" aria-hidden="true">
+        <i v-for="(bar, i) in QUAKE_BARS" :key="i" :class="bar.kind" :style="bar.style"></i>
+      </i>
     </div>
   </section>
 </template>
@@ -685,6 +739,20 @@ function badgeOf(id: Page): number {
   opacity: 0;
   transition: opacity 260ms var(--ease-out);
 }
+/* A pool's film is up over the whole panel, or a reveal over its stage (ground.drawNight): the page, the sidebar and the
+ * balance are gone in the same frame, and come back as it pushes into the stage or the reveal leaves, the page fading in
+ * and the sidebar sliding back. */
+.body {
+  transition: opacity 700ms var(--ease-out) 250ms;
+}
+.film .body,
+.film .side,
+.film .wallet,
+.film .update-pill {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
 .calm .side,
 .calm .wallet {
   transition: none;
@@ -701,13 +769,54 @@ function badgeOf(id: Page): number {
 .logo:active {
   cursor: grabbing;
 }
-.logo-mark {
+/* A-SOUL, or AULOS in its place on the Aulos pool, both on the bottom line over TAPPO. */
+.marks {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 3.172;
+}
+.logo-mark {
+  position: absolute;
+  inset: 0;
   background: #fff;
   mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
   -webkit-mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
+}
+.logo-mark.aulos-mark {
+  top: auto;
+  aspect-ratio: 3.861;
+  background: linear-gradient(180deg, #fff 30%, #ffd2ae);
+  mask-image: url("../assets/brand/aulos-logo.svg");
+  -webkit-mask-image: url("../assets/brand/aulos-logo.svg");
+}
+.logo-mark.gone {
+  opacity: 0;
+}
+/* Swapping, the two flicker into each other, the pair jolting in split colour. */
+.logo.swap .marks {
+  animation: mark-jolt var(--mark-swap, 460ms) steps(1, end) both;
+}
+.logo.swap .logo-mark {
+  animation: mark-out var(--mark-swap, 460ms) steps(1, end) both;
+}
+.logo.swap .logo-mark.gone {
+  animation-name: mark-in;
+}
+@keyframes mark-out {
+  0%, 22%, 48%, 74%, 100% { opacity: 0; }
+  12%, 36%, 60% { opacity: 1; }
+}
+@keyframes mark-in {
+  0%, 22%, 48%, 74% { opacity: 1; }
+  12%, 36%, 60%, 100% { opacity: 0; }
+}
+@keyframes mark-jolt {
+  0% { translate: -4px 0; filter: drop-shadow(-3px 0 rgb(64 236 255 / 0.9)) drop-shadow(3px 0 rgb(255 52 196 / 0.9)); }
+  22% { translate: 5px 1px; filter: drop-shadow(4px 0 rgb(64 236 255 / 0.9)) drop-shadow(-4px 0 rgb(255 52 196 / 0.9)); }
+  48% { translate: -2px 0; filter: drop-shadow(-2px 0 rgb(64 236 255 / 0.8)) drop-shadow(2px 0 rgb(255 52 196 / 0.8)); }
+  74% { translate: 1px 0; filter: none; }
+  100% { translate: 0 0; filter: none; }
 }
 /* Right-aligned under the mark; the negative margin takes back the trailing letter-spacing. */
 .logo-word {
@@ -733,7 +842,7 @@ nav {
   top: 0;
   opacity: 0;
   border-radius: var(--seam) 0 0 var(--seam);
-  background: var(--c-50);
+  background: var(--thumb);
   transform-origin: 0 50%;
   will-change: transform;
 }
@@ -747,11 +856,11 @@ nav {
 }
 .nav-thumb::before {
   bottom: 100%;
-  background: radial-gradient(circle at 0 0, transparent var(--seam), var(--c-50) calc(var(--seam) + 0.5px));
+  background: radial-gradient(circle at 0 0, transparent var(--seam), var(--thumb) calc(var(--seam) + 0.5px));
 }
 .nav-thumb::after {
   top: 100%;
-  background: radial-gradient(circle at 0 100%, transparent var(--seam), var(--c-50) calc(var(--seam) + 0.5px));
+  background: radial-gradient(circle at 0 100%, transparent var(--seam), var(--thumb) calc(var(--seam) + 0.5px));
 }
 nav button {
   position: relative;
@@ -846,6 +955,169 @@ nav button.on .pip {
   background: var(--c-500);
   color: var(--ink);
 }
+/* On the Aulos pool the sidebar is the stage's night: graphite, the page's tab the stage's black running into it, the
+ * page picked lit in the title's fire. Now and then it jolts as the screen breaks down, its words split in colour. */
+.side {
+  --thumb: var(--c-50);
+}
+.face.aulos .side {
+  --focus: #ffb27a;
+  background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06);
+  animation: side-jolt 7.4s steps(1, end) 1.2s infinite;
+}
+/* Where the page lies on the stage's night, the stage video runs under the sidebar: the graphite is a little clear over
+ * it, and the page's tab clearer still, opening onto the stage. In a column on paper the tab is the paper's. */
+.face.aulos.dark .side {
+  --thumb: rgb(10 10 11 / 0.45);
+  background: linear-gradient(180deg, rgb(27 27 31 / 0.78), rgb(17 17 19 / 0.78) 46%, rgb(13 13 15 / 0.78));
+}
+.face.aulos nav button {
+  color: #c9c8cf;
+}
+.face.aulos:not(.dark) nav button.on,
+.face.aulos:not(.dark) nav button.on .nav-label {
+  color: var(--c-700);
+}
+.face.aulos nav button.on,
+.face.aulos nav button.on .nav-label {
+  color: #ffb27a;
+}
+.face.aulos .nav-face {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.06));
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.5);
+}
+.face.aulos nav {
+  animation: words-split 7.4s steps(1, end) 1.2s infinite;
+}
+.face.aulos .marks {
+  animation: mark-glitch 7.4s steps(1, end) 1.2s infinite;
+}
+.face.aulos .logo.swap .marks {
+  animation: mark-jolt var(--mark-swap, 460ms) steps(1, end) both;
+}
+.face.aulos .side::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(180deg, transparent 23%, rgb(255 255 255 / 0.9) 23%, rgb(255 255 255 / 0.9) 24.2%, transparent 24.2%,
+      transparent 51%, rgb(64 236 255 / 0.7) 51%, rgb(64 236 255 / 0.7) 53.5%, transparent 53.5%,
+      transparent 71%, rgb(255 255 255 / 0.9) 71%, rgb(255 255 255 / 0.9) 71.6%, transparent 71.6%);
+  mix-blend-mode: difference;
+  animation: side-bars 7.4s steps(1, end) 1.2s infinite;
+}
+@keyframes side-jolt {
+  0%, 90.2%, 91.4%, 93.4%, 100% { translate: 0 0; }
+  90% { translate: -3px 0; }
+  91% { translate: 4px 0; }
+  93% { translate: -2px 1px; }
+}
+@keyframes words-split {
+  0%, 91.4%, 100% { text-shadow: none; }
+  90% { text-shadow: -2px 0 rgb(64 236 255 / 0.85), 2px 0 rgb(255 52 196 / 0.85); }
+  91% { text-shadow: 3px 0 rgb(64 236 255 / 0.85), -3px 0 rgb(255 52 196 / 0.85); }
+}
+@keyframes mark-glitch {
+  0%, 90.8%, 92.2%, 100% { translate: 0 0; filter: none; }
+  90% { translate: 3px 0; filter: drop-shadow(-3px 0 rgb(64 236 255 / 0.9)) drop-shadow(3px 0 rgb(255 52 196 / 0.9)); }
+  91.6% { translate: -4px 0; filter: drop-shadow(3px 0 rgb(64 236 255 / 0.9)) drop-shadow(-3px 0 rgb(255 52 196 / 0.9)); }
+}
+@keyframes side-bars {
+  0%, 90.6%, 91.6%, 100% { opacity: 0; translate: 0 0; }
+  90% { opacity: 1; translate: 0 0; }
+  91% { opacity: 1; translate: 0 -9%; }
+}
+/* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black. */
+.face.aulos .side-deco :deep(.alpaca-button) {
+  background-image: url("../assets/brand/side-alpaca-black.webp");
+  filter: drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000)
+    drop-shadow(0 4px 7px rgb(0 0 0 / 0.5));
+}
+.calm.aulos .side,
+.calm.aulos nav,
+.calm.aulos .marks,
+.calm.aulos .side::after {
+  animation: none;
+}
+
+/* Switched off like an old screen: the picture squeezes into a white-hot line, the line into a point, and the dark
+ * behind the face is left; it stays dark until the face is let back (SignalSpotlight.vue). */
+.cut-dark {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  background: #000;
+}
+.face.cut-off {
+  animation: cut-off 720ms cubic-bezier(0.55, 0, 0.8, 0.3) forwards;
+}
+.face.cut-black {
+  opacity: 0;
+}
+@keyframes cut-off {
+  0% { transform: none; filter: none; }
+  10% { transform: scale(1.01, 0.96); filter: brightness(1.5) contrast(1.3); }
+  46% { transform: scale(1, 0.006); filter: brightness(4) saturate(0); opacity: 1; }
+  74% { transform: scale(0.012, 0.006); filter: brightness(6) saturate(0); opacity: 1; }
+  100% { transform: scale(0, 0.006); filter: brightness(6) saturate(0); opacity: 0; }
+}
+.calm.cut-off {
+  animation: none;
+  opacity: 0;
+}
+/* The panel jolting for a moment as the Aulos pool's film lands in its stage: its colours go wrong, bars of it
+ * inverted or tinted and slipped sideways. */
+.face.quake-small {
+  animation: quake-small 420ms steps(1, end) both;
+}
+@keyframes quake-small {
+  0% { translate: -5px 1px; filter: hue-rotate(70deg) saturate(1.8); }
+  18% { translate: 4px 0; filter: none; }
+  40% { translate: -2px 0; filter: contrast(1.5) brightness(1.2); }
+  60% { translate: 0 0; filter: none; }
+  100% { translate: 0 0; filter: none; }
+}
+.quake-bars {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+.quake-bars > i {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  opacity: 0;
+}
+.quake-bars .flip {
+  background: #fff;
+  mix-blend-mode: difference;
+}
+.quake-bars .tint {
+  -webkit-backdrop-filter: hue-rotate(150deg) saturate(2.4);
+  backdrop-filter: hue-rotate(150deg) saturate(2.4);
+}
+.quake-bars.small > i {
+  animation: quake-bar 360ms steps(1, end) calc(var(--at) / 3) both;
+}
+.quake-bars.small > i:nth-child(even) {
+  display: none;
+}
+@keyframes quake-bar {
+  0% { opacity: 1; translate: var(--dx) 0; }
+  12% { opacity: 0; }
+  26% { opacity: 1; translate: calc(var(--dx) * -1.6) 0; }
+  38% { opacity: 0; }
+  55% { opacity: 1; translate: calc(var(--dx) * 0.7) 2px; }
+  64% { opacity: 0; }
+  78% { opacity: 1; translate: calc(var(--dx) * -0.4) 0; }
+  84%, 100% { opacity: 0; }
+}
+
 /* The alpaca and its surprise sticker peek up from the bottom edge. */
 .side-deco {
   position: absolute;
@@ -882,13 +1154,34 @@ nav button.on .pip {
   }
 }
 /* Below these heights the alpaca would run into the last nav item. */
-@container panel (max-height: 600px) {
+@container panel (max-height: 660px) {
+  nav {
+    margin-top: 14px;
+    gap: 3px;
+  }
+  nav button {
+    height: 40px;
+  }
   .side-deco {
-    bottom: -34px;
+    bottom: -36px;
     width: 84px;
   }
 }
-@container panel (max-height: 500px) {
+@container panel (max-height: 580px) {
+  .side {
+    padding-top: 14px;
+  }
+  nav {
+    margin-top: 12px;
+    gap: 2px;
+  }
+  nav button {
+    height: 36px;
+  }
+  .nav-face {
+    top: 3px;
+    bottom: 3px;
+  }
   .side-deco {
     display: none;
   }

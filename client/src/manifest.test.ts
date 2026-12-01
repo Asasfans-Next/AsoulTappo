@@ -73,7 +73,7 @@ describe("manifest", () => {
     expect(skinSeries("心宜2025生日")).toBe("2025生日");
     expect(skinSeries("乃琳2025生日")).toBe("2025生日");
     expect(skinSeries("嘉然山海经")).toBe("山海经");
-    expect(skinSeries("嘉然锚定黎明")).toBe("锚定黎明");
+    expect(skinSeries("嘉然锚定黎明")).toBe("Aulos");
   });
   it("default theme is fully bundled; unknown ids fall back to it", () => {
     const d = getTheme(manifest.defaultTheme);

@@ -3,14 +3,16 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onDeactivated, onMount
 import { usePageActive } from "../composables/usePageActive";
 import { prime } from "../audio/sfx";
 import { getCard, type ManifestCard, type Rarity } from "../manifest";
-import { economy } from "../stores/economy";
+import { type Banner, economy } from "../stores/economy";
+import { getCharacter } from "../characters";
 import { type Item, RARITY_DESC, RARITY_LABEL } from "../items";
 import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, heldItems, pityOpen, poolDone, poolOf, effectiveRates, runningBanners } from "../resonance";
 import { formatCount, nextTapText, todayIncome } from "../income";
 import { collection, resonate, draws, shards, status, online, error, loadEconomy } from "../stores/player";
 import { loadPhotocards, photoError, photoOn } from "../stores/photocards";
 import { reducedMotion } from "../stores/theme";
-import { openPanel, ui } from "../stores/ui";
+import { settings } from "../stores/settings";
+import { ground as panelGround, openPanel, ui } from "../stores/ui";
 import { panelQueue } from "../stores/guide";
 import Icon from "../ui/Icon.vue";
 import Modal from "../ui/Modal.vue";
@@ -73,8 +75,12 @@ const banner = computed(() => banners.value.find((b) => b.id === poolId.value) ?
 const pools = computed(() => [
   { id: "", name: "常驻共鸣" },
   ...(photoOn.value ? [{ id: PHOTO_POOL, name: "官周小卡", fresh: shopFresh.value }] : []),
-  ...banners.value.map((b) => ({ id: b.id, name: b.name, left: bannerLeft(b, now.value) })),
+  ...banners.value.map((b) => ({ id: b.id, name: b.name, left: bannerLeft(b, now.value), signal: signalPool(b) })),
 ]);
+/** A pool of a series with a stage video (Aulos'): its key is haunted by the series' signal (PoolTabs.vue). */
+function signalPool(b: Banner): boolean {
+  return featuredItems(b).some((it) => it.kind === "character" && !!getCharacter(it.ref)?.stage);
+}
 // A picked pool that ended while it was on show hands the page back to the default.
 watch(banner, (b) => { if (!b && ui.pool && ui.pool !== PHOTO_POOL && economy.value) ui.pool = null; });
 // Their page is fetched while another pool is on show, so switching to it waits for nothing.
@@ -203,7 +209,7 @@ async function nextBatch() {
 </script>
 
 <template>
-  <div class="resonance-page ui-scroll" :class="{ calm: reducedMotion, poster: photos && poster, inactive: !pageActive }">
+  <div class="resonance-page ui-scroll" :class="{ calm: reducedMotion, poster: (photos && poster) || panelGround.whole, inactive: !pageActive }">
     <PhotoBackdrop v-if="photosSeen" :on="photos" />
     <p v-if="photos ? photoError && !photoOver : error" class="ui-error" role="alert">{{ photos ? photoError : error }}</p>
     <Transition name="pool" mode="out-in" :css="!reducedMotion">
@@ -219,7 +225,9 @@ async function nextBatch() {
         v-else-if="banner" :key="banner.id" :banner="banner" :left="bannerLeft(banner, now)" :busy="revealing"
         :paused="probabilities || history || !!detail || !!skin || !!plate" @inspect="inspect" @plate="plate = $event"
       >
-        <template #switch><PoolTabs :model-value="poolId" :pools="pools" :disabled="revealing" @update:model-value="ui.pool = $event" @near="near" /></template>
+        <template #switch="{ ground }">
+          <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="revealing" @update:model-value="ui.pool = $event" @near="near" />
+        </template>
       </BannerStage>
       <PoolStage v-else :busy="revealing" :paused="probabilities || history || !!detail || !!skin || !!plate" @inspect="inspect" @plate="plate = $event">
         <template v-if="pools.length > 1" #switch><PoolTabs :model-value="poolId" :pools="pools" :disabled="revealing" @update:model-value="ui.pool = $event" @near="near" /></template>
@@ -229,8 +237,9 @@ async function nextBatch() {
       class="console"
       :class="{
         'state-empty': !complete && draws < 1, 'state-once': !complete && draws >= 1 && draws < 10, 'state-ten': !complete && draws >= 10,
+        night: panelGround.aulos && !photos,
       }"
-      :inert="photos && !!poster"
+      :inert="(photos && !!poster) || panelGround.whole"
     >
       <PhotoConsole
         v-if="photos" :series="shopSeries" :busy="photoBusy" :now="now" @buy="buyOnShelf" @resume="resumeOnShelf"
@@ -268,6 +277,12 @@ async function nextBatch() {
       </div>
       <b v-if="complete" class="done">已集齐</b>
       <div class="keys">
+        <button
+          v-if="panelGround.aulos && !photos" type="button" class="ui-btn stage-mute" title="静音" aria-label="静音"
+          :aria-pressed="settings.stageMuted" @click="settings.stageMuted = !settings.stageMuted"
+        >
+          <Icon :name="settings.stageMuted ? 'mute' : 'sound'" :size="18" />
+        </button>
         <button
           type="button" class="ui-btn large act once"
           :class="{ primary: canOnce && !canTen, pulse: canOnce && !canTen && !reducedMotion && pageActive }"
@@ -358,6 +373,66 @@ async function nextBatch() {
   border-radius: 20px 20px 0 0;
   background: var(--surface);
   box-shadow: 0 -10px 28px -18px rgba(var(--shadow-rgb), 0.38), 0 -1px 2px rgba(var(--shadow-rgb), 0.05);
+}
+/* On the Aulos pool the bar is the stage's night too: graphite lettered in silver, its gauges in the title's fire, the
+ * single draw a key of faint light over the dark (as the keys on a key visual, .ui-tab.on-poster), the ten in coral. */
+.console.night {
+  --ink: #ececef;
+  --ink-2: #b9b8c0;
+  --ink-3: #8b8a93;
+  --c-100: rgb(255 255 255 / 0.08);
+  --c-200: rgb(255 255 255 / 0.12);
+  --c-700: #ffb27a;
+  background: linear-gradient(180deg, #19191c, #0f0f11);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 -10px 28px -18px rgb(0 0 0 / 0.8);
+  color: var(--ink);
+}
+.console.night .ui-bar > i {
+  background: linear-gradient(90deg, #ff7a2a, #ffb05e);
+}
+.console.night .pity.featured {
+  --near-glow: rgb(255 150 70 / 0.7);
+}
+.console.night .pity.featured svg {
+  color: #ffb27a;
+}
+.console.night .pity.featured .ui-bar > i {
+  background: linear-gradient(90deg, #ff7a2a, #ffd08a);
+}
+.console.night .once:not(.primary):not(:disabled) {
+  --key-top: rgb(255 255 255 / 0.16);
+  --key-bottom: rgb(255 255 255 / 0.07);
+  --key-lip: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+.console.night .once:not(.primary):hover:not(:disabled) {
+  --key-top: rgb(255 255 255 / 0.22);
+  --key-bottom: rgb(255 255 255 / 0.1);
+}
+.console.night .once:not(.primary):not(:disabled) .act-cost svg {
+  color: #ffb27a;
+}
+/* The stage video's sound: a square key of the bar's dark glass; muted, it is latched down, its speaker struck through. */
+.console .stage-mute {
+  width: 36px;
+  padding: 0;
+  color: #fff;
+}
+.console .stage-mute:not([aria-pressed="true"]):not(:disabled) {
+  --key-top: rgb(255 255 255 / 0.16);
+  --key-bottom: rgb(255 255 255 / 0.07);
+  --key-lip: rgb(0 0 0 / 0.6);
+}
+.console .stage-mute:not([aria-pressed="true"]):hover:not(:disabled) {
+  --key-top: rgb(255 255 255 / 0.22);
+  --key-bottom: rgb(255 255 255 / 0.1);
+}
+.console .stage-mute[aria-pressed="true"] {
+  color: var(--ink-3);
+}
+/* The coral keys keep the page's own dark lettering (--ink in tokens.css), which the bar's silver stands in for. */
+.console.night .act.primary {
+  color: #3a222b;
 }
 /* Out of the way of the picture the page lies on, while that is seen by itself. */
 .console {
