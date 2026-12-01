@@ -1,3 +1,8 @@
+<script lang="ts">
+/** The limited pools whose key visual has developed since the app started: it develops once a pool. */
+const developed = new Set<string>();
+</script>
+
 <script setup lang="ts">
 // The stage of a limited pool, laid out as the standing pool's (PoolStage.vue): a hero on the left, the pool's name
 // and a sheet of paper on the right, with what is left of the pool's time beside the item on show. Where the pool
@@ -10,11 +15,20 @@
 // name, that title lies on the poster's lower left in place of the name. Where the skin also has a clip of its PV, the
 // clip plays there first each time the pool comes on screen, and the poster and its title come in as it ends. A featured
 // skin sits at its desk as on the desktop; a two-form skin types for a moment and changes into its second form, as it
-// does for the player. The
+// does for the player. A pool featuring a skin whose series has a landscape key visual (characters.ts) lays it over the
+// whole panel instead, under the sidebar and the paper, with the series' title cut from it in place of the name and the
+// item on show standing at its foot; a skin of such a series tears into its other form (PetView.vue). The first time the
+// pool is seen after the app starts it opens on the picture as the photocards' page does: the picture develops out of
+// the paper over the whole panel with its own light leaking over it and its title large at its foot, then the page
+// comes back and the title goes up to its place; then it drifts and its stars twinkle. A series with a whole stage
+// video (Aulos') lays its pool on the night the stage is shot on: each time the pool comes on screen the video is up
+// over the whole panel at once as a film, then it pushes into the left of the stage and plays on there, the standee of
+// the skin on show on the right (StageFilm.vue). A title drawn for a digital jitter jolts with one now and then
+// (titleJitter.ts). The
 // sheet lists what the pool holds: its featured items as standees (the one on show times its own turn), then the 衣橱
 // series as a row (CollectionRows.vue); under the sheet the 衣橱 cards pass by. A pool with more featured items than a
 // row of standees takes keeps a lineup under the hero.
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { assetUrl } from "../asset";
 import { formReach, getCharacter, headAnchor, PET_BASE } from "../characters";
@@ -25,14 +39,22 @@ import type { Rarity } from "../manifest";
 import { bannerBaseRates, featuredItems } from "../resonance";
 import { collection } from "../stores/player";
 import type { Banner } from "../stores/economy";
+import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
+import { ground } from "../stores/ui";
+import { spotlightShown } from "../stores/spotlight";
+import { noticeBoardShown, updateDialogOpen } from "../stores/update";
 import { arrowSelect } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
 import PetView from "../pet/PetView.vue";
 import PetBust from "./PetBust.vue";
 import CardHand from "./CardHand.vue";
 import CollectionRows from "./CollectionRows.vue";
+import Standee from "./Standee.vue";
+import StageFilm from "./StageFilm.vue";
+import { playCardVideo, vCardSound } from "../audio/cardSound";
 import type { Plate } from "../pet/plates";
+import { JITTER_MS, JITTER_SLICES, jitterKeyframes } from "./titleJitter";
 
 const props = defineProps<{
   banner: Banner;
@@ -58,26 +80,73 @@ const active = computed(() => items.value[at.value % Math.max(1, items.value.len
 const owns = (item: Item) => (collection.owned[item.id] ?? 0) > 0;
 const got = computed(() => items.value.filter(owns).length);
 
-/** The official poster of the skin on show, where it has one: spread over the left of the stage in place of the wash. */
-const posterArt = computed(() => {
-  const item = active.value;
-  return item?.kind === "character" ? getCharacter(item.ref)?.poster ?? "" : "";
+/** The featured skin whose official poster spreads over the left of the stage in place of the wash: the first with one.
+ *  Its clips go with the poster, whichever item is on show. */
+const showSkin = computed(() => {
+  for (const item of items.value) {
+    const c = item.kind === "character" ? getCharacter(item.ref) : undefined;
+    if (c?.poster) return c;
+  }
+  return undefined;
 });
+const posterArt = computed(() => (showcased.value ? showSkin.value?.poster ?? "" : ""));
 /** The clip of the PV of the skin on show, where it has one: it plays where the poster spreads, before the poster. */
-const pvArt = computed(() => {
-  const item = active.value;
-  return item?.kind === "character" ? getCharacter(item.ref)?.pv ?? "" : "";
+const pvArt = computed(() => showSkin.value?.pv ?? "");
+/** A whole stage video of the series: the film as the pool opens, then the stage where the poster spreads. */
+const stageClip = computed(() => showSkin.value?.stage);
+/** A series with a stage video lays its pool on the night the stage is shot on, from edge to edge of the panel: the
+ *  pool keys and the window's keys stand on it, and what lies on the right is set light. In a column (a narrow panel)
+ *  the poster stays in the stage over the paper. */
+const night = computed(() => staged.value && !stacked.value);
+/** The pool of a series with a stage video, in whatever layout: Aulos'. */
+const staged = computed(() => showcased.value && !!stageClip.value);
+/** The full-length picture of the skin on show, where it has one, and its member's colour. It stands between the clip
+ *  and the scrapbook, so not in a column. */
+const standee = computed(() => {
+  const item = stacked.value ? undefined : front.value?.item;
+  const src = item?.kind === "character" ? getCharacter(item.ref)?.standee : undefined;
+  return src ? { src, color: characterColor(memberOf(item!.ref)) } : null;
 });
 /** The title cut out of a featured skin's poster, where its lettering reads the pool's name: it lies on the spread
  *  poster for the name. Its pale lines are drawn for the poster, so it never stands on the paper. */
-const titleArt = computed(() => {
-  if (!showcased.value) return "";
+const titleCut = computed(() => {
+  if (!showcased.value && !wideTitle.value) return undefined;
   for (const item of items.value) {
     const title = item.kind === "character" ? getCharacter(item.ref)?.posterTitle : undefined;
-    if (title?.text === props.banner.name) return title.src;
+    if (title?.text === props.banner.name) return title;
+  }
+  return undefined;
+});
+const titleArt = computed(() => titleCut.value?.src ?? "");
+/** The flames off a title drawn burning, played under it. */
+const titleFlame = computed(() => titleCut.value?.flame ?? "");
+/** The landscape key visual of a featured skin's series, where one has it: it lies over the whole panel. */
+const wideArt = computed(() => {
+  for (const item of items.value) {
+    const src = item.kind === "character" ? getCharacter(item.ref)?.posterWide : undefined;
+    if (src) return src;
   }
   return "";
 });
+const wide = computed(() => !!wideArt.value);
+/** The cut of it that fills the whole panel while the pool opens on it, from the same skin. */
+const wholeArt = computed(() => {
+  for (const item of items.value) {
+    const c = item.kind === "character" ? getCharacter(item.ref) : undefined;
+    if (c?.posterWide) return c.posterWhole ?? "";
+  }
+  return "";
+});
+/** The stage is a column (a narrow panel): the name and the pool keys lie on the paper below the key visual. */
+const stacked = ref(false);
+/** The title cut from the key visual stands for the name where the name lies on it. */
+const wideTitle = computed(() => wide.value && !stacked.value);
+/** What the pool keys stand on. */
+const keysGround = computed<"paper" | "poster" | "night">(() => (night.value ? "night" : wideTitle.value ? "poster" : "paper"));
+/** The key visual's night and mist, for the pool keys on it (`.on-poster`): 锚定黎明's. */
+const WIDE_TINT = { "--poster-dark": "rgb(16 16 42)", "--poster-mist": "rgb(192 178 242)" };
+/** A stage's night and the light of its title's fire, for the pool keys on it: Aulos'. */
+const NIGHT_TINT = { "--poster-dark": "rgb(10 10 11)", "--poster-mist": "rgb(255 150 70)" };
 const washArt = computed(() => {
   const item = active.value;
   if (!item) return "";
@@ -95,14 +164,13 @@ const LIMITED = collectible.filter((item) => item.rarity === "limited" && item.k
 const raised = computed(() => !!props.banner.rates?.limited && bannerBaseRates(props.banner).limited > 0);
 /** A pool featuring a skin with an official poster spreads the poster over the left in place of the pearl card: the
  *  item on show sits on the paper instead, large. */
-const showcased = computed(() =>
-  !raised.value && items.value.some((item) => item.kind === "character" && !!getCharacter(item.ref)?.poster));
+const showcased = computed(() => !wide.value && !raised.value && !!showSkin.value);
 /** A showcased pool of one item: the paper's middle shows it, so no standee repeats it under the count. */
 const soleShow = computed(() => showcased.value && items.value.length === 1);
 
-// A showcased pool has a scrapbook on the right in place of the sheet: the cards of the member of the skin with the
-// poster as photos, her emotes as stickers between them, around and behind the item on show. They are what she has
-// been, not what the pool gives: they cannot be picked.
+// A showcased pool has a scrapbook on the right in place of the sheet: the cards of the members of its featured skins
+// as photos, their emotes as stickers between them, around and behind the item on show, each member's in turn. They
+// are what they have been, not what the pool gives: they cannot be picked.
 /** Where the photos and stickers lie, in parts of the scrapbook (x, y of the top left corner, in %) and their turn. */
 interface Slot { x: number; y: number; r: number }
 /** Two rows of three photos, the lower one behind the item on show; the stickers on their corners and in their gaps. */
@@ -114,19 +182,35 @@ const STICKER_SLOTS: Slot[] = [
   { x: 27, y: 28, r: -12 }, { x: 62, y: 1, r: 9 }, { x: 20, y: 0, r: -8 },
   { x: 63, y: 29, r: 8 }, { x: 29, y: 58, r: -4 }, { x: 85, y: 73, r: 12 },
 ];
+/** Up to `n` of the lists' items, one of each list in turn, none twice. */
+function inTurn<T>(lists: T[][], n: number): T[] {
+  const out: T[] = [];
+  const seen = new Set<T>();
+  for (let i = 0; out.length < n && lists.some((l) => i < l.length); i++) {
+    for (const l of lists) {
+      const x = l[i];
+      if (x !== undefined && !seen.has(x) && out.length < n) {
+        seen.add(x);
+        out.push(x);
+      }
+    }
+  }
+  return out;
+}
 /** The photos and stickers come in this far apart after the PV; then one catches the light every GLINT_S seconds. */
 const MEMORY_STEP_MS = 110;
 const GLINT_S = 3.2;
 const memories = computed(() => {
-  const skin = showcased.value ? items.value.find((i) => i.kind === "character" && !!getCharacter(i.ref)?.poster) : undefined;
-  if (!skin) return [];
-  const member = memberOf(skin.ref);
-  // Her own cards first, the rarer first.
-  const cards = manifest.cards.filter((c) => c.characters.includes(member))
+  // A series on its stage's night has no scrapbook: the standee stands there.
+  if (!showcased.value || stageClip.value) return [];
+  const members = [...new Set(items.value.filter((i) => i.kind === "character").map((i) => memberOf(i.ref)))];
+  // Each member's own cards first, the rarer first; a card of several of them is taken once.
+  const cardsOf = (member: string) => manifest.cards.filter((c) => c.characters.includes(member))
     .sort((a, b) => a.characters.length - b.characters.length || RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity));
-  const photos = cards.slice(0, PHOTO_SLOTS.length).map((c, i) => ({ kind: "photo", src: assetUrl(c.thumb), slot: PHOTO_SLOTS[i]! }));
-  const emotes = manifest.emoteSets.filter((s) => s.character === member && !s.source).flatMap((s) => s.emotes);
-  const stickers = emotes.slice(0, STICKER_SLOTS.length)
+  const photos = inTurn(members.map(cardsOf), PHOTO_SLOTS.length)
+    .map((c, i) => ({ kind: "photo", src: assetUrl(c.thumb), slot: PHOTO_SLOTS[i]! }));
+  const emotesOf = (member: string) => manifest.emoteSets.filter((s) => s.character === member && !s.source).flatMap((s) => s.emotes);
+  const stickers = inTurn(members.map(emotesOf), STICKER_SLOTS.length)
     .map((e, i) => ({ kind: "sticker", src: assetUrl(emoteCover(e.key)), slot: STICKER_SLOTS[i]! }));
   // They come in a photo and a sticker in turn; the stickers lie over the photos.
   const turn = (kind: string, i: number) => (kind === "photo" ? 2 * i : i < photos.length ? 2 * i + 1 : photos.length + i);
@@ -206,7 +290,7 @@ const PEEK_NAME = 5;
 const peek = computed(() => {
   const item = active.value;
   const c = item?.kind === "character" ? getCharacter(item.ref) : undefined;
-  if (!c || showcased.value || props.banner.name.length > PEEK_NAME) return null;
+  if (!c || showcased.value || wide.value || props.banner.name.length > PEEK_NAME) return null;
   const second = formShown.value && !!c.form;
   return { key: `${item!.id}${second ? "+" : ""}`, src: second ? c.form!.bg : c.bg };
 });
@@ -232,12 +316,88 @@ const playing = computed(() => pageActive.value && !reducedMotion.value && !prop
 
 // The PV plays each time the pool comes on screen, once; the featured items wait for it before taking turns (`.pv`
 // stops their ticks). Anything that stops the stage (a draw, a detail sheet, the page or window going away) ends it,
-// and so does a clip that fails or has not started after PV_STALL_MS: the poster comes in instead.
+// and so does a clip that fails or has not started after PV_STALL_MS: the poster comes in instead. It plays with its
+// sound as the cards' videos do (audio/cardSound.ts): the page or window going away silences it.
 const PV_STALL_MS = 4000;
 const pvOn = ref(false);
 /** Each start mounts a fresh player, so the clip plays from its first frame. */
 const pvRun = ref(0);
 let pvStall = 0;
+/** The browser pauses a clip taken off the page, as the poster spread is when it goes onto the ground (`grounded`) or
+ *  back: one that should play plays on from where it was. */
+function playOn(e: Event, should: boolean) {
+  const video = e.target as HTMLVideoElement;
+  if (should && !video.ended) playCardVideo(video);
+}
+
+// A series' stage video (characters.ts `stage`) is its pool's film each time the pool comes on screen, in place of the
+// PV: the page is out of the way at once (ground.film) and the film is up over the whole panel with its sound, the
+// picture breaking up as it comes. The first time (settings.openingsSeen) it plays FIRST_GATE_MS before a press or a
+// key may cut it short, and is seen from then; later at once. Cut short or played through, it pushes into the stage
+// and the page comes back around it, and it plays on there; anything that stops the stage takes the film away at once.
+// Muted (settings.stageMuted, the action bar's key) it plays silent, and the pool opens on the stage with no film.
+const FIRST_GATE_MS = 8000;
+/** On the stage the window follows the members along the series' camera (stage.json); off, it stays in the clip's
+ *  middle. */
+const FOLLOW_MEMBERS = false;
+/** The film is up over the whole panel. */
+const filming = ref(false);
+/** The film is pushing into the stage. */
+const landing = ref(false);
+/** How long this film plays before it may be cut short. */
+const gate = ref(0);
+/** The stage video would not play: the poster stays. */
+const stageBroken = ref(false);
+/** The stage video plays: on the stage night, laid on the ground. */
+const stageOn = computed(() => !!stageClip.value && night.value && !!grounded.value && !stageBroken.value);
+/** How long the panel jolts as the film lands. */
+const QUAKE_MS = 420;
+let quakeTimer = 0;
+function quake() {
+  if (reducedMotion.value) return;
+  window.clearTimeout(quakeTimer);
+  ground.quake = "";
+  void nextTick(() => {
+    ground.quake = "small";
+    quakeTimer = window.setTimeout(() => (ground.quake = ""), QUAKE_MS);
+  });
+}
+function openingStart(): boolean {
+  const skin = showSkin.value?.name;
+  const covered = updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value;
+  if (!staged.value || stacked.value || stageBroken.value || settings.stageMuted || !skin || covered) return false;
+  gate.value = settings.openingsSeen.includes(skin) ? 0 : FIRST_GATE_MS;
+  filming.value = true;
+  return true;
+}
+/** The film has played long enough to be cut short: it has been seen. */
+function filmGated() {
+  const skin = showSkin.value?.name;
+  if (skin && !settings.openingsSeen.includes(skin)) settings.openingsSeen = [...settings.openingsSeen, skin];
+}
+function filmLand() {
+  filming.value = false;
+  landing.value = true;
+}
+function filmLanded() {
+  landing.value = false;
+  if (playing.value) quake();
+}
+function stageFailed() {
+  stageBroken.value = true;
+  openingEnd();
+}
+/** The film taken away at once. */
+function openingEnd() {
+  filming.value = false;
+  landing.value = false;
+}
+onBeforeUnmount(() => {
+  openingEnd();
+  window.clearTimeout(quakeTimer);
+  ground.quake = "";
+});
+
 function pvEnd() {
   clearTimeout(pvStall);
   pvStall = 0;
@@ -245,7 +405,8 @@ function pvEnd() {
 }
 function pvStart() {
   pvEnd();
-  if (!showcased.value || !pvArt.value || !playing.value) return;
+  if (!showcased.value || !playing.value) return;
+  if (openingStart() || !pvArt.value) return;
   pvRun.value += 1;
   pvOn.value = true;
   pvStall = window.setTimeout(pvEnd, PV_STALL_MS);
@@ -255,7 +416,12 @@ function pvPlaying() {
   pvStall = 0;
 }
 watch(pageActive, (on) => { if (on) pvStart(); }, { immediate: true });
-watch(playing, (on) => { if (!on) pvEnd(); });
+watch(playing, (on) => {
+  if (on) return;
+  openingEnd();
+  pvEnd();
+});
+watch([updateDialogOpen, noticeBoardShown, spotlightShown], (covers) => { if (covers.some(Boolean)) openingEnd(); });
 watch(pvArt, () => { if (pvOn.value) pvEnd(); });
 
 const hold = computed(() => !playing.value || pointing.value);
@@ -322,8 +488,10 @@ function startTurn() {
 }
 watch([() => front.value?.item.id, playing], startTurn, { immediate: true });
 const formShown = computed(() => pinned.value ?? typed.value);
+/** The skin on show tears into its other form by itself (PetView.vue): no ring goes out behind it. */
+const tears = computed(() => !!front.value?.skin && !!getCharacter(front.value.item.ref)?.form?.glitch);
 watch(formShown, (on, was) => {
-  if (on && was === false && !reducedMotion.value) formPulse.value += 1;
+  if (on && was === false && !reducedMotion.value && !tears.value) formPulse.value += 1;
 });
 function pin(form: boolean) {
   pinned.value = form;
@@ -363,16 +531,19 @@ const handEl = ref<HTMLElement>();
 const there = ref(true);
 onActivated(() => { there.value = true; });
 onDeactivated(() => { there.value = false; });
-interface Box { left: number; top: number; width: number; height: number }
+interface Box { left: number; top: number; width: number; height: number; groundW: number; groundH: number }
 /** The spread poster's box on the ground, from the panel's top edge; none while it stays in the stage. */
 const grounded = ref<Box | null>(null);
 /** The page's scroller: a scrolled page takes the poster up with it. */
 let scroller: HTMLElement | null = null;
 function placeGround() {
   const stage = stageEl.value, hand = handEl.value;
+  if (stage) stacked.value = getComputedStyle(stage).flexDirection !== "row";
   const ground = stage?.closest(".main")?.querySelector<HTMLElement>(".page-ground");
   if (!showcased.value || !stage || !hand || !ground || getComputedStyle(stage).flexDirection !== "row") {
     grounded.value = null;
+    // The film needs the ground: in a column the pool shows its poster.
+    if (filming.value) openingEnd();
     return;
   }
   const g = ground.getBoundingClientRect(), s = stage.getBoundingClientRect(), h = hand.getBoundingClientRect();
@@ -382,22 +553,229 @@ function placeGround() {
     top: -Math.round(up),
     width: Math.round(h.right + SPREAD.right - s.left),
     height: Math.round(s.bottom + SPREAD.foot - g.top + up),
+    groundW: Math.round(g.width),
+    groundH: Math.round(g.height + up),
   };
   const was = grounded.value;
-  if (!was || was.left !== box.left || was.top !== box.top || was.width !== box.width || was.height !== box.height) {
+  if (!was || (Object.keys(box) as (keyof Box)[]).some((k) => was[k] !== box[k])) {
     grounded.value = box;
   }
 }
+/** How far across the panel the stage video reaches, under the sidebar on its left and fading out toward the standee. */
+const STAGE_REACH = 0.9;
+/** Where the stage video lies on the stage (from the panel's left edge, as tall as the stage) and the whole ground,
+ *  both from the spread's top left. */
+const filmBoxes = computed(() => {
+  const b = grounded.value;
+  if (!b) return null;
+  return {
+    art: { x: -b.left, y: 0, w: Math.round(b.groundW * STAGE_REACH), h: b.height },
+    ground: { x: -b.left, y: -b.top, w: b.groundW, h: b.groundH + b.top },
+  };
+});
 const groundBox = computed(() => {
   const b = grounded.value;
-  return b ? { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` } : undefined;
+  return b ? {
+    left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`,
+    "--ground-left": `${-b.left}px`, "--ground-w": `${b.groundW}px`, "--ground-h": `${b.groundH}px`,
+  } : undefined;
 });
+
+// The numbers below were set for 锚定黎明's 8K key visual, laid away until that series comes (docs/assets/dawn-poster);
+// no series has a key visual now, and the Aulos poster will set its own.
+// A series' key visual lies on the page's ground over the whole panel, the sidebar over its left: at least WIDE.tall of
+// the panel high and wide enough to reach its right side, with its first member's face (WIDE.first of its width) clear
+// of the sidebar by WIDE.clear. 锚定黎明's 贝拉 then stands at the sidebar, 嘉然 in the room left of the paper and 乃琳
+// above the paper. WIDE.ratio is the picture down to just above its title lettering; it is let down until that reaches the
+// middle of the item on show, by at most WIDE.deep of its height, and its night goes on above it (.wide-sky). The file
+// goes on below (WIDE.pic, build_poster.py) and fades into the paper just above 锚定黎明's desk, WIDE.foot of the way down
+// the item on show.
+const WIDE = { ratio: 2000 / 789, pic: 2000 / 911, first: 0.235, clear: 120, tall: 0.6, deep: 0.3, foot: 0.82 };
+/** Seen by itself it fills the panel edge to edge with its cut posterWhole.webp, which lies on it in parts of its width
+ *  (both are the 8K poster from its top to the same depth: docs/assets/dawn-poster/build_whole.py); a panel wider than
+ *  the cut loses WHOLE_CUT.above of what is cut off from its top, the rest from its foot. 锚定黎明's. */
+const WHOLE_CUT = { left: 1114 / 7680, width: 4800 / 7680, ratio: 2400 / 1515, above: 0.25 };
+const wholeBox = { left: `${WHOLE_CUT.left * 100}%`, width: `${WHOLE_CUT.width * 100}%` };
+const infoEl = ref<HTMLElement>();
+/** Where it lies on the page (`d` below the page's top), how high down to its lettering (`h`), where it has faded out
+ *  (`f`, from its top), where the sidebar ends (`s`), how wide the title may be (`r`), and how it is moved and scaled from
+ *  there to lie over the whole panel. */
+const wideAt = ref<{
+  x: number; y: number; d: number; f: number; h: number; w: number; s: number; r: number; wx: number; wy: number; wk: number;
+} | null>(null);
+function placeWide() {
+  const stage = stageEl.value, info = infoEl.value;
+  const floor = stage?.closest(".main")?.querySelector<HTMLElement>(".page-ground");
+  if (!wide.value || !stage || !info || !floor) {
+    wideAt.value = null;
+    return;
+  }
+  const g = floor.getBoundingClientRect();
+  if (!g.width || !g.height) return;
+  stacked.value = getComputedStyle(stage).flexDirection !== "row";
+  const side = stage.closest(".face")?.querySelector(".side")?.getBoundingClientRect().right ?? stage.getBoundingClientRect().left;
+  const face = side - g.left + WIDE.clear;
+  const w = Math.round(Math.max(g.height * WIDE.tall * WIDE.ratio, (g.width - face) / (1 - WIDE.first)));
+  const up = Math.round(scroller?.scrollTop ?? 0), h = w / WIDE.ratio, hero = plateEl.value;
+  // By layout: the stage comes in from a little below (ResonancePage.vue), and the opening moves the item on show out of
+  // the way meanwhile.
+  const inStage = hero && !stacked.value ? layoutTop(hero, stage) : null;
+  const stageTop = stage.getBoundingClientRect().top - new DOMMatrixReadOnly(getComputedStyle(stage).transform).m42;
+  const at0 = inStage === null ? null : stageTop - g.top + up + inStage;
+  const d = at0 === null ? 0 : Math.round(Math.min(h * WIDE.deep, Math.max(0, at0 + hero!.offsetHeight / 2 - h)));
+  // Where it has faded into the paper, from its top.
+  const f = at0 === null ? Math.round(h) : Math.round(Math.min(w / WIDE.pic, Math.max(h * 0.8, at0 + hero!.offsetHeight * WIDE.foot - d)));
+  const x = Math.round(face - w * WIDE.first), y = d - up;
+  // The cut covers the panel; the picture goes where the cut lies on it.
+  const cw = Math.max(g.width, g.height * WHOLE_CUT.ratio), ch = cw / WHOLE_CUT.ratio, pw = cw / WHOLE_CUT.width;
+  const cx = (g.width - cw) / 2, cy = (g.height - ch) * WHOLE_CUT.above;
+  const s = Math.round(side - g.left), r = Math.round(info.getBoundingClientRect().left - g.left - s - TITLE_AT.clear - TITLE_AT.keys);
+  const at = { x, y, d, f, h: Math.round(h), w, s, r, wx: Math.round(cx - WHOLE_CUT.left * pw - x), wy: Math.round(cy - y), wk: Math.round((pw / w) * 10000) / 10000 };
+  const was = wideAt.value;
+  if (!was || (Object.keys(at) as (keyof typeof at)[]).some((k) => was[k] !== at[k])) wideAt.value = at;
+}
+/** How far down `el` lies in `root`, one of its offset parents, without the transforms on the way. */
+function layoutTop(el: HTMLElement, root: HTMLElement): number | null {
+  let top = 0;
+  for (let e: Element | null = el; e !== root; e = (e as HTMLElement).offsetParent) {
+    if (!(e instanceof HTMLElement)) return null;
+    top += e.offsetTop;
+  }
+  return top;
+}
+/** The title's place: in the sky at the panel's top left, clear of the sidebar and the panel's top, and of the pool keys
+ *  by TITLE_AT.keys, so the pool keys and the paper leave the picture's right side open. */
+const TITLE_AT = { clear: 40, top: 30, keys: 24 };
+const titleStyle = computed(() => {
+  const a = wideAt.value;
+  return {
+    ...WIDE_TINT,
+    "--title-ratio": String(titleCut.value?.ratio ?? 900 / 352),
+    ...(a ? { left: `${a.s + TITLE_AT.clear}px`, top: `${a.y - a.d + TITLE_AT.top}px`, maxWidth: `${Math.max(0, a.r)}px` } : {}),
+  };
+});
+const wideStyle = computed(() => {
+  const a = wideAt.value;
+  if (!a) return undefined;
+  // It comes in over its top edge, and fades out over the last part of its height above `f`.
+  const fade = { "--fade-in": `${Math.round(a.h * 0.08)}px`, "--fade-solid": `${a.f - Math.round(a.h * 0.36)}px`, "--fade-half": `${a.f - Math.round(a.h * 0.15)}px`, "--fade-end": `${a.f}px` };
+  return { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, "--drop": `${a.d}px`, ...fade, "--wx": `${a.wx}px`, "--wy": `${a.wy}px`, "--wk": a.wk };
+});
+const washStyle = computed(() => ({ ...WIDE_TINT, left: `${wideAt.value?.s ?? 0}px` }));
+/** Stars over the night above the picture's top edge, in parts of .wide-sky. */
+const SKY_STARS = [[14, 34, 7, 1.6], [41, 22, 6, 0.3], [58, 48, 8, 2.4], [77, 28, 6, 1.1], [90, 52, 7, 2.9]]
+  .map(([x, y, size, at]) => ({ left: `${x}%`, top: `${y}%`, "--star": `${size}px`, "--at": `${at}s` }));
+/** The title on the key visual while it is seen by itself, as the photocards' (photo/PhotoStage.vue): how wide, in what
+ *  part of the panel at least, how far from its sides, and how far up from its bottom. */
+const TITLE = { wide: 580, part: 0.42, clear: 22, below: 44 / 700 };
+const titleSlot = ref<HTMLElement>();
+/** Where the title goes from its place, and how large, while the key visual is seen by itself. */
+const titleAway = ref({ x: 0, y: 0, k: 1 });
+function placeTitle() {
+  const slot = titleSlot.value, floor = stageEl.value?.closest(".main")?.querySelector<HTMLElement>(".page-ground");
+  if (!slot || !floor) return;
+  const r = slot.getBoundingClientRect(), g = floor.getBoundingClientRect();
+  if (!r.width || !g.width) return;
+  const w = Math.min(Math.max(TITLE.wide, g.width * TITLE.part), g.width - 2 * TITLE.clear), k = w / r.width;
+  titleAway.value = { x: g.left + (g.width - w) / 2 - r.left, y: g.bottom - g.height * TITLE.below - r.height * k - r.top, k };
+}
+/** Stars of its night sky, in parts of the picture (x, y in %), their size and when they twinkle. */
+const STARS = [
+  [7, 11, 9, 0], [26, 15, 6, 1.3], [33, 5, 8, 2.6], [46, 9, 6, 0.7], [61, 4, 9, 1.9], [72, 13, 7, 3.1], [87, 8, 8, 2.2], [95, 27, 6, 0.4],
+].map(([x, y, size, at]) => ({ left: `${x}%`, top: `${y}%`, "--star": `${size}px`, "--at": `${at}s` }));
+
+// The first time the pool is seen after the app starts it opens on its key visual (see the top): the window's keys
+// over it, the rest out of the way. It waits while a dialog or a draw covers the stage; a key or a press anywhere brings
+// the page back at once. OPENING: when the title lights up, when the picture has come clear, and when the page comes
+// back, from the start.
+const OPENING = { title: 1150, clear: 1500, over: 2750 };
+/** A dialog over the whole panel hides the stage: an update, the notice board, the new skins' spotlight. */
+const panelCovered = computed(() => updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value);
+const developReady = computed(() => playing.value && !panelCovered.value);
+/** The key visual is seen by itself: the pool opens on it. */
+const whole = ref(false);
+/** It is coming up out of the paper. */
+const developing = ref(false);
+/** The title, its light off; its light coming on. */
+const titleUnlit = ref(false);
+const titleLighting = ref(false);
+let cues: number[] = [];
+const cue = (ms: number, fn: () => void) => { cues.push(window.setTimeout(fn, ms)); };
+function toPage() {
+  for (const t of cues) window.clearTimeout(t);
+  cues = [];
+  window.removeEventListener("keydown", onOpeningKey, true);
+  window.removeEventListener("pointerdown", toPage, true);
+  developing.value = titleUnlit.value = titleLighting.value = whole.value = false;
+}
+function onOpeningKey(e: KeyboardEvent) {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift") return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  toPage();
+}
+function openStart() {
+  if (!wide.value || !developReady.value || developed.has(props.banner.id)) return;
+  developed.add(props.banner.id);
+  whole.value = developing.value = titleUnlit.value = true;
+  cue(OPENING.title, () => {
+    titleUnlit.value = false;
+    titleLighting.value = true;
+  });
+  cue(OPENING.clear, () => (developing.value = false));
+  cue(OPENING.over, toPage);
+  window.addEventListener("keydown", onOpeningKey, true);
+  window.addEventListener("pointerdown", toPage, true);
+}
+watch([developReady, wide], ([ready]) => { if (ready) openStart(); else toPage(); }, { immediate: true });
+// The sidebar, the balance and the action bar go out of the way meanwhile (MainPanel.vue, ResonancePage.vue).
+watch([whole, filming, there], ([w, f, t]) => { ground.whole = (w || f) && t; }, { immediate: true });
+// The film is up at once: the page is gone in the same frame, and comes back as the film pushes into the stage.
+watch([filming, there], ([f, t]) => { ground.film = f && t; }, { immediate: true });
+// On the Aulos pool (the one series with a stage clip) the sidebar takes the stage's night and the series' name.
+watch([staged, there], ([n, t]) => { ground.aulos = n && t; }, { immediate: true });
+// The window's keys turn light over it, once it has come out of the paper.
+watch([wide, night, there, developing], ([w, n, t, d]) => { ground.banner = (w || n) && t && !d; }, { immediate: true });
+onBeforeUnmount(() => {
+  if (whole.value || filming.value) ground.whole = false;
+  if (filming.value) ground.film = false;
+  if (staged.value) ground.aulos = false;
+  if (wide.value || night.value) ground.banner = false;
+});
+onBeforeUnmount(toPage);
+
+// A title drawn for a digital jitter jolts with one now and then once it is lit and in its place: not while the pool
+// opens on the key visual, nor with motion reduced; it holds still while the stage does.
+const titleJitters = computed(() =>
+  !!titleCut.value?.jitter && (wideTitle.value || showcased.value) && !whole.value && !reducedMotion.value);
+const titleFly = ref<HTMLElement>();
+const posterTitleEl = ref<HTMLElement>();
+const titleHost = computed(() => titleFly.value ?? posterTitleEl.value);
+let jolts: Animation[] = [];
+function stopJolts() {
+  for (const a of jolts) a.cancel();
+  jolts = [];
+}
+watch([titleHost, titleJitters], ([el, on]) => {
+  stopJolts();
+  if (!el || !on || typeof el.animate !== "function") return;
+  const k = jitterKeyframes(), options = { duration: JITTER_MS, iterations: Infinity };
+  const run = (target: Element | null, frames: Keyframe[]) => { if (target) jolts.push(target.animate(frames, options)); };
+  run(el.querySelector(":scope > img.word"), k.word);
+  run(el.querySelector(".jolt-ghost.cyan"), k.cyan);
+  run(el.querySelector(".jolt-ghost.magenta"), k.magenta);
+  el.querySelectorAll(".jolt-slice").forEach((slice, i) => run(slice, k.slices[i]!));
+  if (!playing.value) for (const a of jolts) a.pause();
+}, { flush: "post" });
+watch(playing, (on) => { for (const a of jolts) if (on) a.play(); else a.pause(); });
+onBeforeUnmount(stopJolts);
+
 const spreadEl = ref<HTMLElement>();
 // Going to another pool unmounts the stage at once while its section fades out (ResonancePage.vue), and what lies on
 // the ground would go at once: a copy of it fades out with the section instead.
 onBeforeUnmount(() => {
   const el = spreadEl.value, ground = el?.parentElement;
-  if (!el || !ground || !grounded.value || reducedMotion.value || typeof el.animate !== "function") return;
+  if (!el || !ground || !(grounded.value || wide.value) || reducedMotion.value || typeof el.animate !== "function") return;
   const ghost = el.cloneNode(true) as HTMLElement;
   for (const video of ghost.querySelectorAll("video")) video.remove();
   ground.insertBefore(ghost, el.nextSibling);
@@ -419,7 +797,9 @@ const showScale = computed(() => {
   if (!w || !h) return 1;
   const item = front.value?.item;
   const headroom = item?.kind === "character" ? Math.max(0, 4 - headAnchor(item.ref).y) : 0;
-  return Math.max(0.6, Math.min(2.2, (w - 24) / (PET_BASE.width * petReach.value), (h - 16) / (PET_BASE.height + headroom)));
+  // Beside a standee the item takes the left of the stage, its right end over the standee's feet.
+  const room = standee.value ? w * 0.8 : w;
+  return Math.max(0.6, Math.min(2.2, (room - 24) / (PET_BASE.width * petReach.value), (h - 16) / (PET_BASE.height + headroom)));
 });
 let resize: ResizeObserver | undefined;
 let measureFrame = 0;
@@ -430,6 +810,8 @@ function measure() {
   if (w > 0) plateW.value = w;
   if (showEl.value) showBox.value = { w: showEl.value.clientWidth, h: showEl.value.clientHeight };
   placeGround();
+  placeWide();
+  placeTitle();
 }
 function scheduleMeasure() {
   if (!measureFrame) measureFrame = requestAnimationFrame(measure);
@@ -437,7 +819,7 @@ function scheduleMeasure() {
 function connectResize() {
   observing = true;
   resize?.disconnect();
-  for (const el of [plateEl.value, heroEl.value, showEl.value, stageEl.value, handEl.value]) if (el) resize?.observe(el);
+  for (const el of [plateEl.value, heroEl.value, showEl.value, stageEl.value, handEl.value, infoEl.value]) if (el) resize?.observe(el);
   scroller?.removeEventListener("scroll", scheduleMeasure);
   scroller = stageEl.value?.closest<HTMLElement>(".ui-scroll") ?? null;
   scroller?.addEventListener("scroll", scheduleMeasure, { passive: true });
@@ -459,7 +841,7 @@ onMounted(() => {
 onActivated(connectResize);
 onDeactivated(disconnectResize);
 // Another pool may stand the item on another plate or swap between the hand and the hero.
-watch([plateEl, heroEl, showEl, handEl, showcased], () => { if (observing) connectResize(); }, { flush: "post" });
+watch([plateEl, heroEl, showEl, handEl, infoEl, titleSlot, showcased, wide], () => { if (observing) connectResize(); }, { flush: "post" });
 onBeforeUnmount(() => {
   disconnectResize();
   cancelAnimationFrame(leanFrame);
@@ -469,8 +851,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn }" @pointerleave="unpoint">
-    <div v-if="!(showcased && posterArt)" class="wash" aria-hidden="true">
+  <section
+    ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn, wide, opening: whole || filming, night }"
+    @pointerleave="unpoint"
+  >
+    <div v-if="!(showcased && posterArt) && !wide" class="wash" aria-hidden="true">
       <Transition name="wash" :css="!reducedMotion">
         <span v-if="active" :key="active.id" class="wash-blob">
           <img v-if="washArt" :src="washArt" alt="" draggable="false" />
@@ -479,7 +864,7 @@ onBeforeUnmount(() => {
     </div>
 
     <CardHand
-      v-if="raised" class="card-hand" bare :items="DEALT" :busy="busy" :paused="paused" :hold="pointing" crest="LIMITED"
+      v-if="raised && !wide" class="card-hand" bare :items="DEALT" :busy="busy" :paused="paused" :hold="pointing" crest="LIMITED"
       :style="{ '--pet-reach': petReach }"
       @inspect="emit('inspect', $event)" @pointerenter="pointing = true"
     >
@@ -498,30 +883,102 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </CardHand>
-    <div v-else ref="handEl" class="feature-hand" :class="{ lined, spread: showcased }">
+    <div v-else ref="handEl" class="feature-hand" :class="{ lined, spread: showcased, wide }" :inert="whole">
       <Teleport v-if="showcased" defer to=".page-ground" :disabled="!grounded">
-        <Transition name="ground" appear :css="!reducedMotion">
+        <Transition name="ground" appear :css="!reducedMotion && !filming">
           <div
-            v-if="there" ref="spreadEl" class="poster-spread" :class="{ grounded: !!grounded, calm: reducedMotion }"
+            v-if="there" ref="spreadEl" class="poster-spread" :class="{ grounded: !!grounded, calm: reducedMotion, night, staged }"
             :style="groundBox" aria-hidden="true"
           >
+            <i v-if="night" class="night-ground"></i>
             <div class="poster-art">
               <Transition name="wash" :css="!reducedMotion">
-                <img v-if="posterArt" :key="posterArt" :class="{ veiled: pvOn }" :src="posterArt" alt="" draggable="false" />
+                <img v-if="posterArt" :key="posterArt" :class="{ veiled: pvOn || stageOn }" :src="posterArt" alt="" draggable="false" />
               </Transition>
               <Transition name="pv">
                 <video
-                  v-if="pvOn" :key="pvRun" :src="pvArt" autoplay muted playsinline disablepictureinpicture
-                  @playing="pvPlaying" @ended="pvEnd" @error="pvEnd"
+                  v-if="pvOn" :key="pvRun" v-card-sound :src="pvArt" playsinline disablepictureinpicture
+                  @playing="pvPlaying" @ended="pvEnd" @error="pvEnd" @pause="playOn($event, pvOn && playing)"
                 ></video>
               </Transition>
             </div>
-            <div v-if="titleArt" class="poster-title" :class="{ veiled: pvOn }">
-              <img :src="titleArt" alt="" draggable="false" />
+            <StageFilm
+              v-if="stageOn && stageClip && filmBoxes" :src="stageClip.src" :camera="stageClip.camera" :art="filmBoxes.art"
+              :ground="filmBoxes.ground" :follow="FOLLOW_MEMBERS" :film="filming" :gate="gate" :on="playing"
+              @land="filmLand" @landed="filmLanded" @gated="filmGated" @broken="stageFailed"
+            />
+            <div
+              v-if="titleArt" ref="posterTitleEl" class="poster-title" :class="{ veiled: pvOn || filming || landing, burning: !!titleFlame }"
+              :style="{ '--art': `url(${titleArt})` }"
+            >
+              <img v-if="titleFlame" class="flame" :src="titleFlame" alt="" draggable="false" />
+              <span v-if="titleJitters" class="jolt" aria-hidden="true"><i class="jolt-ghost cyan"></i><i class="jolt-ghost magenta"></i></span>
+              <img class="word" :src="titleArt" alt="" draggable="false" />
+              <span v-if="titleJitters" class="jolt" aria-hidden="true">
+                <i v-for="n in JITTER_SLICES" :key="n" class="jolt-slice"><i class="cy"></i><i class="mg"></i><i class="art"></i></i>
+              </span>
             </div>
           </div>
         </Transition>
       </Teleport>
+      <template v-else-if="wide">
+        <Teleport defer to=".page-ground">
+          <Transition name="ground" appear :css="!reducedMotion">
+            <div
+              v-if="there" ref="spreadEl" class="wide-ground" :class="{ whole, halt: !playing, calm: reducedMotion }"
+              aria-hidden="true"
+            >
+              <div class="wide-art" :style="wideStyle">
+                <div class="wide-move">
+                  <span class="wide-sky">
+                    <i v-for="(star, i) in SKY_STARS" :key="i" class="star" :style="star"></i>
+                  </span>
+                  <div class="wide-page">
+                    <img class="wide-pic" :src="wideArt" alt="" draggable="false" />
+                    <i v-for="(star, i) in STARS" :key="i" class="star" :style="star"></i>
+                    <i class="leak violet"></i>
+                    <i class="leak milk"></i>
+                  </div>
+                  <div v-if="wholeArt" class="whole-art" :style="wholeBox">
+                    <img :src="wholeArt" alt="" draggable="false" />
+                    <i class="leak violet"></i>
+                    <i class="leak milk"></i>
+                  </div>
+                </div>
+              </div>
+              <i class="wide-wash" :style="washStyle"></i>
+              <i v-if="developing" class="develop" :style="{ '--develop-ms': `${OPENING.clear}ms` }"></i>
+              <div v-if="wideTitle && titleArt" ref="titleSlot" class="title-slot" :style="titleStyle">
+                <span
+                  ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting }"
+                  :style="{ '--tx': `${titleAway.x}px`, '--ty': `${titleAway.y}px`, '--tk': titleAway.k, '--art': `url(${titleArt})` }"
+                >
+                  <span v-if="titleJitters" class="jolt" aria-hidden="true"><i class="jolt-ghost cyan"></i><i class="jolt-ghost magenta"></i></span>
+                  <img class="word" :src="titleArt" alt="" draggable="false" />
+                  <span v-if="titleJitters" class="jolt" aria-hidden="true">
+                    <i v-for="n in JITTER_SLICES" :key="n" class="jolt-slice"><i class="cy"></i><i class="mg"></i><i class="art"></i></i>
+                  </span>
+                  <i class="gleam"></i>
+                </span>
+              </div>
+            </div>
+          </Transition>
+        </Teleport>
+        <div ref="plateEl" class="wide-hero">
+          <button
+            v-if="front" type="button" class="wide-figure" :class="{ card: !front.skin }" :disabled="busy" :title="front.item.name"
+            :aria-label="`查看${front.item.name}`" @click="emit('inspect', front.item)" @pointerenter="pointing = true"
+          >
+            <Transition name="show" mode="out-in" :css="!reducedMotion">
+              <PetView
+                v-if="front.skin" :key="front.item.id" class="pet-sticker" :character="front.item.ref" :scale="frontScale"
+                :key-down="keyDown" :form="formShown"
+              />
+              <span v-else :key="front.item.id" class="card-face frame-pearl"><img :src="front.art" alt="" draggable="false" /></span>
+            </Transition>
+          </button>
+        </div>
+      </template>
       <div
         v-else ref="heroEl" class="hero" :style="{ '--lean': `${LEAN_DEG}deg` }"
         @pointerenter="leanStart" @pointermove="leanMove" @pointerleave="leanEnd"
@@ -570,13 +1027,13 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="info">
-      <header class="title">
-        <slot name="switch"><span class="ui-eyebrow">RESONANCE</span></slot>
+    <div ref="infoEl" class="info" :inert="whole">
+      <header class="title" :style="wideTitle ? WIDE_TINT : night ? NIGHT_TINT : undefined">
+        <div class="switch"><slot name="switch" :ground="keysGround"><span class="ui-eyebrow">RESONANCE</span></slot></div>
         <h3 :class="{ sr: !!titleArt }">{{ banner.name }}</h3>
       </header>
 
-      <div class="sheet" :class="{ 'has-forms': !!forms, 'has-show': showcased }">
+      <div class="sheet" :class="{ 'has-forms': !!forms, 'has-show': showcased, roomy: wide && !raised }">
         <div v-if="peek" class="peek" aria-hidden="true">
           <Transition name="peek" mode="out-in" :css="!reducedMotion">
             <PetBust :key="peek.key" class="peek-bust" :src="peek.src" />
@@ -600,12 +1057,16 @@ onBeforeUnmount(() => {
           <span v-if="left" class="time-left"><Icon name="clock" :size="11" /><span class="sr">剩余</span>{{ left }}</span>
         </div>
 
-        <div v-if="showcased && front" ref="showEl" class="show-stage">
+        <div
+          v-if="showcased && front" ref="showEl" class="show-stage" :class="{ standing: !!standee }"
+          :style="standee ? { '--member': standee.color } : undefined"
+        >
           <div v-if="memories.length" class="memories" :class="{ halt: !playing, hold }" aria-hidden="true">
             <span v-for="(m, i) in memories" :key="i" class="memory" :class="m.kind" :style="m.style">
               <img :src="m.src" alt="" draggable="false" />
             </span>
           </div>
+          <Standee v-if="standee" class="show-standee" :src="standee.src" :color="standee.color" />
           <button
             type="button" class="showcase" :class="{ card: !front.skin }" :disabled="busy" :title="front.item.name"
             :aria-label="`查看${front.item.name}`" @click="emit('inspect', front.item)" @pointerenter="pointing = true"
@@ -838,6 +1299,106 @@ onBeforeUnmount(() => {
 .ground-leave-to {
   opacity: 0;
 }
+/* The night the stage is shot on, over the whole ground: the clip's own black, so it melts in with no seam, a little
+ * lighter where the standee stands. The clip melts into it further across than a poster into the paper. */
+.night-ground {
+  position: absolute;
+  top: 0;
+  left: var(--ground-left, 0);
+  width: var(--ground-w, 100%);
+  height: var(--ground-h, 100%);
+  background:
+    radial-gradient(34% 58% at 80% 46%, rgb(255 255 255 / 0.035), transparent 72%),
+    #0a0a0b;
+}
+.night .poster-art {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 58%, transparent 92%);
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 58%, transparent 92%);
+}
+/* Over a stage clip the title's mist is the stage's dark. */
+.staged .poster-title {
+  --mist: 10 10 11;
+  --edge: 4 4 5;
+}
+/* A title drawn burning is its own light: no shadow on its lines, its flames playing under it, and on the stage's night
+ * no mist under it either (over a clip fading into the paper it keeps the stage's dark). */
+.night .poster-title.burning::before {
+  content: none;
+}
+.poster-title.burning img {
+  filter: none;
+}
+.poster-title .flame {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.calm .poster-title .flame {
+  display: none;
+}
+/* The skin on show's full-length picture, standing on the right as tall as the stage and the pool keys' row, the item
+ * on show in front of it at its feet, both on a pool of its member's light. */
+.show-standee {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 2px;
+  width: 54%;
+  height: calc(100% + 12px);
+  pointer-events: none;
+}
+.has-show .showcase {
+  z-index: 2;
+}
+.show-stage.standing {
+  justify-content: flex-start;
+}
+.show-stage.standing::before {
+  content: "";
+  position: absolute;
+  right: -6%;
+  bottom: -10px;
+  width: 72%;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--member) 26%, transparent), transparent);
+  pointer-events: none;
+}
+.banner-stage.night .title {
+  position: relative;
+  z-index: 3;
+}
+/* The pool's line on the night: its tags as dark glass lettered in silver, the odds in the title's fire. */
+.banner-stage.night .up {
+  --tag-bg: rgb(255 255 255 / 0.1);
+  --tag-fg: var(--ink);
+}
+.banner-stage.night .up em {
+  background: #ff9646;
+  color: #0a0a0b;
+}
+.banner-stage.night .time-left {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+.banner-stage.night .time-left svg {
+  color: var(--ink-2);
+}
+.banner-stage.night .odds {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgb(255 150 70 / 0.55);
+  color: #ffb27a;
+}
+.banner-stage.night .show-floor::before {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.07), transparent);
+}
+/* What lies on the right is set in the stage's silver on the night; the pool keys above it keep their own. */
+.banner-stage.night .sheet {
+  --ink: #ececef;
+  --ink-2: #b9b8c0;
+  --ink-3: #8b8a93;
+  color: var(--ink);
+}
 /* The poster's title as printed, on its lower left, clear of the action bar. Its pale lines are drawn for the poster's
  * dark cloth: a mist of the cloth's red under it, and a dark edge on its lines as the cloth's shadow, carry them off
  * whatever the poster has there and off the paper the poster fades into. It goes with the PV and comes in after it, a
@@ -887,6 +1448,344 @@ onBeforeUnmount(() => {
 .feature-hand.spread .lineup {
   position: relative;
   margin-top: auto;
+}
+/* A series' key visual over the whole panel, on the page's ground under the sidebar and the paper: from the panel's top
+ * edge down past its members, then into the paper. It drifts slowly toward its members while the stage plays. */
+.wide-ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+.wide-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 2000 / 911;
+}
+.wide-page {
+  position: absolute;
+  inset: 0;
+  --fade: linear-gradient(180deg, transparent, #000 var(--fade-in, 7%), #000 var(--fade-solid, 56%), rgb(0 0 0 / 0.5)
+    var(--fade-half, 74%), transparent var(--fade-end, 86%));
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+/* As the photocards' poster (photo/PhotoBackdrop.vue), paler toward the sidebar in its own mist: rising from the paper
+ * at the bottom left, broad there and narrowing up the sidebar's edge, so the night at the top stays clear. Out of the
+ * way while the key visual is seen by itself. */
+.wide-wash {
+  --pale: color-mix(in srgb, var(--poster-mist) 50%, color-mix(in srgb, var(--c-50) 90%, transparent));
+  --haze: color-mix(in srgb, var(--poster-mist) 34%, transparent);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background:
+    radial-gradient(ellipse 26% 88% at 0% 100%, var(--pale), var(--haze) 42%, transparent 78%),
+    radial-gradient(ellipse 9% 78% at 0% 34%, color-mix(in srgb, var(--pale) 55%, transparent), transparent);
+  transition: opacity 420ms var(--ease-out) 620ms;
+}
+.wide-ground.whole .wide-wash {
+  opacity: 0;
+  transition: none;
+}
+/* The night above the picture's top edge, which comes in over it: its top edge's colours across its width (sampled from
+ * posterWide.webp), darkening upward. */
+.wide-sky {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--drop, 0px) - 48px);
+  height: calc(var(--drop, 0px) + 48px + 10%);
+  background:
+    linear-gradient(180deg, rgb(12 11 32 / 0.6), rgb(12 11 32 / 0) 75%),
+    linear-gradient(90deg, rgb(14 11 31) 0%, rgb(14 11 31) 14%, rgb(30 27 66) 22%, rgb(40 36 77) 31%, rgb(34 34 72) 44%,
+      rgb(30 30 65) 55%, rgb(18 19 43) 65%, rgb(20 21 46) 75%, rgb(15 15 35) 81%, rgb(30 28 46) 90%, rgb(76 78 102) 96%,
+      rgb(85 95 140) 100%);
+}
+.wide-move {
+  position: absolute;
+  inset: 0;
+  transform-origin: 38% 30%;
+  animation: wide-drift 26s ease-in-out infinite alternate;
+}
+.wide-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@keyframes wide-drift {
+  to { scale: 1.05; translate: -0.6% 0.5%; }
+}
+/* Four-pointed stars over its night, each twinkling in its turn. */
+.star {
+  position: absolute;
+  width: var(--star);
+  height: var(--star);
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, #fff, rgb(224 212 255 / 0.7) 45%, transparent);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  animation: star 3.6s ease-in-out var(--at) infinite;
+}
+@keyframes star {
+  0%, 100% { opacity: 0; scale: 0.4; }
+  50% { opacity: 1; scale: 1.3; }
+}
+/* Its own light leaking in, as off film: its violet from the left, a milk white from the top. */
+.leak {
+  position: absolute;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+}
+.leak.violet {
+  left: -14%;
+  top: -34%;
+  width: 56%;
+  height: 120%;
+  background: radial-gradient(closest-side, rgb(168 128 255 / 0.5), rgb(150 120 240 / 0.2) 55%, transparent);
+  animation: leak-violet 13s ease-in-out infinite alternate;
+}
+.leak.milk {
+  right: 6%;
+  top: -52%;
+  width: 44%;
+  height: 112%;
+  background: radial-gradient(closest-side, rgb(255 247 236 / 0.42), rgb(236 222 255 / 0.16) 60%, transparent);
+  animation: leak-milk 17s ease-in-out infinite alternate;
+}
+@keyframes leak-violet {
+  from { opacity: 0.55; }
+  to { opacity: 1; translate: 8% 6%; }
+}
+@keyframes leak-milk {
+  from { opacity: 0.85; }
+  to { opacity: 0.4; translate: -10% 4%; }
+}
+/* Seen by itself its cut fills the whole panel, sharp to the edges, a little darker at its foot under the title; going
+ * back to the page the picture draws back to its place, the cut on it fading as it goes. */
+.whole-art {
+  position: absolute;
+  top: 0;
+  aspect-ratio: 2400 / 1515;
+  overflow: hidden;
+  opacity: 0;
+  /* Gone while the picture has hardly begun to move, its edges still off the panel. */
+  transition: opacity 300ms var(--ease-out);
+}
+.whole-art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.whole-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 52%, rgb(14 12 40 / 0.42));
+  pointer-events: none;
+}
+.wide-ground.whole .whole-art {
+  opacity: 1;
+  transition: none;
+}
+.wide-art {
+  transform-origin: 0 0;
+  transition: transform 920ms cubic-bezier(0.58, 0.02, 0.16, 1);
+}
+.wide-ground.whole .wide-art {
+  transform: translate(var(--wx), var(--wy)) scale(var(--wk));
+  transition: none;
+}
+/* Developing: out of the paper, with a violet blush that clears last, while the leaks flare and settle. */
+.develop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 40% 24%, rgb(228 216 255), var(--c-50) 72%);
+  animation: develop var(--develop-ms) cubic-bezier(0.5, 0, 0.75, 1) both;
+}
+@keyframes develop {
+  0% { opacity: 1; }
+  30% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+.whole .leak.violet {
+  animation: leak-flare 1500ms var(--ease-out) both;
+}
+.whole .leak.milk {
+  animation: leak-flare 1500ms var(--ease-out) 160ms both;
+}
+@keyframes leak-flare {
+  0% { opacity: 0; scale: 0.8; }
+  45% { opacity: 1; scale: 1.25; }
+  100% { opacity: 0.6; scale: 1; }
+}
+.halt .wide-move,
+.halt .star,
+.halt .leak {
+  animation-play-state: paused;
+}
+.calm .wide-move,
+.calm .star,
+.calm .leak {
+  animation: none;
+}
+/* The item on show stands at the key visual's foot, where it has faded into the paper, as high as the other pools stand
+ * theirs. */
+.feature-hand.wide {
+  align-self: flex-start;
+  height: calc(var(--hero-h) + 133px);
+  justify-content: flex-end;
+}
+.wide-hero {
+  position: relative;
+  width: 84%;
+}
+.wide-figure {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: translate var(--dur-base) var(--ease-out);
+}
+.wide-figure:hover:not(:disabled) {
+  translate: 0 -4px;
+}
+.wide-figure :deep(.still) {
+  filter: var(--sticker-lg);
+}
+.wide-figure.card .card-face {
+  display: block;
+  width: 62%;
+}
+/* The series' title cut from the key visual, in the name's place: on the picture's night, a shade of it under its lines.
+ * While the key visual is seen by itself it lies large at the panel's foot, lights up from its left as the photocards'
+ * does (photo/PhotoStage.vue), then goes up to its place. */
+/* On the key visual's ground, placed by titleStyle. */
+.title-slot {
+  position: absolute;
+  z-index: 2;
+  width: clamp(220px, 36cqw, 350px);
+  aspect-ratio: var(--title-ratio);
+}
+.title-fly {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark) 90%, transparent))
+    drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-dark) 70%, transparent));
+  transition: transform 920ms cubic-bezier(0.58, 0.02, 0.16, 1);
+}
+.title-fly img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Its jitter (titleJitter.ts): cyan and magenta copies of the word behind it, and slices of it that slip over copies of
+ * their own, out of sight but while a burst plays. */
+.jolt,
+.jolt i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.jolt-ghost,
+.jolt-slice .cy,
+.jolt-slice .mg {
+  -webkit-mask: var(--art) 0 0 / 100% 100% no-repeat;
+  mask: var(--art) 0 0 / 100% 100% no-repeat;
+}
+.jolt-ghost.cyan,
+.jolt-slice .cy {
+  background: #40ecff;
+}
+.jolt-ghost.magenta,
+.jolt-slice .mg {
+  background: #ff34c4;
+}
+.jolt-ghost,
+.jolt-slice {
+  opacity: 0;
+}
+.jolt-slice .cy {
+  opacity: 0.9;
+  transform: translateX(-0.9%);
+}
+.jolt-slice .mg {
+  opacity: 0.9;
+  transform: translateX(0.9%);
+}
+.jolt-slice .art {
+  background: var(--art) 0 0 / 100% 100% no-repeat;
+}
+.wide-ground.whole .title-fly {
+  transform: translate(var(--tx), var(--ty)) scale(var(--tk));
+  transition: transform 760ms cubic-bezier(0.5, 0, 0.14, 1);
+}
+.title-fly.unlit {
+  opacity: 0;
+  transition: none;
+}
+.gleam {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat;
+  -webkit-mask: var(--art) center / 100% 100% no-repeat;
+  mask: var(--art) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.lighting img {
+  -webkit-mask: linear-gradient(100deg, #000 46%, transparent 54%) 0 0 / 230% 100% no-repeat;
+  mask: linear-gradient(100deg, #000 46%, transparent 54%) 0 0 / 230% 100% no-repeat;
+  animation: title-on 1000ms var(--ease-in-out) backwards;
+}
+.lighting .gleam {
+  animation: title-gleam 1080ms var(--ease-in-out);
+}
+@keyframes title-on {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+}
+@keyframes title-gleam {
+  from { background-position: 130% 0; }
+  to { background-position: -30% 0; }
+}
+/* While the key visual is seen by itself what lies on it is out of the way; then it comes back, the paper first. */
+.wide .switch,
+.wide .sheet,
+.wide .closet-strip,
+.feature-hand.wide {
+  transition: opacity 420ms var(--ease-out) 620ms, transform 680ms var(--ease-out) 580ms;
+}
+.wide .closet-strip,
+.feature-hand.wide {
+  transition-delay: 740ms, 700ms;
+}
+.opening .switch,
+.opening .sheet,
+.opening .closet-strip,
+.opening .feature-hand.wide {
+  opacity: 0;
+  transition: opacity 240ms var(--ease-out), transform 340ms var(--ease-in);
+}
+.opening .sheet {
+  transform: translateX(30px);
+}
+.opening .closet-strip,
+.opening .feature-hand.wide {
+  transform: translateY(18px);
+}
+.calm .title-fly,
+.calm .wide-art,
+.calm .whole-art {
+  transition: none;
 }
 /* The pearl card the stickers are piled on: leans toward the pointer with sliding pearl metal and specular glare. */
 .plate {
@@ -1863,6 +2762,45 @@ h3 {
 @keyframes form-type {
   to { transform: scaleX(1); }
 }
+/* On the night the form keys are as the pool keys on a key visual (.ui-tab.on-poster): a faint light over the dark,
+ * lettered in white; the lit one white, lettered in the dark, on a lip of the title's fire. */
+.banner-stage.night .form-key {
+  --face: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.07));
+  --lip: rgb(0 0 0 / 0.55);
+  --lip-shadow: 0 4px 10px -3px rgb(0 0 0 / 0.5);
+  color: rgb(255 255 255 / 0.8);
+}
+.banner-stage.night .form-key::after {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+.banner-stage.night .form-key:hover:not(:disabled):not(.on) {
+  --face: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.1));
+  color: #fff;
+}
+.banner-stage.night .form-key.on {
+  --face: linear-gradient(180deg, #fff, #fff3ea);
+  --lip: color-mix(in srgb, #ff9646 60%, #fff);
+  --lip-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.6);
+  color: #0a0a0b;
+}
+.banner-stage.night .form-art {
+  background: rgb(255 255 255 / 0.07);
+}
+.banner-stage.night .form-key.on .form-art {
+  background: linear-gradient(180deg, #f3f3f5, #dedde3);
+}
+.banner-stage.night .form-arrow {
+  color: rgb(255 255 255 / 0.4);
+}
+.banner-stage.night .form-arrow.on {
+  color: #ff9646;
+}
+.banner-stage.night .form-timer {
+  background: rgb(255 255 255 / 0.12);
+}
+.banner-stage.night .form-timer i {
+  background: linear-gradient(90deg, #ff7a2a, #ffc46e);
+}
 
 .meter {
   flex: 0 1 auto;
@@ -2124,6 +3062,16 @@ h3 {
   .poster-art video {
     object-position: 50% 30%;
   }
+  .feature-hand.wide {
+    align-self: stretch;
+    width: auto;
+    height: auto;
+    align-items: center;
+    padding-top: 110px;
+  }
+  .wide-hero {
+    width: min(300px, 80%);
+  }
   /* A smaller title, in the middle of the band's foot. */
   .poster-title {
     left: 50%;
@@ -2154,6 +3102,57 @@ h3 {
     display: none;
   }
 }
+/* A key visual's pool with no 衣橱 row under its own items: a low paper at the column's foot, so the picture shows above
+ * it; the two forms side by side, the standees under them. What is owned the standees tell. */
+.sheet.roomy {
+  flex: none;
+  margin-top: auto;
+  justify-content: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  /* Frosted over the key visual, which shows through it. */
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
+}
+/* Over a key visual the paper takes the picture's violet for the coral (it is drawn from 锚定黎明's mist, --poster-mist),
+ * and a cooler ink: the two do not mix. */
+.banner-stage.wide .sheet {
+  --c-50: #F6F3FF;
+  --c-100: #ECE7FF;
+  --c-200: #DCD3FC;
+  --c-300: #C7BAF7;
+  --c-400: #AE9CF0;
+  --c-500: #9682E6;
+  --c-600: #7F69D8;
+  --c-700: #6550BD;
+  --c-800: #4E3C99;
+  --c-900: #2B2459;
+  --c-500-rgb: 150, 130, 230;
+  --c-900-rgb: 43, 36, 89;
+  --ink: #29223F;
+  --ink-2: #574F73;
+  --ink-3: #6F688C;
+  --key-white-shade: #F8F6FF;
+  color: var(--ink);
+}
+.sheet.roomy .feature-slot {
+  min-height: 0;
+}
+.sheet.roomy .owned {
+  display: none;
+}
+.sheet.roomy .form-art {
+  height: clamp(40px, 8cqh, 58px);
+  padding: 5px 8px 0;
+}
+.sheet.roomy .lead {
+  padding-bottom: 0;
+}
+.sheet.roomy .stand {
+  width: 50px;
+  height: 50px;
+}
 /* A shorter panel: the forms and the standees give way before the last row slips under the action bar. */
 @container panel (max-height: 700px) {
   .form-art {
@@ -2170,6 +3169,17 @@ h3 {
 @container panel (max-height: 600px) {
   .form-art {
     height: 38px;
+  }
+  .sheet.roomy {
+    gap: 6px;
+  }
+  .sheet.roomy .form-art {
+    height: 38px;
+    padding-top: 4px;
+  }
+  .sheet.roomy .stand {
+    width: 40px;
+    height: 40px;
   }
   .stand {
     width: 38px;

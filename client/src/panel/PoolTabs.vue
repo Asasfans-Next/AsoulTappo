@@ -8,7 +8,8 @@ let keySwitchAt = 0;
 // The pools to draw from, where a stage's eyebrow sits: the standing pool first, then each limited pool. Small tab keys
 // with the pools' names alone, so four keep to one row: the picked one is latched in coral, a limited one wears the
 // pearl lip of its material, and what is left of a limited pool shows on its stage (BannerStage.vue).
-// On a series' key visual they are clear keys of its dark and the picked one is white (`.on-poster` in ui/tokens.css).
+// On a series' key visual they are clear keys of its dark and the picked one is white (`.on-poster` in ui/tokens.css);
+// on a series' stage night (Aulos') the picked one is a black key latched down on a lip of the title's fire.
 import { nextTick, onMounted, ref, watch } from "vue";
 import { reducedMotion } from "../stores/theme";
 
@@ -17,8 +18,8 @@ const props = defineProps<{
   pools: { id: string; name: string; left?: string; fresh?: boolean }[];
   modelValue: string;
   disabled?: boolean;
-  /** What they stand on: the page's paper, or a series' key visual. */
-  ground?: "paper" | "poster";
+  /** What they stand on: the page's paper, a series' key visual, or a series' stage night. */
+  ground?: "paper" | "poster" | "night";
 }>();
 const emit = defineEmits<{
   "update:modelValue": [id: string];
@@ -65,7 +66,7 @@ onMounted(() => {
   <div ref="root" class="pool-tabs" :class="{ calm: reducedMotion }" role="tablist" aria-label="卡池" @keydown="onKey">
     <button
       v-for="p in pools" :key="p.id" type="button" role="tab"
-      class="pool-tab ui-tab small" :class="{ on: p.id === modelValue, limited: !!p.left, 'on-poster': ground === 'poster' }"
+      class="pool-tab ui-tab small" :class="{ on: p.id === modelValue, limited: !!p.left, 'on-poster': ground === 'poster' || ground === 'night', 'on-night': ground === 'night' }"
       :aria-selected="p.id === modelValue"
       :tabindex="p.id === modelValue ? 0 : -1"
       :disabled="disabled"
@@ -114,6 +115,16 @@ onMounted(() => {
   --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.68);
   --lip: var(--pearl);
   color: var(--ink);
+}
+/* On a stage's night the picked key is black, latched down on a lip of the title's fire. */
+.pool-tab.on-night.on,
+.pool-tab.limited.on-night.on {
+  --face: linear-gradient(180deg, #202024, #0c0c0d);
+  --face-inset: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --lip: #c4642c;
+  --lip-shadow: 0 2px 8px -2px rgb(255 150 70 / 0.45);
+  color: #fff;
+  text-shadow: none;
 }
 .fresh {
   position: absolute;

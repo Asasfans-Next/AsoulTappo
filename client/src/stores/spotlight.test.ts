@@ -5,7 +5,7 @@ describe("launch spotlight", () => {
   it("is the skins sharing the newest release, titled with their series", () => {
     expect(spotlight).toEqual({
       id: "skins:1.3.1",
-      title: "锚定黎明",
+      title: "Aulos",
       skins: ["嘉然锚定黎明", "乃琳锚定黎明", "贝拉锚定黎明"],
     });
   });

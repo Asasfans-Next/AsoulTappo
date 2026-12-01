@@ -6152,18 +6152,21 @@
    "name": "嘉然锚定黎明",
    "member": "嘉然",
    "title": "Aulos-嘉然",
+   "series": "Aulos",
    "since": "1.3.1"
   },
   {
    "name": "乃琳锚定黎明",
    "member": "乃琳",
    "title": "Aulos-乃琳",
+   "series": "Aulos",
    "since": "1.3.1"
   },
   {
    "name": "贝拉锚定黎明",
    "member": "贝拉",
    "title": "Aulos-贝拉",
+   "series": "Aulos",
    "since": "1.3.1"
   }
  ],

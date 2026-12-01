@@ -183,6 +183,11 @@ export interface Settings {
   hiddenPartners: string[];
   /** Character and skin names in the startup random pool; when non-empty, one owned entry is picked on start. */
   randomSkins: string[];
+  /** Skins whose series' film has been seen over the panel (panel/BannerStage.vue): the first time it plays a while
+   *  before it may be cut short, later it may be cut short at once. */
+  openingsSeen: string[];
+  /** A series' stage video plays silent, and its pool opens on the stage without the film (panel/BannerStage.vue). */
+  stageMuted: boolean;
   /** The first-run guide's progress (src/guide.ts); replaced as a whole, never changed in place. */
   guide: Guide;
 }
@@ -302,6 +307,8 @@ export const DEFAULT_SETTINGS: Settings = {
   skinNotes: {},
   hiddenPartners: [],
   randomSkins: [],
+  openingsSeen: [],
+  stageMuted: false,
   guide: cleanGuide(undefined),
 };
 
@@ -438,6 +445,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.skinNotes = cleanSkinNotes(out.skinNotes);
   out.hiddenPartners = cleanStringList(out.hiddenPartners, Infinity, 64);
   out.randomSkins = cleanStringList(out.randomSkins, RANDOM_SKINS_MAX, 32);
+  out.openingsSeen = cleanStringList(out.openingsSeen, 32, 32);
   if (!(LIVE_REMIND_LEADS as readonly number[]).includes(out.liveRemindMin)) out.liveRemindMin = 5;
   out.liveFollowMembers = cleanLiveFollowMembers(out.liveFollowMembers);
   out.liveStarred = cleanLiveStarred(out.liveStarred);
