@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="40 90 834 216">
   <!-- AULOS, after the logo in the Aulos stage video's intro, filled: the letters of the pool's burning title
-       (docs/assets/aulos-logo/draw_logo.py), the O a solid record with the ring round its label and three grooves cut
-       out of it (one path, even-odd, so it draws the same as a CSS mask). -->
+       (docs/assets/aulos-logo/draw_logo.py), the O a solid record with its middle and three grooves cut out of it
+       (one path, even-odd, so it draws the same as a CSS mask). -->
   <g fill="#fff">
     <path d="M46 300 L300 96 L300 136 L116 300 Z" />
     <path d="M298 96 H344 V300 H298 Z" />
     <path d="M180 256 H344 V300 H186 Z" />
     <path d="M358 96 H402 V256 H442 V96 H486 V260 A40 40 0 0 1 446 300 H358 Z" />
     <path d="M498 96 H542 V256 H810 V300 H512 A14 14 0 0 1 498 286 Z" />
-    <path fill-rule="evenodd" d="M556 172a68 68 0 1 0 136 0a68 68 0 1 0 -136 0ZM602 172a22 22 0 1 0 44 0a22 22 0 1 0 -44 0ZM608 172a16 16 0 1 0 32 0a16 16 0 1 0 -32 0ZM645.5 144.4A35 35 0 0 1 645.5 199.6A3 3 0 0 1 641.9 194.9A29 29 0 0 0 641.9 149.1A3 3 0 0 1 645.5 144.4ZM655.3 139.6A45 45 0 0 1 655.3 204.4A3 3 0 0 1 651.1 200.1A39 39 0 0 0 651.1 143.9A3 3 0 0 1 655.3 139.6ZM667.3 138.1A55 55 0 0 1 667.3 205.9A3 3 0 0 1 662.6 202.2A49 49 0 0 0 662.6 141.8A3 3 0 0 1 667.3 138.1Z" />
+    <path fill-rule="evenodd" d="M556 172a68 68 0 1 0 136 0a68 68 0 1 0 -136 0ZM602 172a22 22 0 1 0 44 0a22 22 0 1 0 -44 0ZM645.5 144.4A35 35 0 0 1 645.5 199.6A3 3 0 0 1 641.9 194.9A29 29 0 0 0 641.9 149.1A3 3 0 0 1 645.5 144.4ZM655.3 139.6A45 45 0 0 1 655.3 204.4A3 3 0 0 1 651.1 200.1A39 39 0 0 0 651.1 143.9A3 3 0 0 1 655.3 139.6ZM667.3 138.1A55 55 0 0 1 667.3 205.9A3 3 0 0 1 662.6 202.2A49 49 0 0 0 662.6 141.8A3 3 0 0 1 667.3 138.1Z" />
     <path d="M768 96 H862 V140 H768 Z" />
     <path d="M770 96 A64 64 0 0 0 770 224 V180 A20 20 0 0 1 770 140 Z" />
     <path d="M768 180 H810 V224 H768 Z" />
