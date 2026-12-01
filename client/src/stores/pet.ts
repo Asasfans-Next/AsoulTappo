@@ -20,8 +20,9 @@ export const pet = pose.pet;
 // The room gets the hand's presses only: what other software sent moves the own pet and stays on this desk.
 const shown = new ShownPresses();
 
-watch(() => [pet.dx, pet.dy, shown.state.keyDown, shown.state.left, shown.state.right, inRoom.value, youId.value],
-  () => syncMotion({ dx: pet.dx, dy: pet.dy, ...shown.state }), { flush: "sync" });
+// Outside a room the pose is not read here, so the mouse layer's frames do not run this at all.
+watch(() => (inRoom.value ? [pet.dx, pet.dy, shown.state.keyDown, shown.state.left, shown.state.right, youId.value] : null),
+  (pose) => { if (pose) syncMotion({ dx: pet.dx, dy: pet.dy, ...shown.state }); }, { flush: "sync" });
 
 const guard = new TapGuard(() => economy.value?.tapGuard ?? DEFAULT_RULES);
 /** Presses this page received and what became of them, for the debug build's log (src/debugLog.ts). */
