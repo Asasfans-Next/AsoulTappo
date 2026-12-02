@@ -484,7 +484,7 @@ async function copy() {
               <em v-if="ddzPlaying.has(m.id)" class="ui-tag at-table">牌局中</em>
             </b>
             <small>
-              <i :style="{ background: characterColor(m.character) }" aria-hidden="true"></i>{{ skinTitle(m.character) }}
+              <i :style="{ background: characterColor(m.character) }" aria-hidden="true"></i><span class="skin">{{ skinTitle(m.character) }}</span>
               <span v-if="roomStatus(m.status)" class="status"><Icon :name="roomStatus(m.status)!.icon" :size="12" />{{ roomStatus(m.status)!.label }}</span>
               <span v-if="petHidden(m)" class="pet-off">已隐藏</span>
             </small>
@@ -726,9 +726,11 @@ async function copy() {
 .cap .ui-btn {
   flex: none;
 }
+/* A card holds the name beside the taps and up to four keys (the room's host sees them all): two to a row in the
+ * panel's width, so the name keeps room to be read. */
 .members {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -753,7 +755,7 @@ async function copy() {
 }
 .who {
   flex: 1;
-  min-width: 0;
+  min-width: 72px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -778,13 +780,21 @@ async function copy() {
   vertical-align: -2px;
   color: var(--c-700);
 }
+/* One line: the skin's name gives way to an ellipsis, the tags after it keep their width. */
 .who small {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
   font-size: var(--fs-caption);
   font-weight: 700;
   color: var(--ink-2);
+}
+.who small .skin {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .who small i {
   flex: none;
@@ -792,6 +802,7 @@ async function copy() {
   height: 10px;
 }
 .who small .status {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -800,6 +811,7 @@ async function copy() {
   font-weight: 800;
 }
 .who small .pet-off {
+  flex: none;
   margin-left: 4px;
   color: var(--ink-3);
   font-weight: 700;
