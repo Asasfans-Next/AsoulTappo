@@ -85,3 +85,21 @@ it("never idles the panel: a card video may be watched hands off", async () => {
   expect(native.visible).toBeUndefined();
   stop();
 });
+
+it("resumes a kept-alive loop reattached after visibilitychange", async () => {
+  const animation = loop(Infinity);
+  const attached = [animation];
+  const { stop, doc, fire } = await start(true, attached);
+  doc.hidden = true;
+  fire("visibilitychange");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(animation.pause).toHaveBeenCalledOnce();
+
+  attached.pop(); // KeepAlive moves the subtree off-document.
+  doc.hidden = false;
+  fire("visibilitychange");
+  await vi.advanceTimersByTimeAsync(0);
+  attached.push(animation); // e.g. isMinimized() resolved after that Vue flush.
+  expect(animation.playState).toBe("running");
+  stop();
+});

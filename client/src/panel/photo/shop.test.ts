@@ -317,3 +317,26 @@ describe("the mark of something new", () => {
     expect(m.shopFresh.value).toBe(false);
   });
 });
+
+it("keeps the box resumed from the shelf when an earlier buy-another finishes after reopen", async () => {
+  fake.shelf.value = ["a", "b"];
+  const m = await shop();
+  m.pickSeries("a");
+  fake.buy.mockResolvedValueOnce(BOX);
+  await m.buyOnShelf();
+
+  let deliver!: (box: PhotocardBox) => void;
+  fake.buy.mockImplementationOnce(() => new Promise((resolve) => { deliver = resolve; }));
+  const purchase = m.buyAnother();
+  fake.buying.value = "a";
+  m.leaveShop();
+  const other = { ...BOX, id: 22 };
+  fake.views.b = { box: other, opened: 1 };
+  m.pickSeries("b");
+  await m.resumeOnShelf();
+  expect(m.photoRun.value).toEqual({ series: "b", box: other, start: "on" });
+
+  deliver({ ...BOX, id: 8 });
+  await purchase;
+  expect(m.photoRun.value).toEqual({ series: "b", box: other, start: "on" });
+});

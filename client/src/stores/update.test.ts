@@ -38,6 +38,29 @@ describe("minimum version, dual-track updates, and announcements", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps the current release when an earlier panel visit answers last", async () => {
+    let finishOld!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finishOld = resolve; });
+    const request = vi.fn()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(Response.json({ version: "99.0.0", minVersion: "99.0.0" }));
+    vi.stubGlobal("fetch", request);
+    const u = await import("./update");
+    const stop = u.watchRelease();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    stop();
+    const close = u.watchRelease();
+    try {
+      await vi.waitFor(() => expect(u.updateForced.value).toBe(true));
+      finishOld(Response.json({ version: APP_VERSION }));
+      await new Promise((done) => setTimeout(done, 0));
+      expect(u.updateOffer.value?.version).toBe("99.0.0");
+      expect(u.updateForced.value).toBe(true);
+    } finally {
+      close();
+    }
+  });
+
   it("keeps the dialog open and blocks the notice board while below minVersion", async () => {
     answer = {
       version: "99.0.0",
