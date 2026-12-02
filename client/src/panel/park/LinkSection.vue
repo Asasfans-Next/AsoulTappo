@@ -22,6 +22,7 @@ import {
   linkShuffling, linkStarting, linkState, linkSyncing, linkTiles, linkClock, loadLink, playPair, showResult, startLink, takeHint,
 } from "../../stores/parkLink";
 import { reducedMotion } from "../../stores/theme";
+import { fullScreen } from "../../stores/ui";
 import { ACHAO } from "../../ui/achao";
 import Icon from "../../ui/Icon.vue";
 import { flashHost, parkTab, useBand } from "./band";
@@ -31,6 +32,7 @@ import { EMPTY, connect, findPair, type Point } from "./link";
 import LinkBoard, { type LinkGhost, type LinkLine } from "./LinkBoard.vue";
 import LinkPrizes from "./LinkPrizes.vue";
 import LinkResultCard from "./LinkResultCard.vue";
+import { FULL_PITCH, setLinkFull } from "./linkFull";
 import {
   generatePracticeBoard, linkPracticePending, linkPracticing, pickPracticeEmotes, practiceLevels,
   removePracticePair, shufflePracticeBoard, type PracticeShift,
@@ -453,6 +455,7 @@ onBeforeUnmount(() => {
   timers.forEach(clearTimeout);
   timers = [];
   stopBadge();
+  if (fullScreen.value) void setLinkFull(false);
 });
 watch(linkState, (s) => {
   if (s || practicing.value) return;
@@ -468,7 +471,8 @@ watch(linkState, (s) => {
       <template v-if="practicing && practice">
         <LinkBoard
           :rows="practice.rows" :cols="practice.cols" :board="practice.board" :tiles="practice.tiles" :faces="practiceFaces"
-          :names="practiceNames" :selected="selected" :min-pitch="MIN_PITCH" :hint="hint" :lines="lines" :ghosts="ghosts"
+          :names="practiceNames" :selected="selected" :min-pitch="MIN_PITCH" :max-pitch="fullScreen ? FULL_PITCH : undefined"
+          :hint="hint" :lines="lines" :ghosts="ghosts"
           :shake="shake" :deal="practice.deal" :flip="flips" :dim="practiceShuffling || practiceDone" :disabled="!canPractice"
           :calm="calm" @pick="pickPractice"
         />
@@ -495,7 +499,8 @@ watch(linkState, (s) => {
       <template v-else-if="game">
         <LinkBoard
           :rows="game.rows" :cols="game.cols" :board="game.board" :tiles="linkTiles" :faces="faces" :names="names"
-          :selected="selected" :min-pitch="MIN_PITCH" :hint="hint" :lines="lines" :ghosts="ghosts" :shake="shake" :deal="game.id" :flip="flips"
+          :selected="selected" :min-pitch="MIN_PITCH" :max-pitch="fullScreen ? FULL_PITCH : undefined" :hint="hint" :lines="lines"
+          :ghosts="ghosts" :shake="shake" :deal="game.id" :flip="flips"
           :dim="!!linkResult || linkShuffling || timeUp" :disabled="!canPlay" :calm="calm" @pick="pick"
         />
         <p v-if="linkShuffling && linkPlaying" class="veil" role="status">
@@ -543,8 +548,11 @@ watch(linkState, (s) => {
           </div>
         </div>
         <div class="park-actions-main">
-          <button type="button" class="ui-btn ghost hint-key" :disabled="!canPractice" @click="showPracticeHint">
+          <button type="button" class="ui-btn hint-key" :disabled="!canPractice" @click="showPracticeHint">
             <Icon name="spark" :size="16" /><span>提示</span>
+          </button>
+          <button type="button" class="ui-btn full-key" :aria-pressed="fullScreen" @click="setLinkFull(!fullScreen)">
+            <Icon :name="fullScreen ? 'shrink' : 'expand'" :size="16" /><span>{{ fullScreen ? "退出全屏" : "全屏" }}</span>
           </button>
           <button type="button" class="ui-btn end-key" @click="quitPractice">退出练习</button>
         </div>
@@ -561,10 +569,13 @@ watch(linkState, (s) => {
         </div>
         <div class="park-actions-main">
           <button
-            type="button" class="ui-btn ghost hint-key" aria-label="提示" :disabled="!canPlay || linkHintsLeft <= 0"
+            type="button" class="ui-btn hint-key" aria-label="提示" :disabled="!canPlay || linkHintsLeft <= 0"
             @click="showHint"
           >
             <Icon name="spark" :size="16" /><b>{{ linkHintsLeft }}</b>
+          </button>
+          <button type="button" class="ui-btn full-key" :aria-pressed="fullScreen" @click="setLinkFull(!fullScreen)">
+            <Icon :name="fullScreen ? 'shrink' : 'expand'" :size="16" /><span>{{ fullScreen ? "退出全屏" : "全屏" }}</span>
           </button>
           <button
             type="button" class="ui-btn end-key" :class="{ on: armed }" :disabled="linkFinishing" :aria-busy="linkFinishing"
@@ -582,6 +593,9 @@ watch(linkState, (s) => {
         </span>
         <div class="park-actions-main">
           <span v-if="blocked" class="why">{{ blocked }}</span>
+          <button type="button" class="ui-btn large full-key" :aria-pressed="fullScreen" @click="setLinkFull(!fullScreen)">
+            <Icon :name="fullScreen ? 'shrink' : 'expand'" :size="18" /><span>{{ fullScreen ? "退出全屏" : "全屏" }}</span>
+          </button>
           <button type="button" class="ui-btn large practice-entry" @click="startPractice()">自由练习</button>
           <button
             type="button" class="ui-btn primary large start" :class="{ pulse: blocked === null && !result && !calm && ticking }"
@@ -836,8 +850,16 @@ watch(linkState, (s) => {
   min-width: 64px;
   padding: 0 12px;
 }
-.hint-key svg {
+.hint-key svg,
+.full-key svg {
   color: var(--c-600);
+}
+.full-key {
+  gap: 5px;
+  padding: 0 16px 0 14px;
+}
+.full-key.large {
+  padding: 0 22px 0 18px;
 }
 .hint-key b {
   font: 800 var(--fs-number)/1 var(--font-latin);

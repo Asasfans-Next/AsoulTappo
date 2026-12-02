@@ -78,6 +78,7 @@ fn toggle(app: &AppHandle) {
         let shown = panel.as_ref().is_some_and(|p| p.is_visible().unwrap_or(false));
         PANEL_WAS_SHOWN.store(shown, Ordering::Relaxed);
         if let Some(p) = panel.filter(|_| shown) {
+            crate::leave_panel_fullscreen(&p);
             if p.hide().is_ok() {
                 crate::panel_hidden();
             }

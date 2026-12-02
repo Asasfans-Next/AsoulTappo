@@ -74,6 +74,8 @@ const props = defineProps<{
   faces: string[];
   names: string[];
   selected: number | null;
+  /** The largest cell pitch, MAX_PITCH unless given (a board over the whole screen grows larger). */
+  maxPitch?: number;
   /** The smallest cell pitch; the caller keeps room for the board at this size. */
   minPitch: number;
   hint: number[];
@@ -90,7 +92,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ pick: [id: number] }>();
 
-/** The largest cell pitch, in pixels. */
+/** The largest cell pitch in the panel, in pixels. */
 const MAX_PITCH = 78;
 /** Each step of a wave down the board's diagonals starts this much later. */
 const WAVE_MS = 14;
@@ -130,19 +132,19 @@ const pitch = computed(() => {
   const { w, h } = box.value;
   if (!w || !h) return props.minPitch;
   const fit = Math.min(w / (props.cols + 1), h / (props.rows + 1));
-  return Math.max(props.minPitch, Math.min(MAX_PITCH, Math.floor(fit)));
+  return Math.max(props.minPitch, Math.min(props.maxPitch ?? MAX_PITCH, Math.floor(fit)));
 });
 const gap = computed(() => Math.max(2, Math.min(6, Math.round(pitch.value * 0.07))));
 const tileSize = computed(() => pitch.value - gap.value);
 const width = computed(() => (props.cols + 1) * pitch.value);
 const height = computed(() => (props.rows + 1) * pitch.value);
 
-/** The top left corner of cell [i]'s tile. */
+/** The top left corner of cell [i]'s tile, on whole pixels: a face drawn between pixels is drawn soft. */
 function placeOf(i: number): string {
   const r = Math.floor(i / props.cols);
   const c = i % props.cols;
-  const x = (c + 0.5) * pitch.value + gap.value / 2;
-  const y = (r + 0.5) * pitch.value + gap.value / 2;
+  const x = Math.round((c + 0.5) * pitch.value + gap.value / 2);
+  const y = Math.round((r + 0.5) * pitch.value + gap.value / 2);
   return `translate(${x}px, ${y}px)`;
 }
 
@@ -324,11 +326,13 @@ watch(() => props.flip, flipIn, { flush: "post" });
   outline-offset: 2px;
 }
 
+/* A tile lifts and grows by its box (inset), not by a transform: a transform puts it on a layer of its own, drawn once
+ * and then moved and scaled between pixels, which blurs the face (the panel is zoomed as well). */
 .tile {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
   box-sizing: border-box;
   border-radius: calc(var(--tile) * 0.2);
   background: linear-gradient(180deg, #fff 55%, var(--c-50));
@@ -337,7 +341,7 @@ watch(() => props.flip, flipIn, { flush: "post" });
     0 0 0 1px rgba(var(--c-900-rgb), 0.05),
     0 1px 2px rgba(var(--c-900-rgb), 0.12),
     0 4px 9px -5px rgba(var(--c-900-rgb), 0.32);
-  transition: transform var(--dur-slow) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
+  transition: inset var(--dur-slow) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
 }
 .tile img {
   width: 84%;
@@ -347,7 +351,7 @@ watch(() => props.flip, flipIn, { flush: "post" });
   user-select: none;
 }
 .cell:hover .tile:not(.on) {
-  transform: translateY(-1px);
+  inset: -1px 0 1px;
   box-shadow:
     inset 0 -2px 0 rgba(var(--c-900-rgb), 0.05),
     0 0 0 1px rgba(var(--c-900-rgb), 0.06),
@@ -355,10 +359,12 @@ watch(() => props.flip, flipIn, { flush: "post" });
     0 6px 11px -5px rgba(var(--c-900-rgb), 0.34);
 }
 .disabled .cell:hover .tile:not(.on) {
-  transform: none;
+  inset: 0;
 }
+/* Picked: 3px up and 6% larger about its middle. */
 .tile.on {
-  transform: translateY(-3px) scale(1.06);
+  --grow: calc(var(--tile) * 0.03);
+  inset: calc(-3px - var(--grow)) calc(-1 * var(--grow)) calc(3px - var(--grow));
   box-shadow:
     0 0 0 3px var(--c-500),
     0 0 0 5px rgba(var(--c-500-rgb), 0.24),
@@ -376,7 +382,7 @@ watch(() => props.flip, flipIn, { flush: "post" });
   animation: shake 320ms var(--ease-out);
 }
 @keyframes hint-bob {
-  to { transform: translateY(-3px); }
+  to { inset: -3px 0 3px; }
 }
 @keyframes shake {
   18% { transform: translateX(-4px) rotate(-4deg); }
@@ -395,19 +401,20 @@ watch(() => props.flip, flipIn, { flush: "post" });
 .ghost .tile {
   animation: ghost-pop 300ms both;
 }
+/* From the picked tile's own lift and size (.tile.on): up to 5px and 1.16 of a tile, down to 2px and 0.2. */
 @keyframes ghost-pop {
   0% {
-    transform: translateY(-3px) scale(1.06);
+    transform: none;
     animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
   32% {
     opacity: 1;
-    transform: translateY(-5px) scale(1.16);
+    transform: translateY(-2px) scale(1.094);
     animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
   }
   100% {
     opacity: 0;
-    transform: translateY(-2px) scale(0.2);
+    transform: translateY(1px) scale(0.189);
   }
 }
 .ghost .ring {
@@ -467,7 +474,7 @@ watch(() => props.flip, flipIn, { flush: "post" });
   transition: none;
 }
 .calm .tile.on {
-  transform: translateY(-2px);
+  inset: -2px 0 2px;
 }
 .calm .tile.hint:not(.on) {
   animation: none;
@@ -484,6 +491,6 @@ watch(() => props.flip, flipIn, { flush: "post" });
   display: none;
 }
 .calm .cell:hover .tile:not(.on) {
-  transform: none;
+  inset: 0;
 }
 </style>

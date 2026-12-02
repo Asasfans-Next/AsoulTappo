@@ -173,6 +173,21 @@ export const setClickThrough = (enabled: boolean) => call("set_click_through", {
 export const setAlwaysOnTop = (enabled: boolean) => call("set_always_on_top", { enabled });
 /** The panel window's drawn size (`panelSize` × PANEL_BASE): an open panel takes it at once, a closed one when it is next shown. */
 export const setPanelScale = (scale: number) => call("set_panel_scale", { scale });
+/** Spreads the panel window over its whole screen or puts it back (lib.rs `set_panel_fullscreen`); answers whether it
+ *  covers its screen now. */
+export async function setPanelFullscreen(on: boolean): Promise<boolean> {
+  if (!isPanelWindow) return false;
+  try {
+    return await invoke<boolean>("set_panel_fullscreen", { on });
+  } catch (e) {
+    console.warn("set_panel_fullscreen failed", e);
+    return false;
+  }
+}
+/** The shell put the panel back from its whole screen as it hid it (`panel:fullscreen`). */
+export async function listenPanelFullscreen(cb: (on: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>("panel:fullscreen", ({ payload }) => cb(payload), { target: "panel" });
+}
 /**
  * What a global shortcut does: hide the pet and the panel, flip click-through, move the pet to the next monitor, or
  * play the quick emote at a place.

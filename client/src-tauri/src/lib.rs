@@ -496,7 +496,60 @@ fn set_panel_scale(app: tauri::AppHandle, scale: f64) {
     if PANEL_UNPLACED.load(Ordering::Relaxed) {
         return;
     }
+    // Over its whole screen: it takes the size as it comes back (`leave_panel_fullscreen`).
+    if PANEL_FULL.load(Ordering::Relaxed) {
+        PANEL_REFIT_DUE.store(true, Ordering::Relaxed);
+        return;
+    }
     refit_panel(&panel, &format!("scaled to {scale:.2}"));
+}
+
+/// The panel covers its whole screen (`set_panel_fullscreen`).
+static PANEL_FULL: AtomicBool = AtomicBool::new(false);
+/// The player picked another size while the panel covered its screen: it is fitted again as it comes back.
+static PANEL_REFIT_DUE: AtomicBool = AtomicBool::new(false);
+
+/// Spreads the panel over its whole screen, for a game played large (src/panel/fullScreen.ts), or puts it back where it
+/// was. On macOS it stays on its desktop and the menu bar and the Dock tuck away (tao's simple full screen); elsewhere
+/// it is a borderless window over its monitor. The page keeps its zoom, so it is laid out over more room. A hidden
+/// panel does not go full screen. Answers whether it covers its screen now.
+#[tauri::command]
+fn set_panel_fullscreen(app: tauri::AppHandle, on: bool) -> Result<bool, String> {
+    let Some(panel) = app.get_webview_window("panel") else { return Ok(false) };
+    if !on {
+        leave_panel_fullscreen(&panel);
+        return Ok(false);
+    }
+    if PANEL_FULL.load(Ordering::Relaxed) {
+        return Ok(true);
+    }
+    if !panel.is_visible().unwrap_or(false) || panel.is_minimized().unwrap_or(false) {
+        return Ok(false);
+    }
+    if let Err(e) = panel.set_simple_fullscreen(true) {
+        applog!("panel", "full screen failed: {e}");
+        return Err(e.to_string());
+    }
+    PANEL_FULL.store(true, Ordering::Relaxed);
+    let _ = panel.set_focus();
+    applog!("panel", "full screen");
+    Ok(true)
+}
+
+/// Puts a panel that covers its screen back where it was, before it is hidden or when the page asks: a window hidden
+/// first would be shown again as Windows puts back its place. The page hears it (`panel:fullscreen`).
+fn leave_panel_fullscreen(panel: &WebviewWindow) {
+    if !PANEL_FULL.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    match panel.set_simple_fullscreen(false) {
+        Ok(()) => applog!("panel", "back from full screen"),
+        Err(e) => applog!("panel", "back from full screen failed: {e}"),
+    }
+    if PANEL_REFIT_DUE.swap(false, Ordering::Relaxed) {
+        refit_panel(panel, "scaled while full screen");
+    }
+    let _ = panel.emit_to("panel", "panel:fullscreen", false);
 }
 
 /// The work area and scale the panel was last fitted to (`panel_place::Home`).
@@ -577,7 +630,8 @@ fn window_drag_held() -> bool {
 }
 
 /// The panel moved. Once it stays put, a panel that reached another monitor, or whose monitor's work area or scale
-/// changed, is fitted to it again at the size the player picked (it cannot be resized by hand). The window reports
+/// changed, is fitted to it again at the size the player picked (it cannot be resized by hand); not while it covers
+/// its screen. The window reports
 /// many moves while it is dragged; one thread waits for the last of them.
 fn panel_moved(app: &tauri::AppHandle) {
     if let Ok(mut at) = PANEL_MOVED_AT.lock() {
@@ -599,6 +653,7 @@ fn panel_moved(app: &tauri::AppHandle) {
         let Some(panel) = app.get_webview_window("panel") else { return };
         // A minimized window is moved off every monitor (Windows); a hidden or unplaced one is fitted when shown.
         if PANEL_UNPLACED.load(Ordering::Relaxed)
+            || PANEL_FULL.load(Ordering::Relaxed)
             || !panel.is_visible().unwrap_or(false)
             || panel.is_minimized().unwrap_or(true)
         {
@@ -710,6 +765,7 @@ fn panel_hidden() {
 #[tauri::command]
 fn hide_panel(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("panel") {
+        leave_panel_fullscreen(&window);
         window.hide().map_err(|e| e.to_string())?;
         panel_hidden();
         app.emit_to("panel", "panel:visible", false).map_err(|e| e.to_string())?;
@@ -1720,6 +1776,7 @@ pub fn run() {
             set_mouse_active,
             open_panel,
             set_panel_scale,
+            set_panel_fullscreen,
             watch_second_start,
             toggle_panel,
             show_panel,
@@ -1781,6 +1838,9 @@ pub fn run() {
                 match event {
                     tauri::WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
+                        if let Some(panel) = window.app_handle().get_webview_window("panel") {
+                            leave_panel_fullscreen(&panel);
+                        }
                         if window.hide().is_ok() {
                             panel_hidden();
                         }

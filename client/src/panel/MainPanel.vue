@@ -8,7 +8,7 @@ import { incomeTip } from "../income";
 import { inRoom, members } from "../stores/room";
 import { reducedMotion, skinVars } from "../stores/theme";
 import { clamp, viewport } from "../stores/desk";
-import { STANDALONE_PAGES, closePanel, ground, ui, type Page } from "../stores/ui";
+import { STANDALONE_PAGES, closePanel, fullScreen, ground, ui, type Page } from "../stores/ui";
 import { STANDALONE } from "../edition";
 import { isPanelWindow, setDragging } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
@@ -17,6 +17,7 @@ import Icon from "../ui/Icon.vue";
 import { EASE_OUT, nextFrame, rise } from "../ui/motion";
 import { useSlider } from "../ui/useSlider";
 import PageShutter from "./PageShutter.vue";
+import { setLinkFull } from "./park/linkFull";
 import UpdateDialog from "./UpdateDialog.vue";
 import AlpacaEasterEgg from "./AlpacaEasterEgg.vue";
 import NoticeBoard from "./NoticeBoard.vue";
@@ -152,11 +153,14 @@ watch(noCalendar, (off) => {
 const OPEN_TIMING = { dwell: 180, rise: 150 };
 const TURN_TIMING = { dwell: 50, rise: 80 };
 
-const size = computed(() => isPanelWindow
-  ? { w: viewport.value.w - 20, h: viewport.value.h - 20 }
-  : { w: Math.min(980, viewport.value.w - 20), h: Math.min(700, viewport.value.h - 20) });
+// Over its whole screen (fullScreen) the face fills the window, or the page in the browser preview, edge to edge.
+const size = computed(() => fullScreen.value
+  ? { w: viewport.value.w, h: viewport.value.h }
+  : isPanelWindow
+    ? { w: viewport.value.w - 20, h: viewport.value.h - 20 }
+    : { w: Math.min(980, viewport.value.w - 20), h: Math.min(700, viewport.value.h - 20) });
 const pos = computed(() =>
-  isPanelWindow ? { x: 10, y: 10 } : clamp(
+  fullScreen.value ? { x: 0, y: 0 } : isPanelWindow ? { x: 10, y: 10 } : clamp(
     settings.panelX < 0
       ? { x: (viewport.value.w - size.value.w) / 2, y: (viewport.value.h - size.value.h) / 2 }
       : { x: settings.panelX, y: settings.panelY },
@@ -167,7 +171,7 @@ const live = ref<{ x: number; y: number } | null>(null);
 let drag: { px: number; py: number; x: number; y: number; id: number } | null = null;
 
 function down(e: PointerEvent) {
-  if (e.button !== 0 || (e.target as HTMLElement).closest("button, input")) return;
+  if (e.button !== 0 || fullScreen.value || (e.target as HTMLElement).closest("button, input")) return;
   if (isPanelWindow) { void getCurrentWindow().startDragging(); return; }
   drag = { px: e.clientX, py: e.clientY, x: pos.value.x, y: pos.value.y, id: e.pointerId };
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -188,12 +192,13 @@ function up(e: PointerEvent) {
   }
   live.value = null;
 }
-// Escape closes the panel; digit keys pick a page in nav order. Both stand down while an overlay is open,
-// and digits also while typing.
+// Escape closes the panel, or first puts it back from its whole screen; digit keys pick a page in nav order. Both
+// stand down while an overlay is open, and digits also while typing.
 function onKey(e: KeyboardEvent) {
   if (document.querySelector("[data-overlay]")) return;
   if (e.key === "Escape") {
-    closePanel();
+    if (fullScreen.value) void setLinkFull(false);
+    else closePanel();
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
@@ -376,7 +381,7 @@ function badgeOf(id: Page): number {
 
 <template>
   <section
-    class="panel" data-hit role="dialog" aria-label="AsoulTappo 面板"
+    class="panel" :class="{ full: fullScreen }" data-hit role="dialog" aria-label="AsoulTappo 面板"
     :style="{
       ...skinVars, width: `${size.w}px`, height: `${size.h}px`, left: `${(live ?? pos).x}px`, top: `${(live ?? pos).y}px`,
     }"
@@ -417,7 +422,10 @@ function badgeOf(id: Page): number {
             <Icon name="shard" :size="16" />
             <b :key="flash" :class="{ gain: flash > 0 }">{{ shownShards.toLocaleString("en-US") }}</b>
           </span>
-          <button v-if="isPanelWindow" type="button" class="win ui-btn ghost" title="最小化" aria-label="最小化" @click="getCurrentWindow().minimize()">
+          <button
+            v-if="isPanelWindow && !fullScreen" type="button" class="win ui-btn ghost" title="最小化" aria-label="最小化"
+            @click="getCurrentWindow().minimize()"
+          >
             <Icon name="minus" :size="16" />
           </button>
           <button type="button" class="win ui-btn ghost" title="关闭面板" aria-label="关闭面板" @click="closePanel">
@@ -518,6 +526,15 @@ function badgeOf(id: Page): number {
   }
 }
 
+/* Over its whole screen (fullScreen): no depth, no corners, no sidebar. */
+.panel.full .glow,
+.panel.full .side {
+  display: none;
+}
+.panel.full .face {
+  --side-w: 0px;
+  border-radius: 0;
+}
 /* Depth comes from a static blur behind the face. */
 .glow {
   position: absolute;
