@@ -1,3 +1,9 @@
+<script lang="ts">
+/** The park was opened in this window before: a closed panel lets its pages go, and the park opens on the coins only
+ *  the first time. */
+let parkOpened = false;
+</script>
+
 <script setup lang="ts">
 // The park (乐园, protocol/PROTOCOL.md 乐园): one sheet of paper whose top
 // edge is a coral band with the pages (coins, scratch cards, the race, the lottery and tile matching), the page's timer and
@@ -57,9 +63,11 @@ const HOST_IDLE = ACHAO["招商"];
 const HOST_CLOSED = ACHAO["拒绝"];
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-// Shared through band.ts so a section can switch pages; a fresh park page opens on the coins, as before.
+// Shared through band.ts so a section can switch pages. The park opens on the coins the first time in this window; a
+// closed panel lets its pages go, and the park comes back on the tab it was left on.
 const tab = parkTab;
-tab.value = "coin";
+if (!parkOpened) tab.value = "coin";
+parkOpened = true;
 const inOfflinePractice = computed(() => linkPracticing.value && tab.value === "link");
 function startOfflinePractice() {
   tab.value = "link";

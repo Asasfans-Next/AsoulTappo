@@ -56,6 +56,8 @@ const allowKey = ref<HTMLButtonElement>();
 let timers: number[] = [];
 let settle = 0;
 let release: (() => void) | undefined;
+/** Stops waiting for the pool's film after the black (goDark): when the panel lights up, or this view goes. */
+let stopWaiting: (() => void) | undefined;
 const at = (ms: number, fn: () => void) => { timers.push(window.setTimeout(fn, ms)); };
 function clearTimers() {
   for (const t of timers) window.clearTimeout(t);
@@ -156,13 +158,14 @@ function goDark() {
   ui.page = "resonance";
   stageCue.value += 1;
   const since = performance.now();
-  const stop = watch(() => ground.film, (up) => {
+  stopWaiting = watch(() => ground.film, (up) => {
     if (up && performance.now() - since >= CUT.dark) done();
     else if (up) at(CUT.dark - (performance.now() - since), done);
   }, { immediate: true });
   at(CUT.wait, done);
   function done() {
-    stop();
+    stopWaiting?.();
+    stopWaiting = undefined;
     lightUp();
   }
 }
@@ -190,9 +193,15 @@ function onKey(e: KeyboardEvent) {
 onBeforeUnmount(() => {
   window.clearTimeout(settle);
   clearTimers();
+  // A film that comes later is another view's: this one no longer lights the panel up on it.
+  stopWaiting?.();
+  stopWaiting = undefined;
+  phase.value = "";
   window.removeEventListener("keydown", onKey, true);
   release?.();
   if (ground.cut) ground.cut = "";
+  // Its jolt's own timer is gone with the rest.
+  if (ground.quake === "small") ground.quake = "";
   signalUp.value = false;
 });
 

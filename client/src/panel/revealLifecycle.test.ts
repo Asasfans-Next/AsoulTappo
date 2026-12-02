@@ -33,7 +33,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); resonate.mockReset(
 
 it("keeps an outstanding ten-draw locked across minimize, close and reopen", async () => {
   vi.useFakeTimers();
-  vi.stubGlobal("window", { setInterval, clearInterval, addEventListener() {}, removeEventListener() {} });
+  vi.stubGlobal("window", { setTimeout, clearTimeout, setInterval, clearInterval, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("document", { activeElement: null });
   vi.stubGlobal("HTMLElement", class {});
   Object.assign(ui, { panelOpen: true, panelMinimized: false, pool: "", page: "resonance" });

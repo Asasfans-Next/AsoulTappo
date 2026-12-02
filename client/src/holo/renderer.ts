@@ -142,7 +142,7 @@ function cancelReclaim(): void {
 
 function scheduleReclaim(): void {
   cancelReclaim();
-  if (activeCount > 0 || (!spare.length && !images.size)) return;
+  if (activeCount > 0 || (!spare.length && !images.size && !pending.size)) return;
   idleTimer = setTimeout(() => {
     idleTimer = undefined;
     if (activeCount > 0) return;
@@ -186,7 +186,11 @@ interface CachedImage {
   pixels: number;
 }
 
+/** Decoded images, least recently used first. */
 const images = new Map<string, CachedImage>();
+/** Requests still on their way. Kept apart from the decoded ones, so a long batch of new cards cannot push one out
+ *  and have it fetched twice. */
+const pending = new Map<string, Promise<HTMLImageElement>>();
 const IMAGES = 24;
 // Full-size artwork varies in resolution. Cap the decoded cache at roughly 64 MiB of RGBA pixels.
 const IMAGE_PIXELS = 16 * 1024 * 1024;
@@ -204,6 +208,7 @@ function trimImages(): void {
 export function clearHoloCache(): void {
   cancelReclaim();
   images.clear();
+  pending.clear();
   cachedPixels = 0;
   for (const renderer of spare.splice(0)) renderer.dispose();
 }
@@ -232,20 +237,26 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
     if (activeCount === 0) scheduleReclaim();
     return had.promise;
   }
+  const waiting = pending.get(url);
+  if (waiting) return waiting;
   const retry = () => fetchImage(`${url}${url.includes("?") ? "&" : "?"}cors=1`);
-  const image: CachedImage = { promise: fetchImage(url).catch(retry), pixels: 0 };
-  images.set(url, image);
-  void image.promise.then((loaded) => {
-    if (images.get(url) !== image) return;
-    image.pixels = loaded.naturalWidth * loaded.naturalHeight;
-    cachedPixels += image.pixels;
+  const promise = fetchImage(url).catch(retry);
+  pending.set(url, promise);
+  void promise.then((loaded) => {
+    // Cleared meanwhile: the panel closed, and a later view may already have asked again.
+    if (pending.get(url) !== promise) return;
+    pending.delete(url);
+    const pixels = loaded.naturalWidth * loaded.naturalHeight;
+    // One image over the whole budget is served but not kept, so it does not push every other image out.
+    if (pixels > IMAGE_PIXELS) return;
+    images.set(url, { promise, pixels });
+    cachedPixels += pixels;
     trimImages();
   }, () => {
-    if (images.get(url) === image) images.delete(url);
+    if (pending.get(url) === promise) pending.delete(url);
   });
-  trimImages();
   if (activeCount === 0) scheduleReclaim();
-  return image.promise;
+  return promise;
 }
 
 /** Fetches a holo card's images ahead of its showing. */

@@ -51,17 +51,21 @@ export async function startActivity(): Promise<() => void> {
     clearTimeout(timer); timer = undefined;
     if (windowVisible.value) noteActivity();
   };
-  // A closed panel can discard its DOM while hidden; tracking its animations must not keep that DOM alive.
-  let paused = new WeakSet<Animation>();
+  // A closed panel can discard its DOM while hidden; tracking its animations must not keep that DOM alive. A loop
+  // whose subtree KeepAlive moved off the document is played as well, so it runs again once put back.
+  let paused: { deref(): Animation | undefined }[] = [];
+  // WeakRef from Safari 14.1; a Catalina WebView may be older, and then the loops are held until they resume.
+  const keep = (animation: Animation) => (typeof WeakRef === "function" ? new WeakRef(animation) : { deref: () => animation });
   const stop = watch(renderActive, (active) => {
     if (active) {
-      for (const animation of document.getAnimations()) {
-        if (paused.has(animation) && animation.playState === "paused") animation.play();
+      for (const ref of paused) {
+        const animation = ref.deref();
+        if (animation?.playState === "paused") animation.play();
       }
-      paused = new WeakSet();
+      paused = [];
     } else {
       for (const animation of loops()) if (animation.playState === "running") {
-        animation.pause(); paused.add(animation);
+        animation.pause(); paused.push(keep(animation));
       }
     }
   }, { flush: "post" });

@@ -17,7 +17,17 @@ export const ui = reactive({
   pool: null as string | null,
   /** Desk window only: the dou dizhu table's window is open and not minimized, as it last reported (desktop/bridge.ts). */
   ddzSeen: false,
+  /** Panel window only: what keeps the panel's pages while it is closed (PanelApp.vue). A closed panel otherwise lets
+   *  its pages go; a draw or a photocard box under way (ResonancePage.vue) and a practice board half played
+   *  (park/LinkSection.vue) are put back as they were on reopening. */
+  panelHeld: new Set<PanelHold>(),
 });
+export type PanelHold = "draw" | "practice";
+/** Keeps the panel's pages while it is closed for [why], or no longer. */
+export function holdPanel(why: PanelHold, on: boolean): void {
+  if (on) ui.panelHeld.add(why);
+  else ui.panelHeld.delete(why);
+}
 /** The page in the panel lies on a picture rather than on paper (panel/photo/PhotoBackdrop.vue). `dark`: it is dark under
  *  the window's keys. `whole`: it is seen by itself, over the whole panel. `banner`: a limited pool's key visual lies
  *  under the window's keys (panel/BannerStage.vue), which is dark too. `aulos`: the Aulos pool is on screen, and the

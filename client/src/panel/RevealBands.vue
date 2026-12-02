@@ -3,7 +3,7 @@
 // travelling silk gleam while the request runs, then peel away to the right to unveil the board.
 // They say nothing about the result; every tile is face down until it is turned. Over the Aulos pool (`night`) they are
 // of its stage's dark, seamed and lettered in its title's fire.
-import { ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import { EASE_IN_OUT } from "../ui/motion";
 import Icon from "../ui/Icon.vue";
 
@@ -42,16 +42,21 @@ function hold(list: Animation[]) {
 
 /** Diagonal curtains snap shut from the left, title rises, silk gleam sweeps across. */
 function cover(): Promise<void> {
+  if (!root.value || !under.value || !mid.value || !over.value) return Promise.resolve();
   take.value += 1;
-  root.value!.style.visibility = "visible";
-  return hold(slide([under.value!, mid.value!, over.value!], LEFT, HOME, COVER_MS, COVER_LAG_MS, COVER_EASE));
+  root.value.style.visibility = "visible";
+  return hold(slide([under.value, mid.value, over.value], LEFT, HOME, COVER_MS, COVER_LAG_MS, COVER_EASE));
 }
 
 /** Curtains peel away to the right in reverse pleat order, unveiling the board. */
 async function leave(): Promise<void> {
-  await hold(slide([over.value!, mid.value!, under.value!], HOME, RIGHT, LEAVE_MS, LEAVE_LAG_MS, EASE_IN_OUT));
-  root.value!.style.visibility = "hidden";
+  if (!root.value || !under.value || !mid.value || !over.value) return;
+  await hold(slide([over.value, mid.value, under.value], HOME, RIGHT, LEAVE_MS, LEAVE_LAG_MS, EASE_IN_OUT));
+  // The page may have gone during the sweep (the panel closed).
+  if (root.value) root.value.style.visibility = "hidden";
 }
+
+onBeforeUnmount(() => hold([]));
 
 defineExpose({ cover, leave });
 </script>

@@ -148,7 +148,8 @@ export async function buyAnother(): Promise<PhotocardBox | null> {
   const run = photoRun.value;
   if (!run || photoBuying.value) return null;
   const box = await buyPhotoBox(run.series);
-  if (box && photoRun.value) photoRun.value = { series: run.series, box, start: "again" };
+  // Only onto the table it was bought from: the page may have been left and another box put up meanwhile.
+  if (box && photoRun.value === run) photoRun.value = { series: run.series, box, start: "again" };
   return box;
 }
 

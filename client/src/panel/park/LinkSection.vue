@@ -22,7 +22,7 @@ import {
   linkShuffling, linkStarting, linkState, linkSyncing, linkTiles, linkClock, loadLink, playPair, showResult, startLink, takeHint,
 } from "../../stores/parkLink";
 import { reducedMotion } from "../../stores/theme";
-import { fullScreen } from "../../stores/ui";
+import { fullScreen, holdPanel } from "../../stores/ui";
 import { ACHAO } from "../../ui/achao";
 import Icon from "../../ui/Icon.vue";
 import { flashHost, parkTab, useBand } from "./band";
@@ -241,6 +241,8 @@ watch(linkPracticePending, (pending) => {
   linkPracticePending.value = false;
   if (!linkPlaying.value) startPractice();
 }, { immediate: true });
+// A board half played keeps the panel's pages while it is closed (PanelApp.vue): reopening finds it as it was.
+watch(() => practicing.value && !practiceDone.value, (on) => holdPanel("practice", on), { immediate: true });
 watch(practicing, (on, was) => {
   linkPracticing.value = on;
   if (!on && was && active.value && cfg.value && !state.value) void loadLink();
@@ -449,6 +451,7 @@ onDeactivated(() => (active.value = false));
 onBeforeUnmount(() => {
   active.value = false;
   linkPracticing.value = false;
+  holdPanel("practice", false);
   clock.stop();
   clearTimeout(armTimer);
   clearInterval(practiceTimer);

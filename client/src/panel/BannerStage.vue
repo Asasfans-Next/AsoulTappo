@@ -399,6 +399,12 @@ function openingEnd() {
   landing.value = false;
 }
 onBeforeUnmount(() => {
+  // The film's hold on the panel goes first: the watches that follow `filming` into ground stop with the stage, and the
+  // next page would open with no body and no sidebar.
+  if (filming.value) {
+    ground.film = false;
+    ground.whole = false;
+  }
   openingEnd();
   window.clearTimeout(quakeTimer);
   ground.quake = "";

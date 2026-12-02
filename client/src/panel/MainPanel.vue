@@ -273,7 +273,7 @@ function lightUp() {
     { duration: 520, delay: 240, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)", fill: "backwards" },
   );
 }
-// Restoring a minimized panel activates the existing component.
+// Restoring a minimized panel, or reopening one held while closed (PanelApp.vue), activates the existing component.
 let activations = 0;
 onActivated(() => {
   if (activations++ === 0) return;

@@ -13,7 +13,7 @@ vi.mock("../stores/spotlight", async () => {
   const { ref } = await import("vue");
   const unread = ref(false);
   return {
-    spotlight: { signal: true, skins: ["嘉然锚定黎明"] }, spotlightShown: ref(false),
+    spotlight: { signal: true, skins: ["嘉然Aulos"] }, spotlightShown: ref(false),
     signalUp: ref(false), spotlightUnread: unread, readSpotlight: () => { unread.value = false; },
   };
 });
@@ -46,7 +46,7 @@ function frame() {
   frames.clear();
   for (const cb of callbacks) cb(performance.now());
 }
-const banner = { id: "aulos", name: "Aulos", start: 0, end: 1, items: ["char:嘉然锚定黎明"] };
+const banner = { id: "aulos", name: "Aulos", start: 0, end: 1, items: ["char:嘉然Aulos"] };
 function mountStage(type: "banner" | "pool") {
   const stage: Component = type === "banner"
     ? { ...BannerStage, render: () => h("section", { ref: "stageEl" }, [h("div", { ref: "handEl" })]) }

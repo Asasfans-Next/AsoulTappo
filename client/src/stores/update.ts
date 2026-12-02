@@ -2,7 +2,7 @@
 // Release metadata comes from the room server (which mirrors GitHub releases so players without GitHub
 // access still hear about updates). Non-forced updates stay quiet in the background and pre-download while
 // idle instead of interrupting play with a modal dialog.
-import { computed, ref, watch } from "vue";
+import { computed, effectScope, ref, watch } from "vue";
 import type { Update } from "@tauri-apps/plugin-updater";
 import {
   applyShellUpdate, getShellUpdateInfo, isPanelWindow, isTauri, openAboutLink, prepareOtaUpdate,
@@ -385,16 +385,22 @@ function offer(found: ReleaseInfo, kind: "shell" | "ota", opts: OfferOptions): v
   }
 }
 
+/** Counts the checks: an answer that comes back after a later check was started is left alone. A panel closed and
+ *  reopened starts a new check while the old one may still be waiting on the server. */
+let checks = 0;
+
 /** The first check of this window has an answer, or has none to come: what the panel opens with is known. */
 export const releaseChecked = ref(false);
 
 /** Asks again when the panel comes back up: until the answer is in, what it opens with is not known again. */
 export async function recheckRelease(): Promise<void> {
   releaseChecked.value = false;
+  const before = checks;
   try {
     await lookForUpdate(false, true);
   } finally {
-    releaseChecked.value = true;
+    // Not when a later check overtook this one: that one says.
+    if (checks <= before + 1) releaseChecked.value = true;
   }
 }
 
@@ -413,17 +419,22 @@ export async function lookForUpdate(manual = false, again = false): Promise<void
   } else {
     checkState.value = "checking";
   }
+  const seq = checks + 1;
   try {
     await check(manual);
   } finally {
     if (manual && checkState.value === "checking") checkState.value = "idle";
-    releaseChecked.value = true;
+    // An older check overtaken by a later one says nothing about what the panel opens with: the later one does.
+    if (seq === checks) releaseChecked.value = true;
   }
 }
 
 async function check(manual: boolean): Promise<void> {
+  const seq = ++checks;
   const info = await ensureShellInfo(true);
+  if (seq !== checks) return;
   const latest = await askServer();
+  if (seq !== checks) return;
   if (latest) {
     announcements.value = latest.announcements ?? [];
     // The board is the panel's (the desk window of the app reads the list too, for the minimum version).
@@ -435,6 +446,7 @@ async function check(manual: boolean): Promise<void> {
       if (revokedCurrent) {
         await ensureShellInfo(true);
       }
+      if (seq !== checks) return;
     }
 
     const currentInfo = shellInfo.value ?? info;
@@ -494,6 +506,7 @@ async function check(manual: boolean): Promise<void> {
 
   // The server could not say: GitHub, if this device reaches it.
   const answer = await askGithub(manual);
+  if (seq !== checks) return;
   const currentInfo = shellInfo.value ?? info;
   const shellVer = effectiveShellVersion(currentInfo);
   if (!answer.ok) {
@@ -510,6 +523,30 @@ async function check(manual: boolean): Promise<void> {
   }
 }
 
+let panelSynced = false;
+/**
+ * The panel window's side of the watch, for as long as the window lives: a closed panel lets its pages go, while a
+ * game of tile matching goes on and may end meanwhile, and the desk must hear of it (isUpdateIdle). A bundle staged
+ * while the panel is closed is known on reopening.
+ */
+function syncPanelWindow(): void {
+  if (panelSynced) return;
+  panelSynced = true;
+  effectScope(true).run(() => watch(linkPlaying, (playing) => {
+    void import("@tauri-apps/api/event")
+      .then(({ emitTo }) => emitTo("main", LINK_PLAYING_EVENT, playing))
+      .catch(() => {});
+  }, { immediate: true }));
+  void import("@tauri-apps/api/event")
+    .then(({ listen }) => listen<{ kind: "shell" | "ota"; version: string }>(STAGED_EVENT, ({ payload }) => {
+      void ensureShellInfo(true);
+      if (updateKind.value === payload.kind && sameVersion(updateOffer.value?.version, payload.version)) {
+        updateReady.value = true;
+      }
+    }))
+    .catch(() => {});
+}
+
 const WATCH_MS = 30 * 60 * 1000;
 /** Asks again now and every half hour, so a minimum version, OTA bundle, or announcement arrives promptly. */
 export function watchRelease(): () => void {
@@ -521,23 +558,7 @@ export function watchRelease(): () => void {
   if (isTauri) {
     if (isPanelWindow) {
       void ensureShellInfo();
-      cleanups.push(watch(linkPlaying, (playing) => {
-        void import("@tauri-apps/api/event")
-          .then(({ emitTo }) => emitTo("main", LINK_PLAYING_EVENT, playing))
-          .catch(() => {});
-      }, { immediate: true }));
-      void import("@tauri-apps/api/event")
-        .then(({ listen }) => listen<{ kind: "shell" | "ota"; version: string }>(STAGED_EVENT, ({ payload }) => {
-          void ensureShellInfo(true);
-          if (updateKind.value === payload.kind && sameVersion(updateOffer.value?.version, payload.version)) {
-            updateReady.value = true;
-          }
-        }))
-        .then((unlisten) => {
-          if (disposed) unlisten();
-          else cleanups.push(unlisten);
-        })
-        .catch(() => {});
+      syncPanelWindow();
     } else {
       void import("@tauri-apps/api/event")
         .then(({ listen }) => listen<boolean>(LINK_PLAYING_EVENT, ({ payload }) => {

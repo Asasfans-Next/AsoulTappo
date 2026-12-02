@@ -12,7 +12,7 @@ import { collection, resonate, draws, shards, status, online, error, loadEconomy
 import { loadPhotocards, photoError, photoOn } from "../stores/photocards";
 import { reducedMotion } from "../stores/theme";
 import { settings } from "../stores/settings";
-import { ground as panelGround, openPanel, ui } from "../stores/ui";
+import { ground as panelGround, holdPanel, openPanel, ui } from "../stores/ui";
 import { panelQueue } from "../stores/guide";
 import Icon from "../ui/Icon.vue";
 import Modal from "../ui/Modal.vue";
@@ -189,8 +189,15 @@ function onRevealClose() {
   revealing.value = false;
 }
 // The guide's cards on the desk wait for the reveal (stores/guide.ts).
-watch(() => revealing.value || photoBusy.value, (up) => { panelQueue.reveal = up; });
-onBeforeUnmount(() => { panelQueue.reveal = false; });
+// Closing the panel meanwhile keeps the page, so the draw's reveal or the box is there again on reopening (PanelApp.vue).
+watch(() => revealing.value || photoBusy.value, (up) => {
+  panelQueue.reveal = up;
+  holdPanel("draw", up);
+});
+onBeforeUnmount(() => {
+  panelQueue.reveal = false;
+  holdPanel("draw", false);
+});
 function draw(count: number) {
   if (revealing.value || !online.value || complete.value || draws.value < count) return;
   pending.value = count;
