@@ -127,6 +127,8 @@ global_config.json
 # AsoulTappo
 .pytest_cache/
 .env
+# Credentials such as the Doge CDN keys (doge.env), wherever they are copied to.
+*.env
 *.pem
 /.local/
 
