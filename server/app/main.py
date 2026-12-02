@@ -56,7 +56,7 @@ from .park_link import ParkLink
 from .park_scratch import ParkScratch
 from .photocards import Photocards
 from .redeem import Locked, Redeem
-from .releases import ReleaseFeed
+from .releases import GameNotes, ReleaseFeed
 from .rooms import (FEATURES, MOTION_VERSION, PROFILE_INTERVAL, Banned, NeedSave, Peer, PokeRefused, RoomClosed,
                     RoomFull, RoomManager, room_status)
 from .store import Store
@@ -338,6 +338,7 @@ accounts = (MainAccounts(MAIN_API_URL, functools.partial(http_me, key=os.environ
 # The panel's update check reads the official release list even on self-hosted servers.
 OFFICIAL_MAIN_API = "https://len5010.top/dynamics/api"
 releases = ReleaseFeed(f"{MAIN_API_URL or OFFICIAL_MAIN_API}/tappo/release")
+game_notes = GameNotes()
 
 # ASOULTAPPO_ADMIN_KEY: shared secret the main site's admin backend sends as X-Admin-Key. Unset
 # disables /admin. Keep /admin off the public proxy; the main site calls it on the same host.
@@ -1163,6 +1164,7 @@ def api_client_release() -> dict:
         latest = {"version": minimum, "notes": ""}
     if not latest:
         raise HTTPException(503, {"code": "release_unavailable", "message": "暂时查不到最新版本"})
+    latest = game_notes.apply(latest)
     return {**latest, "minVersion": notice.min_version or None, "announcements": notice.current(),
             **{key: value for key, value in policy.view().items() if value}}
 

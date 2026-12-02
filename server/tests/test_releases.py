@@ -263,3 +263,60 @@ def test_info_advertises_pack_base_when_configured(policy_env, monkeypatch):
     assert client.get("/api/info").json() == {**info, "packBase": "https://cdn.test/tappo/packs"}
     monkeypatch.setenv("ASOULTAPPO_PACK_BASE", "https://packs.test/assets/")
     assert client.get("/api/info").json() == {**info, "packBase": "https://packs.test/assets/"}
+
+
+def test_dialog_notes_lose_their_heading_marks():
+    from app.releases import plain
+    assert plain("## 新增\n\nAulos 限定池。\n#话题 不是标题\n   ### 修复\n#") == "新增\n\nAulos 限定池。\n#话题 不是标题\n修复\n"
+
+
+def test_game_notes_replace_the_release_notes_for_their_version_only(tmp_path):
+    import os
+    from app.releases import GameNotes
+    path = tmp_path / "release-notes.json"
+    notes = GameNotes(lambda: path)
+    latest = {"version": "1.3.1", "notes": "## 新增\n\nAulos 限定池。"}
+    # No file: the release's notes, as plain text. The feed's own answer stays as it was.
+    assert notes.apply(latest) == {"version": "1.3.1", "notes": "新增\n\nAulos 限定池。"}
+    assert latest["notes"].startswith("## ")
+
+    path.write_text('{"version": "v1.3.1", "notes": "检测到外部信号。\\n她们入侵了。\\n"}', encoding="utf-8")
+    assert notes.apply(latest)["notes"] == "检测到外部信号。\n她们入侵了。"
+    assert notes.apply({"version": "1.3.2", "notes": "## 调整"})["notes"] == "调整"
+
+    # Edited in place: read again without a restart.
+    path.write_text('{"version": "1.3.1", "notes": "她们入侵了。"}', encoding="utf-8")
+    os.utime(path, (1, 1))
+    assert notes.apply(latest)["notes"] == "她们入侵了。"
+
+    for broken in ("{", '{"version": "1.3.1"}', '{"version": "x", "notes": "a"}', "[]", '{"version": "1.3.1", "notes": " "}'):
+        path.write_text(broken, encoding="utf-8")
+        os.utime(path, None)
+        os.utime(path, (os.path.getmtime(path) + 7, os.path.getmtime(path) + 7))
+        assert notes.apply(latest)["notes"] == "新增\n\nAulos 限定池。", broken
+    path.unlink()
+    assert notes.apply(latest)["notes"] == "新增\n\nAulos 限定池。"
+
+
+def test_release_endpoint_says_the_game_notes(monkeypatch, tmp_path):
+    from app.releases import GameNotes
+    fake = FakeMain()
+    fake.feed = {"releases": [{"version": "v1.3.1", "notes": "## 新增\n\nAulos 限定池。"}]}
+    monkeypatch.setattr(main, "releases", feed_with(fake)[0])
+    monkeypatch.setattr(main, "notice", main.Notice())
+    path = tmp_path / "release-notes.json"
+    monkeypatch.setattr(main, "game_notes", GameNotes(lambda: path))
+    client = TestClient(main.app)
+    assert client.get("/api/client/release").json()["notes"] == "新增\n\nAulos 限定池。"
+    path.write_text('{"version": "1.3.1", "notes": "检测到外部信号。\\n她们入侵了。"}', encoding="utf-8")
+    assert client.get("/api/client/release").json() == {
+        "version": "1.3.1", "notes": "检测到外部信号。\n她们入侵了。", "minVersion": None, "announcements": []}
+
+
+def test_game_notes_sit_beside_the_economy_file(monkeypatch, tmp_path):
+    from app.releases import game_notes_path
+    monkeypatch.delenv("ASOULTAPPO_GAME_NOTES", raising=False)
+    monkeypatch.setenv("ASOULTAPPO_ECONOMY", str(tmp_path / "economy.json"))
+    assert game_notes_path() == tmp_path / "release-notes.json"
+    monkeypatch.setenv("ASOULTAPPO_GAME_NOTES", str(tmp_path / "other.json"))
+    assert game_notes_path() == tmp_path / "other.json"

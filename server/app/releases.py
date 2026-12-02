@@ -7,10 +7,12 @@ newest first, pre-releases included (`<main api>/tappo/release`).
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
 import urllib.request
+from pathlib import Path
 from typing import Any, Callable
 
 FRESH_SECONDS = 600
@@ -90,3 +92,70 @@ class ReleaseFeed:
 
     def _fresh(self, now: float) -> dict[str, str] | None:
         return self._latest if now - self._got <= STALE_SECONDS else None
+
+
+# What the panel's update dialog says of a release can differ from the release page: a file in the config directory,
+# next to the economy file, holds the version it is for and the words. The dialog shows notes as plain text.
+GAME_NOTES_ENV = "ASOULTAPPO_GAME_NOTES"
+GAME_NOTES_NAME = "release-notes.json"
+HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+|$)")
+
+
+def game_notes_path() -> Path | None:
+    """``ASOULTAPPO_GAME_NOTES``, else ``release-notes.json`` beside the economy file (``ASOULTAPPO_ECONOMY``)."""
+    named = os.environ.get(GAME_NOTES_ENV, "").strip()
+    if named:
+        return Path(named)
+    economy = os.environ.get("ASOULTAPPO_ECONOMY", "").strip()
+    return Path(economy).parent / GAME_NOTES_NAME if economy else None
+
+
+def plain(notes: str) -> str:
+    """Release notes as the dialog shows them: Markdown headings without their marks."""
+    return "\n".join(HEADING.sub("", line) for line in notes.split("\n"))
+
+
+def _version(raw: Any) -> str | None:
+    match = VERSION.match(raw.strip()) if isinstance(raw, str) else None
+    return match.group(1) if match else None
+
+
+class GameNotes:
+    """The update dialog's words for a release. The file ``{"version": "1.3.1", "notes": "..."}`` replaces the
+    release's notes for that version only; it is read again when its modification time changes, so editing it needs
+    no restart. A missing or broken file leaves the release's notes, without their heading marks."""
+
+    def __init__(self, path: Callable[[], Path | None] = game_notes_path) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self._key: tuple[str, float] | None = None
+        self._words: tuple[str, str] | None = None
+
+    def _read(self) -> tuple[str, str] | None:
+        path = self.path()
+        try:
+            key = (str(path), path.stat().st_mtime) if path else None
+        except OSError:
+            key = None
+        with self._lock:
+            if key == self._key:
+                return self._words
+        words = None
+        if key:
+            try:
+                data = json.loads(Path(key[0]).read_text(encoding="utf-8"))
+                version, notes = _version(data.get("version")), data.get("notes")
+                if version and isinstance(notes, str) and notes.strip():
+                    words = (version, notes.strip()[:NOTES_LIMIT])
+            except (OSError, ValueError, AttributeError):
+                words = None
+        with self._lock:
+            self._key, self._words = key, words
+        return words
+
+    def apply(self, latest: dict[str, str]) -> dict[str, str]:
+        """[latest] with the notes the dialog shows; the feed's own answer is not changed."""
+        words = self._read()
+        if words and words[0] == _version(latest.get("version")):
+            return {**latest, "notes": words[1]}
+        return {**latest, "notes": plain(latest.get("notes") or "")}
