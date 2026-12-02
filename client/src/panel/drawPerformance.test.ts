@@ -18,6 +18,13 @@ import { ground, stageHush } from "../stores/ui";
 import { setEconomy } from "../stores/economy";
 import { exampleEconomy } from "../test/economy";
 import type { Rect } from "./stageCamera";
+import { holdStageSource } from "./stageSource";
+
+// The clip plays from its own URL unless a test hands the player one read whole (stageSource.ts).
+vi.mock("./stageSource", async (load) => ({
+  ...(await load<typeof import("./stageSource")>()),
+  holdStageSource: vi.fn((src: string) => src),
+}));
 
 const renderer = createRenderer<Record<string, unknown>, Record<string, unknown>>({
   createElement: () => ({}), createText: () => ({}), createComment: () => ({}),
@@ -162,6 +169,34 @@ it("keeps the stage stopped when it is turned off during the push", async () => 
   state.onPause();
   frameAt(1200);
   expect([state.phase.value, media.paused]).toEqual(["stage", true]);
+});
+
+it("rolls the film once the clip read whole comes, holding it until then", async () => {
+  let arrive!: (url: string) => void;
+  vi.mocked(holdStageSource).mockReturnValueOnce(new Promise<string>((done) => { arrive = done; }));
+  const { media, emitted } = film(true);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(media.paused).toBe(true);
+  arrive("blob:clip");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(media.paused).toBe(false);
+  expect(emitted).not.toContain("broken");
+});
+
+it("gives the player up where the clip read whole fails or never comes", async () => {
+  vi.mocked(holdStageSource).mockReturnValueOnce(new Promise<string>(() => {}));
+  const slow = film(true);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(slow.emitted).not.toContain("broken");
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(slow.emitted.filter((event) => event === "broken")).toHaveLength(1);
+  expect(slow.media.paused).toBe(true);
+
+  vi.mocked(holdStageSource).mockReturnValueOnce(Promise.reject(new Error("stage clip: 500")));
+  const failed = film(true);
+  await vi.advanceTimersByTimeAsync(11000);
+  expect(failed.emitted.filter((event) => event === "broken")).toHaveLength(1);
+  expect(failed.media.paused).toBe(true);
 });
 
 it("plays a card video on muted only where audible playback is refused, not where a pause cut it short", async () => {

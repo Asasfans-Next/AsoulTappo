@@ -8,8 +8,9 @@
 // moves it after the members. It lies on the page's ground with the poster spread (BannerStage.vue); `art` is the
 // stage's box and `ground` the whole panel's, both from the spread's top left. On the stage a new box is eased into (a
 // draw's reveal spreads it over the panel), and under a reveal's spotlight (stageHush) it plays on, silent at once or
-// faded out under a legend's own sound.
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+// faded out under a legend's own sound. The player gets the clip from stageSource.ts: where the clip is read whole
+// first, the film holds its black (or the warning) until it is there.
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { playCardVideo } from "../audio/cardSound";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
@@ -18,6 +19,7 @@ import { stageHush } from "../stores/ui";
 import aulosMark from "../assets/brand/aulos-logo.svg?url";
 import { cropPlace, easeInOut, fitPlace, mixPlace, mixRect, type Place, type Rect, type StageCamera } from "./stageCamera";
 import { burstAt, CLIP_BURSTS, ENTRY_BURSTS, FilmGlitch, PUSH_BURST } from "./filmGlitch";
+import { dropStageSource, holdStageSource } from "./stageSource";
 
 const props = defineProps<{
   src: string;
@@ -61,6 +63,8 @@ const ALERTS = [
 const PUSH_MS = 1100;
 /** A film that has not started after this long is given up. */
 const STALL_MS = 4000;
+/** A clip read whole (stageSource.ts) that has not come after this long is given up. */
+const SOURCE_MS = 10000;
 /** On the stage the clip fades out across its box's right: from this part of its width to its edge. */
 const FADE_FROM = 0.72;
 /** How long the stage takes to ease into a new box. */
@@ -76,6 +80,16 @@ const clip = ref<HTMLElement>();
 const fade = ref<HTMLElement>();
 const dark = ref<HTMLElement>();
 const canvas = ref<HTMLCanvasElement>();
+/** The clip this player holds (stageSource.ts), and the URL it plays it from: at once, or once it is read whole. */
+const heldSrc = props.src;
+const holding = holdStageSource(heldSrc);
+const source = ref(typeof holding === "string" ? holding : undefined);
+let sourcing: Promise<unknown> = Promise.resolve();
+/** The film waits for the clip to roll. */
+let rollWaiting = false;
+/** The clip read whole failed or did not come in SOURCE_MS: the player is given up. */
+let sourceLost = false;
+let sourceTimer = 0;
 
 /** The window in the clip's middle: until stage.json comes, or for good where it does not follow. */
 let cam: StageCamera = { fps: 30, width: 1920, height: 800, at: 0.5, intro: { end: 0, x: 960, span: 1920, at: 0.5 }, x: [] };
@@ -313,6 +327,16 @@ function startFilm() {
 function rollFilm() {
   const v = video.value;
   if (!v || phase.value !== "film") return;
+  if (source.value === undefined) {
+    if (!rollWaiting && !sourceLost) {
+      rollWaiting = true;
+      void sourcing.then(() => {
+        rollWaiting = false;
+        rollFilm();
+      });
+    }
+    return;
+  }
   warning.value = false;
   filmStart = performance.now();
   play(v);
@@ -374,7 +398,8 @@ watch(() => props.film, (film) => {
 });
 watch(() => props.on, (on) => {
   const v = video.value;
-  if (!v) return;
+  // Before the clip is there, its arrival plays it if it should.
+  if (!v || source.value === undefined) return;
   if (!on) v.pause();
   else if (v.paused && !warning.value) {
     if (v.currentTime < cam.intro.end && phase.value === "stage") v.currentTime = cam.intro.end;
@@ -410,23 +435,50 @@ onMounted(() => {
     // A camera that follows moves the window from now on.
     kick();
   }).catch(() => {});
-  if (props.film) startFilm();
-  else {
-    if (video.value) video.value.currentTime = cam.intro.end;
-    paint(performance.now());
-    if (props.on && video.value) play(video.value);
+  // The film starts at once (its warning needs no clip) and rolls once the clip is there; the stage waits for it.
+  if (typeof holding !== "string") {
+    const lose = () => {
+      if (gone || sourceLost || source.value !== undefined) return;
+      sourceLost = true;
+      emit("broken");
+    };
+    sourceTimer = window.setTimeout(lose, SOURCE_MS);
+    sourcing = holding.then(async (url) => {
+      window.clearTimeout(sourceTimer);
+      if (gone || sourceLost) return;
+      source.value = url;
+      await nextTick();
+      if (!gone && phase.value !== "film") startStage();
+    }, () => {
+      window.clearTimeout(sourceTimer);
+      lose();
+    });
   }
+  if (props.film) startFilm();
+  else if (source.value !== undefined) startStage();
+  else paint(performance.now());
 });
-/** Unmounting: its player is let go at once, so the browser frees the clip's decoder (ui/releaseVideo.ts). */
+/** The stage plays on from the end of the intro. */
+function startStage() {
+  const v = video.value;
+  if (!v) return;
+  if (v.currentTime < cam.intro.end) v.currentTime = cam.intro.end;
+  paint(performance.now());
+  if (props.on) play(v);
+}
+/** Unmounting: its player is let go at once, so the browser frees the clip's decoder (ui/releaseVideo.ts), and so is
+ *  its hold on the clip. */
 let gone = false;
 onBeforeUnmount(() => {
   gone = true;
   clearTimers();
+  window.clearTimeout(sourceTimer);
   listen(false);
   cancelAnimationFrame(frame);
   cancelAnimationFrame(fadeFrame);
   frame = 0;
   if (video.value) releaseVideoElement(video.value);
+  dropStageSource(heldSrc);
 });
 
 defineExpose({ phase, skippable, land });
@@ -439,7 +491,7 @@ defineExpose({ phase, skippable, land });
       <div ref="fade" class="film-fade">
         <div ref="reel" class="film-reel">
           <video
-            ref="video" :src="src" preload="auto" playsinline disablepictureinpicture
+            ref="video" :src="source" preload="auto" playsinline disablepictureinpicture
             @playing="onPlaying" @play="kick" @timeupdate="onTime" @ended="onEnded" @pause="onPause" @error="emit('broken')"
           ></video>
           <canvas ref="canvas" width="960" height="400"></canvas>
