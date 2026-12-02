@@ -21,6 +21,9 @@ import { usePartnerLoops } from "./partnerLoops";
 import { formTear, TEAR_MS, type FormTear } from "./formTear";
 import { reducedMotion } from "../stores/theme";
 
+/** WebView2: see `.on-windows .bg` below. */
+const ON_WINDOWS = typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent);
+
 const props = withDefaults(
   defineProps<{
     character: string;
@@ -252,7 +255,7 @@ const bubbleAnchor = computed(() => ({
 </script>
 
 <template>
-  <div ref="root" class="pet" :class="{ 'smooth-mouse': smoothMouse, 'remote-motion': !!motionId, 'direct-pose': direct }" :style="box">
+  <div ref="root" class="pet" :class="{ 'smooth-mouse': smoothMouse, 'remote-motion': !!motionId, 'direct-pose': direct, 'on-windows': ON_WINDOWS }" :style="box">
     <div v-if="assets" class="art" :style="opacity !== undefined && opacity < 1 ? { opacity } : undefined">
       <div class="still">
         <img class="layer bg" :class="{ under: formOn, cut: glitch }" :src="sized(assets)" :style="{ width: box.width }" draggable="false" alt="" />
@@ -302,6 +305,10 @@ const bubbleAnchor = computed(() => ({
 .still { position: absolute; inset: 0; pointer-events: none; transform: translateZ(0); backface-visibility: hidden; }
 /* Width only, bottom-aligned: a picture taller than the canvas holds headwear above it and draws past the top. */
 .bg { left: 0; bottom: 0; height: auto; transform: translateZ(0); backface-visibility: hidden; }
+/* WebView2 hands an image that is alone in a compositing layer to the GPU as it is and scales it there without
+   mipmaps: a 480 px picture shown at a quarter of that comes out blurred. A near-transparent pixel of background in the
+   picture's bottom left corner gives its layer a second thing to draw, so the layer is rasterized at the size shown. */
+.on-windows .bg { background: linear-gradient(rgb(0 0 0 / 0.004), rgb(0 0 0 / 0.004)) no-repeat 0 100% / 1px 1px; }
 /* The second form fades in over the first, which then hides; going back, the first shows before the fade out. */
 .bg.under { visibility: hidden; transition: visibility 0s linear var(--dur-slow); }
 .bg.form { opacity: 0; will-change: opacity; transition: opacity var(--dur-slow) var(--ease-out); }
