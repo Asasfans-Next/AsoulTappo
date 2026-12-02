@@ -6,15 +6,17 @@ let keySwitchAt = 0;
 
 <script setup lang="ts">
 // The pools to draw from, where a stage's eyebrow sits: the standing pool first, then each limited pool. Small tab keys
-// with the pools' names alone, so four keep to one row: the picked one is latched in coral, a limited one wears the
-// pearl lip of its material, and what is left of a limited pool shows on its stage (BannerStage.vue).
+// with the pools' names alone, so four keep to one row, and five once their sides are drawn in to what the row leaves
+// (poolKeyFit.ts): the picked one is latched in coral, a limited one wears the pearl lip of its material, and what is
+// left of a limited pool shows on its stage (BannerStage.vue).
 // On a series' key visual they are clear keys of its dark and the picked one is white (`.on-poster` in ui/tokens.css);
 // on a series' stage night (Aulos') the picked one is a black key latched down on a lip of the title's fire.
 // The key of a pool haunted by its series' signal (`signal`, Aulos') breaks up now and then, as the series' title does:
 // its name splits into cyan and magenta, and torn bands of the other world show through the key, the black key on fire
 // over a white one, a white key over the picked black one, whose fire flickers as a failing neon.
-import { nextTick, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { reducedMotion } from "../stores/theme";
+import { poolKeyPad } from "./poolKeyFit";
 
 const props = defineProps<{
   /** `left` (what is left of it) marks a limited pool; `fresh` marks a pool with something new on sale; `signal` a
@@ -64,10 +66,40 @@ watch(() => props.modelValue, () => {
 onMounted(() => {
   if (performance.now() - keySwitchAt < 800) focusActive();
 });
+
+/** The keys' side padding while they are drawn in to keep to one row (poolKeyFit.ts). */
+const pad = ref<number | null>(null);
+let sizes: ResizeObserver | null = null;
+
+/** The names are measured as laid out: a transform on the way (a stage's entrance) is taken back out. */
+function fit() {
+  const el = root.value;
+  if (!el) return;
+  const scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+  const names = [...el.querySelectorAll<HTMLElement>(".pool-tab > .name")].map((n) => n.getBoundingClientRect().width / (scale || 1));
+  pad.value = poolKeyPad(el.clientWidth, names);
+}
+
+/** Fitted again when the row's room or a name's width changes (a font come in, a pool come or gone). */
+function watchSizes() {
+  sizes?.disconnect();
+  const el = root.value;
+  if (!el || typeof ResizeObserver === "undefined") return;
+  sizes = new ResizeObserver(fit);
+  sizes.observe(el);
+  for (const n of el.querySelectorAll(".pool-tab > .name")) sizes.observe(n);
+}
+
+onMounted(watchSizes);
+watch(() => props.pools.map((p) => p.name).join("\n"), watchSizes, { flush: "post" });
+onBeforeUnmount(() => sizes?.disconnect());
 </script>
 
 <template>
-  <div ref="root" class="pool-tabs" :class="{ calm: reducedMotion }" role="tablist" aria-label="卡池" @keydown="onKey">
+  <div
+    ref="root" class="pool-tabs" :class="{ calm: reducedMotion, tight: pad !== null }" :style="pad !== null ? { '--key-pad': `${pad}px` } : undefined"
+    role="tablist" aria-label="卡池" @keydown="onKey"
+  >
     <button
       v-for="p in pools" :key="p.id" type="button" role="tab"
       class="pool-tab ui-tab small"
@@ -99,6 +131,13 @@ onMounted(() => {
 /* The tab key at its small size (.ui-tab.small in ui/tokens.css); its lip plate keeps a pearl gradient's corners. */
 .pool-tab {
   margin-bottom: 3px;
+}
+/* Too many for one row as they are: the gap closes (TIGHT_GAP in poolKeyFit.ts) and the keys' sides draw in. */
+.pool-tabs.tight {
+  column-gap: 6px;
+}
+.pool-tabs.tight .pool-tab {
+  padding-inline: var(--key-pad);
 }
 /* A limited pool: the pearl sheen drifts along its rounded lip, and fills the face once latched. */
 .pool-tab.limited:not(.on):not(:disabled) {
