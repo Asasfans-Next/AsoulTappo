@@ -51,17 +51,20 @@ export async function startActivity(): Promise<() => void> {
     clearTimeout(timer); timer = undefined;
     if (windowVisible.value) noteActivity();
   };
-  const paused = new Set<Animation>();
+  // A closed panel can discard its DOM while hidden; tracking its animations must not keep that DOM alive.
+  let paused = new WeakSet<Animation>();
   const stop = watch(renderActive, (active) => {
     if (active) {
-      for (const animation of paused) if (animation.playState === "paused") animation.play();
-      paused.clear();
+      for (const animation of document.getAnimations()) {
+        if (paused.has(animation) && animation.playState === "paused") animation.play();
+      }
+      paused = new WeakSet();
     } else {
       for (const animation of loops()) if (animation.playState === "running") {
         animation.pause(); paused.add(animation);
       }
     }
-  });
+  }, { flush: "post" });
   document.addEventListener("visibilitychange", refresh);
   const events = ["pointerdown", "pointermove", "keydown"] as const;
   for (const event of events) window.addEventListener(event, noteActivity, { passive: true });
@@ -81,6 +84,5 @@ export async function startActivity(): Promise<() => void> {
     clearTimeout(timer); timer = undefined; stop(); unlisten();
     document.removeEventListener("visibilitychange", refresh);
     for (const event of events) window.removeEventListener(event, noteActivity);
-    paused.clear();
   };
 }

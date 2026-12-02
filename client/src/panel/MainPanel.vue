@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { settings } from "../stores/settings";
 import { draws, online, shards, status } from "../stores/player";
 import { noPark } from "../stores/park";
@@ -12,6 +12,7 @@ import { STANDALONE_PAGES, closePanel, fullScreen, ground, ui, type Page } from 
 import { STANDALONE } from "../edition";
 import { isPanelWindow, setDragging } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
+import { clearHoloCache } from "../holo/renderer";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Icon from "../ui/Icon.vue";
 import { EASE_OUT, nextFrame, rise } from "../ui/motion";
@@ -216,19 +217,22 @@ const nextNav = computed(() => ALL_NAV.find((n) => n.id === ui.page) ?? ALL_NAV[
 const shutter = ref<InstanceType<typeof PageShutter>>();
 const body = ref<HTMLElement>();
 let turning = false;
+const panelLifetime = new AbortController();
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function settle(opening = false) {
   const { dwell, rise: riseDelay } = opening ? OPEN_TIMING : TURN_TIMING;
-  for (;;) {
+  while (!panelLifetime.signal.aborted) {
     const covered = performance.now();
     shown.value = ui.page;
     // The shutter stays down until the page's code is there, so it never lifts on an empty body.
     await loadPage(shown.value);
     await nextTick();
-    await nextFrame();
+    await nextFrame(panelLifetime.signal);
+    if (panelLifetime.signal.aborted) return;
     await pause(dwell - (performance.now() - covered));
+    if (panelLifetime.signal.aborted) return;
     rise(body.value, body.value, riseDelay);
     if (!(await shutter.value?.reveal(opening))) return;
   }
@@ -249,7 +253,7 @@ async function turnPage() {
   await shutter.value?.cover();
   await settle();
   turning = false;
-  if (ui.page !== shown.value) void turnPage();
+  if (!panelLifetime.signal.aborted && ui.page !== shown.value) void turnPage();
 }
 watch(() => ui.page, turnPage);
 
@@ -269,7 +273,7 @@ function lightUp() {
     { duration: 520, delay: 240, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)", fill: "backwards" },
   );
 }
-// Kept alive in the panel window: reopening activates it again rather than mounting it.
+// Restoring a minimized panel activates the existing component.
 let activations = 0;
 onActivated(() => {
   if (activations++ === 0) return;
@@ -300,13 +304,17 @@ onMounted(async () => {
   shutter.value?.hold();
   await settle(true);
   turning = false;
+  if (panelLifetime.signal.aborted) return;
   openingDone.value = true;
   if (ui.page !== shown.value) void turnPage();
 });
 onBeforeUnmount(() => {
+  panelLifetime.abort();
   window.removeEventListener("keydown", onKey);
   if (drag) void setDragging(false);
 });
+// Child holo views return their canvases during unmount.
+onUnmounted(clearHoloCache);
 
 const navEl = ref<HTMLElement>();
 const navThumb = ref<HTMLElement>();

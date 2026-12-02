@@ -554,7 +554,7 @@ export function watchRelease(): () => void {
   // Nothing is asked before the player agrees to the terms (src/legal); agreeing starts the watch.
   const stop = watch(agreed, (ok) => {
     if (!ok || timer) return;
-    void lookForUpdate(false, true);
+    void recheckRelease();
     timer = setInterval(() => void lookForUpdate(false, true), WATCH_MS);
   }, { immediate: true });
 
