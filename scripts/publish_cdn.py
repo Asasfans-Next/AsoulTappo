@@ -77,6 +77,13 @@ DEFAULT_PREFIX = "tappo"
 DEFAULT_CDN_BASE = "https://dl.len5010.top/tappo"
 
 IMMUTABLE = "public, max-age=31536000, immutable"
+# A single large file goes up two smaller parts at a time. COS refuses a part whose upload crawls (UserNetworkTooSlow),
+# and with aws's ten 8 MB parts at once every part crawled from a GitHub runner in the US to Shanghai: 1.3.1's 342 MB
+# macOS bundle failed twice that way. A recursive copy of many small files keeps aws's own concurrency.
+FILE_CONCURRENCY = 2
+FILE_CHUNK = "5MB"
+# A failed copy is tried again after these pauses, in seconds, before the run fails.
+RETRY_PAUSES = (10, 30)
 SHORT = "public, max-age=60"
 # The files that keep their URL when their content changes.
 SHORT_NAMES = frozenset({"latest.json", "ota-manifest.json", "ota-manifest.json.sig"})
@@ -269,11 +276,13 @@ Runner = Callable[..., subprocess.CompletedProcess]
 class Uploader:
     """Runs `aws s3 cp` against one bucket and prefix."""
 
-    def __init__(self, target: Target, prefix: str, run: Runner = subprocess.run, dry_run: bool = False):
+    def __init__(self, target: Target, prefix: str, run: Runner = subprocess.run, dry_run: bool = False,
+                 sleep: Callable[[float], None] = time.sleep):
         self.target = target
         self.prefix = prefix.strip("/")
         self.run = run
         self.dry_run = dry_run
+        self.sleep = sleep
         # Keys written with `put`, relative to the prefix, and the local file each holds.
         self.uploaded: list[str] = []
         self.files: list[tuple[str, Path]] = []
@@ -287,9 +296,15 @@ class Uploader:
     def uri(self, rel: str) -> str:
         return f"s3://{self.target.bucket}/{self.key(rel)}"
 
-    def env(self, config: Path) -> dict[str, str]:
-        """The aws CLI environment, with `config` written as its only config file (nothing from ~/.aws applies)."""
-        config.write_text(f"[default]\ns3 =\n    addressing_style = {self.target.addressing_style}\n")
+    def env(self, config: Path, single: bool = False) -> dict[str, str]:
+        """The aws CLI environment, with `config` written as its only config file (nothing from ~/.aws applies).
+        [single]: one file, uploaded FILE_CONCURRENCY parts of FILE_CHUNK at a time by the classic transfer client
+        (the CRT client ignores both)."""
+        lines = ["[default]", "s3 =", f"    addressing_style = {self.target.addressing_style}"]
+        if single:
+            lines += ["    preferred_transfer_client = classic", f"    max_concurrent_requests = {FILE_CONCURRENCY}",
+                      f"    multipart_chunksize = {FILE_CHUNK}"]
+        config.write_text("\n".join(lines) + "\n")
         env = dict(os.environ)
         for name in ("AWS_PROFILE", "AWS_SESSION_TOKEN"):
             env.pop(name, None)
@@ -308,16 +323,23 @@ class Uploader:
             env["AWS_SESSION_TOKEN"] = self.target.session_token
         return env
 
-    def _aws(self, args: list[str], what: str) -> None:
+    def _aws(self, args: list[str], what: str, single: bool = False) -> None:
         cmd = ["aws", "s3", *args, "--endpoint-url", self.target.endpoint, "--only-show-errors"]
         print(f"upload {what}", flush=True)
         if self.dry_run:
             print("  " + " ".join(cmd), flush=True)
             return
-        with tempfile.TemporaryDirectory(prefix="aws-") as tmp:
-            done = self.run(cmd, env=self.env(Path(tmp) / "config"), check=False)
-        if done.returncode != 0:
-            raise CdnError(f"aws s3 {args[0]} {what} failed with exit code {done.returncode}")
+        for pause in (*RETRY_PAUSES, None):
+            with tempfile.TemporaryDirectory(prefix="aws-") as tmp:
+                done = self.run(cmd, env=self.env(Path(tmp) / "config", single), check=False)
+            if done.returncode == 0:
+                return
+            if pause is None:
+                break
+            print(f"::warning::aws s3 {args[0]} {what} failed with exit code {done.returncode}; again in {pause}s",
+                  flush=True)
+            self.sleep(pause)
+        raise CdnError(f"aws s3 {args[0]} {what} failed with exit code {done.returncode}")
 
     def put(self, local: Path, rel: str) -> None:
         if not local.is_file():
@@ -326,7 +348,7 @@ class Uploader:
         kind = content_type(local.name)
         if kind:
             args += ["--content-type", kind]
-        self._aws(args, f"{local} -> {self.key(rel)}")
+        self._aws(args, f"{local} -> {self.key(rel)}", single=True)
         self.uploaded.append(rel)
         self.files.append((rel, local))
 
@@ -633,7 +655,7 @@ def main(argv: list[str] | None = None, run: Runner = subprocess.run, opener: Op
                 target = doge_target(env, args.prefix.strip("/"), opener)
         else:
             target = s3_target(env)
-        up = Uploader(target, args.prefix, run=run, dry_run=args.dry_run)
+        up = Uploader(target, args.prefix, run=run, dry_run=args.dry_run, sleep=sleep)
         if args.cmd == "upload-shell":
             upload_shell(up, version, args.artifacts_dir, args.manifest, args.cdn_base, args.part)
         elif args.cmd == "upload-ota":

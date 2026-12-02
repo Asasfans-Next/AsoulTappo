@@ -70,10 +70,12 @@ class FakeApi:
 
 
 class FakeRun:
-    def __init__(self, fail_on: str | None = None):
+    def __init__(self, fail_on: str | None = None, fails: int | None = None):
         self.calls: list[tuple[list[str], dict]] = []
         self.configs: list[str | None] = []
         self.fail_on = fail_on
+        # How many matching calls fail before the rest succeed; None: all of them.
+        self.fails = fails
 
         # For each recursive copy: relative path -> bytes of the directory it copied, read at the time.
         self.trees: list[dict[str, bytes]] = []
@@ -86,6 +88,10 @@ class FakeRun:
             root = Path(cmd[3])
             self.trees.append({f.relative_to(root).as_posix(): f.read_bytes() for f in root.rglob("*") if f.is_file()})
         code = 1 if self.fail_on and any(self.fail_on in part for part in cmd) else 0
+        if code and self.fails is not None:
+            if self.fails <= 0:
+                code = 0
+            self.fails -= 1
         return subprocess.CompletedProcess(cmd, code)
 
     def destinations(self) -> list[str]:
@@ -557,8 +563,35 @@ def test_failed_upload_exits_non_zero_before_the_manifest(tmp_path, monkeypatch,
     set_s3(monkeypatch)
     make_ota(tmp_path)
     run = FakeRun(fail_on="ota-manifest.json.sig")
-    assert cdn.main(["upload-ota", "--version", OTA_VERSION, "--dir", str(tmp_path)], run=run) == 1
+    slept: list[float] = []
+    assert cdn.main(["upload-ota", "--version", OTA_VERSION, "--dir", str(tmp_path)], run=run, sleep=slept.append) == 1
     assert not any(d.endswith("/ota-manifest.json") for d in run.destinations())
+    # tried three times, with the pauses between
+    assert sum(d.endswith("/ota-manifest.json.sig") for d in run.destinations()) == 3
+    assert slept == list(cdn.RETRY_PAUSES)
+
+
+def test_a_failed_copy_is_tried_again_and_large_files_go_two_small_parts_at_a_time(tmp_path, monkeypatch, aws_present):
+    set_s3(monkeypatch)
+    make_ota(tmp_path)
+    run = FakeRun(fail_on="ota-bundle-", fails=2)
+    slept: list[float] = []
+    assert cdn.main(["upload-ota", "--version", OTA_VERSION, "--dir", str(tmp_path)], run=run, sleep=slept.append) == 0
+    bundle = [i for i, d in enumerate(run.destinations()) if "/ota-bundle-" in d]
+    assert len(bundle) == 3 and slept == list(cdn.RETRY_PAUSES)
+    assert run.destinations()[-1].endswith("/ota-manifest.json")
+    for config in run.configs:
+        assert "max_concurrent_requests = 2" in config and "multipart_chunksize = 5MB" in config
+        assert "preferred_transfer_client = classic" in config
+
+
+def test_a_tree_of_small_files_keeps_the_default_concurrency(tmp_path, monkeypatch, aws_present):
+    set_s3(monkeypatch)
+    packs, hashes, _ = make_packs(tmp_path)
+    run = FakeRun()
+    assert cdn.main(["sync-packs", "--packs-dir", str(packs), "--client-hashes", str(hashes)], run=run) == 0
+    tree_config = next(c for (cmd, _), c in zip(run.calls, run.configs) if "--recursive" in cmd)
+    assert "max_concurrent_requests" not in tree_config
 
 
 def test_sync_packs_stages_content_paths_and_uploads_the_index_last(tmp_path, monkeypatch, aws_present):
