@@ -26,8 +26,11 @@ def digest(data: bytes) -> str:
 class FakeGh:
     """One release with assets name -> (id, digest); uploads, deletes and renames change them."""
 
-    def __init__(self, draft: bool, assets: dict[str, bytes | None], fail: str | None = None, fail_times: int = 99):
+    def __init__(self, draft: bool, assets: dict[str, bytes | None], fail: str | None = None, fail_times: int = 99,
+                 unlisted_reads: int = 0):
         self.draft = draft
+        # The release is missing from the first reads of the list, as one just created can be.
+        self.unlisted_reads = unlisted_reads
         self.assets = {name: (i + 1, None if data is None else digest(data)) for i, (name, data) in enumerate(assets.items())}
         self.next_id = 100
         self.fail, self.fail_times = fail, fail_times
@@ -65,6 +68,9 @@ class FakeGh:
             return ok
         if cmd[3].endswith("releases?per_page=100"):
             rows = [{"id": 1, "draft": False, "tag_name": "v1.3.0"}, {"id": 7, "draft": self.draft, "tag_name": TAG}]
+            if self.unlisted_reads > 0:
+                self.unlisted_reads -= 1
+                rows = rows[:1]
         else:
             assert cmd[3] == f"repos/{REPO}/releases/7/assets?per_page=100"
             rows = [{"id": i, "name": n, "digest": d} for n, (i, d) in self.assets.items()]
@@ -75,6 +81,14 @@ class FakeGh:
 
     def content(self) -> dict[str, str | None]:
         return {name: d for name, (_, d) in self.assets.items()}
+
+
+@pytest.fixture(autouse=True)
+def waits(monkeypatch) -> list[float]:
+    """The waits before looking for a release again, taken at once."""
+    taken: list[float] = []
+    monkeypatch.setattr(ra, "sleep", taken.append)
+    return taken
 
 
 def files(tmp_path: Path, **contents: bytes) -> list[Path]:
@@ -201,6 +215,24 @@ def test_repair(tmp_path, before, after):
     gh = FakeGh(False, before)
     assert ra.main(["repair", "--repo", REPO, "--tag", TAG, "latest.json", "latest.github.json"], run=gh) == 0
     assert gh.content() == {name: digest(data) for name, data in after.items()}
+    assert gh.uploads() == []
+
+
+def test_a_release_just_created_is_looked_for_again(tmp_path, capsys, waits):
+    (a,) = files(tmp_path, a_exe=b"a")
+    gh = FakeGh(False, {}, unlisted_reads=2)
+    assert main("upload", a, gh=gh) == 0
+    assert gh.content() == {"a.exe": digest(b"a")}
+    assert waits == list(ra.FIND_WAITS[:2])
+    assert "not in the list of releases yet" in capsys.readouterr().out
+
+
+def test_a_release_that_never_shows_is_an_error_after_the_waits(tmp_path, capsys, waits):
+    (a,) = files(tmp_path, a_exe=b"a")
+    gh = FakeGh(False, {}, unlisted_reads=99)
+    assert main("guard", a, gh=gh) == 1
+    assert waits == list(ra.FIND_WAITS)
+    assert f"no release for {TAG}" in capsys.readouterr().out
     assert gh.uploads() == []
 
 

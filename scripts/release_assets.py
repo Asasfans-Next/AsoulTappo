@@ -21,6 +21,8 @@ with the same content. `has` answers without reporting an error: 0 when every fi
 (with --any-content: under its name at all), 3 when some are missing and none differs, 1 when one differs or the
 release could not be read. `repair` finishes a swap that stopped between deleting <name> and renaming <name>.new, and
 removes a <name>.new left next to <name>; a workflow runs it last, also after a cancel.
+A release created a moment ago may be missing from GitHub's list of releases for a few seconds: a tag that is not
+there is looked for again after FIND_WAITS before it counts as having no release.
 
 Uses the gh CLI; GH_TOKEN must allow writing the repository's releases.
 """
@@ -33,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -41,6 +44,9 @@ Runner = Callable[..., subprocess.CompletedProcess]
 PENDING = ".new"
 RENAME_ATTEMPTS = 3
 ABSENT = 3
+# Seconds to wait before each new look for a release missing from the list (about half a minute in all).
+FIND_WAITS = (2, 4, 8, 15)
+sleep = time.sleep
 
 
 class ReleaseError(Exception):
@@ -82,12 +88,18 @@ def gh_lines(args: list[str], run: Runner) -> list[dict]:
 
 
 def find_release(repo: str, tag: str, run: Runner) -> dict:
-    """`{id, draft}` of the release for `tag`. Drafts are not found by releases/tags/<tag>, so the list is read."""
-    found = [r for r in gh_lines(["api", "--paginate", f"repos/{repo}/releases?per_page=100",
-                                  "--jq", ".[] | {id, draft, tag_name}"], run) if r.get("tag_name") == tag]
-    if not found:
-        raise ReleaseError(f"no release for {tag} in {repo}")
-    return found[0]
+    """`{id, draft}` of the release for `tag`. Drafts are not found by releases/tags/<tag>, so the list is read; a
+    release just created may show there only after a few seconds (FIND_WAITS)."""
+    for wait in (*FIND_WAITS, None):
+        found = [r for r in gh_lines(["api", "--paginate", f"repos/{repo}/releases?per_page=100",
+                                      "--jq", ".[] | {id, draft, tag_name}"], run) if r.get("tag_name") == tag]
+        if found:
+            return found[0]
+        if wait is None:
+            break
+        print(f"{tag} is not in the list of releases yet; looking again in {wait}s", flush=True)
+        sleep(wait)
+    raise ReleaseError(f"no release for {tag} in {repo}")
 
 
 def list_assets(repo: str, release_id: int, run: Runner) -> dict[str, Asset]:
