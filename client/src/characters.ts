@@ -86,7 +86,7 @@ export interface CharacterAssets {
   pv?: string;
   /** A whole stage video of its series: over the whole panel as its pool opens, then where its poster spreads, cut by
    *  `camera`. Its own folder only. */
-  stage?: { src: string; camera: () => Promise<StageCamera> };
+  stage?: { src: string; camera: () => Promise<StageCamera>; solos: readonly StageSolo[] };
   /** The skin's full-length picture, standing on a showcased pool's stage while it is on show. Its own folder only. */
   standee?: string;
   /** Its series' landscape key visual, spread over the whole stage of a limited pool featuring it. Its own folder only. */
@@ -95,8 +95,25 @@ export interface CharacterAssets {
   posterWhole?: string;
 }
 
-/** Two-form skins that change form with a digital tear rather than a fade (pet/PetView.vue): the Aulos series (folders named 锚定黎明). */
-const GLITCH_FORMS = new Set(["嘉然锚定黎明", "乃琳锚定黎明", "贝拉锚定黎明"]);
+/** A member singing alone in a stage video, `from` to `to` seconds into it: the skin of hers whose standee is on show
+ *  meanwhile (panel/BannerStage.vue). */
+export interface StageSolo {
+  from: number;
+  to: number;
+  skin: string;
+}
+/** The solos of each stage video, by the folder it is in. The Aulos stage opens on 贝拉, 乃琳 and 嘉然 one after
+ *  another, the camera on each (read off the clip). */
+const STAGE_SOLOS: Record<string, readonly StageSolo[]> = {
+  嘉然Aulos: [
+    { from: 6.57, to: 14.7, skin: "贝拉Aulos" },
+    { from: 14.7, to: 21.2, skin: "乃琳Aulos" },
+    { from: 21.2, to: 30, skin: "嘉然Aulos" },
+  ],
+};
+
+/** Two-form skins that change form with a digital tear rather than a fade (pet/PetView.vue): the Aulos series. */
+const GLITCH_FORMS = new Set(["嘉然Aulos", "乃琳Aulos", "贝拉Aulos"]);
 
 function build(): Record<string, CharacterAssets> {
   const tmp: Record<string, Record<string, string>> = {};
@@ -127,7 +144,7 @@ function build(): Record<string, CharacterAssets> {
       ...(own.poster ? { poster: own.poster } : {}),
       ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}) } } : {}),
       ...(pv ? { pv } : {}),
-      ...(stage && stageCamera ? { stage: { src: stage, camera: stageCamera } } : {}),
+      ...(stage && stageCamera ? { stage: { src: stage, camera: stageCamera, solos: STAGE_SOLOS[name] ?? [] } } : {}),
       ...(own.standee ? { standee: own.standee } : {}),
       ...(own.posterWide ? { posterWide: own.posterWide } : {}),
       ...(own.posterWhole ? { posterWhole: own.posterWhole } : {}),
@@ -196,9 +213,9 @@ const HEADS: Record<string, { x: number; y: number }> = {
   嘉然然龙: { x: 152, y: 7 },
   乃琳法师: { x: 150, y: 14 },
   贝拉炎头队长: { x: 146, y: 5 },
-  嘉然锚定黎明: { x: 152, y: 2 },
-  乃琳锚定黎明: { x: 150, y: 14 },
-  贝拉锚定黎明: { x: 146, y: 4 },
+  嘉然Aulos: { x: 152, y: 2 },
+  乃琳Aulos: { x: 150, y: 14 },
+  贝拉Aulos: { x: 146, y: 4 },
 };
 export function headAnchor(name: string): { x: number; y: number } {
   return HEADS[name] ?? HEADS[memberNameOf(name)] ?? { x: 150, y: 10 };

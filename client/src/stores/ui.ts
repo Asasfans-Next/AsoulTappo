@@ -30,10 +30,14 @@ export const ground = reactive({
   dark: false, whole: false, banner: false, aulos: false, film: false, quake: "" as "" | "small", cut: "" as "" | "off" | "black",
   drawNight: false,
 });
-/** A reveal's spotlight is up: the pool's stage plays on silent under it (RevealScene.vue, StageFilm.vue). */
-export const stageHush = ref(false);
+/** A reveal's spotlight is up over the pool's stage (RevealScene.vue, StageFilm.vue): `cut` silences the stage at once,
+ *  `fade` turns it down to nothing as the card's own sound comes up (an Aulos legend's), and back up after. */
+export const stageHush = ref<"" | "cut" | "fade">("");
 /** Asks the pool on screen to play its film again, as if it had just come on screen (SignalSpotlight.vue). */
 export const stageCue = ref(0);
+/** The panel is spread over its whole screen for the park's tile matching (panel/park/linkFull.ts): the face fills it
+ *  edge to edge, without the sidebar. */
+export const fullScreen = ref(false);
 // The scratch page became part of the park: a page named the old way (from the other window, say) opens the park.
 watch(() => ui.page as string, (page) => { if (page === "scratch") ui.page = "park"; }, { flush: "sync", immediate: true });
 // The standalone edition: a key or a message that asks for any other page (the strip's draw key, a detail's way to

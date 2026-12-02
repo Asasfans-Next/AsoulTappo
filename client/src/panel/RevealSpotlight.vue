@@ -5,7 +5,7 @@
 // Glare and holo are oversized layers that only move, with no blend modes, so a playing video
 // stays smooth under them. A holo version (镭射款) is drawn by its shading instead: it swings once
 // left and right so the light runs across the foil, and then follows the pointer.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { assetUrl } from "../asset";
 import { vCardSound } from "../audio/cardSound";
@@ -19,12 +19,19 @@ import Icon from "../ui/Icon.vue";
 import { vReleaseVideo } from "../ui/releaseVideo";
 import type { BoardEntry } from "./reveal-board";
 import FormOverlay from "./FormOverlay.vue";
+import { aftershock, decodeInto, factLines, type FactLine, framesMs, hauntFrames, lockFrames, pickOf, SPOT_BUGS, spotBugAt } from "./haunt";
 
 const props = defineProps<{
   entry: BoardEntry;
   /** Its tile on the board, measured again for each flight so a resize or a scroll cannot strand it. */
   tile: HTMLElement | null;
   calm: boolean;
+  /** The card's own sound: as it is, coming up over the stage's song and out as it leaves (`fade`), or none (`off`). */
+  sound?: "own" | "fade" | "off";
+  /** Haunted by the series' signal (haunt.ts): it breaks up about halfway in, and sometimes again where it rests. */
+  haunted?: boolean;
+  /** Over the Aulos pool: the band is the stage's dark glass lit by neon, in the title's fire with the glitch's cyan. */
+  night?: boolean;
 }>();
 const emit = defineEmits<{ done: [] }>();
 
@@ -41,6 +48,8 @@ const SETTLE_MS = 240;
 const SWING_MS = 2400;
 /** A drawn card's own sound plays a little above full volume. */
 const DRAWN_GAIN = 1.15;
+/** How long a card's own sound takes to come up over the stage's song (`sound` fade), as the song goes (StageFilm.vue). */
+const SOUND_IN_MS = 1200;
 
 const pageActive = usePageActive();
 const landed = ref(props.calm);
@@ -51,8 +60,16 @@ const skin = computed(() => props.entry.item.kind === "character");
 const skinChar = computed(() => (skin.value ? getCharacter(props.entry.item.ref) : undefined));
 const hidden = computed(() => card.value?.tier === "big" || card.value?.tier === "small");
 const big = computed(() => props.entry.drop.rarity === "legendary");
+/**
+ * Over the Aulos stage a skin is the draw's last reward and comes on like a screen switching on: the room cuts to
+ * black, the band opens out of a line of light, and the desk scene flies in split into the glitch's cyan and magenta,
+ * locking together as it lands, where a scan line runs down the stage and the outer ring burns in cyan.
+ */
+const finale = computed(() => !!props.night && skin.value && !props.calm);
+/** How long the band takes to open before the desk scene leaves its tile. */
+const FINALE_DELAY = 300;
 /** Short protection frame so rapid clicks or Space presses cannot accidentally skip an entrance climax. */
-const guardMs = computed(() => (props.calm ? 160 : big.value || skin.value ? 680 : 460));
+const guardMs = computed(() => (props.calm ? 160 : finale.value ? 1000 : big.value || skin.value ? 680 : 460));
 const canClose = ref(false);
 let guardTimer = 0;
 
@@ -68,7 +85,11 @@ const word = computed(() => {
   if (foil.value) return "HOLO";
   return card.value ? cardWord(card.value) : "NEW";
 });
-const playing = computed(() => !!card.value?.video && landed.value && !leaving.value && pageActive.value);
+/** A card whose sound fades out as it leaves plays on through its way out. */
+const playing = computed(() => !!card.value?.video && landed.value && (!leaving.value || props.sound === "fade") && pageActive.value);
+const cardSound = computed(() => (props.sound === "fade"
+  ? { gain: DRAWN_GAIN, fadeIn: SOUND_IN_MS, out: leaving.value ? OUT_MS : 0 }
+  : DRAWN_GAIN));
 
 // A two-form skin shows what it does: once it has landed it changes into its second form and back, and the player can
 // also toggle or pin either form directly inside the spotlight (including under reducedMotion).
@@ -257,7 +278,8 @@ function target(now: number): Pose {
 }
 function step(now: number) {
   const el = tilt.value;
-  if (!el) {
+  // Nobody sees a hidden panel: the lean rests there (a holo card's shading with it) and picks up when it is shown.
+  if (!el || (!pageActive.value && !leaving.value)) {
     frame = 0;
     last = 0;
     return;
@@ -311,7 +333,36 @@ function lean(e: PointerEvent) {
 function rest() {
   aim = null;
 }
+watch(pageActive, (active) => {
+  if (active && landed.value && !leaving.value && !props.calm && !frame) frame = requestAnimationFrame(step);
+});
 onBeforeUnmount(() => cancelAnimationFrame(frame));
+
+let bugTimers: number[] = [];
+let bugging: Animation | null = null;
+/** A skin's ghosts drawing in on it (`finale`). */
+let locking: Animation | null = null;
+/** The card breaks up once, one of SPOT_BUGS at random, over its own transforms. */
+function bug() {
+  if (leaving.value || !tilt.value) return;
+  const frames = hauntFrames(pickOf(SPOT_BUGS), 1.6);
+  bugging?.cancel();
+  bugging = tilt.value.animate(frames, { duration: framesMs(frames) });
+}
+function stopBugs() {
+  bugTimers.forEach((t) => window.clearTimeout(t));
+  bugTimers = [];
+  bugging?.cancel();
+  bugging = null;
+  locking?.cancel();
+  locking = null;
+}
+onBeforeUnmount(stopBugs);
+
+/** Over the Aulos stage the facts come through the signal one line after another: what each line shows meanwhile. */
+const shown = reactive<Partial<Record<FactLine, string | null>>>({});
+let stopDecodes: (() => void)[] = [];
+onBeforeUnmount(() => stopDecodes.forEach((stop) => stop()));
 
 const go = ref<HTMLButtonElement>();
 onMounted(() => {
@@ -320,9 +371,30 @@ onMounted(() => {
     canClose.value = true;
   }, guardMs.value);
   if (props.calm) return;
-  band.value?.animate([{ transform: LEFT }, { transform: "none" }], { duration: 300, easing: EASE_IN_OUT, fill: "both" });
+  if (props.night) {
+    const e = props.entry;
+    const lines = factLines({ kind: e.kind, title: e.title, who: e.who, fresh: e.drop.new, shards: e.drop.shards });
+    const from = finale.value ? FINALE_DELAY + 460 : 300;
+    stopDecodes = lines.map(([line, text, at]) => decodeInto(text, from + at, (now) => {
+      shown[line] = now;
+    }));
+  }
+  if (finale.value) {
+    band.value?.animate([
+      { transform: "scaleX(0) scaleY(0.012)", filter: "brightness(4)" },
+      { transform: "scaleX(1) scaleY(0.012)", filter: "brightness(4)", offset: 0.4 },
+      { transform: "scaleX(1) scaleY(1.06)", filter: "brightness(1.5)", offset: 0.78 },
+      { transform: "none", filter: "none" },
+    ], { duration: 480, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "both" });
+    veil.value?.animate([{ backgroundColor: "#000" }, { backgroundColor: "#000", offset: 0.45 }, { backgroundColor: "rgb(6 6 7 / 0.78)" }],
+      { duration: 1100, easing: "ease-out" });
+  } else {
+    band.value?.animate([{ transform: LEFT }, { transform: "none" }], { duration: 300, easing: EASE_IN_OUT, fill: "both" });
+  }
   const start = onTile();
-  const timing: KeyframeAnimationOptions = { duration: IN_MS, easing: EASE_OUT, fill: "both" };
+  const timing: KeyframeAnimationOptions = { duration: IN_MS, easing: EASE_OUT, fill: "both", delay: finale.value ? FINALE_DELAY : 0 };
+  // On the desk scene alone, not on the tile's plate fading out behind it.
+  if (finale.value) locking = frameEl.value?.animate(lockFrames(), { duration: IN_MS, delay: FINALE_DELAY, fill: "backwards" }) ?? null;
   const flight = hero.value?.animate(
     start
       ? [{ transform: start.transform }, { transform: "translateY(-14px) scale(1.04)", offset: 0.7 }, { transform: "none" }]
@@ -336,7 +408,10 @@ onMounted(() => {
   void flight?.finished.then(() => {
     landed.value = true;
     startSway();
+    const again = props.haunted ? aftershock() : null;
+    if (again !== null) bugTimers.push(window.setTimeout(bug, again));
   }, () => {});
+  if (props.haunted) bugTimers.push(window.setTimeout(bug, spotBugAt(IN_MS)));
 });
 
 function requestClose() {
@@ -347,6 +422,7 @@ function requestClose() {
 async function close() {
   if (leaving.value) return;
   leaving.value = true;
+  stopBugs();
   rest();
   if (props.calm) {
     emit("done");
@@ -380,7 +456,7 @@ defineExpose({ close, requestClose, stepForm });
 
 <template>
   <div
-    class="spot" :class="[entry.tone, { skin, hidden, big, landed, leaving, calm, paused: !pageActive }]" :style="entry.toneStyle"
+    class="spot" :class="[entry.tone, { skin, hidden, big, landed, leaving, calm, night, finale, paused: !pageActive }]" :style="entry.toneStyle"
     role="group" :aria-label="`${entry.kind}：${entry.title}`" @click="requestClose"
   >
     <i ref="veil" class="veil" aria-hidden="true"></i>
@@ -392,7 +468,7 @@ defineExpose({ close, requestClose, stepForm });
         <i class="spot-rays" aria-hidden="true"><i></i></i>
         <i v-if="skin" class="skin-podium" aria-hidden="true"></i>
         <i v-if="landed && !calm" class="ring" aria-hidden="true"></i>
-        <i v-if="big && landed && !calm" class="ring ring-outer" aria-hidden="true"></i>
+        <i v-if="(big || finale) && landed && !calm" class="ring ring-outer" aria-hidden="true"></i>
         <i v-if="formPulse && !leaving && !calm" :key="formPulse" class="ring form-ring" aria-hidden="true"></i>
         <div ref="hero" class="hero">
           <div ref="tilt" class="tilt">
@@ -410,7 +486,8 @@ defineExpose({ close, requestClose, stepForm });
                 <HoloArt :art="assetUrl(card.full)" :mask="assetUrl(foil.mask)" :shine="foil.shine" :tilt="foilTilt" :alt="entry.title" lit />
               </span>
               <img v-else-if="!card.video" class="art full" :class="{ ready: fullReady }" :src="assetUrl(card.full)" alt="" draggable="false" @load="fullReady = true" />
-              <video v-if="playing" v-card-sound="DRAWN_GAIN" v-release-video class="art" :src="assetUrl(card.video)" :poster="entry.art" loop playsinline></video>
+              <video v-if="playing && sound === 'off'" v-release-video class="art" :src="assetUrl(card.video)" :poster="entry.art" autoplay muted loop playsinline></video>
+              <video v-else-if="playing" v-card-sound="cardSound" v-release-video class="art" :src="assetUrl(card.video)" :poster="entry.art" loop playsinline></video>
               <i v-if="hidden" ref="holo" class="holo" aria-hidden="true"></i>
               <i ref="glare" class="glare" aria-hidden="true"></i>
               <i class="sheen" aria-hidden="true"></i>
@@ -427,7 +504,7 @@ defineExpose({ close, requestClose, stepForm });
       <div class="facts">
         <b class="word" aria-hidden="true"><i v-for="(c, n) in [...word]" :key="n" :style="{ '--n': n }">{{ c }}</i></b>
         <div class="kind-row">
-          <span class="ui-tag dark kind">{{ entry.kind }}</span>
+          <span class="ui-tag dark kind">{{ shown.kind ?? entry.kind }}</span>
           <div v-if="twoForm && formThumbs" class="form-switch" role="group" aria-label="形态" @click.stop>
             <button
               v-for="(thumb, i) in formThumbs" :key="i" type="button"
@@ -439,15 +516,18 @@ defineExpose({ close, requestClose, stepForm });
             </button>
           </div>
         </div>
-        <h3>{{ entry.title }}</h3>
-        <p class="who"><i :style="{ background: memberColor }"></i>{{ entry.who }}</p>
+        <h3>{{ shown.title ?? entry.title }}</h3>
+        <p class="who"><i :style="{ background: memberColor }"></i>{{ shown.who ?? entry.who }}</p>
         <p class="own">
-          <template v-if="entry.drop.new"><Icon name="spark" :size="17" />首次获得</template>
-          <template v-else>已拥有</template>
-          <small v-if="entry.drop.shards"><Icon name="shard" :size="14" />自动兑换 <b>+{{ entry.drop.shards }}</b> 碎片</small>
+          <template v-if="entry.drop.new"><Icon name="spark" :size="17" />{{ shown.own ?? "首次获得" }}</template>
+          <template v-else>{{ shown.own ?? "已拥有" }}</template>
+          <small v-if="entry.drop.shards">
+            <Icon name="shard" :size="14" />{{ shown.swap ?? "自动兑换" }} <b>{{ shown.amount ?? `+${entry.drop.shards}` }}</b> {{ shown.unit ?? "碎片" }}
+          </small>
         </p>
       </div>
     </div>
+    <i v-if="finale && landed && !leaving" class="sweep" aria-hidden="true"></i>
     <div class="spot-foot" :class="{ ready: canClose }">
       <button ref="go" type="button" class="ui-btn primary large go" :class="{ pulse: canClose && !calm }" @click.stop="requestClose">
         继续<Icon name="forward" :size="16" />
@@ -1007,6 +1087,182 @@ h3 {
   min-width: 132px;
 }
 
+/*
+ * Over the Aulos pool (`night`): the band is black glass with scanlines and a breath of the tone where the card lands,
+ * edged by two neon tubes, the title's fire above and the glitch's cyan below (RevealScene.vue's .solo-band does the
+ * same). The rays, rings and sparks burn in fire, a legend's outer ring in cyan; the word is a tube of the title's
+ * neon that flickers on once its letters are up; tags, chips and keys are the stage's graphite glass in silver.
+ */
+.spot.night {
+  --neon: -2px 0 rgb(64 236 255 / 0.55), 2px 0 rgb(255 52 196 / 0.55), 0 0 12px rgb(255 150 70 / 0.9), 0 0 30px rgb(255 110 30 / 0.55);
+}
+.spot.night .band {
+  background:
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 52% 120% at 27% 50%, color-mix(in srgb, var(--tone-glow, rgb(255 150 70 / 0.7)) 38%, transparent), transparent 72%),
+    linear-gradient(180deg, #18181c, #0b0b0d 55%, #131316);
+  background-size: auto;
+  box-shadow: 0 0 0 1px rgb(255 150 70 / 0.38), 0 0 28px -6px rgb(255 120 40 / 0.55), 0 22px 44px -22px #000;
+  animation: none;
+}
+.spot.night .band::before,
+.spot.night .band::after {
+  left: 3%;
+  right: 3%;
+  height: 2px;
+}
+.spot.night .band::before {
+  background: linear-gradient(90deg, transparent, #ff9646 14%, #ffd2ae 50%, #ff9646 86%, transparent);
+  box-shadow: 0 0 10px 1px rgb(255 120 40 / 0.75);
+}
+.spot.night .band::after {
+  background: linear-gradient(90deg, transparent, #40ecff 14%, #c8fbff 50%, #40ecff 86%, transparent);
+  box-shadow: 0 0 10px 1px rgb(64 236 255 / 0.6);
+}
+.spot.night.big .band {
+  box-shadow: 0 0 0 1px #ff9646, 0 0 44px 2px rgb(255 120 40 / 0.6), 0 24px 48px -20px #000;
+}
+.spot.night .flash {
+  background: linear-gradient(90deg, rgb(64 236 255 / 0.9), #fff 42%, #ffd2ae 58%, rgb(255 52 196 / 0.9));
+}
+.spot.night .spot-rays i {
+  background: repeating-conic-gradient(rgb(255 150 70 / 0.62) 0 4.5deg, transparent 4.5deg 18deg);
+}
+.spot.night .skin-podium {
+  background: radial-gradient(ellipse at center, rgb(255 150 70 / 0.5) 0%, rgb(255 110 30 / 0.14) 48%, transparent 74%);
+}
+.spot.night .ring {
+  box-shadow: 0 0 0 3px #ff9646, 0 0 30px 6px rgb(255 120 40 / 0.6), inset 0 0 30px 6px rgb(255 120 40 / 0.42);
+}
+.spot.night .ring-outer {
+  box-shadow: 0 0 0 2px #40ecff, 0 0 38px 8px rgb(64 236 255 / 0.5);
+}
+.spot.night .form-ring {
+  box-shadow: 0 0 0 3px #ffd2ae, 0 0 26px 5px rgb(255 52 196 / 0.55), inset 0 0 22px 4px rgb(64 236 255 / 0.45);
+}
+.spot.night .card {
+  box-shadow: 0 0 0 4px #141417, 0 0 0 5px rgb(255 150 70 / 0.7), 0 0 24px 2px rgb(255 120 40 / 0.32), 0 24px 44px -18px #000;
+}
+.spot.night.big .card {
+  box-shadow: 0 0 0 4px #141417, 0 0 0 5px #ffd2ae, 0 0 36px 6px rgb(255 120 40 / 0.62), 0 26px 48px -18px #000;
+}
+.spot.night .burst svg,
+.spot.night .spark {
+  fill: #ffd2ae;
+  filter: drop-shadow(0 0 4px rgb(255 120 40 / 0.9));
+}
+.spot.night .burst i:nth-child(3n) svg,
+.spot.night .spark.s2,
+.spot.night .spark.s5 {
+  fill: #c8fbff;
+  filter: drop-shadow(0 0 4px rgb(64 236 255 / 0.9));
+}
+.spot.night .facts {
+  color: #ececef;
+}
+.spot.night .word {
+  color: #fff6ee;
+  text-shadow: var(--neon);
+}
+.spot.night:not(.calm) .word {
+  animation: neon-on 900ms steps(1, end) 900ms both;
+}
+.spot.night .kind {
+  --tag-bg: rgb(255 255 255 / 0.1);
+  --tag-fg: #ececef;
+  box-shadow: inset 0 0 0 1px rgb(255 150 70 / 0.55);
+}
+.spot.night.big .kind {
+  --tag-bg: linear-gradient(180deg, #ffd2ae, #ff9646);
+  --tag-fg: #2a1408;
+  box-shadow: 0 0 14px rgb(255 120 40 / 0.6);
+}
+.spot.night.tone-holo .kind {
+  --tag-bg: linear-gradient(90deg, rgb(64 236 255 / 0.22), rgb(255 52 196 / 0.22));
+  box-shadow: inset 0 0 0 1px rgb(64 236 255 / 0.6);
+}
+.spot.night .who {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: #ececef;
+}
+.spot.night .own > svg {
+  fill: #ff9646;
+  filter: drop-shadow(0 0 4px rgb(255 120 40 / 0.8));
+}
+.spot.night .own small b {
+  color: #ffb27a;
+}
+.spot.night .form-pill {
+  --key-top: rgb(255 255 255 / 0.16);
+  --key-bottom: rgb(255 255 255 / 0.07);
+  --key-lip: rgb(0 0 0 / 0.6);
+  box-shadow: 0 var(--key-lip-h) 0 var(--key-lip), 0 3px 8px -3px #000;
+  color: #b9b8c0;
+}
+.spot.night .form-pill:hover:not(.on) {
+  --key-top: rgb(255 255 255 / 0.22);
+  --key-bottom: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+.spot.night .form-pill.on {
+  --key-top: #ffb27a;
+  --key-bottom: #ff9646;
+  --key-lip: #a8481a;
+  box-shadow: 0 0 0 1.5px rgb(255 210 174 / 0.7), 0 var(--key-lip-h) 0 var(--key-lip), 0 0 14px rgb(255 120 40 / 0.5);
+  color: #2a1408;
+}
+.spot.night .form-mini {
+  background: rgb(255 255 255 / 0.12);
+}
+/* A skin's entrance over the Aulos stage (`finale`): the room cuts straight to black, the stage hits as it lands,
+ * the rays burn as a legend's, the word lights a little later and longer, and a scan line runs down the stage. */
+.spot.finale .veil {
+  animation: none;
+}
+.spot.finale.landed .stage {
+  animation: hit 380ms var(--ease-out) both;
+}
+.spot.finale.landed .spot-rays {
+  opacity: 0.62;
+}
+.spot.night.finale .word {
+  animation-duration: 1200ms;
+  animation-delay: 1000ms;
+}
+.sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(180deg, transparent 49.5%, rgb(64 236 255 / 0.5) 49.8%, #e6fdff 50%, rgb(64 236 255 / 0.5) 50.2%, transparent 50.5%);
+  filter: drop-shadow(0 0 6px rgb(64 236 255 / 0.85));
+  opacity: 0;
+  pointer-events: none;
+  animation: sweep-down 760ms linear 60ms both;
+}
+/* The continue key is the board's bar's (RevealScene.vue .night .foot). */
+.spot.night .spot-foot {
+  --c-300: #ff9646;
+  --c-500: #ff9646;
+  --c-700: #ffb27a;
+}
+.spot.night .go {
+  color: #3a222b;
+}
+
+@keyframes sweep-down {
+  0% { opacity: 0; transform: translateY(-50%); }
+  8%, 90% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(50%); }
+}
+@keyframes neon-on {
+  0% { color: #5a4c44; text-shadow: none; }
+  10% { color: #fff6ee; text-shadow: var(--neon); }
+  18% { color: #5a4c44; text-shadow: none; }
+  32% { color: #fff6ee; text-shadow: var(--neon); }
+  40% { color: #8a7466; text-shadow: none; }
+  48%, 100% { color: #fff6ee; text-shadow: var(--neon); }
+}
 @keyframes veil-in {
   from { opacity: 0; }
 }

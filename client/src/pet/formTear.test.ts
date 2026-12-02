@@ -5,9 +5,9 @@ const pictures = { first: "first.webp", second: "second.webp" };
 
 describe("the tear of a skin changing form", () => {
   it("goes from the picture left to the one coming, in bands of both", () => {
-    const on = formTear({ on: true, name: "嘉然锚定黎明" }, { on: false, name: "嘉然锚定黎明" }, pictures)!;
+    const on = formTear({ on: true, name: "嘉然Aulos" }, { on: false, name: "嘉然Aulos" }, pictures)!;
     expect([on.from, on.to]).toEqual(["first.webp", "second.webp"]);
-    const off = formTear({ on: false, name: "嘉然锚定黎明" }, { on: true, name: "嘉然锚定黎明" }, pictures)!;
+    const off = formTear({ on: false, name: "嘉然Aulos" }, { on: true, name: "嘉然Aulos" }, pictures)!;
     expect([off.from, off.to]).toEqual(["second.webp", "first.webp"]);
     expect(on.bands.length).toBeGreaterThan(2);
   });

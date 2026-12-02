@@ -39,23 +39,41 @@ export function audio(): { ac: AudioContext; out: GainNode } | null {
 
 watch(() => settings.volume, (v) => { if (output) output.gain.value = v; });
 
+/** The level each boosted element plays through, for fadeBoost. */
+const levels = new WeakMap<HTMLMediaElement, GainNode>();
+
 /**
- * Plays [media] [gain] times louder than its own full volume, which an element cannot do alone.
- * Returns a cleanup callback that disconnects the WebAudio nodes when [media] unmounts, or null on fallback.
+ * Plays [media] [gain] times louder than its own full volume, which an element cannot do alone, coming up from silence
+ * over [fadeInMs] when given. Returns a cleanup callback that disconnects the WebAudio nodes when [media] unmounts, or
+ * null on fallback.
  */
-export function boost(media: HTMLMediaElement, gain: number): (() => void) | null {
+export function boost(media: HTMLMediaElement, gain: number, fadeInMs = 0): (() => void) | null {
   const ac = context();
   if (!ac || !output) return null;
   try {
     const level = ac.createGain();
-    level.gain.value = gain;
+    level.gain.setValueAtTime(fadeInMs > 0 ? 0 : gain, ac.currentTime);
+    if (fadeInMs > 0) level.gain.linearRampToValueAtTime(gain, ac.currentTime + fadeInMs / 1000);
     const source = ac.createMediaElementSource(media);
     source.connect(level).connect(output);
+    levels.set(media, level);
     return () => {
+      levels.delete(media);
       source.disconnect();
       level.disconnect();
     };
   } catch { return null; /* already routed, or the browser refuses: it plays at its own volume */ }
+}
+
+/** Turns a boosted [media] (boost) to [to] times its own volume over [ms]; false where it was not boosted. */
+export function fadeBoost(media: HTMLMediaElement, to: number, ms: number): boolean {
+  const level = levels.get(media);
+  if (!level || !ctx) return false;
+  const now = ctx.currentTime;
+  level.gain.cancelScheduledValues(now);
+  level.gain.setValueAtTime(level.gain.value, now);
+  level.gain.linearRampToValueAtTime(to, now + ms / 1000);
+  return true;
 }
 
 /** Gain envelope: quick attack, exponential tail. */

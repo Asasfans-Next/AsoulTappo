@@ -135,7 +135,7 @@ export class FilmGlitch {
       if (roll) f.drawImage(video, 0, roll - Math.sign(roll) * h, w, h);
     }
     // Its channels torn apart.
-    const split = Math.round((3 + r() * 20) * amp);
+    const split = Math.round((6 + r() * 30) * amp);
     for (const [c, tint] of [[this.red, "#f00"], [this.cyan, "#0ff"]] as const) {
       c.globalCompositeOperation = "source-over";
       c.drawImage(f.canvas, 0, 0);
@@ -151,12 +151,24 @@ export class FilmGlitch {
     ctx.drawImage(this.red.canvas, split, 0);
     ctx.drawImage(this.cyan.canvas, -split, 0);
     ctx.globalCompositeOperation = "source-over";
-    // Bands slipped sideways, some tinted or turned inside out.
-    const bands = Math.round(2 + 9 * amp);
-    for (let i = 0; i < bands; i++) {
-      const bh = Math.round(2 + r() * (amp > 0.7 ? 46 : 26));
+    // Torn right across: a few broad slabs of it thrown far sideways, a line of cyan or magenta along each torn edge.
+    const tears = amp > 0.55 ? 1 + Math.floor(r() * (1 + 2 * amp)) : 0;
+    for (let i = 0; i < tears; i++) {
+      const bh = Math.round(h * (0.1 + r() * 0.18));
       const y = Math.floor(r() * (h - bh));
-      const dx = Math.round((r() < 0.5 ? -1 : 1) * (10 + r() * 110) * amp);
+      const dx = Math.round((r() < 0.5 ? -1 : 1) * (60 + r() * 160) * amp);
+      ctx.drawImage(f.canvas, 0, y, w, bh, dx, y, w, bh);
+      ctx.drawImage(f.canvas, 0, y, w, bh, dx - Math.sign(dx) * w, y, w, bh);
+      ctx.fillStyle = `rgb(${r() < 0.5 ? CYAN : MAGENTA})`;
+      ctx.fillRect(0, y, w, 2);
+      ctx.fillRect(0, y + bh - 2, w, 2);
+    }
+    // Bands slipped sideways, some tinted or turned inside out.
+    const bands = Math.round(2 + 8 * amp);
+    for (let i = 0; i < bands; i++) {
+      const bh = Math.round(6 + r() * (amp > 0.7 ? 84 : 48));
+      const y = Math.floor(r() * (h - bh));
+      const dx = Math.round((r() < 0.5 ? -1 : 1) * (16 + r() * 150) * amp);
       ctx.drawImage(f.canvas, 0, y, w, bh, dx, y, w, bh);
       ctx.drawImage(f.canvas, 0, y, w, bh, dx - Math.sign(dx) * w, y, w, bh);
       const kind = r();
@@ -174,7 +186,7 @@ export class FilmGlitch {
     // Blocks of it smeared across, coarsened, or blanked.
     const blocks = Math.round(14 * amp * amp);
     for (let i = 0; i < blocks; i++) {
-      const bw = 8 * Math.round(2 + r() * 14), bh = 4 * Math.round(2 + r() * 10);
+      const bw = 8 * Math.round(3 + r() * 20), bh = 4 * Math.round(3 + r() * 14);
       const x = 8 * Math.floor(r() * (w - bw) / 8), y = 4 * Math.floor(r() * (h - bh) / 4);
       const kind = r();
       if (kind < 0.4) {

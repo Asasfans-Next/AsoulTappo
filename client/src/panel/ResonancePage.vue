@@ -430,8 +430,9 @@ async function nextBatch() {
 .console .stage-mute[aria-pressed="true"] {
   color: var(--ink-3);
 }
-/* The coral keys keep the page's own dark lettering (--ink in tokens.css), which the bar's silver stands in for. */
-.console.night .act.primary {
+/* The coral keys keep the page's own dark lettering (--ink in tokens.css), which the bar's silver stands in for; out
+ * of reach a key is the bar's dark glass lettered in its dim silver, as every disabled key. */
+.console.night .act.primary:not(:disabled) {
   color: #3a222b;
 }
 /* Out of the way of the picture the page lies on, while that is seen by itself. */

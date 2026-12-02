@@ -64,16 +64,16 @@ describe("manifest", () => {
     expect(skinTitle("乃琳2025生日")).toBe("乃琳酒馆");
     expect(skinTitle("思诺2025生日")).toBe("思诺2026生日");
     expect(skinTitle("嘉然冬日奇迹")).toBe("嘉然冬日奇迹");
-    expect(skinTitle("嘉然锚定黎明")).toBe("Aulos-嘉然");
-    expect(skinTitle("乃琳锚定黎明")).toBe("Aulos-乃琳");
-    expect(skinTitle("贝拉锚定黎明")).toBe("Aulos-贝拉");
+    expect(skinTitle("嘉然Aulos")).toBe("Aulos-嘉然");
+    expect(skinTitle("乃琳Aulos")).toBe("Aulos-乃琳");
+    expect(skinTitle("贝拉Aulos")).toBe("Aulos-贝拉");
     expect(skinTitle("嘉然")).toBe("嘉然");
     expect(skinTitle("???")).toBe("???");
     expect(skinSeries("思诺2025生日")).toBe("2026生日");
     expect(skinSeries("心宜2025生日")).toBe("2025生日");
     expect(skinSeries("乃琳2025生日")).toBe("2025生日");
     expect(skinSeries("嘉然山海经")).toBe("山海经");
-    expect(skinSeries("嘉然锚定黎明")).toBe("Aulos");
+    expect(skinSeries("嘉然Aulos")).toBe("Aulos");
   });
   it("default theme is fully bundled; unknown ids fall back to it", () => {
     const d = getTheme(manifest.defaultTheme);

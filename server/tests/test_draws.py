@@ -128,7 +128,7 @@ def test_skins_of_a_later_release_stay_out_of_older_clients_pools():
     birthday = {"char:心宜2025生日", "char:思诺2025生日"}
     forms = {"char:嘉然然龙", "char:乃琳法师", "char:贝拉炎头队长"}
     heart = {"char:心宜2026生日"}
-    dawn = {"char:嘉然锚定黎明", "char:乃琳锚定黎明", "char:贝拉锚定黎明"}
+    dawn = {"char:嘉然Aulos", "char:乃琳Aulos", "char:贝拉Aulos"}
     assert later == winter | birthday | forms | heart | dawn
     skins = lambda version: {i["id"] for i in M.resonance_pool_for(version)["skin"]}
     every = {i["id"] for i in M.resonance_pool["skin"]}

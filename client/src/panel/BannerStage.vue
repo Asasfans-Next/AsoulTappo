@@ -349,6 +349,8 @@ const filming = ref(false);
 const landing = ref(false);
 /** This film may be cut short. */
 const skip = ref(false);
+/** This film comes up out of the takeover's dark (SignalSpotlight.vue): the intruder's warning goes first. */
+const warn = ref(false);
 /** The stage video would not play: the poster stays. */
 const stageBroken = ref(false);
 /** The stage video plays: on the stage night, laid on the ground. */
@@ -370,6 +372,7 @@ function openingStart(): boolean {
   const covered = updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value;
   if (!staged.value || stacked.value || stageBroken.value || settings.stageMuted || !skin || covered) return false;
   skip.value = settings.openingsSeen.includes(skin);
+  warn.value = ground.cut === "black";
   filming.value = true;
   return true;
 }
@@ -736,6 +739,20 @@ watch([developReady, wide], ([ready]) => { if (ready) openStart(); else toPage()
 watch([whole, filming, there], ([w, f, t]) => { ground.whole = (w || f) && t; }, { immediate: true });
 // The film is up at once: the page is gone in the same frame, and comes back as the film pushes into the stage.
 watch([filming, there], ([f, t]) => { ground.film = f && t; }, { immediate: true });
+
+// While a member sings alone in the stage video (characters.ts `solos`) her skin is on show: it comes to the front as
+// her solo starts, and the turn waits until the solos are over. A skin picked meanwhile stays until the next one.
+const clipAt = ref(-1);
+const solo = computed(() => (stageOn.value
+  ? stageClip.value?.solos.find((s) => clipAt.value >= s.from && clipAt.value < s.to)
+  : undefined));
+watch(solo, (s) => {
+  if (!s || props.busy) return;
+  const i = items.value.findIndex((item) => item.kind === "character" && item.ref === s.skin);
+  if (i < 0 || i === at.value) return;
+  pinned.value = null;
+  at.value = i;
+});
 // On the Aulos pool (the one series with a stage clip) the sidebar takes the stage's night and the series' name.
 watch([staged, there], ([n, t]) => { ground.aulos = n && t; }, { immediate: true });
 // The window's keys turn light over it, once it has come out of the paper.
@@ -857,7 +874,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn, wide, opening: whole || filming, night }"
+    ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn, wide, opening: whole || filming, night, soloing: !!solo }"
     @pointerleave="unpoint"
   >
     <div v-if="!(showcased && posterArt) && !wide" class="wash" aria-hidden="true">
@@ -909,8 +926,8 @@ onBeforeUnmount(() => {
             </div>
             <StageFilm
               v-if="stageOn && stageClip && filmBoxes" :src="stageClip.src" :camera="stageClip.camera" :art="filmBoxes.art"
-              :ground="filmBoxes.ground" :follow="FOLLOW_MEMBERS" :film="filming" :skip="skip" :until="FILM_END_S"
-              :on="stagePlaying" @land="filmLand" @landed="filmLanded" @seen="filmSeen" @broken="stageFailed"
+              :ground="filmBoxes.ground" :follow="FOLLOW_MEMBERS" :film="filming" :skip="skip" :warn="warn" :until="FILM_END_S"
+              :on="stagePlaying" @land="filmLand" @landed="filmLanded" @seen="filmSeen" @broken="stageFailed" @clock="clipAt = $event"
             />
             <div
               v-if="titleArt" ref="posterTitleEl" class="poster-title" :class="{ veiled: pvOn || filming || landing || ground.drawNight, burning: !!titleFlame }"
@@ -2169,6 +2186,7 @@ onBeforeUnmount(() => {
 }
 .hold .tick,
 .pv .tick,
+.soloing .tick,
 .lineup:has(:focus-visible) .tick {
   animation-play-state: paused;
 }

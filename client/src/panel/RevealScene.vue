@@ -20,6 +20,8 @@ import { ground, stageHush, ui } from "../stores/ui";
 import { takeFocus, trapTab } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
 import { createImagePreloader } from "../ui/imagePreloader";
+import { usePageActive } from "../composables/usePageActive";
+import { decodeInto, factLines, type FactLine, HAUNTS, hauntDelay, hauntTarget, pickOf, type Haunt } from "./haunt";
 import RevealBands from "./RevealBands.vue";
 import RevealSpotlight from "./RevealSpotlight.vue";
 import RevealTile from "./RevealTile.vue";
@@ -77,6 +79,35 @@ const frozen = ref<number | null>(null);
 const left = computed(() => frozen.value ?? props.remaining ?? 0);
 let alive = true;
 let round = 0;
+const pageActive = usePageActive();
+
+// Over the Aulos stage the board is haunted by the series' signal: every few seconds one of its shown tiles, a legend
+// aside, turns strange for a moment (haunt.ts, RevealTile.vue); a spotlit card other than a legend breaks up on its way
+// in (RevealSpotlight.vue).
+const haunted = ref<{ index: number; kind: Haunt; n: number } | null>(null);
+let hauntTimer = 0;
+let hauntN = 0;
+function stopHaunting() {
+  window.clearTimeout(hauntTimer);
+  hauntTimer = 0;
+  haunted.value = null;
+}
+function haunt(first: boolean) {
+  window.clearTimeout(hauntTimer);
+  if (!night || calm.value) return;
+  hauntTimer = window.setTimeout(() => {
+    if (!alive) return;
+    if (phase.value === "board" && !spot.value && pageActive.value) {
+      const shown = entries.value.map((_, i) => i).filter((i) => opened.has(i) && entries.value[i]?.card?.tier !== "big");
+      const index = hauntTarget(shown, haunted.value?.index ?? -1);
+      if (index !== null) haunted.value = { index, kind: pickOf(HAUNTS), n: ++hauntN };
+    }
+    haunt(false);
+  }, hauntDelay(first));
+}
+/** The spotlit card at `index` is haunted on its way in; not a legend, nor a skin, which makes an entrance of its own. */
+const spotHaunted = (index: number) => night && !calm.value && entries.value[index]?.card?.tier !== "big"
+  && entries.value[index]?.item.kind !== "character";
 let spotDone: (() => void) | undefined;
 let boardReadyAt = 0;
 
@@ -277,17 +308,20 @@ function throwShards(index: number, shards: number) {
   }
 }
 
-const artPreloader = createImagePreloader();
+/** How many spotlit cards ahead have their full art made ready: the art and, for holo versions, the shading's copies. */
+const AHEAD = 2;
+const artPreloader = createImagePreloader(AHEAD);
 function preload(list: BoardEntry[], from = 0) {
-  const ahead = list.slice(from).filter((e) => e.spot && e.card && !e.card.video);
+  const ahead = list.slice(from).filter((e) => e.spot && e.card && !e.card.video).slice(0, AHEAD);
   artPreloader.setWindow(ahead.map((e) => assetUrl(e.card!.full)));
-  // The holo shading reads its own copies, asked for with CORS.
+  // The holo shading reads its own copies, asked for with CORS; the window moves on as each spotlight comes.
   for (const e of ahead) if (e.holo && e.card?.holo) warmHolo(assetUrl(e.card.full), assetUrl(e.card.holo.mask));
 }
 
 /** `count` names the batch on the bands; a repeat passes it because its props have not caught up yet. */
 async function run(count = props.remaining ?? 1) {
   const mine = ++round;
+  stopHaunting();
   frozen.value = phase.value === "board" ? left.value : null;
   spot.value = null;
   spotPending.value = false;
@@ -323,6 +357,7 @@ async function run(count = props.remaining ?? 1) {
   phase.value = "board";
   if (night) ground.drawNight = true;
   frozen.value = null;
+  haunt(true);
   await nextTick();
   // Tiles dealt face up (common ones in a grouped board) are stamped once they have landed.
   list.forEach((_, i) => opened.has(i) && exchange(i, DEAL_AT_MS + Math.min(i, 14) * 42 + STAMP_AFTER_DEAL_MS));
@@ -334,15 +369,25 @@ function showSpot(index: number): Promise<void> {
   preload(entries.value, index);
   sfx.stopTheme();
   sfx.lift();
-  stageHush.value = true;
-  // Cards bring their own sound to the spotlight; a skin has none, so it gets a theme.
-  if (entries.value[index]?.item.kind === "character") sfx.startTheme();
+  // Cards bring their own sound to the spotlight; a skin has none, so it gets a theme. Over the Aulos stage the song
+  // plays on instead: only a legend's own sound comes in, as the song fades out under it (spotSound).
+  if (night) stageHush.value = spotSound(index) === "fade" ? "fade" : "";
+  else {
+    stageHush.value = "cut";
+    if (entries.value[index]?.item.kind === "character") sfx.startTheme();
+  }
   spot.value = { index, tile: root.value?.querySelectorAll<HTMLElement>(".tile")[index] ?? null };
   return new Promise((resolve) => (spotDone = resolve));
 }
+/** How a spotlit card's own sound plays: as it is; over the Aulos stage a legend's crossfades with the song, and the
+ *  rest are silent under it. */
+function spotSound(index: number): "own" | "fade" | "off" {
+  if (!night) return "own";
+  return entries.value[index]?.card?.tier === "big" ? "fade" : "off";
+}
 function spotClosed() {
   sfx.stopTheme();
-  stageHush.value = false;
+  stageHush.value = "";
   spot.value = null;
   boardReadyAt = performance.now() + (calm.value ? 120 : SETTLE_BEAT_MS);
   void nextTick(focusPrimary);
@@ -441,6 +486,23 @@ async function fadeOut() {
 const solo = computed(() => (single.value ? entries.value[0] : undefined));
 /** Only a first copy gets the stamp; how many are owned is already in the line under the name. */
 const soloWord = computed(() => (solo.value?.drop.new ? "NEW" : ""));
+/** Over the Aulos stage a single draw's facts come through the signal one line after another, as the spotlight's. */
+const soloShown = reactive<Partial<Record<FactLine, string | null>>>({});
+let stopSoloDecodes: (() => void)[] = [];
+function stopSoloDecode() {
+  stopSoloDecodes.forEach((stop) => stop());
+  stopSoloDecodes = [];
+  for (const line of Object.keys(soloShown) as FactLine[]) delete soloShown[line];
+}
+watch(() => (opened.has(0) ? solo.value : undefined), (e) => {
+  stopSoloDecode();
+  if (!e || !night || calm.value) return;
+  const lines = factLines({ kind: e.kind, title: e.title, who: e.who, fresh: e.drop.new, shards: e.drop.shards });
+  stopSoloDecodes = lines.map(([line, text, at]) => decodeInto(text, 260 + at, (now) => {
+    soloShown[line] = now;
+  }));
+});
+onBeforeUnmount(stopSoloDecode);
 function repeat() {
   if (spot.value || spotPending.value || frozen.value !== null || closing.value) return;
   const count = props.again ?? 1;
@@ -538,8 +600,9 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   alive = false;
+  stopHaunting();
   if (night) ground.drawNight = false;
-  stageHush.value = false;
+  stageHush.value = "";
   stopExchange();
   artPreloader.clear();
   sfx.stopTheme(0.2);
@@ -587,18 +650,21 @@ onDeactivated(() => {
           <RevealTile
             v-for="(e, i) in entries" :key="e.key"
             :entry="e" :index="i" :open="opened.has(i)" :turned="turned.has(i)" :lifted="spot?.index === i" :calm="calm" :dense="grouped"
+            :haunt="haunted?.index === i ? haunted : null" :night="night"
             :exchanged="exchanged.has(i)"
             @press="press(i)"
           />
           <div v-if="solo && opened.has(0)" class="solo-facts" :class="[solo.tone, { calm }]" :style="solo.toneStyle">
             <b v-if="soloWord" class="solo-word" aria-hidden="true">{{ soloWord }}</b>
-            <span class="ui-tag dark solo-kind">{{ solo.kind }}</span>
-            <h3>{{ solo.title }}</h3>
-            <p class="who"><i :style="{ background: characterColor(solo.item.characters[0] ?? '') }"></i>{{ solo.who }}</p>
+            <span class="ui-tag dark solo-kind">{{ soloShown.kind ?? solo.kind }}</span>
+            <h3>{{ soloShown.title ?? solo.title }}</h3>
+            <p class="who"><i :style="{ background: characterColor(solo.item.characters[0] ?? '') }"></i>{{ soloShown.who ?? solo.who }}</p>
             <p class="own">
-              <template v-if="solo.drop.new"><Icon name="spark" :size="17" />首次获得</template>
-              <template v-else>已拥有</template>
-              <small v-if="solo.drop.shards"><Icon name="shard" :size="14" />自动兑换 <b>+{{ solo.drop.shards }}</b> 碎片</small>
+              <template v-if="solo.drop.new"><Icon name="spark" :size="17" />{{ soloShown.own ?? "首次获得" }}</template>
+              <template v-else>{{ soloShown.own ?? "已拥有" }}</template>
+              <small v-if="solo.drop.shards">
+                <Icon name="shard" :size="14" />{{ soloShown.swap ?? "自动兑换" }} <b>{{ soloShown.amount ?? `+${solo.drop.shards}` }}</b> {{ soloShown.unit ?? "碎片" }}
+              </small>
             </p>
           </div>
         </div>
@@ -636,7 +702,8 @@ onDeactivated(() => {
 
         <RevealSpotlight
           v-if="spot" ref="spotlight" :key="spot.index"
-          :entry="entries[spot.index]!" :tile="spot.tile" :calm="calm" @done="spotClosed"
+          :entry="entries[spot.index]!" :tile="spot.tile" :calm="calm" :night="night" :sound="spotSound(spot.index)" :haunted="spotHaunted(spot.index)"
+          @done="spotClosed"
         />
       </section>
 
@@ -1111,6 +1178,74 @@ onDeactivated(() => {
   fill: currentColor;
 }
 
+/* A single draw's band and facts in the night, as the spotlight's (RevealSpotlight.vue .spot.night). */
+.reveal.night .solo-band {
+  background:
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 40% 120% at 40% 50%, color-mix(in srgb, var(--tone-glow, rgb(255 150 70 / 0.7)) 34%, transparent), transparent 72%),
+    linear-gradient(180deg, #18181c, #0b0b0d 55%, #131316);
+  background-size: auto;
+  box-shadow: 0 0 0 1px rgb(255 150 70 / 0.38), 0 0 28px -6px rgb(255 120 40 / 0.55);
+  animation: solo-band-in 420ms var(--ease-in-out) both;
+}
+.reveal.night .solo-band.calm {
+  animation: none;
+}
+.reveal.night .solo-band::before,
+.reveal.night .solo-band::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  height: 2px;
+}
+.reveal.night .solo-band::before {
+  top: 9px;
+  background: linear-gradient(90deg, transparent, #ff9646 14%, #ffd2ae 50%, #ff9646 86%, transparent);
+  box-shadow: 0 0 10px 1px rgb(255 120 40 / 0.75);
+}
+.reveal.night .solo-band::after {
+  bottom: 9px;
+  background: linear-gradient(90deg, transparent, #40ecff 14%, #c8fbff 50%, #40ecff 86%, transparent);
+  box-shadow: 0 0 10px 1px rgb(64 236 255 / 0.6);
+}
+.reveal.night .solo-facts {
+  --neon: -2px 0 rgb(64 236 255 / 0.55), 2px 0 rgb(255 52 196 / 0.55), 0 0 12px rgb(255 150 70 / 0.9), 0 0 30px rgb(255 110 30 / 0.55);
+  color: #ececef;
+}
+.reveal.night .solo-word {
+  color: #fff6ee;
+  text-shadow: var(--neon);
+}
+.reveal.night .solo-facts:not(.calm) .solo-word {
+  animation: neon-on 900ms steps(1, end) 520ms both;
+}
+.reveal.night .solo-kind {
+  --tag-bg: rgb(255 255 255 / 0.1);
+  --tag-fg: #ececef;
+  box-shadow: inset 0 0 0 1px rgb(255 150 70 / 0.55);
+}
+.reveal.night .tone-legendary .solo-kind {
+  --tag-bg: linear-gradient(180deg, #ffd2ae, #ff9646);
+  --tag-fg: #2a1408;
+  box-shadow: 0 0 14px rgb(255 120 40 / 0.6);
+}
+.reveal.night .tone-holo .solo-kind {
+  --tag-bg: linear-gradient(90deg, rgb(64 236 255 / 0.22), rgb(255 52 196 / 0.22));
+  box-shadow: inset 0 0 0 1px rgb(64 236 255 / 0.6);
+}
+.reveal.night .solo-facts .who {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: #ececef;
+}
+.reveal.night .solo-facts .own > :deep(svg) {
+  fill: #ff9646;
+}
+.reveal.night .solo-facts .own small b {
+  color: #ffb27a;
+}
+
 /* 收下: tiles drop away in board order, then the whole scene fades off the page. */
 .closing .tile {
   animation: tile-out 300ms var(--ease-in) calc(var(--i) * 18ms) both;
@@ -1126,6 +1261,14 @@ onDeactivated(() => {
   pointer-events: none;
 }
 
+@keyframes neon-on {
+  0% { color: #5a4c44; text-shadow: none; }
+  10% { color: #fff6ee; text-shadow: var(--neon); }
+  18% { color: #5a4c44; text-shadow: none; }
+  32% { color: #fff6ee; text-shadow: var(--neon); }
+  40% { color: #8a7466; text-shadow: none; }
+  48%, 100% { color: #fff6ee; text-shadow: var(--neon); }
+}
 @keyframes solo-band-in {
   from { transform: translateX(-102%); }
   to { transform: none; }

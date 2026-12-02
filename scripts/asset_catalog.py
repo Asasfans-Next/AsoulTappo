@@ -375,8 +375,8 @@ STARTER_EMOTES = 4
 SKIN_TITLES = {"嘉然山海经": "帝江", "贝拉山海经": "毕方", "乃琳山海经": "九尾狐",
                "嘉然2025生日": "小画嘉", "贝拉2025生日": "小滑板", "乃琳2025生日": "酒馆",
                "思诺2025生日": "2026生日",
-               "嘉然锚定黎明": "Aulos-嘉然", "乃琳锚定黎明": "Aulos-乃琳", "贝拉锚定黎明": "Aulos-贝拉"}
-SKIN_SERIES = {"思诺2025生日": "2026生日", "嘉然锚定黎明": "Aulos", "乃琳锚定黎明": "Aulos", "贝拉锚定黎明": "Aulos"}
+               "嘉然Aulos": "Aulos-嘉然", "乃琳Aulos": "Aulos-乃琳", "贝拉Aulos": "Aulos-贝拉"}
+SKIN_SERIES = {"思诺2025生日": "2026生日", "嘉然Aulos": "Aulos", "乃琳Aulos": "Aulos", "贝拉Aulos": "Aulos"}
 
 
 def skin(member: str, series: str, since: str | None = None) -> dict:
@@ -402,7 +402,7 @@ SKINS = [skin(member, series) for series in ("山海经", "睡衣派对") for me
     skin("嘉然", "然龙", "1.2.5"), skin("乃琳", "法师", "1.2.5"), skin("贝拉", "炎头队长", "1.2.5")] + [
     # 心宜's 2026 birthday skin (the 心之轨迹 birthday event), featured by the pool of that name.
     skin("心宜", "2026生日", "1.3.0")
-] + [skin(member, "锚定黎明", "1.3.1") for member in ("嘉然", "乃琳", "贝拉")]
+] + [skin(member, "Aulos", "1.3.1") for member in ("嘉然", "乃琳", "贝拉")]
 # --------------------------------------------------------------- name plates
 # Name plates besides the big hidden cards, which are worn under their card id. Each unlocks once every emote
 # of `emoteSet` is owned, or every card of `series`; the client keeps the picture and its crop

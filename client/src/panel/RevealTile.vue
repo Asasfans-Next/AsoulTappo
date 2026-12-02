@@ -5,7 +5,11 @@
 // with a flash, a ring and a burst of stars; plain ones turn quietly. An animated emote stays on a plate of its tone, a
 // plain sticker peels off the paper it was turned on. A repeat gets a physical stamp of the shards it turned into.
 // A holo version (镭射款) wears its small mark and a band of foil light runs across it as it turns and under the pointer.
-import { computed } from "vue";
+// Over the Aulos stage (`night`) a tile's title comes through the signal from noise as it turns or is dealt face up, a
+// scan line runs down its face as it turns, and now and then it is haunted for a moment (`haunt`, haunt.ts).
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { decodeAt, decodeInto, FRAME_MS, framesMs, hauntFrames, type Haunt } from "./haunt";
+import { garble } from "./signalText";
 import { cardFrame } from "../cards";
 import type { BoardEntry } from "./reveal-board";
 import HoloBadge from "../holo/HoloBadge.vue";
@@ -26,8 +30,72 @@ const props = defineProps<{
   dense?: boolean;
   /** Its repeats have turned into shards: the stamp is on. */
   exchanged?: boolean;
+  /** Haunted by the series' signal: a new `n` plays `kind` once. */
+  haunt?: { kind: Haunt; n: number } | null;
+  /** Over the Aulos stage: its title comes through the signal, and a scan line runs down it as it turns. */
+  night?: boolean;
 }>();
 const emit = defineEmits<{ press: [] }>();
+
+const bodyEl = ref<HTMLElement>();
+/** The title as the signal garbles it, while it does. */
+const garbled = ref<string | null>(null);
+let garbleTimer = 0;
+let haunting: Animation | null = null;
+function stopHaunt() {
+  window.clearInterval(garbleTimer);
+  garbleTimer = 0;
+  garbled.value = null;
+  haunting?.cancel();
+  haunting = null;
+}
+watch(() => props.haunt?.n, () => {
+  const h = props.haunt;
+  if (!h || props.calm || !props.open) return;
+  stopHaunt();
+  stopDecode();
+  const frames = hauntFrames(h.kind);
+  haunting = bodyEl.value?.animate(frames, { duration: framesMs(frames) }) ?? null;
+  if (h.kind !== "garble") return;
+  const title = props.entry.title, steps = 8;
+  let step = 0;
+  garbleTimer = window.setInterval(() => {
+    step += 1;
+    garbled.value = step < steps ? garble(title, title, Math.floor((title.length * step) / steps)) : null;
+    if (step >= steps) window.clearInterval(garbleTimer);
+  }, FRAME_MS);
+});
+onBeforeUnmount(stopHaunt);
+
+let stopDecode = () => {};
+/** The title comes through the signal (decodeInto), starting `after` ms from now. */
+function decode(after: number) {
+  if (!props.night || props.calm) return;
+  stopHaunt();
+  stopDecode();
+  stopDecode = decodeInto(props.entry.title, after, (shown) => {
+    garbled.value = shown;
+  });
+}
+onMounted(() => {
+  if (props.open) decode(decodeAt(props.index, false));
+});
+watch(() => props.open, (open, was) => {
+  if (open && !was) decode(decodeAt(props.index, true));
+});
+onBeforeUnmount(() => stopDecode());
+
+/** The turn's length (`tile-turn` below). */
+const TURN_MS = 640;
+/** Turned all the way round, or lifted into the spotlight: its back no longer shows, so its band of light rests. */
+const backAway = ref(props.open);
+let backTimer = 0;
+watch(() => props.open, (open) => {
+  window.clearTimeout(backTimer);
+  if (!open) backAway.value = false;
+  else backTimer = window.setTimeout(() => (backAway.value = true), TURN_MS);
+});
+onBeforeUnmount(() => window.clearTimeout(backTimer));
 
 const sticker = computed(() => props.entry.item.kind === "emote");
 /** Common and uncommon: sealed only as a first copy, and turned without the fanfare. */
@@ -63,7 +131,7 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
       entry.tone,
       `kind-${entry.item.kind}`,
       {
-        sticker, plated, quiet, open, sealed: !open, turned, lifted, calm, dense, actionable, spent,
+        sticker, plated, quiet, open, sealed: !open, turned, lifted, calm, dense, actionable, spent, night,
         holo: entry.holo, 'is-new': entry.drop.new, stamped: !!exchanged,
       },
     ]"
@@ -71,7 +139,7 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
     :aria-label="actionable ? label : undefined"
     @click="actionable && emit('press')"
   >
-    <span class="body">
+    <span ref="bodyEl" class="body">
       <span class="flipper">
         <span class="face face-front">
           <span v-if="entry.card && frame" class="card-frame card-face" :class="frame">
@@ -92,8 +160,9 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
             <HoloBadge class="holo-mark" />
           </template>
           <i v-if="turned && !calm" class="flash" aria-hidden="true"></i>
+          <i v-if="night && turned && !calm" class="scan-line" aria-hidden="true"></i>
         </span>
-        <span v-if="entry.sealed" class="face face-back"><CardBack :calm="calm" /></span>
+        <span v-if="entry.sealed" class="face face-back"><CardBack :calm="calm || backAway || lifted" /></span>
       </span>
       <template v-if="turned && !calm && !quiet">
         <i class="ring" aria-hidden="true"></i>
@@ -109,7 +178,7 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
       </span>
     </span>
     <span class="caption">
-      <b>{{ open ? entry.title : "？" }}</b>
+      <b>{{ open ? garbled ?? entry.title : "？" }}</b>
       <small v-if="open"><i class="dot"></i>{{ entry.kind }}<em v-if="note">{{ note }}</em></small>
       <!-- A sealed tile keeps the second line's room, so turning it moves nothing on the board. -->
       <small v-else aria-hidden="true">&nbsp;</small>
@@ -229,6 +298,35 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   --seal-mark: #fff;
   --seal-rule: rgba(255, 255, 255, 0.6);
   transform: rotateY(180deg);
+}
+/* Over the Aulos stage the back is the stage's black glass with scanlines and the series' AULOS for its mark, edged in a
+ * thin line of the title's fire, its star in the glitch's cyan. It is printed, not lit: no haze round the mark, the star
+ * or the edge, and its band of light only just shows. */
+.night .face-back {
+  --seal-fill: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.03) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #1d1d22, #0b0b0d 58%, #151518);
+  --seal-mark: #ffd2ae;
+  --seal-rule: rgb(255 255 255 / 0.12);
+}
+.night .face-back :deep(.back) {
+  box-shadow: inset 0 0 0 1.5px rgb(255 150 70 / 0.7);
+}
+.night .face-back :deep(.mark) {
+  left: 20%;
+  right: 20%;
+  aspect-ratio: 3.861;
+  filter: none;
+  mask-image: url("../assets/brand/aulos-logo.svg");
+  -webkit-mask-image: url("../assets/brand/aulos-logo.svg");
+}
+.night .face-back :deep(.star) {
+  fill: #40ecff;
+}
+.night .face-back :deep(.word) {
+  color: #b9b8c0;
+}
+.night .face-back :deep(.sheen) {
+  background-image: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.07) 50%, transparent 60%);
 }
 
 .card-art {
@@ -481,6 +579,13 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
     0 0 10px 2px rgba(255, 255, 255, 0.55);
   animation: none;
 }
+.night.sealed .body::before {
+  box-shadow: 0 0 6px 0 rgb(255 120 40 / 0.3);
+}
+.night.sealed:hover .body::before,
+.night.sealed:focus-visible .body::before {
+  box-shadow: 0 0 0 1px rgb(255 170 110 / 0.6), 0 0 8px 0 rgb(255 120 40 / 0.4);
+}
 .calm .body::before {
   animation: none;
 }
@@ -498,6 +603,16 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
 .quiet .flash {
   animation-name: turn-flash-soft;
   animation-duration: 520ms;
+}
+/* Over the Aulos stage a cyan scan line runs down the face once it has come round. */
+.scan-line {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, transparent 48%, rgb(64 236 255 / 0.45) 49.5%, #e6fdff 50%, rgb(64 236 255 / 0.45) 50.5%, transparent 52%);
+  opacity: 0;
+  pointer-events: none;
+  animation: scan-down 560ms linear 300ms both;
 }
 .ring {
   position: absolute;
@@ -764,6 +879,11 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   0% { transform: none; }
   38% { transform: translateY(2.5px) scale(0.985); }
   100% { transform: none; }
+}
+@keyframes scan-down {
+  0% { opacity: 0; transform: translateY(-50%); }
+  10%, 88% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(50%); }
 }
 @keyframes caption-in {
   from { opacity: 0; transform: translateY(4px); }

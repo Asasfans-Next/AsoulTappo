@@ -135,14 +135,14 @@ it("keeps the pearl card and its wash for a skin without a poster", async () => 
 });
 
 const dawn = (id: string, name = "Aulos"): Banner => ({
-  id, name, start: 0, end: 4e9, items: ["char:嘉然锚定黎明", "char:乃琳锚定黎明", "char:贝拉锚定黎明"],
+  id, name, start: 0, end: 4e9, items: ["char:嘉然Aulos", "char:乃琳Aulos", "char:贝拉Aulos"],
   rates: { skin: 0.3 }, share: 50,
 });
 
 // The Aulos series has no key visual yet (its poster is still being drawn): these give it one.
 function withKeyVisual(run: () => Promise<void>) {
   return async () => {
-    const skin = characters["嘉然锚定黎明"]!;
+    const skin = characters["嘉然Aulos"]!;
     skin.posterWide = "posterWide.webp";
     skin.posterWhole = "posterWhole.webp";
     try {
@@ -164,14 +164,14 @@ it("lays the Aulos pool on the night of its stage: its stage video, its title an
   // The picked pool key is the night's black one.
   expect(s.keysGround.value).toBe("night");
   // The series' stage video and poster go with the stage whichever of its skins is on show; it has no PV.
-  expect(s.posterArt.value).toBe(characters["嘉然锚定黎明"]!.poster);
-  expect(s.stageClip.value?.src).toBe(characters["嘉然锚定黎明"]!.stage!.src);
+  expect(s.posterArt.value).toBe(characters["嘉然Aulos"]!.poster);
+  expect(s.stageClip.value?.src).toBe(characters["嘉然Aulos"]!.stage!.src);
   expect(s.pvArt.value).toBe("");
   expect(s.pvOn.value).toBe(false);
   expect(s.filming.value).toBe(false);
-  expect(s.titleArt.value).toBe(characters["嘉然锚定黎明"]!.posterTitle!.src);
+  expect(s.titleArt.value).toBe(characters["嘉然Aulos"]!.posterTitle!.src);
   expect(s.titleJitters.value).toBe(true);
-  expect(s.standee.value?.src).toBe(characters["嘉然锚定黎明"]!.standee);
+  expect(s.standee.value?.src).toBe(characters["嘉然Aulos"]!.standee);
   // The standee stands where a scrapbook would lie.
   expect(s.memories.value).toEqual([]);
   // A pool of other skins keeps its paper and stands no one.
@@ -188,11 +188,11 @@ it("lays a series' key visual over the whole stage, with or without the pool's l
   const s = await stage(dawn("dawn-a"));
   expect(s.raised.value).toBe(false);
   expect(s.wide.value).toBe(true);
-  expect(s.wideArt.value).toBe(characters["嘉然锚定黎明"]!.posterWide);
+  expect(s.wideArt.value).toBe(characters["嘉然Aulos"]!.posterWide);
   expect(s.showcased.value).toBe(false);
   expect(s.posterArt.value).toBe("");
   // Its title lettering stands for the name, the pool keys stand on the picture, and nothing peeks over the paper.
-  expect(s.titleArt.value).toBe(characters["嘉然锚定黎明"]!.posterTitle!.src);
+  expect(s.titleArt.value).toBe(characters["嘉然Aulos"]!.posterTitle!.src);
   expect(s.keysGround.value).toBe("poster");
   expect(s.peek.value).toBe(null);
   // The skin on show tears into its other form: no ring goes out behind it. Its title jolts with a digital jitter.
@@ -244,7 +244,7 @@ it("opens the Aulos pool on its film over the whole panel each time, then pushes
     expect(settings.openingsSeen).toEqual([]);
     // Played to its end, it has been seen.
     s.filmSeen();
-    expect(settings.openingsSeen).toEqual(["嘉然锚定黎明"]);
+    expect(settings.openingsSeen).toEqual(["嘉然Aulos"]);
     // Cut short or played through, it pushes into the stage as the page comes back.
     s.filmLand();
     expect(s.filming.value).toBe(false);
