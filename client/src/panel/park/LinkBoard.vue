@@ -339,11 +339,16 @@ watch(() => props.flip, flipIn, { flush: "post" });
   --paper: 1;
   color: var(--ground-ink, currentColor);
   box-shadow:
+    inset 0 1px 0 var(--key-white-edge, transparent),
     inset 0 -2px 0 rgba(var(--c-900-rgb), 0.05),
     0 0 0 1px rgba(var(--c-900-rgb), 0.05),
     0 1px 2px rgba(var(--c-900-rgb), 0.12),
     0 4px 9px -5px rgba(var(--c-900-rgb), 0.32);
   transition: inset var(--dur-slow) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
+}
+/* Under the Aulos theme a tile is a graphite key like the others. */
+:root[data-theme="aulos"] .tile {
+  background: linear-gradient(180deg, var(--key-white-lit) 55%, var(--key-white));
 }
 .tile img {
   width: 92%;

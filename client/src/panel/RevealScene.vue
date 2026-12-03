@@ -621,7 +621,7 @@ onDeactivated(() => {
 <template>
   <Teleport defer to=".panel-overlay">
     <div
-      ref="root" class="reveal" :class="[`phase-${phase}`, { calm, closing, night }]" data-overlay
+      ref="root" class="reveal" :class="[`phase-${phase}`, { calm, closing, night, 'theme-keep': !night }]" data-overlay
       role="dialog" aria-modal="true" aria-label="共鸣结果" tabindex="-1"
     >
       <section v-if="phase === 'board'" class="board" :class="{ grouped, single }">

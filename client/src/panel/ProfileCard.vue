@@ -530,9 +530,11 @@ button.art-box:hover .art {
   position: relative;
   border-radius: var(--radius-s);
   background: #fff;
+  --paper: 0;
 }
 .pin.photo.sign {
   background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
+  --paper: 0;
 }
 .pin.still {
   cursor: default;

@@ -86,6 +86,7 @@ h4 > i {
   border: 0;
   border-radius: 4px;
   background: #fff;
+  --paper: 0;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 6px 14px -8px rgba(var(--shadow-rgb), 0.4);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out);
@@ -99,5 +100,6 @@ h4 > i {
 }
 .sleeve.sign {
   background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
+  --paper: 0;
 }
 </style>

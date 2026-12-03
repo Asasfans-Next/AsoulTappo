@@ -180,6 +180,8 @@
   --rar-common-bg: var(--surface);
   --shadow-key: 0 4px 8px -3px rgba(var(--shadow-rgb), 0.55);
   --shadow-paper: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px -14px rgba(var(--shadow-rgb), 0.7);
+  --night-paper: var(--holo-lilac);
+  --pearl-paper: var(--pearl);
 }
 /* Ink follows the ground it is on, element by element: --paper is inherited, the ink is worked out from it here. */
 :root[data-theme="aulos"],
@@ -191,9 +193,37 @@
   --ink-3: color-mix(in srgb, var(--ink-paper-3) calc(var(--paper) * 100%), var(--ink-solid-3));
   --coral-ink: color-mix(in srgb, var(--coral-paper) calc(var(--paper) * 100%), var(--coral-solid));
   --bad-ink: color-mix(in srgb, var(--bad-paper) calc(var(--paper) * 100%), var(--bad));
-  --night-ink: color-mix(in srgb, var(--holo-lilac) calc(var(--paper) * 100%), var(--night));
-  --pearl-ink: color-mix(in srgb, var(--pearl) calc(var(--paper) * 100%), var(--pearl-deep));
+  --night-ink: color-mix(in srgb, var(--night-paper) calc(var(--paper) * 100%), var(--night));
+  --pearl-ink: color-mix(in srgb, var(--pearl-paper) calc(var(--paper) * 100%), var(--pearl-deep));
   --ground-ink: var(--ink);
+}
+/* A ground that keeps the default look under the Aulos theme, like a real object (the draw's board): the tokens the
+ * theme turns over are set back for everything inside it. */
+:root[data-theme="aulos"] .theme-keep {
+  --c-50: #FFF7F2;
+  --c-100: #FFEEE3;
+  --c-200: #FFDDCA;
+  --c-300: #FFC6AA;
+  --surface: #FFFFFF;
+  --key-white: #FFFFFF;
+  --key-white-lit: #FFFFFF;
+  --key-white-shade: #FFF9F5;
+  --key-white-lip: var(--c-200);
+  --key-white-edge: initial;
+  --key-white-veil: initial;
+  --ink-paper: var(--ink-solid);
+  --ink-paper-2: var(--ink-solid-2);
+  --ink-paper-3: var(--ink-solid-3);
+  --coral-paper: var(--coral-solid);
+  --bad-paper: var(--bad);
+  --night-paper: var(--night);
+  --pearl-paper: var(--pearl-deep);
+  --bad-soft: #FDECEA;
+  --rar-common-bg: var(--surface);
+  --rar-uncommon-bg: var(--c-100);
+  --rar-rare-bg: var(--c-300);
+  --shadow-key: 0 4px 8px -3px rgba(var(--shadow-rgb), 0.22);
+  --shadow-paper: 0 1px 2px rgba(var(--shadow-rgb), 0.06), 0 8px 24px -16px rgba(var(--shadow-rgb), 0.22);
 }
 
 /*
