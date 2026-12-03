@@ -1,5 +1,6 @@
 <script lang="ts">
 import { STANDALONE } from "./edition";
+import { invoke } from "@tauri-apps/api/core";
 import { isTauri, reportOtaFatal, windowLabel } from "./composables/tauri";
 
 let otaHealthConfirmed = false;
@@ -281,6 +282,11 @@ function onGrip() {
 function foldBar() {
   gripOpen.value = false;
   toggleFold();
+}
+/** The pet to the next monitor, from the strip's menu (lib.rs `next_monitor`). */
+function nextMonitor() {
+  gripOpen.value = false;
+  if (isTauri) invoke("next_monitor").catch((e) => console.warn("next_monitor failed", e));
 }
 /** Swaps the strip for the own name plate and back. */
 function swapPlate() {
@@ -856,7 +862,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         <GripMenu
           v-if="gripOpen" plate :docked="docked" :shard-pop="settings.shardPop"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
-          @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')"
+          @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')" @next-monitor="nextMonitor"
         />
         <PomodoroDock v-if="pomodoroOpen" :ceiling="plateCeiling" @done="closePomodoro" />
         <StatusDock v-else-if="statusOpen && inRoom" :model-value="settings.status" :ceiling="plateCeiling" @update:model-value="pickStatus" />
@@ -872,7 +878,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         <GripMenu
           v-if="gripOpen" :plate="false" :docked="docked" :shard-pop="settings.shardPop"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
-          @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')"
+          @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')" @next-monitor="nextMonitor"
         />
         <PomodoroDock v-if="ui.quickOpen && pomodoroOpen" :ceiling="plateCeiling" @done="closePomodoro" />
         <StatusDock v-else-if="ui.quickOpen && statusOpen" :model-value="settings.status" :ceiling="plateCeiling" @update:model-value="pickStatus" />

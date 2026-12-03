@@ -1,8 +1,35 @@
+<script lang="ts">
+import { availableMonitors } from "@tauri-apps/api/window";
+import { compareVersions } from "../semver";
+import { ensureShellInfo } from "../stores/update";
+import { APP_VERSION } from "../version";
+
+/** The last shell without the `next_monitor` command: an update bundle run on it cannot move the pet. */
+const NO_NEXT_MONITOR = "1.3.1";
+
+/** The menu offers the next monitor on a shell newer than NO_NEXT_MONITOR ([shell], else APP_VERSION) with
+ *  [monitors] of at least two. */
+export function nextMonitorShown(shell: string | null | undefined, monitors: number): boolean {
+  return monitors >= 2 && (compareVersions(shell || APP_VERSION, NO_NEXT_MONITOR) ?? 0) > 0;
+}
+
+/** Whether the menu offers the next monitor now: the shell's version and the monitors, asked as it opens. */
+export async function canSwitchMonitor(): Promise<boolean> {
+  try {
+    const [info, monitors] = await Promise.all([ensureShellInfo(), availableMonitors()]);
+    return nextMonitorShown(info?.shellVersion, monitors.length);
+  } catch {
+    return false;
+  }
+}
+</script>
+
 <script setup lang="ts">
 // The strip's menu, opened from the handle at the left end of the strip or of the own name plate: fold the strip,
-// swap it for the name plate and back, the shard pops, the tomato timer's page and the todos' window. It opens above the handle, or below
-// where the screen ends above it. A docked pet's strip only comes out for a click, so there is nothing to fold.
-import { onMounted, ref } from "vue";
+// swap it for the name plate and back, the shard pops, the tomato timer's page, the todos' window and the next monitor.
+// It opens above the handle, or below where the screen ends above it. A docked pet's strip only comes out for a click,
+// so there is nothing to fold.
+import { nextTick, onMounted, ref } from "vue";
 import Icon from "../ui/Icon.vue";
 import { edgeShift } from "./lift";
 import { STANDALONE } from "../edition";
@@ -10,20 +37,32 @@ import { noCalendar } from "../stores/liveCalendar";
 
 /** `plate`: the own name plate stands in the strip's place. `docked`: the strip of a docked pet. */
 defineProps<{ plate: boolean; shardPop: boolean; docked?: boolean }>();
-defineEmits<{ fold: []; swap: []; shardPop: []; pomodoro: []; todo: []; schedule: [] }>();
+defineEmits<{ fold: []; swap: []; shardPop: []; pomodoro: []; todo: []; schedule: []; nextMonitor: [] }>();
 
 const root = ref<HTMLElement>();
 const down = ref(false);
 /** Sideways from the handle when the strip is narrower than the menu and stands at the screen's right edge. */
 const shift = ref(0);
-// Measured before the first paint, so the menu never shows cut off first.
-onMounted(() => {
+/** The next monitor is offered: known only once the menu is open. */
+const monitors = ref(false);
+function place() {
   const el = root.value;
   const r = el?.getBoundingClientRect();
   if (r && r.top < 4) down.value = true;
   // The menu starts at the left of what it hangs from; its opening animation only moves it up and down.
   const parent = (el?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
   if (el && parent) shift.value = edgeShift(parent.left, el.offsetWidth, window.innerWidth);
+}
+// Measured before the first paint, so the menu never shows cut off first; again once the next monitor comes in, as
+// the menu is then taller and may be wider.
+onMounted(() => {
+  place();
+  void canSwitchMonitor().then(async (shown) => {
+    if (!shown) return;
+    monitors.value = true;
+    await nextTick();
+    place();
+  });
 });
 </script>
 
@@ -50,6 +89,9 @@ onMounted(() => {
     </button>
     <button v-if="!STANDALONE && !noCalendar" type="button" role="menuitem" @click="$emit('schedule')">
       <Icon name="tv" :size="16" /><span>直播日程</span>
+    </button>
+    <button v-if="monitors" type="button" role="menuitem" @click="$emit('nextMonitor')">
+      <Icon name="external" :size="16" /><span>换到下一个显示器</span>
     </button>
   </div>
 </template>

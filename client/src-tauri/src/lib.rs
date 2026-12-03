@@ -189,6 +189,13 @@ fn join_all_spaces(w: &WebviewWindow, tag: &str) {
     }
 }
 
+/// The pet to the next monitor, from the strip's menu (pet/GripMenu.vue), which offers it only with several monitors.
+/// A command that is not async runs on the main thread, where the windows are moved.
+#[tauri::command]
+fn next_monitor(app: tauri::AppHandle, overlay: tauri::State<'_, Arc<Overlay>>) {
+    move_to_next_monitor(&app, &overlay, "menu", true);
+}
+
 /// Click-through: the overlay never takes the mouse (turn it off from the tray menu).
 #[tauri::command]
 fn set_click_through(overlay: tauri::State<'_, Arc<Overlay>>, enabled: bool) {
@@ -1769,6 +1776,7 @@ pub fn run() {
         .manage(overlay.clone())
         .invoke_handler(tauri::generate_handler![
             set_click_through,
+            next_monitor,
             set_always_on_top,
             set_hit_regions,
             set_dragging,
