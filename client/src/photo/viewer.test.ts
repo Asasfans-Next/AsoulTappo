@@ -40,9 +40,13 @@ async function setup(calm: boolean) {
   await vi.runAllTimersAsync();
   await signs;
   /** What each card drawn was drawn with. */
-  const drawn: { card: string; faces: unknown }[] = [];
+  const drawn: { card: string; faces: unknown; tilt: [number, number]; yaw: number }[] = [];
+  /** The light of each frame drawn. */
+  const lamps: number[][] = [];
   const painter = new Proxy({
-    card: (m: { info: CardInfo }) => drawn.push({ card: m.info.id, faces: kit.faces(m.info) }),
+    begin: (o: { lamp: number[] }) => lamps.push([...o.lamp]),
+    card: (m: { info: CardInfo; tiltX: number; tiltY: number }, _p: unknown, turn: { yaw: number }) =>
+      drawn.push({ card: m.info.id, faces: kit.faces(m.info), tilt: [m.tiltX, m.tiltY], yaw: turn.yaw }),
   } as Record<string, unknown>, { get: (target, k) => (k in target ? target[k as string] : () => {}) });
   const view = createViewer(gl as never, kit, painter as never, {
     art, calm, rect: () => ({ left: 0, top: 0, width: 960, height: 640 }) as DOMRect,
@@ -65,7 +69,7 @@ async function setup(calm: boolean) {
     await vi.runAllTimersAsync();
     await all;
   };
-  return { kit, view, drawn, cards, run, settled };
+  return { kit, view, drawn, lamps, cards, run, settled };
 }
 
 const faces: Face[] = art.cards.map((c) => ({ card: c.id, signed: false }));
@@ -159,6 +163,78 @@ describe("a card looked at", () => {
     await run(1500);
     expect(io.made).toEqual(made);
     expect(drawn.filter((d) => !d.faces)).toEqual([]);
+    view.dispose();
+  });
+});
+
+describe("the light over a card looked at", () => {
+  /** The card opened and come in, with the pointer then over it at [x], [y] (the stage's middle is 480, 320). */
+  async function hovered(lampless: boolean | null, x: number, y: number) {
+    const v = await setup(false);
+    v.view.open(faces[0], { near: near(0) });
+    if (lampless !== null) v.view.lampless(lampless);
+    await v.run(1500);
+    await v.settled();
+    v.view.move(x, y, 2000);
+    await v.run(600);
+    const lamp = v.lamps.at(-1)!, tilt = v.drawn.at(-1)!.tilt;
+    return { ...v, lamp, tilt };
+  }
+
+  it("follows the pointer over the card and leans after it, as it always did", async () => {
+    for (const lampless of [null, false]) {
+      const { view, lamp, tilt } = await hovered(lampless, 560, 380);
+      expect(lamp[0]).toBeCloseTo(80);
+      expect(lamp[1]).toBeCloseTo(60);
+      expect(tilt[0]).toBeGreaterThan(0.2);
+      expect(tilt[1]).toBeGreaterThan(0.2);
+      view.dispose();
+    }
+  });
+
+  it("stays put with the light off, and the card neither leans after the pointer nor sways", async () => {
+    const left = await hovered(true, 420, 280);
+    const right = await hovered(true, 560, 380);
+    for (const { lamp, tilt } of [left, right]) {
+      expect(lamp).toEqual([-120, -160, 230]);
+      expect(Math.abs(tilt[0])).toBeLessThan(0.01);
+      expect(Math.abs(tilt[1])).toBeLessThan(0.01);
+    }
+    // Left alone a while, it does not sway either.
+    right.view.leavePointer();
+    const from = right.drawn.length;
+    await right.run(3000);
+    for (const d of right.drawn.slice(from)) expect(Math.abs(d.tilt[0]) + Math.abs(d.tilt[1])).toBeLessThan(0.01);
+    left.view.dispose();
+    right.view.dispose();
+  });
+
+  it("takes the change at once, while the card is open", async () => {
+    const { view, lamps, drawn, run } = await hovered(false, 560, 380);
+    view.lampless(true);
+    await run(800);
+    expect(lamps.at(-1)).toEqual([-120, -160, 230]);
+    expect(Math.abs(drawn.at(-1)!.tilt[0])).toBeLessThan(0.01);
+    view.lampless(false);
+    view.move(560, 380, 4000);
+    await run(600);
+    expect(lamps.at(-1)![0]).toBeCloseTo(80);
+    expect(drawn.at(-1)!.tilt[0]).toBeGreaterThan(0.2);
+    view.dispose();
+  });
+
+  it("is still turned over by hand and by its key with the light off", async () => {
+    const { view, drawn, run } = await hovered(true, 480, 320);
+    expect(drawn.at(-1)!.yaw).toBeCloseTo(0);
+    view.down(480, 320, 3000);
+    for (let i = 1; i <= 10; i++) view.move(480 + i * 20, 320, 3000 + i * 16);
+    view.up();
+    await run(1500);
+    const dragged = drawn.at(-1)!.yaw;
+    expect(Math.abs(dragged)).toBeGreaterThan(90);
+    view.turnOver();
+    await run(1500);
+    expect(drawn.at(-1)!.yaw).toBeCloseTo(dragged + 180, 0);
     view.dispose();
   });
 });

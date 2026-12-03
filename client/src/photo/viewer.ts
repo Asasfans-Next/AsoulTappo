@@ -34,6 +34,9 @@ export interface Viewer extends Scene {
   turnOver(): void;
   /** Writes the signature again. */
   write(): void;
+  /** With [off] the light stays where it is with no pointer over the card, and the card no longer leans after the
+   *  pointer nor sways: it is only turned by hand. */
+  lampless(off: boolean): void;
   /** Back to where it came from; resolves once it is there. */
   close(): Promise<void>;
   down(x: number, y: number, t: number): void;
@@ -68,6 +71,8 @@ export function createViewer(gl: GL, kit: Kit, painter: Painter, opts: ViewerOpt
   let closing = false;
   let woken = 0;
   let settled = false;
+  /** The light does not follow the pointer, and the card neither leans after it nor sways. */
+  let lampOff = false;
   /** Cards whose textures are being loaded: they are shown once those are there. */
   let loading = 0;
   /** The card asked for last, and those beside it in the list. */
@@ -242,11 +247,11 @@ export function createViewer(gl: GL, kit: Kit, painter: Painter, opts: ViewerOpt
     time.advance(dt);
     ptr.vx *= Math.exp(-dt / 90);
     ptr.vy *= Math.exp(-dt / 90);
-    const t = time.clock, sway = calm ? 0 : clamp(1 - (t - woken - AWAKE_MS) / DROWSE_MS);
+    const t = time.clock, sway = calm || lampOff ? 0 : clamp(1 - (t - woken - AWAKE_MS) / DROWSE_MS);
     settled = true;
     for (const c of [card, ...gone]) {
       if (!c) continue;
-      const near = c === card && ptr.inside && !ptr.down && !calm && !closing;
+      const near = c === card && ptr.inside && !ptr.down && !calm && !closing && !lampOff;
       const tx = near ? clamp(ptr.x / 300, -1, 1) : closing ? 0 : 0.45 * Math.sin(t / 1300) * sway;
       const ty = near ? clamp(ptr.y / 260, -1, 1) : closing ? 0 : 0.4 * Math.sin(t / 1700 + 1) * sway;
       const k = 1 - Math.exp(-dt / 90), m = c.model;
@@ -266,9 +271,10 @@ export function createViewer(gl: GL, kit: Kit, painter: Painter, opts: ViewerOpt
     gl.depthFunc(gl.LEQUAL);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const lit = ptr.inside && !lampOff;
     painter.begin({
       vp: lens(view.w, view.h, -aside / 2 / view.css, 0), px: view.px, clock: time.clock,
-      lamp: [ptr.inside ? ptr.x : -120, ptr.inside ? ptr.y : -160, 230], room: [0, 0],
+      lamp: [lit ? ptr.x : -120, lit ? ptr.y : -160, 230], room: [0, 0],
     });
     for (const c of [...gone, card]) {
       if (!c) continue;
@@ -337,6 +343,10 @@ export function createViewer(gl: GL, kit: Kit, painter: Painter, opts: ViewerOpt
       return ptr.on ? "card" : "beside";
     },
     leavePointer() { if (!ptr.down) ptr.inside = false; },
+    lampless(off) {
+      lampOff = off;
+      settled = false;
+    },
     dispose() {
       dead = true;
       round++;

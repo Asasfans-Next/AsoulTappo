@@ -12,6 +12,7 @@ import type { CardPlace } from "../../photo/place";
 import { createViewer, type Viewer } from "../../photo/viewer";
 import { formatCount } from "../../income";
 import { photoView, type PhotocardSettled } from "../../stores/photocards";
+import { settings } from "../../stores/settings";
 import { reducedMotion } from "../../stores/theme";
 import { ui } from "../../stores/ui";
 import { takeFocus, trapTab } from "../../ui/focus";
@@ -87,6 +88,7 @@ async function start(): Promise<void> {
   mount = mountScene(host.value, v, { layer: 2 });
   mount.show(pageActive.value);
   v.open(faceOf(props.item), { from: props.from, write: props.write, near: nearOf(props.item) });
+  v.lampless(!settings.photoLamp);
   mount.wake();
 }
 watch(() => props.item, (item, was) => {
@@ -103,6 +105,11 @@ function sign() {
   viewer.value?.write();
   mount?.wake();
 }
+// Off, the light stays put and the card is only turned by hand (stores/settings.ts `photoLamp`).
+watch(() => settings.photoLamp, (on) => {
+  viewer.value?.lampless(!on);
+  mount?.wake();
+});
 async function close() {
   if (closing.value) return;
   closing.value = true;
@@ -210,6 +217,7 @@ onDeactivated(() => {
           <span v-if="!flat" class="keys">
             <button type="button" class="ui-btn small" @click="turnOver"><Icon name="swap" :size="14" />翻面</button>
             <button v-if="signed" type="button" class="ui-btn small" @click="sign"><Icon name="pencil" :size="13" />签一遍</button>
+            <button type="button" class="ui-btn small" :aria-pressed="settings.photoLamp" @click="settings.photoLamp = !settings.photoLamp">光点</button>
           </span>
           <button v-if="shop && !owned" type="button" class="ui-btn primary" @click="emit('shop')">去买小卡</button>
         </div>

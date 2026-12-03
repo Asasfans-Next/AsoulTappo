@@ -200,6 +200,9 @@ export interface Settings {
   firstMonthClaimed: boolean;
   /** The first-run guide's progress (src/guide.ts); replaced as a whole, never changed in place. */
   guide: Guide;
+  /** A photocard looked at (panel/photo/PhotoViewer.vue) has a light that follows the pointer and leans after it; off,
+   *  the light stays put and the card is only turned by hand. */
+  photoLamp: boolean;
 }
 
 const KEY = "asoultappo.settings.v1";
@@ -325,6 +328,7 @@ export const DEFAULT_SETTINGS: Settings = {
   firstMonthDays: [],
   firstMonthClaimed: false,
   guide: cleanGuide(undefined),
+  photoLamp: true,
 };
 
 /** A note as it is kept: trimmed and at most SKIN_NOTE_MAX characters. */
