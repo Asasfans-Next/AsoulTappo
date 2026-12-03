@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { getCharacter } from "../characters";
+import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { PANEL_SIZES, settings } from "../stores/settings";
+import { largestPanelSize } from "./panelFit";
 import { adminStatus, autostartStatus, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
 import { emoteKeysLabel, emoteModsOf, setEmoteKeys, shortcutLabel, shortcutOf } from "../desktop/bossKey";
 import { status, saveCode, activeAccount, setAccount, refreshAccount, serverPackBase } from "../stores/player";
@@ -74,6 +76,44 @@ const promoOpen = ref(false);
  */
 const panelDraft = ref(settings.panelSize);
 watch(() => settings.panelSize, (v) => { panelDraft.value = v; });
+/**
+ * The largest size the panel's monitor can show (panelFit.ts): larger ones come out the same, so the slider stops
+ * there. A larger saved size stays saved and shows as this one; every size until the monitor is known.
+ */
+const panelMax = ref<number>(PANEL_SIZES[1]);
+const panelShown = computed({
+  get: () => Math.min(panelDraft.value, panelMax.value),
+  set: (v: number) => { panelDraft.value = v; },
+});
+async function measurePanelMax() {
+  try {
+    const m = await currentMonitor();
+    if (m) panelMax.value = largestPanelSize(m.workArea.size.width, m.workArea.size.height, m.scaleFactor);
+  } catch {
+    // The slider keeps every size.
+  }
+}
+/** Measured again once the panel has stopped moving or resizing: it may be on another monitor. */
+let panelMeasureTimer: ReturnType<typeof setTimeout> | undefined;
+const remeasurePanel = () => {
+  clearTimeout(panelMeasureTimer);
+  panelMeasureTimer = setTimeout(() => void measurePanelMax(), 300);
+};
+const panelWatchStops: (() => void)[] = [];
+let settingsUnmounted = false;
+onMounted(() => {
+  if (!isTauri) return;
+  void measurePanelMax();
+  const win = getCurrentWindow();
+  for (const listen of [win.onMoved(remeasurePanel), win.onResized(remeasurePanel)]) {
+    void listen.then((stop) => (settingsUnmounted ? stop() : panelWatchStops.push(stop))).catch(() => {});
+  }
+});
+onBeforeUnmount(() => {
+  settingsUnmounted = true;
+  clearTimeout(panelMeasureTimer);
+  for (const stop of panelWatchStops.splice(0)) stop();
+});
 /** The health reminders' own dialog; the row's key says how many are on. */
 const tipsOpen = ref(false);
 const tipsLabel = computed(() => {
@@ -351,8 +391,8 @@ async function exportLogFile() {
               <label v-if="isTauri" class="ui-row">
                 <span>面板大小</span>
                 <span class="ui-ctl">
-                  <RangeInput v-model="panelDraft" :min="PANEL_SIZES[0]" :max="PANEL_SIZES[1]" :step="0.1" @change="settings.panelSize = panelDraft" />
-                  <b class="ui-val">×{{ panelDraft.toFixed(1) }}</b>
+                  <RangeInput v-model="panelShown" :min="PANEL_SIZES[0]" :max="panelMax" :step="0.1" @change="settings.panelSize = panelDraft" />
+                  <b class="ui-val">×{{ panelShown.toFixed(1) }}</b>
                 </span>
               </label>
               <label class="ui-row">
