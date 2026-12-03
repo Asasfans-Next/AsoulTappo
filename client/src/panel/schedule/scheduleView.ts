@@ -371,9 +371,19 @@ export function memberNameForId(
 }
 
 /**
- * Resolves the left 4px stripe CSS background for a ticket card:
+ * The members an event shows: "asoul" is the A-SOUL account it airs on, so with members named beside it the event
+ * shows those members; "asoul" alone stands for all five.
+ */
+export function shownMemberIds(memberIds: readonly string[]): readonly string[] {
+  if (!memberIds.includes("asoul")) return memberIds;
+  const named = memberIds.filter((id) => id !== "asoul");
+  return named.length ? named : memberIds;
+}
+
+/**
+ * Resolves the left 4px stripe CSS background for a ticket card, from the members it shows (`shownMemberIds`):
  * - Ended / cancelled -> var(--c-200)
- * - 5+ members or includes "asoul" -> 5-member equal-split vertical ribbon
+ * - 5+ members, or "asoul" alone -> 5-member equal-split vertical ribbon
  * - 2..4 members -> equal-split vertical member colors
  * - 1 member -> single solid member color
  * - No matched member color -> var(--c-400)
@@ -384,6 +394,7 @@ export function resolveMemberStripe(
   members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
 ): string {
   if (muted) return "var(--c-200)";
+  memberIds = shownMemberIds(memberIds);
   if (memberIds.includes("asoul") || memberIds.length >= 5) return FIVE_MEMBER_BAR_BG;
   const colors: string[] = [];
   for (const id of memberIds) {

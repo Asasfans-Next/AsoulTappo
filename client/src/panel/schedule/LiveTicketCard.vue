@@ -24,6 +24,7 @@ import {
   memberColorForId,
   memberNameForId,
   resolveMemberStripe,
+  shownMemberIds,
   weekdayOfDateKey,
 } from "./scheduleView";
 
@@ -72,7 +73,7 @@ const allDayDateText = computed(() => {
 });
 
 const memberBadges = computed(() =>
-  props.event.memberIds.map((id) => {
+  shownMemberIds(props.event.memberIds).map((id) => {
     const info = props.members[id] ?? DEFAULT_CALENDAR_MEMBERS[id];
     return {
       id,

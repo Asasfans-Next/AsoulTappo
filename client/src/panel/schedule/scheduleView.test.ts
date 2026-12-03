@@ -18,6 +18,7 @@ import {
   getTicketState,
   isPreLive,
   resolveMemberStripe,
+  shownMemberIds,
   toBeijingDateKey,
   type ScheduleFilter,
 } from "./scheduleView";
@@ -286,6 +287,12 @@ describe("resolveMemberStripe & formatEventSummary", () => {
       `linear-gradient(180deg, ${MEMBER_COLORS["嘉然"]} 0.00% 50.00%, ${MEMBER_COLORS["贝拉"]} 50.00% 100.00%)`,
     );
     expect(resolveMemberStripe(["asoul"], false)).toBe(FIVE_MEMBER_BAR_BG);
+    // A show on the A-SOUL account with three members named: their colours, not all five.
+    expect(resolveMemberStripe(["diana", "eileen", "bella", "asoul"], false)).toBe(
+      resolveMemberStripe(["diana", "eileen", "bella"], false),
+    );
+    expect(shownMemberIds(["diana", "eileen", "bella", "asoul"])).toEqual(["diana", "eileen", "bella"]);
+    expect(shownMemberIds(["asoul"])).toEqual(["asoul"]);
     expect(resolveMemberStripe(["diana", "eileen", "bella", "fiona", "gladys"], false)).toBe(FIVE_MEMBER_BAR_BG);
     expect(resolveMemberStripe(["diana"], true)).toBe("var(--c-200)");
   });
