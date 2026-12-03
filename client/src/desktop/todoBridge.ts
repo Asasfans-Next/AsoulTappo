@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "../composables/tauri";
 import type { Settings } from "../stores/settings";
 import { todos } from "../stores/todo";
+import { setThemeUnlocked } from "../stores/uiTheme";
 import type { Todo } from "../todo";
 import { syncSettings } from "./settingsSync";
 import { requestDesktop } from "./transport";
@@ -12,9 +13,11 @@ import { requestDesktop } from "./transport";
 export async function initTodoWindow(): Promise<() => void> {
   if (!isTauri) return () => {};
   const unTodos = await listen<Todo[]>("desktop:todos", ({ payload }) => { todos.value = payload; }, { target: "todo" });
+  const unTheme = await listen<boolean>("desktop:theme-unlocked", ({ payload }) => setThemeUnlocked(payload), { target: "todo" });
   const synced = await syncSettings();
-  const initial = await requestDesktop<{ settings: Settings; todos: Todo[] }>("todoSync");
+  const initial = await requestDesktop<{ settings: Settings; todos: Todo[]; themeUnlocked: boolean }>("todoSync");
   synced.apply(initial.settings);
   todos.value = initial.todos;
-  return () => { unTodos(); synced.stop(); };
+  setThemeUnlocked(initial.themeUnlocked);
+  return () => { unTodos(); unTheme(); synced.stop(); };
 }

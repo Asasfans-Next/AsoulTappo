@@ -18,6 +18,7 @@ import { windowVisible } from "../stores/activity";
 import { counter } from "../stores/counter";
 import { tidyRemotes } from "../stores/desk";
 import { ui } from "../stores/ui";
+import { themeUnlocked } from "../stores/uiTheme";
 import { guideLink } from "../stores/guide";
 import * as feedbackStore from "../stores/feedback";
 import * as liveCalendarStore from "../stores/liveCalendar";
@@ -361,6 +362,10 @@ export async function initDesktop(): Promise<() => void> {
   }, { target: "main" });
   // The todos' window (desktop/todoBridge.ts) gets the list on every change, also while it is hidden: it is small.
   const stopTodos = watch(() => todoStore.todos.value, (list) => { void emitTo("todo", "desktop:todos", list); });
+  // The todos' and the race's windows hold no collection: they are told whether the Aulos look is unlocked.
+  const stopTheme = watch(themeUnlocked, (unlocked) => {
+    for (const label of ["todo", "race"] as const) void emitTo(label, "desktop:theme-unlocked", unlocked);
+  });
   const unlisten = await listen<DesktopRequest>("desktop:request", async ({ payload: { id, action, args, from = "panel" } }) => {
     try {
       let result: unknown;
@@ -406,8 +411,8 @@ export async function initDesktop(): Promise<() => void> {
         case "endPomodoro": pomodoroStore.endPomodoro(); break;
         case "tryReminder": nudgeStore.tryReminder(args[0] as Reminder); break;
         case "todo": todoStore.todoRequest(args[0] as todoStore.TodoMethod, args[1]); break;
-        case "todoSync": result = { settings, todos: todoStore.todos.value }; break;
-        case "raceSync": result = { settings }; break;
+        case "todoSync": result = { settings, todos: todoStore.todos.value, themeUnlocked: themeUnlocked.value }; break;
+        case "raceSync": result = { settings, themeUnlocked: themeUnlocked.value }; break;
         case "ddz": ddzStore.ddzRequest(args[0] as ddzStore.DdzOp, ...args.slice(1)); break;
         case "feedback": result = await feedbackStore.sendFeedback(args[0] as feedbackStore.FeedbackDraft); break;
         case "loadCalendar": result = await liveCalendarStore.loadLiveCalendar((args[0] as { force?: boolean; from?: string; until?: string } | null) ?? undefined); break;
@@ -426,7 +431,7 @@ export async function initDesktop(): Promise<() => void> {
   return () => {
     stopped = true;
     edgeScheduled = false;
-    unlisten(); unInterest(); unDdzClosed(); stops.forEach((stop) => stop()); stopMembers(); stopEmote(); stopMotion(); stopTodos();
+    unlisten(); unInterest(); unDdzClosed(); stops.forEach((stop) => stop()); stopMembers(); stopEmote(); stopMotion(); stopTodos(); stopTheme();
     room.setPanelMotionInterest([]);
     memberStops.forEach((stop) => stop()); clearTimeout(motionTimer); clearTimeout(stateTimer); syncedSettings.stop();
   };

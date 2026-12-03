@@ -2,9 +2,12 @@ import { createApp } from "vue";
 import "./ui/tokens.css";
 import { isDdzWindow, isPanelWindow, isRaceWindow, isTodoWindow, prepareWindow } from "./composables/tauri";
 import { startActivity } from "./stores/activity";
+import { startUiTheme } from "./stores/uiTheme";
 
 const kind = isPanelWindow ? "panel" : isTodoWindow ? "todo" : isRaceWindow ? "race" : isDdzWindow ? "ddz" : "desk";
 prepareWindow(kind);
+// The look follows the settings from the first frame; the unlock comes in with the collection or from the desk.
+startUiTheme();
 
 // One function per import. As the two arms of one conditional, the minifier folds them into a single
 // preload call and the build gives both windows the desk's style sheets: the panel then has no frame.
@@ -35,9 +38,11 @@ async function main() {
   // The desk, and the windows that mirror it (the panel, the dou dizhu table's): the table is drawn once the desk's
   // state is in.
   const { initDesktop } = await import("./desktop/bridge");
+  const { trackThemeUnlock } = await import("./stores/uiThemeUnlock");
   const stopActivity = await startActivity();
   const stop = await initDesktop();
-  window.addEventListener("beforeunload", () => { stopActivity(); stop(); }, { once: true });
+  const stopTheme = trackThemeUnlock();
+  window.addEventListener("beforeunload", () => { stopActivity(); stop(); stopTheme(); }, { once: true });
   createApp((await root).default).mount("#app");
 }
 void main();

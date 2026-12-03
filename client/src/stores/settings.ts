@@ -7,6 +7,7 @@ import { roomStatus } from "../roomStatus";
 import { isTauri, windowLabel } from "../composables/tauri";
 import { STANDALONE } from "../edition";
 import { cleanGuide, mergeGuide, type Guide } from "../guide";
+import { cleanTheme, type UiTheme } from "../uiTheme";
 import { LIVE_REMIND_LEADS, type LiveRemindLead, type LiveStarItem } from "../calendar/types";
 import type { ScheduleZone } from "../calendar/time";
 
@@ -203,6 +204,8 @@ export interface Settings {
   /** A photocard looked at (panel/photo/PhotoViewer.vue) has a light that follows the pointer and leans after it; off,
    *  the light stays put and the card is only turned by hand. */
   photoLamp: boolean;
+  /** The look of every window (src/uiTheme.ts); "aulos" is drawn only once the three Aulos skins are owned. */
+  theme: UiTheme;
 }
 
 const KEY = "asoultappo.settings.v1";
@@ -329,6 +332,7 @@ export const DEFAULT_SETTINGS: Settings = {
   firstMonthClaimed: false,
   guide: cleanGuide(undefined),
   photoLamp: true,
+  theme: "default",
 };
 
 /** A note as it is kept: trimmed and at most SKIN_NOTE_MAX characters. */
@@ -486,6 +490,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.reminders = cleanReminders(out.reminders);
   // Missing up to 1.2.5: the guide then starts.
   out.guide = cleanGuide(out.guide);
+  out.theme = cleanTheme(out.theme);
   return out;
 }
 
