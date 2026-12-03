@@ -51,6 +51,10 @@ LIVE_WORDS = ("直播", "开播", "突击", "歌回", "歌会", "杂谈", "联�
 OTHER_WORDS = ("投稿", "视频", "周边", "开售", "发售", "通贩", "杂志", "商务", "线下", "展会", "公示", "壁纸")
 DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 TIMING_FIELDS = ("allDay", "startAt", "endAt", "startDate", "endDate")
+# The feed's URL is the live room; the announcement post is a line of the description ("动态: https://…").
+POST_LINE = re.compile(r"动态\s*[:：]\s*(https://[^\s<>\"']+)")
+POST_URL = re.compile(r"https://(?:(?:www|m)\.bilibili\.com/opus/|t\.bilibili\.com/)[0-9]+[^\s<>\"']*")
+LIVE_ROOM = re.compile(r"/(?:h5/)?([0-9]+)")
 
 
 def _https_url(value: str, *, source: bool = False) -> bool:
@@ -67,6 +71,25 @@ def _https_url(value: str, *, source: bool = False) -> bool:
     if parts.netloc.lower() == f"[{host}]":
         return True  # urlsplit has already validated the bracketed address.
     return parts.netloc.lower() == host and bool(re.fullmatch(r"[\w.!$&'()*+,;=~%-]+", host))
+
+
+def _live_room(url: str | None) -> str | None:
+    """https://live.bilibili.com/<room> for a link to a Bilibili live room, else None."""
+    if not url:
+        return None
+    parsed = urlsplit(url)
+    room = LIVE_ROOM.fullmatch(parsed.path) if parsed.hostname == "live.bilibili.com" else None
+    return f"https://live.bilibili.com/{room[1]}" if room else None
+
+
+def _post_link(description: str) -> str | None:
+    """The announcement post the description links to: its 动态 line, else the first Bilibili post link in it."""
+    line, bare = POST_LINE.search(description), POST_URL.search(description)
+    for found in (line and line[1], bare and bare[0]):
+        link = found and found.rstrip("。，,.;；)）")
+        if link and _https_url(link) and not _live_room(link):
+            return link
+    return None
 
 
 @dataclass(frozen=True)
@@ -197,6 +220,8 @@ class ParsedCalendarEvent:
     start_date: str | None
     end_date: str | None
     original_url: str | None
+    # The live room the feed's URL names, which the event's live link is made from.
+    live_url: str | None = None
 
     @property
     def fields(self) -> dict[str, Any]:
@@ -204,7 +229,7 @@ class ParsedCalendarEvent:
                 "categories": self.categories, "label": self.label, "kind": self.kind, "status": self.status,
                 "memberIds": self.member_ids, "allDay": self.all_day, "startAt": self.start_at,
                 "endAt": self.end_at, "startDate": self.start_date, "endDate": self.end_date,
-                "originalUrl": self.original_url, "liveUrl": None, "replayUrl": None}
+                "originalUrl": self.original_url, "liveUrl": self.live_url, "replayUrl": None}
 
 
 def _event(properties: dict[str, _Property], categories: list[str], members: dict[str, dict],
@@ -249,14 +274,15 @@ def _event(properties: dict[str, _Property], categories: list[str], members: dic
     sequence_text = value("SEQUENCE").strip()
     sequence = int(sequence_text) if re.fullmatch(r"[+-]?[0-9]+", sequence_text) else 0
 
-    original = value("URL")
-    original = original if _https_url(original) else None
+    url = value("URL")
+    url = url if _https_url(url) else None
+    room = _live_room(url)
+    original = _post_link(description) or (None if room else url)
     category_text = " ".join(categories)
     kind_text = f"{title} {location} {category_text}".lower()
     if all_day:
         kind = "other"
-    elif ((original and urlsplit(original).hostname == "live.bilibili.com")
-          or any(word in kind_text for word in LIVE_WORDS)):
+    elif room or any(word in kind_text for word in LIVE_WORDS):
         kind = "live"
     else:
         kind = "other" if any(word in kind_text for word in OTHER_WORDS) else "live"
@@ -269,7 +295,7 @@ def _event(properties: dict[str, _Property], categories: list[str], members: dic
                                location=location, categories=categories, label=label[1].split("/", 1)[0].strip()[:16]
                                if label else None, kind=kind, status=status, member_ids=member_ids, all_day=all_day,
                                start_at=start_at, end_at=end_at, start_date=start_date, end_date=end_date,
-                               original_url=original)
+                               original_url=original, live_url=room)
 
 
 def parse_ics(raw: str, members: dict[str, dict], source_key: str = "default") -> list[ParsedCalendarEvent]:
@@ -400,13 +426,10 @@ def _live_link(fields: dict, patch: dict, manual: bool, members: dict[str, dict]
         return override or None
     if manual and fields["liveUrl"]:
         return fields["liveUrl"]
-    original = fields["originalUrl"]
-    if original:
-        parsed = urlsplit(original)
-        if parsed.hostname == "live.bilibili.com":
-            room = re.fullmatch(r"/(?:h5/)?([0-9]+)", parsed.path)
-            if room:
-                return f"https://live.bilibili.com/{room[1]}"
+    # The feed's room, or an original link that is itself a live room (events stored before the post was split out).
+    room = _live_room(fields["liveUrl"]) or _live_room(fields["originalUrl"])
+    if room:
+        return room
     if fields["kind"] == "live":
         if "asoul" in fields["memberIds"]:
             room_id = members.get("asoul", {}).get("roomId")
@@ -431,8 +454,12 @@ def _project(event: dict, members: dict[str, dict]) -> tuple[dict, int, int]:
             # A partial time edit can become invalid after the upstream changes the other endpoint.
             fields.update((key, raw[key]) for key in TIMING_FIELDS)
     _clear_unused_times(fields)
-    live = _live_link({**fields, "liveUrl": raw["liveUrl"]}, patch, event["source_key"] == "manual", members)
-    links = {"live": live, "original": fields.pop("originalUrl") or None, "replay": fields.pop("replayUrl") or None}
+    manual = event["source_key"] == "manual"
+    live = _live_link({**fields, "liveUrl": raw["liveUrl"]}, patch, manual, members)
+    original = fields.pop("originalUrl") or None
+    if original and not manual and "originalUrl" not in patch and _live_room(original):
+        original = None  # Stored before the post was split out: the feed's URL is the room, not a post.
+    links = {"live": live, "original": original, "replay": fields.pop("replayUrl") or None}
     fields.pop("liveUrl")
     return {**fields, "id": event["id"], "links": links, "pinned": bool(override and override["pinned"]),
             "revision": event["revision"] + (override["revision"] if override else 0)}, start, end

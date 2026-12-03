@@ -89,6 +89,25 @@ def test_parse_folds_text_uses_time_zones_and_ignores_alarms():
     assert (multiday.end_date, week.end_date) == ("2026-12-04", "2026-12-12")
 
 
+def test_parse_takes_the_post_from_the_description_and_the_room_from_the_url():
+    room = "URL:https://live.bilibili.com/22632424"
+    post, bare, none, page = parse_ics(ics(
+        event("post", ":20261205T120000", "【突击】贝拉突击", room,
+              r"DESCRIPTION:突击 | 贝拉\n\n直播间：https://live.bilibili.com/22632424\n\n"
+              r"动态: https://www.bilibili.com/opus/1277160035040886784"),
+        event("bare", ":20261205T130000", "嘉然直播", room,
+              r"DESCRIPTION:见 https://t.bilibili.com/1277228419538485249。"),
+        event("none", ":20261205T140000", "乃琳直播", room, r"DESCRIPTION:直播间：https://live.bilibili.com/22625027"),
+        event("page", ":20261205T150000", "B站投稿", "URL:https://www.bilibili.com/video/BV1xx411c7mD"),
+    ), DEFAULT_MEMBERS)
+    assert (post.original_url, post.live_url, post.kind) == (
+        "https://www.bilibili.com/opus/1277160035040886784", "https://live.bilibili.com/22632424", "live")
+    assert bare.original_url == "https://t.bilibili.com/1277228419538485249"
+    assert (none.original_url, none.live_url) == (None, "https://live.bilibili.com/22632424")
+    assert (page.original_url, page.live_url, page.kind) == ("https://www.bilibili.com/video/BV1xx411c7mD", None,
+                                                             "other")
+
+
 def test_parse_identity_recurrence_ids_and_sequence_ties():
     start = ":20261129T200000"
     records = parse_ics(ics(
@@ -209,8 +228,7 @@ def test_links_and_gone_future_with_history_and_reappearance(setup):
     assert shown["A-SOUL 团播（嘉然、乃琳）"]["memberIds"] == ["diana", "eileen", "asoul"]
     assert shown["A-SOUL 团播（嘉然、乃琳）"]["links"]["live"] == f'https://live.bilibili.com/{DEFAULT_MEMBERS["asoul"]["roomId"]}'
     assert shown["嘉然&乃琳"]["links"]["live"] is None
-    assert shown["乃琳"]["links"] == {"original": "https://live.bilibili.com/h5/123?x=1",
-                                    "live": "https://live.bilibili.com/123", "replay": None}
+    assert shown["乃琳"]["links"] == {"original": None, "live": "https://live.bilibili.com/123", "replay": None}
     clock[0] += 60
     sync(client, pending, ok())
     assert client.get("/api/calendar").json()["events"] == [shown["嘉然歌回"]]
