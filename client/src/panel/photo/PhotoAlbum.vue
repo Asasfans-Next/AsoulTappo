@@ -205,7 +205,6 @@ h4 small.full b {
   border-radius: 4px;
   background: #fff;
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 6px 14px -8px rgba(var(--shadow-rgb), 0.4);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
@@ -237,7 +236,6 @@ h4 small.full b {
 .sleeve.miss {
   background: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.08);
 }
 .sleeve.miss :deep(img) {

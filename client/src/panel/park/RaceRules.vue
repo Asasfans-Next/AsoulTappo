@@ -293,7 +293,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   width: 58%;
   height: 58%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, #fff, var(--c-300) 58%, var(--c-600));
+  background: radial-gradient(circle at 50% 40%, #fff, var(--keep-300) 58%, var(--c-600));
   --paper: 0;
   color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 2px rgba(var(--c-900-rgb), 0.42), 0 0 0 1.5px #fff;
@@ -343,7 +343,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(180deg, var(--c-300), var(--c-400));
+  background: linear-gradient(180deg, var(--keep-300), var(--c-400));
   --paper: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 1.5px var(--c-600);
   color: var(--ink);

@@ -195,12 +195,10 @@ ol {
 .ui-tag.holo {
   background: var(--grad-holo);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
 }
 .ui-tag.from {
   --tag-bg: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--c-800);
   overflow: hidden;
   text-overflow: ellipsis;

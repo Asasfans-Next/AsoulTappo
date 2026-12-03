@@ -516,7 +516,7 @@ async function nextBatch() {
   --near-glow: color-mix(in srgb, var(--holo-lilac) 85%, transparent);
 }
 .pity.featured svg {
-  color: var(--pearl-deep);
+  color: var(--pearl-ink);
 }
 .pity.featured .ui-bar > i {
   background: var(--grad-pearl);
@@ -553,14 +553,14 @@ async function nextBatch() {
   font-style: normal;
 }
 .pity.legendary .near-tag {
-  background: color-mix(in oklab, var(--gold-soft) 55%, var(--surface));
+  background: color-mix(in oklab, var(--gold-soft) 55%, #fff);
   --paper: 0;
   color: var(--ink);
 }
 .pity.featured .near-tag {
   background: color-mix(in srgb, var(--holo-lilac) 28%, var(--surface));
   --paper: 1;
-  color: var(--night);
+  color: var(--night-ink);
 }
 .pity.near b {
   color: var(--coral-ink);
@@ -569,7 +569,7 @@ async function nextBatch() {
   color: color-mix(in oklab, var(--gold) 65%, var(--ink));
 }
 .pity.featured.near b {
-  color: var(--night);
+  color: var(--night-ink);
 }
 .pity.near .ui-bar {
   overflow: visible;
@@ -888,7 +888,7 @@ async function nextBatch() {
 }
 .rates .featured-row .tier-cell {
   font-weight: 800;
-  color: var(--night);
+  color: var(--night-ink);
 }
 .tier-name {
   display: flex;
@@ -902,7 +902,7 @@ async function nextBatch() {
 .rates .legendary {
   --swatch: var(--grad-gold);
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 28%, var(--surface)), transparent 80%);
-  --paper: 0;
+  --paper: 1;
   color: var(--ground-ink, currentColor);
 }
 .rates .legendary .tier-cell {
@@ -946,7 +946,7 @@ async function nextBatch() {
 .rates .holo-odds b {
   margin-left: 3px;
   font: 800 var(--fs-strong)/1 var(--font-latin);
-  color: var(--night);
+  color: var(--night-ink);
 }
 .rates .pity-col {
   text-align: right;
@@ -966,10 +966,10 @@ async function nextBatch() {
 .rates .featured-row .pity-pill {
   background: color-mix(in srgb, var(--holo-lilac) 24%, var(--surface));
   --paper: 1;
-  color: var(--night);
+  color: var(--night-ink);
 }
 .rates .legendary .pity-pill {
-  background: color-mix(in oklab, var(--gold-soft) 45%, var(--surface));
+  background: color-mix(in oklab, var(--gold-soft) 45%, #fff);
   --paper: 0;
   color: var(--ink);
 }

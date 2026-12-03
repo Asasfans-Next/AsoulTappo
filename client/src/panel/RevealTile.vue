@@ -680,13 +680,11 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
 .tone-legendary .fresh {
   --tag-bg: var(--grad-gold);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .tone-limited .fresh {
   --tag-bg: var(--grad-pearl);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
 }
 .turned:not(.calm) .fresh {

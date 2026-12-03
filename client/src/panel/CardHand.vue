@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
   padding: calc(var(--card-w) * 0.015);
   box-sizing: border-box;
   border-radius: var(--radius-m);
-  background: var(--frame-fill, var(--surface)) var(--frame-at, 0 0) / var(--frame-size, auto);
+  background: var(--frame-fill, #fff) var(--frame-at, 0 0) / var(--frame-size, auto);
   --paper: 0;
   color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 16px 28px -16px rgba(var(--shadow-rgb), 0.6);
@@ -499,7 +499,6 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-s);
   background: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast);
 }

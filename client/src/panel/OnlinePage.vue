@@ -782,7 +782,6 @@ async function copy() {
 .who .at-table {
   --tag-bg: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--coral-ink);
 }
 .who .host {

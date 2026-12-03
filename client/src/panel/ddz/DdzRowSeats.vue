@@ -57,12 +57,11 @@ watch(() => props.left?.slice(), (now, was) => {
   border-radius: 50%;
   background: var(--surface);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--c-200);
 }
 .face > :first-child { border-radius: 50%; }
 .empty .face { background: none; box-shadow: none; border: 1.5px dashed var(--c-300); box-sizing: border-box; }
-.other .face { background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); box-shadow: none; }
+.other .face { background: var(--c-100); --paper: 1; box-shadow: none; }
 /* An empty seat to sit at: the ring fills a little under the pointer and lifts, as a key does. */
 button.face { cursor: pointer; transition: translate var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 button.face:hover { translate: 0 -1px; background: var(--c-50); --paper: 1; }

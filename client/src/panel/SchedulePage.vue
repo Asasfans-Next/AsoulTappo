@@ -923,7 +923,6 @@ onBeforeUnmount(() => {
 .today-tag {
   --tag-bg: var(--c-500);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
   align-self: center;
 }
@@ -1165,7 +1164,6 @@ onBeforeUnmount(() => {
   .week-cell.selected {
     background: var(--c-500);
     --paper: 0;
-    color: var(--ground-ink, currentColor);
     box-shadow: 0 2px 0 var(--c-600);
   }
   .week-wd {

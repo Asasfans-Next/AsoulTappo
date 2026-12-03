@@ -660,7 +660,7 @@ onDeactivated(() => {
 .group .kind {
   background: #fff;
   --paper: 0;
-  color: var(--night);
+  color: var(--night-ink);
 }
 .who {
   font: 800 21px/1 var(--font);
@@ -858,11 +858,11 @@ onDeactivated(() => {
 .pill.duo {
   background: color-mix(in srgb, var(--holo-lilac) 42%, #fff);
   --paper: 0;
-  color: var(--night);
+  color: var(--night-ink);
 }
 .pill.group b,
 .pill.duo b {
-  color: var(--night);
+  color: var(--night-ink);
 }
 .pill.paid svg {
   color: var(--coral-ink);

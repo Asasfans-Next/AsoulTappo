@@ -195,12 +195,12 @@ const barOf = (row: OddsRow) => `${Math.min(100, row.rate)}%`;
   --swatch: var(--grad-gold);
   --bar: var(--gold);
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 18%, var(--surface)), transparent 78%);
-  --paper: 0;
+  --paper: 1;
   color: var(--ground-ink, currentColor);
 }
 .rates .legendary.top {
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 32%, var(--surface)), transparent 84%);
-  --paper: 0;
+  --paper: 1;
   color: var(--ground-ink, currentColor);
 }
 .rates .epic {

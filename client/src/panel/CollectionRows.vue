@@ -226,7 +226,6 @@ button.c-row:focus-visible {
   background: linear-gradient(125deg, var(--pearl), var(--holo-pink) 20%, #fff 30%, var(--holo-lilac) 45%, var(--pearl-deep) 62%,
     var(--holo-mint) 80%, var(--holo-cream));
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   background-size: 200% 200%;
 }
 .closet.peeking .thumb.pearl,
@@ -389,7 +388,7 @@ button.c-row:focus-visible {
 }
 .who svg {
   margin-left: auto;
-  color: var(--pearl-deep);
+  color: var(--pearl-ink);
 }
 @container panel (max-width: 820px) {
   .groups {

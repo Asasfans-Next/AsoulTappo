@@ -175,7 +175,7 @@ const swap = computed(() => {
 .near-tag {
   padding: 1px 5px;
   border-radius: 4px;
-  background: color-mix(in oklab, var(--gold-soft) 55%, var(--surface));
+  background: color-mix(in oklab, var(--gold-soft) 55%, #fff);
   --paper: 0;
   color: var(--ink);
   font: 800 10px/1.2 var(--font);

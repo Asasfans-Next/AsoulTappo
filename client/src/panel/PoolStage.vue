@@ -428,7 +428,6 @@ h3 {
 .tier.gold {
   --tag-bg: var(--grad-gold);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .tier em {

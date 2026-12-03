@@ -206,7 +206,6 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   text-transform: uppercase;
   background: var(--surface);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 2px rgba(var(--c-900-rgb), 0.06), var(--shadow-paper);
   transition: box-shadow var(--dur-fast), background var(--dur-fast), opacity var(--dur-fast);
 }

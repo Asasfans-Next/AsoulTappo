@@ -119,7 +119,7 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
 .head .x { font: 800 70px/1 var(--font-latin); letter-spacing: -1px; color: var(--coral-ink); }
 .head .x i { font-style: normal; font-size: 38px; margin-right: 2px; opacity: 0.9; }
 .why { display: flex; flex-wrap: wrap; gap: 8px; padding: 15px 26px 2px; }
-.why .ui-tag { --tag-bg: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); --tag-fg: var(--coral-ink); line-height: 28px; padding: 0 12px; font-size: 15px; }
+.why .ui-tag { --tag-bg: var(--c-100); --paper: 1; --tag-fg: var(--coral-ink); line-height: 28px; padding: 0 12px; font-size: 15px; }
 .why .ui-tag b { font: 800 18px/1 var(--font-latin); margin-left: 5px; }
 .rows { display: flex; flex-direction: column; gap: 8px; padding: 13px 20px 0; }
 .row {

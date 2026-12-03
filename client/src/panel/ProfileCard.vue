@@ -506,7 +506,6 @@ button.art-box:hover .art {
   overflow: hidden;
   background: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.18), 0 12px 22px -12px rgba(var(--shadow-rgb), 0.55);
   cursor: pointer;
 }
@@ -562,8 +561,8 @@ button.art-box:hover .art {
   place-items: center;
   box-sizing: border-box;
   border: 2px dashed var(--c-300);
-  background: rgba(255, 255, 255, 0.78);
-  --paper: 0;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  --paper: 1;
   backdrop-filter: blur(6px);
   color: var(--c-400);
   box-shadow: none;

@@ -238,7 +238,6 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 .tier-badge {
   --tag-bg: var(--c-200);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .day-entry:first-child .tier-badge:not(.dark) {

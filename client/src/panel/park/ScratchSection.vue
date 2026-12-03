@@ -1090,7 +1090,7 @@ watch(() => status.value?.player, (player, was) => {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.94), inset 0 1px 3px rgba(var(--c-900-rgb), 0.14);
 }
 .premium .field {
-  background: color-mix(in oklab, var(--c-700) 24%, var(--c-100));
+  background: color-mix(in oklab, var(--c-700) 24%, var(--keep-100));
   --paper: 0;
   color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.88), inset 0 1px 4px rgba(var(--c-900-rgb), 0.28);
@@ -1526,7 +1526,6 @@ watch(() => status.value?.player, (player, was) => {
   border-radius: var(--radius-m);
   background: linear-gradient(180deg, var(--c-50), var(--c-100));
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow:
     0 var(--key-lip-h) 0 var(--c-200),
     0 4px 10px -4px rgba(var(--c-900-rgb), 0.18),

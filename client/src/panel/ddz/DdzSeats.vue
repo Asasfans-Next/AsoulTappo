@@ -68,7 +68,7 @@ const face = (s: unknown) => (s && s !== "pending" && s !== "other" ? (s as { ch
 }
 .bare .face { box-shadow: 0 0 0 2px #fff; }
 /* White under the face's own tint, which is see-through. */
-.face { background: #fff; --paper: 0; color: var(--ground-ink, currentColor); }
+.face { background: #fff; --paper: 0; }
 .face > * { border-radius: 50%; }
 .empty .face { background: none; box-shadow: none; border: 2px dashed rgba(255, 255, 255, 0.75); box-sizing: border-box; }
 /* An empty seat to sit at: the ring fills a little under the pointer and lifts, as a key does. */

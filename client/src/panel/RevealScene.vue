@@ -876,10 +876,10 @@ onDeactivated(() => {
 .hit-pill.limited {
   background: var(--grad-pearl);
   --paper: 0;
-  color: var(--night);
+  color: var(--night-ink);
 }
 .hit-pill.limited b {
-  color: var(--night);
+  color: var(--night-ink);
 }
 .hit-pill.holo {
   background: var(--night);
@@ -1108,13 +1108,11 @@ onDeactivated(() => {
 .tone-legendary .solo-kind {
   --tag-bg: var(--grad-gold);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .tone-limited .solo-kind {
   --tag-bg: var(--grad-pearl);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
 }
 .solo-band.tone-holo {
@@ -1124,7 +1122,6 @@ onDeactivated(() => {
 .tone-holo .solo-kind {
   --tag-bg: var(--night);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
 }
 .tone-holo .solo-word {
   text-shadow: 0 2px 0 color-mix(in srgb, var(--night) 30%, transparent), 0 0 22px color-mix(in srgb, var(--night) 20%, transparent);

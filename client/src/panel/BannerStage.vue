@@ -2103,7 +2103,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.92);
   --paper: 0;
   box-shadow: 0 0 0 1.5px var(--pearl), 0 6px 14px -6px rgba(var(--shadow-rgb), 0.35);
-  color: var(--night);
+  color: var(--night-ink);
   font: 800 var(--fs-caption)/1.2 var(--font);
   opacity: 0;
   pointer-events: none;
@@ -2117,7 +2117,7 @@ onBeforeUnmount(() => {
 .twinkle {
   position: absolute;
   z-index: 4;
-  color: var(--pearl-deep);
+  color: var(--pearl-ink);
   fill: var(--surface);
   stroke-width: 1.2;
   pointer-events: none;
@@ -2162,7 +2162,6 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-s);
   background: var(--surface);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
@@ -2396,13 +2395,13 @@ h3 {
   border-radius: 5px;
   background: color-mix(in srgb, var(--holo-lilac) 24%, var(--c-50));
   --paper: 1;
-  color: var(--night);
+  color: var(--night-ink);
   font: 800 var(--fs-caption)/1 var(--font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .time-left svg {
-  color: var(--pearl-deep);
+  color: var(--pearl-ink);
 }
 .tags {
   display: flex;
@@ -2415,7 +2414,6 @@ h3 {
 .up {
   --tag-bg: var(--grad-pearl);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
   display: inline-flex;
   align-items: center;
@@ -2737,7 +2735,7 @@ h3 {
   --key-y: 2px;
   --key-lip-h: 1px;
   --lip-shadow: 0 2px 5px -2px rgba(var(--c-900-rgb), 0.2);
-  color: var(--night);
+  color: var(--night-ink);
 }
 .form-key:active:not(:disabled) {
   --key-y: 3px;
@@ -2805,7 +2803,7 @@ h3 {
   transition: color var(--dur-base), transform var(--dur-base) var(--ease-out);
 }
 .form-arrow.on {
-  color: var(--pearl-deep);
+  color: var(--pearl-ink);
   transform: translateX(2px);
 }
 .form-timer {

@@ -61,7 +61,6 @@ const shown = computed(() => roomStatus(props.status));
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   background: color-mix(in oklab, var(--cheer, var(--c-500)) 22%, var(--surface));
-  --paper: 0;
   color: color-mix(in oklab, var(--cheer, var(--c-500)) 62%, var(--ink));
   white-space: nowrap;
 }

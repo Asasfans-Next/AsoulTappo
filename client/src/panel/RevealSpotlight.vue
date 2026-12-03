@@ -936,7 +936,6 @@ defineExpose({ close, requestClose, stepForm });
 .big .kind {
   --tag-bg: var(--grad-gold);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
   box-shadow: 0 0 0 1.5px #fff;
 }
@@ -988,7 +987,7 @@ defineExpose({ close, requestClose, stepForm });
   --key-y: 1px;
   --key-lip-h: 1px;
   box-shadow: 0 0 0 1.5px #fff, 0 var(--key-lip-h) 0 var(--key-lip), 0 3px 8px -3px rgba(var(--c-900-rgb), 0.28);
-  color: var(--night);
+  color: var(--night-ink);
 }
 .form-pill:active {
   --key-y: 2px;
@@ -1016,7 +1015,6 @@ defineExpose({ close, requestClose, stepForm });
 .tone-limited .kind {
   --tag-bg: var(--grad-pearl);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
 }
 /* On the holo band: the band drifts, the label is night plum and the white word takes a darker shadow to read. */
@@ -1030,7 +1028,6 @@ defineExpose({ close, requestClose, stepForm });
 .tone-holo .kind {
   --tag-bg: var(--night);
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   --tag-fg: #fff;
 }
 .tone-holo .word {

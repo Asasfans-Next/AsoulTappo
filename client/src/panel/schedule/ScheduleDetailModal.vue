@@ -330,7 +330,6 @@ onBeforeUnmount(() => {
 .kind-tag {
   --tag-bg: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink-2);
 }
 .status-tag.pre-live {

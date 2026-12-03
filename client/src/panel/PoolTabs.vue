@@ -144,7 +144,7 @@ onBeforeUnmount(() => sizes?.disconnect());
   --face: linear-gradient(180deg, #fff 36%, color-mix(in srgb, var(--holo-lilac) 14%, #fff));
   --paper: 0;
   --lip: var(--grad-pearl);
-  color: var(--night);
+  color: var(--night-ink);
 }
 .pool-tab.limited:not(.on):not(:disabled)::before {
   background-size: 220% 100%;

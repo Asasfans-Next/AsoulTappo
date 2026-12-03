@@ -351,7 +351,7 @@ button.stand:hover .figure {
   right: 0;
   top: 0;
   height: 8px;
-  background: var(--frame-fill, var(--c-200)) var(--frame-at, 0 0) / var(--frame-size, auto);
+  background: var(--frame-fill, var(--keep-200)) var(--frame-at, 0 0) / var(--frame-size, auto);
   --paper: 0;
   color: var(--ground-ink, currentColor);
 }
@@ -458,7 +458,7 @@ button.row:hover {
 }
 .big {
   background: color-mix(in oklab, var(--gold) 16%, var(--surface));
-  --paper: 0;
+  --paper: 1;
   color: color-mix(in oklab, var(--gold) 70%, var(--ink));
 }
 .big svg {

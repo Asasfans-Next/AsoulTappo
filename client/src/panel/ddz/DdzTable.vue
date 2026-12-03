@@ -854,7 +854,7 @@ onBeforeUnmount(() => {
 .top .ui-btn { height: 36px; padding: 0 14px; gap: 6px; font-size: var(--fs-body); pointer-events: auto; }
 .corner { display: flex; align-items: center; gap: 6px; }
 /* Watching: the word on a coral tag, as tall as the keys beside it. */
-.watch-tag { --tag-bg: var(--c-600); --paper: 0; color: var(--ground-ink, currentColor); --tag-fg: #fff; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 14px; margin-right: 4px; }
+.watch-tag { --tag-bg: var(--c-600); --paper: 0; --tag-fg: #fff; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 14px; margin-right: 4px; }
 .top .shut-key { width: 40px; padding: 0; }
 
 /* The bottom cards turn over like the cards of a draw. */
@@ -1001,7 +1001,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--c-200);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: 0 4px 10px -5px rgba(var(--c-900-rgb), 0.45);
   z-index: 2;
   pointer-events: none;
@@ -1235,8 +1234,8 @@ onBeforeUnmount(() => {
 .worn.turn { box-shadow: 0 0 0 3px var(--c-600); }
 .me .worn.turn { box-shadow: 0 0 0 3px var(--c-500); }
 .worn .badges { position: absolute; right: -7px; top: -11px; display: flex; gap: 4px; pointer-events: none; }
-.worn .ui-tag.soft { --tag-bg: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); --tag-fg: var(--coral-ink); }
-.worn .ui-tag.lord { --tag-bg: var(--c-600); --paper: 0; color: var(--ground-ink, currentColor); --tag-fg: #fff; box-shadow: 0 0 0 2px #fff; }
+.worn .ui-tag.soft { --tag-bg: var(--c-100); --paper: 1; --tag-fg: var(--coral-ink); }
+.worn .ui-tag.lord { --tag-bg: var(--c-600); --paper: 0; --tag-fg: #fff; box-shadow: 0 0 0 2px #fff; }
 .pill {
   display: flex;
   align-items: center;
@@ -1261,7 +1260,7 @@ onBeforeUnmount(() => {
 .pill > i { flex: none; width: 5px; height: 13px; border-radius: 1px; }
 .pill .nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pill .ui-tag { flex: none; margin: 0 -6px 0 2px; }
-.pill .ui-tag.soft { --tag-bg: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); --tag-fg: var(--coral-ink); }
+.pill .ui-tag.soft { --tag-bg: var(--c-100); --paper: 1; --tag-fg: var(--coral-ink); }
 /* The landlord's tag turns coral, a white edge keeping it off the table; its ring of the move stands outside that
    edge, in deep coral, as the table's coral would swallow the usual one. */
 .pill.lord {

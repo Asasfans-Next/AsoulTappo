@@ -149,7 +149,6 @@ h4 i {
   border-radius: 4px;
   background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
   --paper: 0;
-  color: var(--ground-ink, currentColor);
   box-shadow: 0 6px 14px -8px rgba(var(--shadow-rgb), 0.45);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
@@ -164,7 +163,6 @@ h4 i {
 .card.held {
   background: var(--c-100);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: none;
   cursor: default;
 }

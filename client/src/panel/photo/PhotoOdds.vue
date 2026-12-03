@@ -108,7 +108,7 @@ tbody tr:last-child td {
 .sign {
   --swatch: var(--grad-gold);
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 28%, var(--surface)), transparent 80%);
-  --paper: 0;
+  --paper: 1;
   color: var(--ground-ink, currentColor);
 }
 .sign .kind {
@@ -179,7 +179,7 @@ tr:has(+ .part) td {
   font-variant-numeric: tabular-nums;
 }
 .sign .pill {
-  background: color-mix(in oklab, var(--gold-soft) 45%, var(--surface));
+  background: color-mix(in oklab, var(--gold-soft) 45%, #fff);
   --paper: 0;
   color: var(--ink);
 }

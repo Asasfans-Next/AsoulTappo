@@ -96,7 +96,6 @@ const shownName = (r: RecentRoom) => (settings.hideNicks ? "" : r.name ?? "");
   border-radius: 50%;
   background: var(--surface);
   --paper: 1;
-  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-key);
   opacity: 0;
   transition: opacity var(--dur-fast);

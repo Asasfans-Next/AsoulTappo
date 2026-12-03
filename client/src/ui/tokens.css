@@ -53,6 +53,9 @@
   /* Coral text on paper, and the bad colour as text. */
   --coral-ink: var(--c-700);
   --bad-ink: var(--bad);
+  /* Limited (衣橱) text on paper: the night, and the pearl's deep shade. */
+  --night-ink: var(--night);
+  --pearl-ink: var(--pearl-deep);
   /*
    * What ink sits on: 1 on paper, which the Aulos look turns over; 0 on coral, gold, a white object or another solid,
    * which keep their colour in every look. A rule that paints a ground says which it is next to its background; one
@@ -188,6 +191,8 @@
   --ink-3: color-mix(in srgb, var(--ink-paper-3) calc(var(--paper) * 100%), var(--ink-solid-3));
   --coral-ink: color-mix(in srgb, var(--coral-paper) calc(var(--paper) * 100%), var(--coral-solid));
   --bad-ink: color-mix(in srgb, var(--bad-paper) calc(var(--paper) * 100%), var(--bad));
+  --night-ink: color-mix(in srgb, var(--holo-lilac) calc(var(--paper) * 100%), var(--night));
+  --pearl-ink: color-mix(in srgb, var(--pearl) calc(var(--paper) * 100%), var(--pearl-deep));
   --ground-ink: var(--ink);
 }
 
