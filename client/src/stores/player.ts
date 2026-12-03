@@ -19,6 +19,7 @@ import { compareVersions } from "../semver";
 import { APP_VERSION } from "../version";
 import { STANDALONE, StandaloneRefused } from "../edition";
 import { hallOn } from "../ddz/hall";
+import { noteAccepted, noteRefusal } from "./outdated";
 
 const TOKEN_KEY = "asoultappo.token.v1";
 
@@ -150,6 +151,7 @@ export async function heartbeat(): Promise<void> {
     if (session === current && gen === generation) {
       if (!sameJson(status.value, result)) status.value = result;
       online.value = true;
+      noteAccepted();
       error.value = "";
       if (loadoutPending || refreshPending) {
         loadoutPending = false;
@@ -160,6 +162,7 @@ export async function heartbeat(): Promise<void> {
   } catch (e) {
     if (session === current && gen === generation) {
       if (!(e instanceof ApiError) || e.status >= 500) online.value = false;
+      noteRefusal(e);
     }
   } finally {
     heartbeatBusy = false;
@@ -208,11 +211,13 @@ function sessionFor(base: string): Session {
         session.reporter.drop();
         sessions.delete(key);
       }
+      if (current === session && gen === generation) noteRefusal(e);
       throw e;
     }
     if (current === session && gen === generation) {
       status.value = result;
       online.value = true;
+      noteAccepted();
       error.value = "";
     }
   }) };
@@ -246,6 +251,7 @@ function loadServerInfo(session: Session, base: string): void {
 function fail(e: unknown, quiet = false): void {
   // A rejected request (4xx) means the server is reachable; only network / 5xx errors are "offline".
   if (!(e instanceof ApiError) || e.status >= 500) online.value = false;
+  noteRefusal(e);
   if (!quiet) error.value = e instanceof ApiError ? e.message : "无法连接服务器";
   if (e instanceof ApiError && e.code === "account_expired") void setAccount(null);
 }
@@ -277,6 +283,7 @@ export async function attempt<T>(fn: (api: Api) => Promise<T>): Promise<{ ok: tr
   } catch (e) {
     if (session !== current || gen !== generation) return null;
     if (!(e instanceof ApiError) || e.status >= 500) online.value = false;
+    noteRefusal(e);
     if (e instanceof ApiError && e.code === "account_expired") void setAccount(null);
     return { ok: false, error: e };
   }

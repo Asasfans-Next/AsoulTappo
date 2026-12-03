@@ -61,6 +61,27 @@ describe("minimum version, dual-track updates, and announcements", () => {
     }
   });
 
+  it("asks for the release at once when the server refuses this version", async () => {
+    answer = { version: APP_VERSION };
+    const request = vi.fn(async () => Response.json(answer));
+    vi.stubGlobal("fetch", request);
+    const u = await import("./update");
+    const { clientOutdated } = await import("./outdated");
+    const stop = u.watchRelease();
+    try {
+      await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(u.releaseChecked.value).toBe(true));
+      expect(u.updateForced.value).toBe(false);
+      // The minimum went up after the first check; the next half-hourly one is far off.
+      answer = { version: "99.0.0", minVersion: "99.0.0" };
+      clientOutdated.value = true;
+      await vi.waitFor(() => expect(u.updateForced.value).toBe(true));
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      stop();
+    }
+  });
+
   it("keeps the dialog open and blocks the notice board while below minVersion", async () => {
     answer = {
       version: "99.0.0",

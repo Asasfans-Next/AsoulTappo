@@ -7,6 +7,7 @@ import { TapCombo, type ComboFrame } from "../pet/TapCombo";
 import { status } from "./player";
 import { settings } from "./settings";
 import { economy } from "./economy";
+import { clientOutdated } from "./outdated";
 
 /** China Standard Time, where the server's day starts. */
 const DAY_OFFSET_MS = 8 * 3600_000;
@@ -48,8 +49,8 @@ watch(() => settings.shardPop, (on) => {
 
 /** One counted tap of the local pet. */
 export function popShards(now = Date.now()): void {
-  // Servers without tap income send no count: nothing to predict.
-  if (typeof status.value?.income.taps !== "number") return;
+  // Servers without tap income send no count: nothing to predict. An outdated version earns nothing until updated.
+  if (typeof status.value?.income.taps !== "number" || clientOutdated.value) return;
   const today = chinaDay(now);
   if (today !== day) {
     day = today;

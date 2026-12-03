@@ -16,6 +16,7 @@ import { compareVersions, isNewer } from "../semver";
 import { dayKey } from "./counter";
 import { ddzInGame } from "./ddz";
 import { linkPlaying } from "./parkLink";
+import { clientOutdated } from "./outdated";
 import { duelBusy } from "./room";
 import { settings } from "./settings";
 import { APP_VERSION } from "../version";
@@ -592,10 +593,15 @@ export function watchRelease(): () => void {
     void recheckRelease();
     timer = setInterval(() => void lookForUpdate(false, true), WATCH_MS);
   }, { immediate: true });
+  // A request refused for being outdated asks at once: the minimum version may have been raised since the last check.
+  const stopOutdated = watch(clientOutdated, (outdated) => {
+    if (outdated && agreed.value) void lookForUpdate(false, true);
+  });
 
   return () => {
     disposed = true;
     stop();
+    stopOutdated();
     clearInterval(timer);
     cancelSilentPrepare();
     for (const fn of cleanups) fn();

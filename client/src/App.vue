@@ -78,6 +78,8 @@ import {
   picking,
 } from "./pet/duelPick";
 import AccessBubble from "./pet/AccessBubble.vue";
+import OutdatedBubble from "./pet/OutdatedBubble.vue";
+import { clientOutdated } from "./stores/outdated";
 import AutoInputBubble from "./pet/AutoInputBubble.vue";
 import AutoInputNote from "./pet/AutoInputNote.vue";
 import { AUTO_NOTE_HEIGHT, AUTO_NOTE_WIDTH, autoHint, autoNote, autoStrikes, closeAutoHint, openAutoNote } from "./stores/autoHint";
@@ -116,7 +118,7 @@ import { initShellInfo, updateBusy, updateDialogOpen, updateForced, updateOffer,
 import { skinVars } from "./stores/theme";
 import { startHitReporter } from "./hit";
 import {
-  confirmOtaHealth, debugLogEnabled, getShellUpdateInfo, listenInput, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenTodoMoved, listenTray, setAlwaysOnTop,
+  confirmOtaHealth, debugLogEnabled, getShellUpdateInfo, listenInput, notify, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenTodoMoved, listenTray, setAlwaysOnTop,
   setClickThrough, setHotkey, setHitRegions, setPanelScale, setPopupOpen, type InputBlocked,
 } from "./composables/tauri";
 
@@ -577,11 +579,20 @@ const adminHint = ref<InputBlocked | null>(null);
 let unAccess: (() => void) | undefined;
 // macOS: shown while the hook lacks the input permission, until granted or closed.
 const accessHint = ref(false);
-// The note that the save's input counts as automatic waits its turn behind the two above and a cooldown's countdown,
+// Refused for being outdated: over the pet until the server takes requests again, and once from the system, for a
+// pet that is hidden.
+const outdatedShown = computed(() => clientOutdated.value && !accessHint.value && !adminHint.value);
+let outdatedNotified = false;
+watch(clientOutdated, (outdated) => {
+  if (!outdated || outdatedNotified || !isTauri || windowLabel !== "main") return;
+  outdatedNotified = true;
+  void notify("AsoulTappo 需要更新", "更新后敲击才会计入碎片");
+});
+// The note that the save's input counts as automatic waits its turn behind the three above and a cooldown's countdown,
 // which use the same spot.
 // A cooldown for going on after the note is that note's own: the bubble comes first, the countdown once it is read.
 const autoCooling = computed(() => autoStrikes.value > 0 && !!status.value?.autoInput);
-const autoShown = computed(() => autoHint.value && !autoNote.value && !adminHint.value && !accessHint.value && (!status.value?.tapCooldown || autoCooling.value));
+const autoShown = computed(() => autoHint.value && !autoNote.value && !adminHint.value && !accessHint.value && !outdatedShown.value && (!status.value?.tapCooldown || autoCooling.value));
 /** Counts the moves the guide's marks follow (ui/GuideMark.vue): a drag, a strip opened or closed. */
 const guideTick = ref(0);
 const kick = () => {
@@ -602,7 +613,7 @@ const deskEl = ref<HTMLElement | null>(null);
 const guideOn = computed(() => guideLeft(settings.guide));
 /** The guide's card waits while another bubble holds the spot over the pet or the pet is hidden. */
 const guideHeld = computed(() => !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value
-  || accessHint.value || autoShown.value || autoNote.value || !!nudge.value);
+  || accessHint.value || outdatedShown.value || autoShown.value || autoNote.value || !!nudge.value);
 /** A click on another window closes the quick emotes: blur where the overlay takes focus, outside-click on Windows where it never does. */
 const closeQuickAway = () => {
   ui.quickOpen = statusOpen.value = gripOpen.value = pomodoroOpen.value = false;
@@ -637,7 +648,7 @@ onMounted(async () => {
     // Reminders wait while the pet is hidden or another bubble (a guide card too) holds the spot over it, during a
     // tomato timer's focus and while a todo waits to go up.
     stopNudges = startNudges(() =>
-      !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value || accessHint.value || autoShown.value || autoNote.value || tapCooldown.value > Date.now()
+      !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value || accessHint.value || outdatedShown.value || autoShown.value || autoNote.value || tapCooldown.value > Date.now()
         || !!deskCardShown.value || !!activeLiveAlert.value,
     () => focusing.value || todosWaiting());
     stopPomodoro = startPomodoroClock();
@@ -798,7 +809,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       <!-- The standalone edition has no cooldown, no server notes and no room: only the local bubbles. -->
       <template v-if="!STANDALONE">
         <CooldownBubble :until="autoShown || autoNote ? 0 : tapCooldown" :auto="autoCooling" :middle="ownMiddle" />
-        <ParkNewsBubble :paused="!!duel || !!ddzBubble || !!adminHint || accessHint || autoShown || autoNote || !!nudge || !!deskCardShown || !!activeLiveAlert" :middle="ownMiddle" />
+        <ParkNewsBubble :paused="!!duel || !!ddzBubble || !!adminHint || accessHint || outdatedShown || autoShown || autoNote || !!nudge || !!deskCardShown || !!activeLiveAlert" :middle="ownMiddle" />
       </template>
       <AdminBubble v-if="adminHint" :hint="adminHint" :middle="ownMiddle" @close="adminHint = null" />
       <template v-if="!STANDALONE">
@@ -815,9 +826,10 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       </template>
       <NudgeBubble v-if="!duel && !ddzBubble && !poked" v-bind="nudgePlace" @todos="openTodo" />
       <RaceBubble v-if="!STANDALONE" v-bind="racePlace" :paused="!!duel || !!ddzBubble || !!poked || !!nudge || autoNote || !!deskCardShown || !!activeLiveAlert" />
-      <LiveBubble v-if="!STANDALONE" v-bind="livePlace" :paused="!!duel || !!ddzBubble || !!poked || !!adminHint || accessHint || autoShown || autoNote || !!deskCardShown" />
+      <LiveBubble v-if="!STANDALONE" v-bind="livePlace" :paused="!!duel || !!ddzBubble || !!poked || !!adminHint || accessHint || outdatedShown || autoShown || autoNote || !!deskCardShown" />
       <!-- macOS: the first run of the guide keeps it up. -->
       <AccessBubble v-if="accessHint" :closable="!guideRun.started" :middle="ownMiddle" @close="accessHint = false" />
+      <OutdatedBubble v-if="outdatedShown" :middle="ownMiddle" @open="openPanel()" />
       <DeskGuide v-if="guideOn" :held="guideHeld" :cooldown="tapCooldown" v-bind="guidePlace" :scope="deskEl" :tick="guideTick" />
       <Transition name="strip" mode="out-in">
       <div v-if="barShown && plateShown" key="plate" ref="plateEl" class="own-plate" data-hit :style="{ left: `${plateShift}px` }">

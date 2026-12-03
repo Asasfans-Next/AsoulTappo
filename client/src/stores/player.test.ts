@@ -80,6 +80,29 @@ it("keeps pending batches and their retries at the original server", async () =>
   expect(p.collection.owned).toEqual({ b: 1 });
 });
 
+it("marks the version outdated while the server refuses it, keeps the taps, and clears once it is taken again", async () => {
+  let refuse = false;
+  const sent: unknown[] = [];
+  const outdated = { ok: false, status: 426, json: async () => ({ detail: { code: "client_outdated", message: "请更新" } }) } as Response;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (refuse && (url.endsWith("/presence") || url.endsWith("/activity"))) return outdated;
+    if (url.endsWith("/activity")) sent.push(JSON.parse(init!.body as string));
+    return response(url.endsWith("/collection") ? { owned: {}, recent: [] } : { shards: 320 });
+  });
+  const { clientOutdated } = await import("./outdated");
+  const { p } = await setup();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(clientOutdated.value).toBe(false);
+  refuse = true;
+  p.countInput();
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(clientOutdated.value).toBe(true);
+  refuse = false;
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(clientOutdated.value).toBe(false);
+  expect(sent).toMatchObject([{ taps: 1, sequence: 1 }]);
+});
+
 it("ignores a previous server's slow refresh after switching", async () => {
   let release!: (r: Response) => void;
   const slow = new Promise<Response>((resolve) => { release = resolve; });

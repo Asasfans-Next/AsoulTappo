@@ -44,6 +44,14 @@ describe("shard pop", () => {
     expect(shardCombo.value?.count).toBe(190);
   });
 
+  it("pops nothing while the server refuses this version", async () => {
+    const { popShards, shardCombo } = await fresh(0);
+    const { clientOutdated } = await import("./outdated");
+    clientOutdated.value = true;
+    for (let i = 0; i < 10; i++) popShards(Date.UTC(2026, 10, 10, 4, 0, 0) + i);
+    expect(shardCombo.value).toBeNull();
+  });
+
   it("starts from the server's count of today's taps", async () => {
     const { popShards, shardCombo } = await fresh(80000);
     popShards(Date.now());
