@@ -468,7 +468,7 @@ watch(linkState, (s) => {
 </script>
 
 <template>
-  <section class="link" :class="{ calm, inactive: !ticking, full: fullScreen }" aria-label="连连看">
+  <section class="link" :class="{ calm, inactive: !ticking }" aria-label="连连看">
     <div class="floor" :style="floorRows ? { minHeight: `${(floorRows + 1) * MIN_PITCH}px` } : undefined">
       <!-- Free practice on the board. -->
       <template v-if="practicing && practice">
@@ -620,17 +620,13 @@ watch(linkState, (s) => {
   display: flex;
   flex-direction: column;
 }
-/* The board measures this box (LinkBoard fills it from outside the flow): its size never depends on the board's. The
-   board keeps half a tile of room around its tiles, so the box goes almost to the sheet's sides and the bottom bar. */
+/* The board measures this box (LinkBoard fills it from outside the flow): its size never depends on the board's. */
 .floor {
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 220px;
-  margin: 4px 4px 0;
-}
-.full .floor {
   margin: 4px 12px 6px;
 }
 
@@ -1001,9 +997,6 @@ watch(linkState, (s) => {
 @container panel (max-height: 560px) {
   .floor {
     min-height: 200px;
-    margin-block: 2px 0;
-  }
-  .full .floor {
     margin-block: 2px 4px;
   }
   .levels {
