@@ -98,13 +98,13 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.8));
 }
 .hit.lv-1 .amount {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .hit.lv-2 .amount {
   color: var(--c-800);
 }
 .hit.lv-2 .amount svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .hit.lv-3 .amount {
   color: var(--ink);
@@ -131,7 +131,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   flex-direction: column;
   align-items: center;
   gap: 3cqi;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .sym-badge {
   display: grid;
@@ -140,6 +140,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   height: 48cqi;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .sym.again .sym-badge {
@@ -153,11 +155,13 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .sym.skin .sym-badge {
   background: linear-gradient(180deg, var(--c-50), var(--c-200));
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
 }
 /* Legendary hidden card symbol: gold-tinted medallion. */
 .sym.big .sym-badge {
   background: linear-gradient(180deg, #FFFDF6, var(--gold-soft));
+  --paper: 0;
   box-shadow: inset 0 0 0 1.5px rgba(var(--gold-rgb), 0.55), inset 0 1px 0 #fff;
   color: color-mix(in oklab, var(--gold) 72%, var(--c-700));
 }
@@ -179,6 +183,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   width: 52%;
   aspect-ratio: 3.172;
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   -webkit-mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
   mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
 }

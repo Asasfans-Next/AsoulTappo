@@ -2,9 +2,14 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { reducedMotion } from "../stores/theme";
 import { arrowSelect } from "./focus";
+import Icon from "./Icon.vue";
 import { useSlider } from "./useSlider";
 
-const props = defineProps<{ tabs: { id: T; label: string; count?: number | string }[]; modelValue: T; label?: string; disabled?: boolean; plain?: boolean }>();
+/** A tab's own `disabled` keeps just that one from being picked; `icon` goes before its label. */
+const props = defineProps<{
+  tabs: { id: T; label: string; count?: number | string; disabled?: boolean; icon?: string }[];
+  modelValue: T; label?: string; disabled?: boolean; plain?: boolean;
+}>();
 defineEmits<{ "update:modelValue": [id: T] }>();
 
 const track = ref<HTMLElement>();
@@ -52,8 +57,9 @@ onBeforeUnmount(() => observer.disconnect());
     <i ref="thumb" class="thumb" aria-hidden="true"></i>
     <button
       v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="t.id === modelValue"
-      :disabled="disabled" :class="{ on: t.id === modelValue }" @click="$emit('update:modelValue', t.id)"
+      :disabled="disabled || t.disabled" :class="{ on: t.id === modelValue }" @click="$emit('update:modelValue', t.id)"
     >
+      <Icon v-if="t.icon" :name="t.icon" :size="13" />
       <span>{{ t.label }}</span>
       <small v-if="t.count !== undefined">{{ t.count }}</small>
     </button>
@@ -70,8 +76,10 @@ onBeforeUnmount(() => observer.disconnect());
   gap: 0;
   padding: 0 2px;
   border-radius: var(--radius-key);
-  border-bottom: 3px solid var(--c-200);
-  background: linear-gradient(180deg, #fff, var(--key-white-shade));
+  border-bottom: 3px solid var(--key-white-lip);
+  background: linear-gradient(180deg, var(--key-white), var(--key-white-shade));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 4px 8px -3px rgba(var(--shadow-rgb), 0.25);
   overflow-x: auto;
   scrollbar-width: none;
@@ -105,6 +113,7 @@ onBeforeUnmount(() => observer.disconnect());
   inset: 2px 0;
   border-radius: var(--radius-key-s);
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 1px 0 var(--c-600);
 }
 .seg button {
@@ -134,6 +143,7 @@ onBeforeUnmount(() => observer.disconnect());
   bottom: 8px;
   width: 1px;
   background: var(--c-200);
+  --paper: 1;
   transition: opacity var(--dur-fast);
 }
 .seg button.on::before,
@@ -149,7 +159,9 @@ onBeforeUnmount(() => observer.disconnect());
 .seg button:active:not(:disabled):not(.on) {
   transform: translateY(1px);
 }
+/* The picked label sits on the thumb's coral, not on the row's face. */
 .seg button.on {
+  --paper: 0;
   color: var(--ink);
 }
 .seg button:disabled {
@@ -166,13 +178,18 @@ onBeforeUnmount(() => observer.disconnect());
   border-radius: 0;
   border-bottom: 0;
   background: none;
+  --paper: inherit;
   box-shadow: inset 0 -2px 0 var(--c-100);
+}
+.plain button.on {
+  --paper: inherit;
 }
 .plain .thumb::before {
   inset: auto 0 0;
   height: 3px;
   border-radius: 0;
   background: var(--c-500);
+  --paper: 0;
   box-shadow: none;
 }
 .plain button + button::before {

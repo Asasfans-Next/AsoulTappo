@@ -43,12 +43,14 @@ const face = computed(() => (props.card === null || props.card >= 52 ? null : {
   height: calc(var(--px) * 1.42);
   box-sizing: border-box;
   border-radius: calc(var(--px) * 0.125);
-  background: linear-gradient(180deg, #fff 55%, var(--key-white-shade));
+  /* A playing card is an object: white in every look. */
+  background: linear-gradient(180deg, #fff 55%, #FFF9F5);
+  --paper: 0;
   color: var(--ink);
   box-shadow: 0 0 0 1px rgba(var(--c-900-rgb), 0.12), -3px 3px 6px -2px rgba(var(--c-900-rgb), 0.3);
   user-select: none;
 }
-.red { color: var(--c-700); }
+.red { color: var(--coral-ink); }
 .suit { display: block; fill: currentColor; }
 .idx {
   position: absolute;
@@ -84,11 +86,11 @@ const face = computed(() => (props.card === null || props.card >= 52 ? null : {
   flex-direction: column;
   align-items: center;
   font: 800 calc(var(--px) * 0.215) / 0.86 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .word i { font-style: normal; }
 /* The big joker is the warm one: coral rises from its foot. The small one stays grey. */
-.joker:not(.small) { background: linear-gradient(180deg, #fff 30%, var(--c-200)); }
+.joker:not(.small) { background: linear-gradient(180deg, #fff 30%, var(--keep-200)); --paper: 0; }
 .joker.small .word { color: var(--ink-3); }
 .joker img {
   position: absolute;
@@ -102,6 +104,8 @@ const face = computed(() => (props.card === null || props.card >= 52 ? null : {
 /* The back: plain coral, a white edge, the A-SOUL mark in white across its middle. */
 .back {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 calc(var(--px) * 0.085) #fff, 0 1px 3px rgba(var(--c-900-rgb), 0.35);
 }
 .mark {
@@ -112,6 +116,8 @@ const face = computed(() => (props.card === null || props.card >= 52 ? null : {
   aspect-ratio: 2287 / 721;
   translate: 0 -50%;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   -webkit-mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
   mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
   pointer-events: none;

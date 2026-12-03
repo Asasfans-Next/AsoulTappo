@@ -839,6 +839,7 @@ onBeforeUnmount(() => {
   position: relative;
   transform-origin: 0 0;
   background: var(--c-100);
+  --paper: 1;
   font-family: var(--font);
   color: var(--ink);
   user-select: none;
@@ -853,7 +854,7 @@ onBeforeUnmount(() => {
 .top .ui-btn { height: 36px; padding: 0 14px; gap: 6px; font-size: var(--fs-body); pointer-events: auto; }
 .corner { display: flex; align-items: center; gap: 6px; }
 /* Watching: the word on a coral tag, as tall as the keys beside it. */
-.watch-tag { --tag-bg: var(--c-600); --tag-fg: #fff; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 14px; margin-right: 4px; }
+.watch-tag { --tag-bg: var(--c-600); --paper: 0; color: var(--ground-ink, currentColor); --tag-fg: #fff; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 14px; margin-right: 4px; }
 .top .shut-key { width: 40px; padding: 0; }
 
 /* The bottom cards turn over like the cards of a draw. */
@@ -874,6 +875,8 @@ onBeforeUnmount(() => {
   position: absolute;
   border-radius: 28px;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     0 2px 3px rgba(var(--c-900-rgb), 0.22),
     0 16px 24px -14px rgba(var(--c-900-rgb), 0.5),
@@ -898,6 +901,7 @@ onBeforeUnmount(() => {
   inset: 10px;
   border-radius: 18px;
   background: #fff;
+  --paper: 0;
   opacity: 0.3;
   pointer-events: none;
   mask: radial-gradient(circle, #000 1.3px, transparent 1.8px) 0 0 / 18px 18px, radial-gradient(120% 100% at 100% 0, #000 10%, transparent 55%);
@@ -976,9 +980,10 @@ onBeforeUnmount(() => {
   place-items: center;
   border-radius: 22px;
   background: #fff;
+  --paper: 0;
   box-shadow: 0 3px 0 var(--c-600), 0 10px 20px -8px rgba(var(--c-900-rgb), 0.45);
   font: 800 18px/1 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
   animation: pop 260ms var(--ease-pop) backwards;
 }
@@ -995,19 +1000,21 @@ onBeforeUnmount(() => {
   border-radius: 9px;
   overflow: hidden;
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 4px 10px -5px rgba(var(--c-900-rgb), 0.45);
   z-index: 2;
   pointer-events: none;
 }
-.tally span { display: flex; flex-direction: column; background: var(--surface); }
+.tally span { display: flex; flex-direction: column; background: var(--surface); --paper: 1; color: var(--ground-ink, currentColor); }
 .tally i, .tally b { display: grid; place-items: center; }
-.tally i { height: 16px; background: var(--c-50); font: 800 13px/1 var(--font-latin); font-style: normal; color: var(--ink-3); letter-spacing: -0.5px; }
+.tally i { height: 16px; background: var(--c-50); --paper: 1; font: 800 13px/1 var(--font-latin); font-style: normal; color: var(--ink-3); letter-spacing: -0.5px; }
 /* The jokers' 小 and 大 are characters: smaller to sit on the numerals' line. */
 .tally span:nth-last-child(-n + 3) i { font: 800 10px/1 var(--font); letter-spacing: 0; }
-.tally b { height: 19px; font: 800 15px/1 var(--font-latin); color: var(--c-700); }
+.tally b { height: 19px; font: 800 15px/1 var(--font-latin); color: var(--coral-ink); }
 .tally .none b { color: var(--c-300); }
 .tally .none i { opacity: 0.5; }
-.tally .blank { background: var(--c-50); }
+.tally .blank { background: var(--c-50); --paper: 1; color: var(--ground-ink, currentColor); }
 /* The games left: a character over a number in ink, apart from the ranks. */
 .tally .games i { font: 800 10px/1 var(--font); letter-spacing: 0; }
 .tally .games b { color: var(--ink-2); }
@@ -1022,9 +1029,9 @@ onBeforeUnmount(() => {
   pointer-events: auto;
   transition: translate var(--dur-fast) var(--ease-out);
 }
-.tally.locked span { background: color-mix(in srgb, var(--ink-3) 9%, #fff); }
-.tally.locked span i { background: color-mix(in srgb, var(--ink-3) 18%, #fff); color: color-mix(in srgb, var(--ink-3) 55%, #fff); }
-.tally.locked .blank { background: color-mix(in srgb, var(--ink-3) 18%, #fff); }
+.tally.locked span { background: color-mix(in srgb, var(--ink-3) 9%, #fff); --paper: 0; }
+.tally.locked span i { background: color-mix(in srgb, var(--ink-3) 18%, #fff); --paper: 0; color: color-mix(in srgb, var(--ink-3) 55%, #fff); }
+.tally.locked .blank { background: color-mix(in srgb, var(--ink-3) 18%, #fff); --paper: 0; }
 .tally.locked:hover:not(:disabled) { translate: 0 -2px; }
 .tally.locked:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tally.locked:disabled { cursor: default; }
@@ -1040,7 +1047,8 @@ onBeforeUnmount(() => {
   height: 28px;
   padding: 0 12px;
   border-radius: 14px;
-  background: linear-gradient(180deg, #fff, var(--key-white-shade));
+  background: linear-gradient(180deg, var(--key-white), var(--key-white-shade));
+  --paper: 1;
   box-shadow: 0 2px 0 var(--c-200), 0 6px 12px -5px rgba(var(--c-900-rgb), 0.5);
   font: 800 13px/1 var(--font);
   font-style: normal;
@@ -1049,9 +1057,9 @@ onBeforeUnmount(() => {
 }
 .price img { width: 17px; height: 17px; }
 .price :deep(svg) { color: var(--c-600); }
-.price b { font: 800 17px/1 var(--font-latin); color: var(--c-700); letter-spacing: 0.2px; }
-.price > i { width: 1.5px; height: 12px; margin: 0 2px; border-radius: 1px; background: var(--c-200); }
-.price.wrong { color: var(--c-700); }
+.price b { font: 800 17px/1 var(--font-latin); color: var(--coral-ink); letter-spacing: 0.2px; }
+.price > i { width: 1.5px; height: 12px; margin: 0 2px; border-radius: 1px; background: var(--c-200); --paper: 1; color: var(--ground-ink, currentColor); }
+.price.wrong { color: var(--coral-ink); }
 
 /* What each seat has in front of it. Cards on the table lie a little askew, turned about the end their seat is at;
    the ones in the hand do not. The other seats' lie under their names, on either side of the multiplier; the own one
@@ -1075,6 +1083,7 @@ onBeforeUnmount(() => {
   padding: 0 16px;
   border-radius: 17px;
   background: color-mix(in srgb, #fff 26%, var(--c-500));
+  --paper: 0;
   display: grid;
   place-items: center;
   font-size: 15px;
@@ -1086,7 +1095,7 @@ onBeforeUnmount(() => {
 .zone.left .said { margin: 21px 0 21px 4px; }
 .zone.right .said { margin: 21px 4px 21px 0; }
 .zone.own .said { margin: 21px 0; }
-.said.bid { background: #fff; color: var(--c-700); font: 800 21px/1 var(--font-latin); box-shadow: 0 3px 0 var(--c-600); }
+.said.bid { background: #fff; --paper: 0; color: var(--coral-ink); font: 800 21px/1 var(--font-latin); box-shadow: 0 3px 0 var(--c-600); }
 @keyframes pop {
   from { opacity: 0; scale: 0.6; }
 }
@@ -1117,8 +1126,9 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   background: #fff;
+  --paper: 0;
   box-shadow: inset 0 0 0 2.5px var(--c-600), 0 5px 12px -5px rgba(var(--c-900-rgb), 0.5);
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 18px/1 var(--font);
   letter-spacing: 1px;
   white-space: nowrap;
@@ -1163,7 +1173,8 @@ onBeforeUnmount(() => {
   margin: -15px 0 0 -15px;
   border-radius: 50%;
   background: #fff;
-  color: var(--c-700);
+  --paper: 0;
+  color: var(--coral-ink);
   text-shadow: none;
   box-shadow: 0 0 0 2.5px var(--c-600), 0 5px 10px -4px rgba(var(--c-900-rgb), 0.55);
 }
@@ -1186,7 +1197,8 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(180deg, #fff, var(--key-white-shade));
+  background: linear-gradient(180deg, var(--key-white), var(--key-white-shade));
+  --paper: 1;
   box-shadow: 0 3px 0 var(--c-200), 0 7px 10px -4px rgba(var(--c-900-rgb), 0.4);
   color: var(--ink);
   font: 800 23px/1 var(--font-latin);
@@ -1195,6 +1207,7 @@ onBeforeUnmount(() => {
 /* The coral key keeps a white edge, as the landlord's tag does, so it stands off the coral table. */
 .timer.hurry {
   background: var(--c-600);
+  --paper: 0;
   box-shadow: inset 0 0 0 2px #fff, 0 3px 0 var(--c-700), 0 7px 10px -4px rgba(var(--c-900-rgb), 0.45);
   color: #fff;
 }
@@ -1222,8 +1235,8 @@ onBeforeUnmount(() => {
 .worn.turn { box-shadow: 0 0 0 3px var(--c-600); }
 .me .worn.turn { box-shadow: 0 0 0 3px var(--c-500); }
 .worn .badges { position: absolute; right: -7px; top: -11px; display: flex; gap: 4px; pointer-events: none; }
-.worn .ui-tag.soft { --tag-bg: var(--c-100); --tag-fg: var(--c-700); }
-.worn .ui-tag.lord { --tag-bg: var(--c-600); --tag-fg: #fff; box-shadow: 0 0 0 2px #fff; }
+.worn .ui-tag.soft { --tag-bg: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); --tag-fg: var(--coral-ink); }
+.worn .ui-tag.lord { --tag-bg: var(--c-600); --paper: 0; color: var(--ground-ink, currentColor); --tag-fg: #fff; box-shadow: 0 0 0 2px #fff; }
 .pill {
   display: flex;
   align-items: center;
@@ -1235,6 +1248,8 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: 14px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 5px 12px -5px rgba(var(--c-900-rgb), 0.45);
   font-size: 14.5px;
   font-weight: 800;
@@ -1246,11 +1261,12 @@ onBeforeUnmount(() => {
 .pill > i { flex: none; width: 5px; height: 13px; border-radius: 1px; }
 .pill .nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pill .ui-tag { flex: none; margin: 0 -6px 0 2px; }
-.pill .ui-tag.soft { --tag-bg: var(--c-100); --tag-fg: var(--c-700); }
+.pill .ui-tag.soft { --tag-bg: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); --tag-fg: var(--coral-ink); }
 /* The landlord's tag turns coral, a white edge keeping it off the table; its ring of the move stands outside that
    edge, in deep coral, as the table's coral would swallow the usual one. */
 .pill.lord {
   background: var(--c-600);
+  --paper: 0;
   color: #fff;
   box-shadow: 0 0 0 2px #fff, 0 5px 12px -5px rgba(var(--c-900-rgb), 0.45);
 }
@@ -1263,13 +1279,15 @@ onBeforeUnmount(() => {
   height: 100%;
   border-radius: 3px;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transform-origin: 0 50%;
   animation: drain linear forwards;
 }
 .inactive .clock i { animation-play-state: paused; }
 /* The own move's bar lies between the hand and the keys. */
-.clock.wide { position: absolute; width: 452px; margin: 0 0 0 -226px; background: var(--c-200); z-index: 4; pointer-events: none; }
-.clock.wide i { background: linear-gradient(90deg, var(--c-400), var(--c-600)); }
+.clock.wide { position: absolute; width: 452px; margin: 0 0 0 -226px; background: var(--c-200); --paper: 1; color: var(--ground-ink, currentColor); z-index: 4; pointer-events: none; }
+.clock.wide i { background: linear-gradient(90deg, var(--c-400), var(--c-600)); --paper: 0; color: var(--ground-ink, currentColor); }
 @keyframes drain {
   from { transform: scaleX(var(--from)); }
   to { transform: scaleX(0); }
@@ -1335,10 +1353,11 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   background: #fff;
+  --paper: 0;
   box-shadow: 0 0 0 2.5px var(--c-600), 0 5px 10px -4px rgba(var(--c-900-rgb), 0.55);
   font: 800 19px/1 var(--font-latin);
   letter-spacing: -0.5px;
-  color: var(--c-700);
+  color: var(--coral-ink);
   pointer-events: none;
 }
 .held-count.bump { animation: bump 520ms var(--ease-out); }
@@ -1368,13 +1387,14 @@ onBeforeUnmount(() => {
   padding: 0 6px;
   border-radius: 5px;
   background: var(--c-100);
+  --paper: 1;
   font: 800 11.5px/19px var(--font-latin);
   letter-spacing: 0.5px;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .keys .primary kbd { background: rgba(255, 255, 255, 0.45); color: var(--c-900); }
 /* A key that cannot be pressed stays a key: flat paper with an outline, since the wall is the disabled colour. */
-.keys .ui-btn:disabled { --key-top: var(--c-50); --key-bottom: var(--c-50); box-shadow: inset 0 0 0 1.5px var(--c-200); }
+.keys .ui-btn:disabled { --key-top: var(--c-50); --paper: 1; --key-bottom: var(--c-50); box-shadow: inset 0 0 0 1.5px var(--c-200); }
 .keys .ui-btn:disabled kbd { background: transparent; color: var(--ink-3); }
 
 .leave-note { margin: 0 0 18px; font-size: var(--fs-body); line-height: 1.6; color: var(--ink-2); }

@@ -336,6 +336,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   object-fit: cover;
   border-radius: var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 10px 18px -10px rgba(var(--shadow-rgb), 0.5);
   transition: box-shadow var(--dur-base) var(--ease-out);
 }
@@ -345,6 +347,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   inset: 0;
   border-radius: 5cqw;
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 10px 18px -10px rgba(var(--shadow-rgb), 0.5);
   transition:
     background-position 420ms var(--ease-out),
@@ -429,6 +433,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
     color-mix(in oklab, var(--gold-soft) 55%, transparent) 56%,
     transparent 70%
   ) 150% 0 / 260% 100% no-repeat;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .hover-sheen.frame-pearl {
   background: linear-gradient(
@@ -494,6 +500,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   inset: 0;
   border-radius: var(--radius-m);
   background: var(--tone-fill, var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 3px #fff, 0 10px 18px -10px rgba(var(--shadow-rgb), 0.45);
   transition: box-shadow var(--dur-base) var(--ease-out);
 }
@@ -509,6 +517,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
 }
 .pad.paper {
   background: var(--seal-fill);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: pad-peel 340ms var(--ease-in) 470ms both;
 }
 .pad.paper::after {
@@ -542,6 +552,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   overflow: hidden;
   border-radius: var(--radius-m);
   background: linear-gradient(180deg, var(--surface) 35%, color-mix(in srgb, var(--tone-glow) 34%, var(--surface)));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 10px 18px -10px rgba(var(--shadow-rgb), 0.5);
   transition: box-shadow var(--dur-base) var(--ease-out);
 }
@@ -596,6 +608,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   inset: 0;
   border-radius: var(--radius-m);
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   opacity: 0;
   pointer-events: none;
   animation: turn-flash 640ms var(--ease-out) both;
@@ -665,10 +679,14 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
 }
 .tone-legendary .fresh {
   --tag-bg: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .tone-limited .fresh {
   --tag-bg: var(--grad-pearl);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
 }
 .turned:not(.calm) .fresh {
@@ -691,11 +709,12 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   padding: 0.25em 0.52em 0.25em 0.38em;
   border-radius: var(--radius-key-s);
   background: var(--surface);
+  --paper: 1;
   box-shadow:
     inset 0 0 0 2px var(--c-600),
     0 0 0 2.5px #fff,
     0 8px 16px -6px rgba(var(--shadow-rgb), 0.5);
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 clamp(13px, 14.5cqw, 30px)/1 var(--font-latin);
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -728,6 +747,7 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
 }
 .stamp.gold {
   background: var(--grad-gold);
+  --paper: 0;
   color: var(--ink);
   box-shadow:
     inset 0 0 0 1.5px color-mix(in oklab, var(--gold) 65%, var(--c-800)),

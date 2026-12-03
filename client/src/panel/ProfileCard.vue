@@ -288,6 +288,8 @@ const px = (n: number) => `${n}px`;
   overflow: hidden;
   border-radius: 20px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 /* The artwork stands at the right and fades into the paper toward the name. */
@@ -301,6 +303,7 @@ const px = (n: number) => `${n}px`;
   border: 0;
   overflow: hidden;
   background: var(--ink);
+  --paper: 0;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 46%);
   mask-image: linear-gradient(90deg, transparent, #000 46%);
 }
@@ -309,10 +312,14 @@ button.art-box {
 }
 .art-box.sweep {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* Without a plate: the coral alone. */
 .art-box.bare {
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .art {
   position: absolute;
@@ -338,6 +345,8 @@ button.art-box:hover .art {
   overflow: hidden;
   border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--member) 22%, var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 4px var(--surface), 0 6px 16px -8px rgba(var(--shadow-rgb), 0.45);
   pointer-events: none;
 }
@@ -380,10 +389,11 @@ button.art-box:hover .art {
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12);
   font: 800 var(--fs-label)/1 var(--font);
   font-style: normal;
-  color: var(--c-700);
+  color: var(--coral-ink);
   text-shadow: none;
 }
 /* Collection counts in a column under the bust, one kind per line: the label, then the number and its total. */
@@ -432,6 +442,7 @@ button.art-box:hover .art {
 .swap,
 .swap:not(:disabled) {
   --key-top: rgba(255, 255, 255, 0.86);
+  --paper: 0;
   --key-bottom: rgba(255, 255, 255, 0.86);
   --key-y: 0px;
   --key-lip-h: 0px;
@@ -444,6 +455,7 @@ button.art-box:hover .art {
 }
 .swap:hover:not(:disabled) {
   --key-top: #fff;
+  --paper: 0;
   --key-bottom: #fff;
 }
 
@@ -493,12 +505,16 @@ button.art-box:hover .art {
   border-radius: var(--radius-m);
   overflow: hidden;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.18), 0 12px 22px -12px rgba(var(--shadow-rgb), 0.55);
   cursor: pointer;
 }
 .pin.framed {
   padding: 3px;
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .pin img {
   display: block;
@@ -547,6 +563,7 @@ button.art-box:hover .art {
   box-sizing: border-box;
   border: 2px dashed var(--c-300);
   background: rgba(255, 255, 255, 0.78);
+  --paper: 0;
   backdrop-filter: blur(6px);
   color: var(--c-400);
   box-shadow: none;
@@ -584,6 +601,7 @@ button.art-box:hover .art {
   display: grid;
   place-items: center;
   background: var(--surface);
+  --paper: 1;
   color: var(--ink-3);
   box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.3);
   cursor: pointer;

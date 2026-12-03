@@ -322,6 +322,8 @@ onBeforeUnmount(() => {
   min-height: 76px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   -webkit-mask:
     radial-gradient(circle at var(--x) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
     radial-gradient(circle at var(--x) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
@@ -333,6 +335,8 @@ onBeforeUnmount(() => {
 }
 .ticket-wrap.live .ticket-paper {
   background: linear-gradient(90deg, var(--c-50) 0, var(--surface) var(--x));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 
 .stripe {
@@ -357,7 +361,7 @@ onBeforeUnmount(() => {
 }
 .stub-date {
   font: 700 10px/1.2 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
 }
 .stub-time {
@@ -367,7 +371,7 @@ onBeforeUnmount(() => {
   color: var(--ink);
 }
 .ticket-wrap.live .stub-time {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .ticket-wrap.cancelled .stub-time,
 .ticket-wrap.ended .stub-time {
@@ -387,7 +391,7 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 .stub-sub.pre {
-  color: var(--c-700);
+  color: var(--coral-ink);
   font-weight: 800;
 }
 
@@ -400,9 +404,13 @@ onBeforeUnmount(() => {
   margin-left: -1.5px;
   pointer-events: none;
   background: radial-gradient(circle, var(--c-300) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .ticket-wrap.live .perf {
   background: radial-gradient(circle, var(--c-400) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 
 .content {
@@ -467,22 +475,32 @@ onBeforeUnmount(() => {
 
 .kind-tag {
   --tag-bg: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink-2);
 }
 .status-tag.pre-live {
   --tag-bg: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .status-tag.upcoming {
   --tag-bg: var(--c-100);
-  --tag-fg: var(--c-700);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
+  --tag-fg: var(--coral-ink);
 }
 .status-tag.ended {
   --tag-bg: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink-3);
 }
 .status-tag.cancelled {
   --tag-bg: var(--bad-soft);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--bad);
 }
 
@@ -514,7 +532,7 @@ onBeforeUnmount(() => {
   stroke: var(--c-700);
 }
 .follow-key.on {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 @container panel (max-width: 760px) {

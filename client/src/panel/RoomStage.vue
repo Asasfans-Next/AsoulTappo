@@ -52,6 +52,8 @@ const vacant = computed(() => {
 .table {
   --radius: var(--radius-l);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   padding: 50px 12px 12px;
 }
 .seats {

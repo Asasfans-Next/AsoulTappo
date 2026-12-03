@@ -334,6 +334,8 @@ button.stand:hover .figure {
   overflow: hidden;
   border-radius: var(--radius-l) var(--radius-l) var(--radius-m) var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .at1 .block { min-height: 168px; }
@@ -350,10 +352,12 @@ button.stand:hover .figure {
   top: 0;
   height: 8px;
   background: var(--frame-fill, var(--c-200)) var(--frame-at, 0 0) / var(--frame-size, auto);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .no {
   font: 800 40px/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .at1 .no {
   font-size: 48px;
@@ -390,9 +394,12 @@ button.row {
 }
 button.row:hover {
   background: color-mix(in srgb, var(--c-100) 45%, var(--surface));
+  --paper: 1;
 }
 .row.mine {
   background: color-mix(in srgb, var(--c-100) 70%, var(--surface));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .rank {
   text-align: center;
@@ -451,6 +458,7 @@ button.row:hover {
 }
 .big {
   background: color-mix(in oklab, var(--gold) 16%, var(--surface));
+  --paper: 0;
   color: color-mix(in oklab, var(--gold) 70%, var(--ink));
 }
 .big svg {
@@ -458,7 +466,8 @@ button.row:hover {
 }
 .skins {
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
 }
 .score > b {
   margin-left: 6px;
@@ -513,6 +522,8 @@ button.row:hover {
   align-items: center;
   justify-content: center;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .plate-card.picked .plate-well {
   outline: 2px solid var(--c-500);
@@ -545,6 +556,7 @@ button.row:hover {
   display: grid;
   place-items: center;
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
 }
 .pick-kind {

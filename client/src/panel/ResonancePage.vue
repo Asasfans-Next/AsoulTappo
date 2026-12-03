@@ -386,6 +386,8 @@ async function nextBatch() {
   padding: 12px 16px 13px 24px;
   border-radius: 20px 20px 0 0;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 -10px 28px -18px rgba(var(--shadow-rgb), 0.38), 0 -1px 2px rgba(var(--shadow-rgb), 0.05);
 }
 /* On the Aulos pool the bar is the stage's night too: graphite lettered in silver, its gauges in the title's fire, the
@@ -497,7 +499,7 @@ async function nextBatch() {
 }
 .pity svg {
   align-self: center;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .pity .ui-bar {
   height: 6px;
@@ -518,6 +520,8 @@ async function nextBatch() {
 }
 .pity.featured .ui-bar > i {
   background: var(--grad-pearl);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* Switching pools: the stage crosses over, the bar under it stays. */
 .pool-enter-active {
@@ -535,26 +539,31 @@ async function nextBatch() {
 }
 .pity.legendary .ui-bar > i {
   background: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* Nearly there: past 90% of hard pity the gauge glows in its material, sweeps a soft sheen and breathes slowly. */
 .near-tag {
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   font: 800 10px/1.2 var(--font);
   font-style: normal;
 }
 .pity.legendary .near-tag {
   background: color-mix(in oklab, var(--gold-soft) 55%, var(--surface));
+  --paper: 0;
   color: var(--ink);
 }
 .pity.featured .near-tag {
   background: color-mix(in srgb, var(--holo-lilac) 28%, var(--surface));
+  --paper: 1;
   color: var(--night);
 }
 .pity.near b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .pity.legendary.near b {
   color: color-mix(in oklab, var(--gold) 65%, var(--ink));
@@ -580,6 +589,7 @@ async function nextBatch() {
   translate: 0 -50%;
   border-radius: 50%;
   background: #fff;
+  --paper: 0;
   box-shadow: 0 0 8px 2px var(--near-glow);
 }
 .pity.near .ui-bar > i::after {
@@ -635,13 +645,14 @@ async function nextBatch() {
   color: var(--ink-3);
 }
 .supply b.abundant {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .short-pill {
   margin-left: 2px;
   padding: 2px 6px;
   border-radius: var(--radius-s);
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-3);
   font: 700 var(--fs-caption)/1.2 var(--font);
   font-style: normal;
@@ -656,7 +667,7 @@ async function nextBatch() {
 }
 .supply .today svg {
   align-self: center;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .supply .today.short svg {
   color: var(--ink-3);
@@ -685,7 +696,7 @@ async function nextBatch() {
 .done {
   flex: none;
   font-size: var(--fs-strong);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .keys {
   flex: none;
@@ -866,10 +877,14 @@ async function nextBatch() {
   height: 13px;
   border-radius: 2px;
   background: var(--swatch, var(--c-200));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .rates .featured-row {
   --swatch: var(--grad-pearl);
   background: linear-gradient(90deg, color-mix(in srgb, var(--holo-lilac) 18%, var(--surface)), transparent 80%);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .rates .featured-row .tier-cell {
   font-weight: 800;
@@ -887,6 +902,8 @@ async function nextBatch() {
 .rates .legendary {
   --swatch: var(--grad-gold);
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 28%, var(--surface)), transparent 80%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .rates .legendary .tier-cell {
   font-weight: 800;
@@ -901,6 +918,8 @@ async function nextBatch() {
   --swatch: var(--grad-holo);
   background: linear-gradient(90deg, color-mix(in srgb, var(--holo-lilac) 12%, var(--surface)),
     color-mix(in srgb, var(--holo-mint) 12%, var(--surface)) 55%, transparent);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .rates .num {
   text-align: right;
@@ -912,7 +931,7 @@ async function nextBatch() {
   color: var(--ink);
 }
 .rates .boosted .num.cur {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .rates .zero .tier-cell,
 .rates .zero .num.cur {
@@ -939,16 +958,19 @@ async function nextBatch() {
   padding: 3px 7px;
   border-radius: var(--radius-s);
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
   font: 800 var(--fs-caption)/1 var(--font);
   font-variant-numeric: tabular-nums;
 }
 .rates .featured-row .pity-pill {
   background: color-mix(in srgb, var(--holo-lilac) 24%, var(--surface));
+  --paper: 1;
   color: var(--night);
 }
 .rates .legendary .pity-pill {
   background: color-mix(in oklab, var(--gold-soft) 45%, var(--surface));
+  --paper: 0;
   color: var(--ink);
 }
 .rates-wait {
@@ -964,6 +986,7 @@ async function nextBatch() {
   padding: 8px 12px;
   border-radius: var(--radius-s);
   background: var(--c-50);
+  --paper: 1;
   font-size: var(--fs-label);
   line-height: 1.5;
   color: var(--ink-2);

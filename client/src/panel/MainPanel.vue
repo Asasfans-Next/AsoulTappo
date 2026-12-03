@@ -7,6 +7,7 @@ import { activeLiveCount, noCalendar } from "../stores/liveCalendar";
 import { incomeTip } from "../income";
 import { inRoom, members } from "../stores/room";
 import { reducedMotion, skinVars } from "../stores/theme";
+import { currentTheme } from "../stores/uiTheme";
 import { clamp, viewport } from "../stores/desk";
 import { STANDALONE_PAGES, closePanel, fullScreen, ground, ui, type Page } from "../stores/ui";
 import { STANDALONE } from "../edition";
@@ -368,9 +369,13 @@ const QUAKE_BARS = ([
 const MARK_SWAP_MS = 460;
 const markSwap = ref(false);
 let markSwapTimer = 0;
+// The Aulos look keeps AULOS on the sidebar all along: nothing flickers going in or out of the pool, nor when the look
+// itself changes.
+const themeAulos = computed(() => currentTheme() === "aulos");
+const aulosMark = computed(() => ground.aulos || themeAulos.value);
 watch(() => ground.aulos, () => {
   window.clearTimeout(markSwapTimer);
-  if (reducedMotion.value) return;
+  if (reducedMotion.value || themeAulos.value) return;
   markSwap.value = false;
   void nextTick(() => {
     markSwap.value = true;
@@ -465,8 +470,8 @@ function badgeOf(id: Page): number {
           @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up"
         >
           <span class="marks">
-            <span class="logo-mark" :class="{ gone: ground.aulos }" role="img" aria-label="A-SOUL" :aria-hidden="ground.aulos || undefined"></span>
-            <span class="logo-mark aulos-mark" :class="{ gone: !ground.aulos }" role="img" aria-label="AULOS" :aria-hidden="!ground.aulos || undefined"></span>
+            <span class="logo-mark" :class="{ gone: aulosMark }" role="img" aria-label="A-SOUL" :aria-hidden="aulosMark || undefined"></span>
+            <span class="logo-mark aulos-mark" :class="{ gone: !aulosMark }" role="img" aria-label="AULOS" :aria-hidden="!aulosMark || undefined"></span>
           </span>
           <span class="logo-word">TAPPO</span>
         </div>
@@ -558,6 +563,8 @@ function badgeOf(id: Page): number {
   inset: 0;
   overflow: hidden;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   border-radius: var(--radius-l);
 }
 
@@ -568,6 +575,8 @@ function badgeOf(id: Page): number {
   display: flex;
   flex-direction: column;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .page-ground {
   position: absolute;
@@ -600,13 +609,15 @@ function badgeOf(id: Page): number {
   margin-right: 8px;
   font-size: var(--fs-label);
   font-weight: 700;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .offline i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .wallet {
   display: inline-flex;
@@ -618,6 +629,7 @@ function badgeOf(id: Page): number {
   box-sizing: border-box;
   border-radius: var(--radius-key);
   background: var(--surface);
+  --paper: 1;
   box-shadow: var(--shadow-paper);
   color: var(--c-500);
   cursor: default;
@@ -662,6 +674,8 @@ function badgeOf(id: Page): number {
 }
 .dark .offline i {
   background: var(--c-400);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .dark .notice-dot {
   box-shadow: none;
@@ -679,7 +693,7 @@ function badgeOf(id: Page): number {
   border-radius: 999px;
   font-size: var(--fs-label);
   font-weight: 800;
-  color: var(--c-700);
+  color: var(--coral-ink);
   transition:
     opacity 300ms var(--ease-out) 620ms,
     transform var(--dur-release) var(--ease-spring),
@@ -708,6 +722,8 @@ function badgeOf(id: Page): number {
   height: 7px;
   border-radius: 50%;
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--surface);
 }
 
@@ -751,6 +767,8 @@ function badgeOf(id: Page): number {
   box-sizing: border-box;
   padding-top: 22px;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   user-select: none;
   transition: transform 620ms cubic-bezier(0.2, 0.7, 0.2, 1) 520ms;
 }
@@ -807,6 +825,8 @@ function badgeOf(id: Page): number {
   position: absolute;
   inset: 0;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
   -webkit-mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
 }
@@ -814,6 +834,8 @@ function badgeOf(id: Page): number {
   top: auto;
   aspect-ratio: 3.861;
   background: linear-gradient(180deg, #fff 30%, #ffd2ae);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   mask-image: url("../assets/brand/aulos-logo.svg");
   -webkit-mask-image: url("../assets/brand/aulos-logo.svg");
 }
@@ -925,6 +947,8 @@ nav button.on {
   z-index: -1;
   border-radius: var(--radius-key);
   background: linear-gradient(180deg, color-mix(in oklab, var(--c-400) 70%, #fff), var(--c-400));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 3px 0 var(--c-600), var(--shadow-key);
   opacity: 0;
   transform: translateY(3px);
@@ -964,7 +988,7 @@ nav button:not(.on):active > :not(.nav-face) {
   white-space: nowrap;
 }
 nav button.on .nav-label {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .pip {
   flex: none;
@@ -974,12 +998,14 @@ nav button.on .nav-label {
   box-sizing: border-box;
   border-radius: 9px;
   background: #fff;
-  color: var(--c-700);
+  --paper: 0;
+  color: var(--coral-ink);
   font: 800 var(--fs-body)/18px var(--font-latin);
   text-align: center;
 }
 nav button.on .pip {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
 }
 /* On the Aulos pool the sidebar is the stage's night: graphite, the page's tab the stage's black running into it, the
@@ -987,10 +1013,13 @@ nav button.on .pip {
 .side {
   --thumb: var(--c-50);
 }
-.face.aulos .side {
+.face.aulos .side,
+:root[data-theme="aulos"] .face .side {
   --focus: #ffb27a;
   background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
   box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06);
+}
+.face.aulos .side {
   animation: side-jolt 7.4s steps(1, end) 1.2s infinite;
 }
 /* Where the page lies on the stage's night, the stage video runs under the sidebar: the graphite is a little clear over
@@ -999,18 +1028,22 @@ nav button.on .pip {
   --thumb: rgb(10 10 11 / 0.45);
   background: linear-gradient(180deg, rgb(27 27 31 / 0.78), rgb(17 17 19 / 0.78) 46%, rgb(13 13 15 / 0.78));
 }
-.face.aulos nav button {
+.face.aulos nav button,
+:root[data-theme="aulos"] .face nav button {
   color: #c9c8cf;
 }
-.face.aulos:not(.dark) nav button.on,
-.face.aulos:not(.dark) nav button.on .nav-label {
+:root:not([data-theme="aulos"]) .face.aulos:not(.dark) nav button.on,
+:root:not([data-theme="aulos"]) .face.aulos:not(.dark) nav button.on .nav-label {
   color: var(--c-700);
 }
 .face.aulos nav button.on,
-.face.aulos nav button.on .nav-label {
+.face.aulos nav button.on .nav-label,
+:root[data-theme="aulos"] .face nav button.on,
+:root[data-theme="aulos"] .face nav button.on .nav-label {
   color: #ffb27a;
 }
-.face.aulos .nav-face {
+.face.aulos .nav-face,
+:root[data-theme="aulos"] .face .nav-face {
   background: linear-gradient(180deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.06));
   box-shadow: 0 3px 0 rgb(0 0 0 / 0.5);
 }
@@ -1058,7 +1091,8 @@ nav button.on .pip {
   91% { opacity: 1; translate: 0 -9%; }
 }
 /* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black. */
-.face.aulos .side-deco :deep(.alpaca-button) {
+.face.aulos .side-deco :deep(.alpaca-button),
+:root[data-theme="aulos"] .face .side-deco :deep(.alpaca-button) {
   background-image: url("../assets/brand/side-alpaca-black.webp");
   filter: drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000)
     drop-shadow(0 4px 7px rgb(0 0 0 / 0.5));
@@ -1122,6 +1156,8 @@ nav button.on .pip {
 }
 .quake-bars .flip {
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   mix-blend-mode: difference;
 }
 .quake-bars .tint {

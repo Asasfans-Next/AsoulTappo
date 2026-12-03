@@ -264,6 +264,8 @@ watch(() => status.value?.park?.gifted, (n) => {
   flex-direction: column;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 /* The white body covers the host from the waist down. */
@@ -277,6 +279,8 @@ watch(() => status.value?.park?.gifted, (n) => {
   overflow-y: auto;
   border-radius: 0 0 var(--radius-l) var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* A page stretches to the body's height, so its bottom bar (.park-actions) sits at the foot of the sheet. */
 .park-body > :not(.park-error) {
@@ -319,6 +323,8 @@ watch(() => status.value?.park?.gifted, (n) => {
   height: 152px;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 2px 5px rgba(var(--c-900-rgb), 0.08);
 }
 .lock-medallion::before {
@@ -339,8 +345,9 @@ watch(() => status.value?.park?.gifted, (n) => {
   height: 30px;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 2px 6px -2px rgba(var(--c-900-rgb), 0.25);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .lock-text {
   margin: 2px 0 0;
@@ -351,7 +358,7 @@ watch(() => status.value?.park?.gifted, (n) => {
 .lock-text b {
   margin: 0 2px;
   font: 800 26px/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .lock-card {
   display: flex;
@@ -362,6 +369,8 @@ watch(() => status.value?.park?.gifted, (n) => {
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .lock-meta {
   display: flex;
@@ -378,7 +387,7 @@ watch(() => status.value?.park?.gifted, (n) => {
 }
 .lock-meta em {
   font-style: normal;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .lock-card .ui-bar {
   height: 10px;
@@ -386,6 +395,8 @@ watch(() => status.value?.park?.gifted, (n) => {
 }
 .lock-card .ui-bar > i {
   background: linear-gradient(90deg, var(--c-400), var(--c-500) 70%, var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 .calm .lock-card .ui-bar > i {

@@ -103,7 +103,7 @@ const left = computed(() => {
 .duel { display: flex; flex-direction: column; gap: 8px; }
 .who { display: flex; align-items: center; gap: 6px; min-width: 0; height: 24px; }
 .who b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 var(--fs-label)/1.3 var(--font); }
-.bet { flex: none; display: inline-flex; align-items: center; gap: 2px; font: 800 var(--fs-label)/1 var(--font-latin); color: var(--c-700); }
+.bet { flex: none; display: inline-flex; align-items: center; gap: 2px; font: 800 var(--fs-label)/1 var(--font-latin); color: var(--coral-ink); }
 /* One row for every step, so the paper keeps its size from the invite to the result: without a countdown the row
    also takes the bar's place. */
 .body { height: 44px; display: flex; align-items: center; justify-content: center; }
@@ -127,7 +127,7 @@ const left = computed(() => {
 }
 .verdict { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; font: 800 var(--fs-strong)/1 var(--font); color: var(--ink-2); white-space: nowrap; }
 .verdict.won { color: var(--ink); }
-.gain { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font: 800 var(--fs-label)/1 var(--font-latin); color: var(--c-700); }
+.gain { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font: 800 var(--fs-label)/1 var(--font-latin); color: var(--coral-ink); }
 /* The bar empties as the time runs out; no transition, so it also counts down with reduced motion. */
 .ui-bar { height: 6px; }
 .ui-bar > i { transition: none; }

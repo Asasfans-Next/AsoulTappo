@@ -632,9 +632,13 @@ function openReplay(id: number) {
   padding: 10px 18px 10px 10px;
   border-radius: var(--radius-l);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .bill.live {
   background: linear-gradient(90deg, var(--c-100) 40%, var(--c-200));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .mini {
   flex: none;
@@ -670,8 +674,9 @@ function openReplay(id: number) {
   padding: 2px 8px;
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
   font: 800 var(--fs-label)/1.25 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .state-pill {
   display: inline-flex;
@@ -681,6 +686,7 @@ function openReplay(id: number) {
   padding: 0 9px;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   font: 800 var(--fs-caption)/1 var(--font);
   color: var(--ink-2);
   white-space: nowrap;
@@ -691,10 +697,11 @@ function openReplay(id: number) {
 .state-pill.wait b {
   font: 800 var(--fs-strong)/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .state-pill.live {
   background: var(--c-800);
+  --paper: 0;
   color: #fff;
 }
 /* The way in once the race is out: the page's main key, a pulsing beacon on it. */
@@ -755,6 +762,7 @@ function openReplay(id: number) {
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
   font-weight: 800;
   color: var(--ink);
 }
@@ -789,6 +797,7 @@ function openReplay(id: number) {
   border: 0;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   font: 700 var(--fs-caption)/1 var(--font);
   color: var(--ink-2);
   cursor: pointer;
@@ -796,6 +805,7 @@ function openReplay(id: number) {
 }
 .staked-pill:hover {
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink);
 }
 .staked-pill img {
@@ -804,7 +814,7 @@ function openReplay(id: number) {
 }
 .staked-pill b {
   font: 800 var(--fs-strong)/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 /*
@@ -908,12 +918,14 @@ function openReplay(id: number) {
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--c-200);
+  --paper: 1;
   font: 800 10px/1.2 var(--font);
   color: var(--c-800);
   white-space: nowrap;
 }
 .runner.on .kind-pill {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
 }
 .odds b {
@@ -933,10 +945,10 @@ function openReplay(id: number) {
   animation: tick-arrow 1.6s var(--ease-out) both;
 }
 .odds.up {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .odds.up b {
-  color: var(--c-700);
+  color: var(--coral-ink);
   animation: tick-num 500ms var(--ease-pop) both;
 }
 .odds.down {
@@ -958,6 +970,7 @@ function openReplay(id: number) {
 /* The runner picked: latched in coral. */
 .runner.on:not(:disabled) {
   --key-top: var(--c-100);
+  --paper: 1;
   --key-bottom: var(--c-200);
   --key-lip: var(--c-500);
   box-shadow:
@@ -980,6 +993,8 @@ function openReplay(id: number) {
   height: 3px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
   pointer-events: none;
 }
@@ -991,6 +1006,8 @@ function openReplay(id: number) {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width var(--dur-stage) var(--ease-out);
 }
 /* The faces of the runner's die this race, small, in its colour. */
@@ -1014,6 +1031,7 @@ function openReplay(id: number) {
   padding: 3px 7px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 0 0 2px var(--surface), var(--shadow-key);
   font: 800 var(--fs-caption)/1.1 var(--font);
   color: var(--ink);
@@ -1032,6 +1050,8 @@ function openReplay(id: number) {
   padding: 2px 7px 2px 2px;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-key);
 }
 .mine img {
@@ -1114,6 +1134,7 @@ function openReplay(id: number) {
 /* Latched on the slip's tonal strip: a step darker than the strip, so it still reads as down. */
 .kind-key.on:not(:disabled) {
   --key-top: var(--c-300);
+  --paper: 1;
   --key-bottom: var(--c-300);
   --key-lip: var(--c-600);
 }
@@ -1135,6 +1156,7 @@ function openReplay(id: number) {
   padding: 1px 5px 1px 2px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
+  --paper: 0;
   font: 800 var(--fs-caption)/1 var(--font-latin);
   color: var(--ink);
 }
@@ -1148,7 +1170,7 @@ function openReplay(id: number) {
   color: var(--ink-3);
 }
 .kind-key.repriced .odds b {
-  color: var(--c-700);
+  color: var(--coral-ink);
   animation: tick-num-down 500ms var(--ease-pop) both;
 }
 /* The coins on the kind: a thin bar along the key's foot, as long as their weight in the odds. */
@@ -1167,6 +1189,8 @@ function openReplay(id: number) {
   height: 100%;
   border-radius: inherit;
   background: var(--c-600);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width var(--dur-stage) var(--ease-out);
 }
 .champ {
@@ -1213,6 +1237,8 @@ function openReplay(id: number) {
   box-sizing: border-box;
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   -webkit-mask:
     radial-gradient(circle at var(--x) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
     radial-gradient(circle at var(--x) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
@@ -1230,6 +1256,8 @@ function openReplay(id: number) {
   width: 3px;
   margin-left: -1.5px;
   background: radial-gradient(circle, var(--c-400) 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ticket small {
   font: 700 var(--fs-label)/1 var(--font);
@@ -1253,9 +1281,13 @@ function openReplay(id: number) {
 }
 .ticket.won .ticket-paper {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ticket.won .perf {
   background: radial-gradient(circle, #fff 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ticket.won small,
 .ticket.won .coin {
@@ -1266,7 +1298,7 @@ function openReplay(id: number) {
   align-items: center;
   gap: 3px;
   font: 800 var(--fs-number)/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .stepper {
   display: inline-flex;
@@ -1295,7 +1327,7 @@ function openReplay(id: number) {
 .est b {
   font: 800 var(--fs-number)/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .bet-key {
   min-width: 112px;
@@ -1329,7 +1361,7 @@ function openReplay(id: number) {
 .again-key:not(.primary) svg,
 .open-watch-key svg,
 .past-play {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 /* ---- 往期: the latest races rise from the slip, one a row; a row with a replay is a key */
@@ -1342,6 +1374,8 @@ function openReplay(id: number) {
   overflow-y: auto;
   border-radius: var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper), 0 10px 28px -12px rgba(var(--c-900-rgb), 0.3);
 }
 .past {
@@ -1381,6 +1415,7 @@ function openReplay(id: number) {
 .past-row:not(:disabled):hover,
 .past-row:focus-visible {
   background: var(--c-100);
+  --paper: 1;
 }
 .past-row:disabled {
   cursor: default;
@@ -1413,7 +1448,7 @@ function openReplay(id: number) {
   color: var(--ink-3);
 }
 .past-net.on {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 .calm .pool > i,

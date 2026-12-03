@@ -108,6 +108,7 @@ onDeactivated(quiet);
   padding: 8px 13px;
   border-radius: 14px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4);
   font: 800 var(--fs-strong)/1.3 var(--font);
   color: var(--ink);

@@ -29,6 +29,7 @@
 }
 .park-sheet-tabs .ui-btn.on:not(:disabled) {
   --key-top: var(--c-400);
+  --paper: 0;
   --key-bottom: var(--c-500);
   --key-lip: var(--c-600);
   --key-y: 2px;
@@ -86,6 +87,8 @@
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .park-sheet-row.wide {
   grid-column: 1 / -1;
@@ -94,6 +97,8 @@
 .park-sheet-row.top {
   --lead: 64px;
   background: linear-gradient(180deg, #FFFBF1, var(--gold-soft));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 .park-sheet-row.top .park-sheet-figure {
@@ -102,6 +107,7 @@
 /* Pays nothing: grey, the ink's rose-grey thinned on paper. */
 .park-sheet-row.muted {
   background: color-mix(in oklab, var(--ink-3) 9%, var(--surface));
+  --paper: 1;
   color: var(--ink-3);
 }
 
@@ -118,6 +124,8 @@
   height: var(--lead);
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .park-sheet-lead.bare {
   width: var(--lead);
@@ -127,6 +135,7 @@
   font: 800 var(--fs-label)/1 var(--font);
   color: var(--ink-3);
   background: color-mix(in oklab, var(--ink-3) 7%, var(--surface));
+  --paper: 1;
 }
 
 .park-sheet-main {
@@ -146,7 +155,7 @@
 }
 .park-sheet-main b em {
   font-style: normal;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .park-sheet-main small {
   font: 700 var(--fs-label)/1.3 var(--font);

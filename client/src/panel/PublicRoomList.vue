@@ -47,6 +47,8 @@ const listedName = (r: PublicRoom) => (settings.hideNicks ? "" : r.name ?? "");
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .room > .ui-tag {

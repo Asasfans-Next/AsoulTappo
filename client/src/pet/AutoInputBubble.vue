@@ -28,7 +28,8 @@ const shift = useCentredShift(paper, () => props.middle);
 .auto {
   position: absolute; left: 0; bottom: 10px; display: flex; align-items: center; gap: 10px; width: max-content;
   padding: 10px 10px 10px 12px; transform: translateX(calc(-50% + var(--shift, 0px))); border-radius: var(--radius-l);
-  background: var(--grad-sky); color: var(--ink);
+  background: var(--grad-sky);
+  --paper: 0; color: var(--ink);
   box-shadow: 0 8px 18px -6px rgba(var(--c-900-rgb), 0.45), var(--glow-l);
   animation: breathe 2.2s var(--ease-in-out) infinite alternate;
 }
@@ -39,7 +40,8 @@ const shift = useCentredShift(paper, () => props.middle);
 }
 .mark {
   flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
-  background: var(--surface); color: var(--c-700); font: 800 var(--fs-section)/1 var(--font-latin);
+  background: var(--surface);
+  --paper: 1; color: var(--coral-ink); font: 800 var(--fs-section)/1 var(--font-latin);
 }
 .auto p { margin: 0; font: 800 var(--fs-strong)/1.3 var(--font); white-space: nowrap; }
 @keyframes breathe {

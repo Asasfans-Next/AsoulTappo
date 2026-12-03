@@ -34,7 +34,7 @@ const top = computed(() => Math.max(0, ...props.levels.map((l) => l.max)));
 <style scoped>
 .level {
   font: 800 26px/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .top .level {
   color: color-mix(in oklab, var(--gold) 70%, var(--c-800));

@@ -679,6 +679,8 @@ onBeforeUnmount(() => {
 .filter-card {
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 
@@ -691,6 +693,8 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   border-radius: var(--radius-l) var(--radius-l) 0 0;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .cal-head::after {
@@ -698,6 +702,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background: #fff;
+  --paper: 0;
   opacity: 0.24;
   pointer-events: none;
   mask:
@@ -753,7 +758,7 @@ onBeforeUnmount(() => {
   padding: 0 5px;
 }
 .today-key {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 .cal-sheet {
@@ -773,7 +778,7 @@ onBeforeUnmount(() => {
   color: var(--ink-3);
 }
 .weekdays .weekend {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .month-grid {
   display: grid;
@@ -798,21 +803,24 @@ onBeforeUnmount(() => {
 }
 .day-cell:hover:not(.selected) {
   background: var(--c-100);
+  --paper: 1;
 }
 .day-cell.out {
   opacity: 0.4;
 }
 .day-cell.weekend:not(.selected) .day-num {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .day-cell.today:not(.selected) {
   background: var(--c-100);
+  --paper: 1;
 }
 .day-cell.today:not(.selected) .day-num {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .day-cell.selected {
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 2px 0 var(--c-600);
   color: var(--ink);
   opacity: 1;
@@ -829,10 +837,14 @@ onBeforeUnmount(() => {
   height: 5px;
   border-radius: 50%;
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .day-cell.selected .follow-pip,
 .week-cell.selected .follow-pip {
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .dots {
   display: inline-flex;
@@ -910,13 +922,15 @@ onBeforeUnmount(() => {
 }
 .today-tag {
   --tag-bg: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
   align-self: center;
 }
 .agenda-count {
   font: 800 var(--fs-strong)/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
 }
 .agenda-tools {
@@ -938,6 +952,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: 8px;
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
   font: 800 11px/16px var(--font-latin);
   font-style: normal;
@@ -961,6 +976,7 @@ onBeforeUnmount(() => {
   padding: 6px 10px 6px 12px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
   font: 700 var(--fs-label)/1.3 var(--font);
 }
@@ -1012,6 +1028,7 @@ onBeforeUnmount(() => {
   padding: 26px 16px;
   border-radius: var(--radius-l);
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-3);
   font: 700 var(--fs-body)/1.3 var(--font);
 }
@@ -1046,6 +1063,7 @@ onBeforeUnmount(() => {
 }
 .week-day-btn:hover {
   background: var(--c-100);
+  --paper: 1;
 }
 .week-day-btn b {
   font: 800 var(--fs-strong)/1.1 var(--font);
@@ -1055,7 +1073,7 @@ onBeforeUnmount(() => {
 }
 .week-day-btn.today b,
 .week-day-btn.selected b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .week-day-count {
   font: 800 var(--fs-label)/1 var(--font-latin);
@@ -1096,6 +1114,8 @@ onBeforeUnmount(() => {
     padding: 8px 10px 10px;
     border-radius: var(--radius-l);
     background: var(--surface);
+    --paper: 1;
+    color: var(--ground-ink, currentColor);
     box-shadow: var(--shadow-paper);
     display: flex;
     flex-direction: column;
@@ -1136,12 +1156,16 @@ onBeforeUnmount(() => {
   }
   .week-cell:hover:not(.selected) {
     background: var(--c-100);
+    --paper: 1;
   }
   .week-cell.today:not(.selected) {
     background: var(--c-100);
+    --paper: 1;
   }
   .week-cell.selected {
     background: var(--c-500);
+    --paper: 0;
+    color: var(--ground-ink, currentColor);
     box-shadow: 0 2px 0 var(--c-600);
   }
   .week-wd {
@@ -1150,7 +1174,7 @@ onBeforeUnmount(() => {
   }
   .week-cell.weekend:not(.selected) .week-wd,
   .week-cell.today:not(.selected) .week-num {
-    color: var(--c-700);
+    color: var(--coral-ink);
   }
   .week-cell.selected .week-wd {
     color: var(--ink);

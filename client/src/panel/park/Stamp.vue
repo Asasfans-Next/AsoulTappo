@@ -39,6 +39,8 @@ const style = computed(() => {
   display: inline-block;
   flex: none;
   background: radial-gradient(circle at var(--ink-at, 38% 34%), var(--c-500) 0%, var(--c-600) 56%, var(--c-700) 100%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   opacity: 0.9;
   -webkit-mask-position: center;
   -webkit-mask-size: contain;
@@ -59,6 +61,8 @@ const style = computed(() => {
   border: 1.5px dashed var(--c-300);
   border-radius: 50%;
   background: color-mix(in oklab, var(--c-200) 36%, var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 2px rgba(var(--c-900-rgb), 0.08),
     0 1px 0 rgba(255, 255, 255, 0.7);
@@ -69,6 +73,8 @@ const style = computed(() => {
 .stamp.empty.next {
   border-color: var(--c-500);
   background: color-mix(in oklab, var(--c-50) 75%, #fff);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 2px rgba(var(--c-500-rgb), 0.18),
     0 0 0 2px rgba(var(--c-500-rgb), 0.16);

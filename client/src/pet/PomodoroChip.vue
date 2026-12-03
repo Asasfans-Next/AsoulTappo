@@ -32,6 +32,7 @@ defineEmits<{ open: [] }>();
   border: none;
   border-radius: 11px;
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
   box-shadow: var(--shadow-key);
   font: 700 12px/1 var(--font);

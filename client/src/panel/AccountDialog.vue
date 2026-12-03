@@ -239,6 +239,7 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
 .fields .ui-input {
   height: 40px;
   background: var(--c-100);
+  --paper: 1;
   box-shadow: none;
 }
 .fields .ui-input:focus {
@@ -276,7 +277,7 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
   background: none;
   font: inherit;
   font-weight: 700;
-  color: var(--c-700);
+  color: var(--coral-ink);
   cursor: pointer;
 }
 .link:hover:not(:disabled) {
@@ -323,6 +324,7 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
   padding: 14px;
   border: 0;
   background: var(--c-100);
+  --paper: 1;
   font: inherit;
   text-align: left;
   color: var(--ink);
@@ -348,6 +350,7 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
   padding: 4px 10px;
   border-radius: var(--radius-s);
   background: var(--c-100);
+  --paper: 1;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--ink);

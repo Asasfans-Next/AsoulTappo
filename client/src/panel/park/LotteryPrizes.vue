@@ -82,6 +82,7 @@ const needs = (hit: number) => [0, 1, 2].map((j) => j >= 3 - hit);
   border: 3px solid transparent;
   border-radius: var(--radius-l);
   background: var(--plaque-face) padding-box, var(--frame-fill) var(--frame-at) / var(--frame-size) border-box;
+  --paper: 0;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
     0 10px 22px -14px rgba(var(--gold-rgb), 0.55),
@@ -104,6 +105,7 @@ const needs = (hit: number) => [0, 1, 2].map((j) => j >= 3 - hit);
   padding: 3px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.76);
+  --paper: 0;
   font: 700 var(--fs-caption)/1 var(--font);
   color: var(--ink-2);
   white-space: nowrap;
@@ -141,6 +143,7 @@ const needs = (hit: number) => [0, 1, 2].map((j) => j >= 3 - hit);
   padding: 8px 10px 9px;
   border-radius: var(--radius-m);
   background: rgba(255, 255, 255, 0.88);
+  --paper: 0;
   box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(var(--c-900-rgb), 0.08);
 }
 .tier-head {
@@ -163,6 +166,8 @@ const needs = (hit: number) => [0, 1, 2].map((j) => j >= 3 - hit);
   border: 1.5px dashed var(--c-300);
   border-radius: 50%;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* On the gold plaque the three required balls sit slightly larger. */
 .pool-head .match .lball {
@@ -177,7 +182,7 @@ const needs = (hit: number) => [0, 1, 2].map((j) => j >= 3 - hit);
   white-space: nowrap;
 }
 .amount svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .amount small {
   margin-left: 2px;

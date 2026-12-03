@@ -100,6 +100,8 @@ onDeactivated(() => emit("close"));
   overflow: auto;
   box-sizing: border-box;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   border-radius: 20px;
   box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.08), 0 24px 48px -20px rgba(var(--shadow-rgb), 0.45);
   animation: slide var(--dur-slow) var(--ease-out);

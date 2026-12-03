@@ -32,6 +32,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 /* The same frosted flat key as the video controls, so it reads over any artwork. */
 .step.ui-btn {
   --key-top: rgba(255, 255, 255, 0.86);
+  --paper: 0;
   --key-bottom: rgba(255, 255, 255, 0.86);
   --key-y: 0px;
   --key-lip-h: 0px;
@@ -46,10 +47,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 }
 .step.ui-btn:hover:not(:disabled) {
   --key-top: #fff;
+  --paper: 0;
   --key-bottom: #fff;
 }
 .step.ui-btn:active:not(:disabled) {
   --key-top: var(--c-100);
+  --paper: 1;
   --key-bottom: var(--c-100);
 }
 .prev { left: var(--step-inset, 10px); }

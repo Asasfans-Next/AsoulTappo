@@ -81,12 +81,12 @@ watch(() => props.faces.length, (n, before) => { if (n !== before) bump.value +=
 
 <style scoped>
 .watchers { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }
-.watchers :deep(.icon) { color: var(--c-700); }
+.watchers :deep(.icon) { color: var(--coral-ink); }
 /* Faces over one another, each ringed in white. */
 .faces { display: flex; align-items: center; }
-.faces > * { border-radius: 50%; box-shadow: 0 0 0 2px #fff; background-color: #fff; }
+.faces > * { border-radius: 50%; box-shadow: 0 0 0 2px #fff; background-color: #fff; --paper: 0; color: var(--ground-ink, currentColor); }
 .faces > * + * { margin-left: -7px; }
-b { font: 800 18px/1 var(--font-latin); color: var(--c-700); letter-spacing: -0.3px; }
+b { font: 800 18px/1 var(--font-latin); color: var(--coral-ink); letter-spacing: -0.3px; }
 b.bump { animation: bump 520ms var(--ease-out); }
 @keyframes bump {
   0% { scale: 0.6; }
@@ -104,6 +104,8 @@ b.bump { animation: bump 520ms var(--ease-out); }
   padding: 0 9px 0 8px;
   border-radius: 14px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 5px 12px -5px rgba(var(--shadow-rgb), 0.3);
   pointer-events: none;
 }
@@ -121,6 +123,8 @@ b.bump { animation: bump 520ms var(--ease-out); }
   padding: 8px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.08), 0 16px 32px -14px rgba(var(--c-900-rgb), 0.45);
   animation: open 160ms var(--ease-out);
 }

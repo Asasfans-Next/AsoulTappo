@@ -569,6 +569,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   padding: 5px 12px 5px 10px;
   border-radius: 999px;
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-3);
   cursor: default;
 }
@@ -586,9 +587,11 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .net.up {
   background: color-mix(in oklab, var(--c-200) 46%, var(--c-100));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .net.up b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .net.down b {
   color: var(--ink-2);
@@ -611,7 +614,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   margin-bottom: 4px;
 }
 .pack {
-  --face: linear-gradient(180deg, #fff, var(--key-white-shade));
+  --face: linear-gradient(180deg, var(--key-white), var(--key-white-shade));
+  --paper: 1;
   --face-inset: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(var(--c-900-rgb), 0.05);
   --lip: var(--c-200);
   --key-lip-h: 4px;
@@ -665,6 +669,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .pack.primary:not(:disabled) {
   --face: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --paper: 0;
   --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.44);
   --lip: var(--c-600);
   --lip-shadow: var(--shadow-backlight), 0 5px 10px -4px rgba(var(--c-900-rgb), 0.26);
@@ -686,6 +691,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .pack:hover:not(:disabled) {
   --face: #fff;
+  --paper: 0;
   --lip: var(--c-300);
   --key-y: -2px;
   --key-lip-h: 6px;
@@ -694,6 +700,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .pack.primary:hover:not(:disabled) {
   --face: linear-gradient(180deg, color-mix(in oklab, var(--c-400) 72%, #fff), var(--c-400));
+  --paper: 0;
   --lip: var(--c-600);
 }
 .pack:active:not(:disabled) {
@@ -711,6 +718,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 /* Out of reach: flat tonal slot with zero lip. */
 .pack:disabled {
   --face: var(--c-100);
+  --paper: 1;
   --face-inset: none;
   --lip: transparent;
   --key-y: 0px;
@@ -737,6 +745,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--c-100);
+  --paper: 1;
   font: 800 var(--fs-strong)/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -764,7 +773,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   margin: 0;
   font-size: var(--fs-label);
   font-weight: 700;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 /* ---- The stamp card: debossed tonal slab with 29 stamp sockets, the +1 reward socket, and three alpaca medallions */
@@ -776,6 +785,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   padding: 15px 20px;
   border-radius: var(--radius-l);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 2px rgba(var(--c-900-rgb), 0.06);
 }
 .stamps {
@@ -793,6 +804,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   height: 30px;
   border-radius: 50%;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 #fff,
     0 0 0 1.5px var(--c-300);
@@ -800,6 +813,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .reward.imminent {
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 #fff,
     0 0 0 2px var(--c-500),
@@ -821,6 +836,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   padding: 2px 3.5px 1px;
   border-radius: 6px;
   background: var(--c-600);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--c-100);
   font: 800 11px/1 var(--font-latin);
   color: #fff;
@@ -902,6 +918,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   box-sizing: border-box;
   border-radius: 50%;
   background: color-mix(in oklab, var(--c-200) 44%, var(--c-100));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1.5px 3px rgba(var(--c-900-rgb), 0.1),
     0 1px 0 rgba(255, 255, 255, 0.65);
@@ -909,12 +927,16 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .badges .next .badge-well {
   background: color-mix(in oklab, var(--c-50) 65%, var(--c-100));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 2px rgba(var(--c-900-rgb), 0.06),
     0 0 0 1.5px var(--c-300);
 }
 .badges .earned .badge-well {
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 #fff,
     0 3px 8px -3px rgba(var(--c-900-rgb), 0.22);
@@ -925,6 +947,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   background:
     linear-gradient(180deg, #FFFBF1, var(--gold-soft)) padding-box,
     var(--frame-fill) var(--frame-at) / var(--frame-size) border-box;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 4px 10px -4px rgba(var(--gold-rgb), 0.5);
@@ -978,12 +1002,16 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   overflow: hidden;
   border-radius: 2px;
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .badge-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-500), var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 
 /* ---- The question before a buy: the pack against its price, then the two keys */
@@ -996,6 +1024,8 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   padding: 14px 18px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .deal-coins,
 .deal-cost {

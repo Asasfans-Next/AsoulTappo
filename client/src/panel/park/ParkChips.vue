@@ -126,6 +126,8 @@ function toLottery() {
 }
 .held {
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 #fff, var(--shadow-paper);
 }
 .held b.gain {
@@ -143,6 +145,7 @@ function toLottery() {
   );
   --key-lip-h: 0px;
   --key-y: 0px;
+  --paper: 0;
   isolation: isolate;
   margin: 0;
   padding-left: 10px;
@@ -194,6 +197,7 @@ function toLottery() {
 }
 .pot.live::before {
   background: var(--gold);
+  --paper: 0;
   box-shadow: 0 3px 8px -3px rgba(var(--gold-rgb), 0.55);
 }
 .pot.live:hover {
@@ -211,7 +215,7 @@ function toLottery() {
 }
 @keyframes chip-gain {
   0%, 32% {
-    color: var(--c-700);
+    color: var(--coral-ink);
   }
 }
 
@@ -230,11 +234,12 @@ function toLottery() {
   padding: 1px 6px 2px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.94);
+  --paper: 0;
   box-shadow: 0 2px 6px -2px rgba(var(--c-900-rgb), 0.25);
   font: 800 18px/1 var(--font-latin);
   font-style: normal;
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
   animation: pop-in 1100ms var(--ease-out) both;
 }

@@ -68,7 +68,7 @@ const face = (s: unknown) => (s && s !== "pending" && s !== "other" ? (s as { ch
 }
 .bare .face { box-shadow: 0 0 0 2px #fff; }
 /* White under the face's own tint, which is see-through. */
-.face { background: #fff; }
+.face { background: #fff; --paper: 0; color: var(--ground-ink, currentColor); }
 .face > * { border-radius: 50%; }
 .empty .face { background: none; box-shadow: none; border: 2px dashed rgba(255, 255, 255, 0.75); box-sizing: border-box; }
 /* An empty seat to sit at: the ring fills a little under the pointer and lifts, as a key does. */
@@ -94,6 +94,7 @@ button.face:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 62% no-repeat;
+  --paper: 0;
   box-shadow: 0 0 0 2px #fff;
   animation: tick 240ms var(--ease-pop);
 }
@@ -110,6 +111,7 @@ button.face:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   box-sizing: border-box;
   border-radius: 10px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.45);
   font: 800 11px/1 var(--font);
   color: var(--ink);
@@ -132,8 +134,9 @@ button.face:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   height: var(--d);
   border-radius: 50%;
   background: #fff;
+  --paper: 0;
   box-shadow: 0 0 0 3px #fff, 0 4px 10px -3px rgba(var(--c-900-rgb), 0.5);
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 calc(var(--d) * 0.4) / 1 var(--font-latin);
   letter-spacing: -0.3px;
 }

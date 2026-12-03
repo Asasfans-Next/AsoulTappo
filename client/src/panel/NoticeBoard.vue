@@ -120,9 +120,11 @@ function step(e: KeyboardEvent, i: number) {
 }
 .tab:hover {
   background: var(--c-50);
+  --paper: 1;
 }
 .tab.on {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
 }
 .tab.on::before {
@@ -134,6 +136,7 @@ function step(e: KeyboardEvent, i: number) {
   width: 3px;
   border-radius: 2px;
   background: var(--c-500);
+  --paper: 0;
 }
 .tab b {
   display: -webkit-box;
@@ -158,6 +161,8 @@ function step(e: KeyboardEvent, i: number) {
   height: 7px;
   border-radius: 50%;
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* The keys sit under the scrolling text, so the text cannot clip their shadow. */
 .pane {

@@ -135,6 +135,7 @@ watch(
   box-sizing: border-box;
   border-radius: 12px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 6px 16px -6px rgba(var(--shadow-rgb), 0.35);
   font-family: var(--font);
   color: var(--ink);
@@ -162,12 +163,13 @@ watch(
   translate: 0 -50%;
   border-radius: 2px;
   background: var(--c-200);
+  --paper: 1;
   transition: background var(--dur-fast), height var(--dur-fast) var(--ease-out);
 }
 /* The count moves right by the handle's width, so its hover face does not reach under the line. */
 .bar:has(.grip) { padding-left: 13px; }
-.grip.pin::before { background: var(--c-400); }
-.grip:hover::before { height: 20px; background: var(--c-500); }
+.grip.pin::before { background: var(--c-400); --paper: 0; }
+.grip:hover::before { height: 20px; background: var(--c-500); --paper: 0; }
 /* A quiet key: its face comes up under the pointer. */
 /* The count face and the keys share one 28px face height; the bottom margin makes room for the
  * keys' 3px lip, so the group (lip included) sits centred and every top and bottom edge lines up. */
@@ -197,9 +199,11 @@ watch(
 }
 .count:hover {
   background: var(--c-100);
+  --paper: 1;
 }
 .count:active {
   background: var(--c-200);
+  --paper: 1;
 }
 .count:focus-visible {
   outline-offset: -2px;
@@ -223,7 +227,7 @@ watch(
   flex: none;
   font-size: var(--fs-caption);
   font-weight: 800;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .count b.pop {
   animation: count-pop 420ms var(--ease-pop);
@@ -231,7 +235,7 @@ watch(
 @keyframes count-pop {
   30% {
     transform: scale(1.22);
-    color: var(--c-700);
+    color: var(--coral-ink);
   }
 }
 /* Sparks thrown outward from the number's middle, once per thousand. */
@@ -251,6 +255,8 @@ watch(
   width: 7px;
   height: 7px;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   opacity: 0;
   animation: spark-fly 600ms var(--ease-out) both;

@@ -46,6 +46,8 @@ const shownName = (r: RecentRoom) => (settings.hideNicks ? "" : r.name ?? "");
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
   position: relative;
 }
@@ -57,7 +59,8 @@ const shownName = (r: RecentRoom) => (settings.hideNicks ? "" : r.name ?? "");
   height: 32px;
   border-radius: 50%;
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
 }
 .who {
   flex: 1;
@@ -92,6 +95,8 @@ const shownName = (r: RecentRoom) => (settings.hideNicks ? "" : r.name ?? "");
   padding: 0;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-key);
   opacity: 0;
   transition: opacity var(--dur-fast);

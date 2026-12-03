@@ -143,10 +143,14 @@ const visible = computed(() => albumCards(props.cards, props.filter, collection.
 .art {
   padding: 0;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .art.framed {
   padding: 4px;
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .art.framed img,
 .art.framed video {
@@ -184,6 +188,7 @@ const visible = computed(() => albumCards(props.cards, props.filter, collection.
 /* Unowned: the frame stays plain until the pointer lights it, as the ring did before. */
 .slot.locked:not(:hover) .art.framed {
   background: var(--c-200);
+  --paper: 1;
 }
 .tier {
   position: absolute;
@@ -224,6 +229,7 @@ const visible = computed(() => albumCards(props.cards, props.filter, collection.
   height: 16px;
   border-radius: var(--radius-s);
   background: var(--c-800);
+  --paper: 0;
   color: #fff;
   display: flex;
   align-items: center;

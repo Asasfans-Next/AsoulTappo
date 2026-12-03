@@ -97,6 +97,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .day-head {
   position: relative;
@@ -107,6 +109,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   height: 36px;
   padding: 0 16px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .day-board.gain .day-head::before {
   content: "";
@@ -117,6 +121,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: var(--c-500);
+  --paper: 0;
 }
 .day-name {
   font: 800 var(--fs-strong)/1 var(--font);
@@ -136,7 +141,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   filter: drop-shadow(0 1px 1px rgba(var(--c-900-rgb), 0.2));
 }
 .day-net.up {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .day-net.down {
   color: var(--ink-2);
@@ -161,6 +166,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .day-rows li.gain {
   background: color-mix(in oklab, var(--surface) 65%, var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .src {
   display: inline-flex;
@@ -174,9 +181,13 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   height: 14px;
   border-radius: 2px;
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .day-rows li.gain .swatch {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .src b {
   overflow: hidden;
@@ -200,7 +211,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   white-space: nowrap;
 }
 .amt.up {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .amt.down {
   color: var(--ink-2);
@@ -218,6 +229,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 .board-head {
   height: 30px;
   background: var(--c-100);
+  --paper: 1;
   font: 700 var(--fs-caption)/1 var(--font);
   color: var(--ink-2);
 }
@@ -234,6 +246,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   position: relative;
   min-height: 46px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 0 var(--c-100);
 }
 .code-rows li:first-child::before {
@@ -245,6 +259,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: var(--c-500);
+  --paper: 0;
 }
 .code {
   min-width: 0;
@@ -269,7 +284,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   gap: 12px;
   font: 800 18px/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
 }
 .got span {
@@ -290,6 +305,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   padding: 6px 10px;
   border-radius: var(--radius-s);
   background: var(--bad-soft);
+  --paper: 1;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--bad);

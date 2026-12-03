@@ -125,6 +125,8 @@ const px = (n: number) => `${n}px`;
   box-sizing: border-box;
   border-radius: var(--r);
   background: var(--frame-fill);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   background-size: var(--frame-size);
   background-position: var(--frame-at);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.2), 0 5px 12px -5px rgba(var(--shadow-rgb), 0.45);
@@ -140,6 +142,8 @@ const px = (n: number) => `${n}px`;
 /* A cut-out picture stands on the coral of the sidebar it comes from. */
 .win.sweep {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .art {
   position: absolute;

@@ -549,6 +549,8 @@ defineExpose({ close, requestClose, stepForm });
   position: absolute;
   inset: 0;
   background: color-mix(in srgb, var(--c-50) 90%, transparent);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   animation: veil-in 220ms var(--ease-out) both;
 }
 .calm .veil {
@@ -562,6 +564,8 @@ defineExpose({ close, requestClose, stepForm });
   height: 56%;
   overflow: hidden;
   background: var(--tone-fill);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.58), 0 22px 44px -22px var(--tone-glow);
 }
 .band::before,
@@ -586,6 +590,8 @@ defineExpose({ close, requestClose, stepForm });
   position: absolute;
   inset: 0;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: flash-out 480ms var(--ease-out) both;
 }
 .big.landed .stage {
@@ -703,6 +709,8 @@ defineExpose({ close, requestClose, stepForm });
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 5px #fff, 0 24px 44px -18px rgba(var(--shadow-rgb), 0.55);
 }
 .big .card {
@@ -717,6 +725,8 @@ defineExpose({ close, requestClose, stepForm });
 .card.frame-pearl {
   border-radius: 5cqw;
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /*
  * The metal's light follows the lean. Like the glare it is an oversized layer that only moves, so
@@ -730,6 +740,8 @@ defineExpose({ close, requestClose, stepForm });
   width: 220%;
   height: 220%;
   background: var(--frame-fill);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   translate: calc(var(--px, 0.3) * -54.5455%) calc(var(--py, 0.2) * -54.5455%);
   will-change: translate;
   pointer-events: none;
@@ -797,6 +809,8 @@ defineExpose({ close, requestClose, stepForm });
   position: absolute;
   opacity: 0;
   background: linear-gradient(180deg, var(--surface) 35%, color-mix(in srgb, var(--tone-glow) 34%, var(--surface)));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* Clipped only in flight; the resting inset leaves room for the contour and the hop. */
 .frame {
@@ -921,6 +935,8 @@ defineExpose({ close, requestClose, stepForm });
 /* Legendary hidden cards wear their gold foil tag. */
 .big .kind {
   --tag-bg: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
   box-shadow: 0 0 0 1.5px #fff;
 }
@@ -932,6 +948,7 @@ defineExpose({ close, requestClose, stepForm });
 }
 .form-pill {
   --key-top: rgba(255, 255, 255, 0.92);
+  --paper: 0;
   --key-bottom: var(--key-white-shade);
   --key-lip: var(--c-200);
   --key-lip-h: 2px;
@@ -958,12 +975,14 @@ defineExpose({ close, requestClose, stepForm });
 }
 .form-pill:hover:not(.on) {
   --key-top: #fff;
+  --paper: 0;
   --key-bottom: #fff;
   --key-y: -1px;
   color: var(--ink);
 }
 .form-pill.on {
   --key-top: color-mix(in srgb, var(--holo-pink) 58%, #fff);
+  --paper: 0;
   --key-bottom: color-mix(in srgb, var(--holo-lilac) 64%, #fff);
   --key-lip: var(--pearl-deep);
   --key-y: 1px;
@@ -981,6 +1000,7 @@ defineExpose({ close, requestClose, stepForm });
   height: 20px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.72);
+  --paper: 0;
   overflow: hidden;
   display: flex;
   align-items: flex-end;
@@ -995,6 +1015,8 @@ defineExpose({ close, requestClose, stepForm });
 /* A limited card's label is the pearl of its frame. */
 .tone-limited .kind {
   --tag-bg: var(--grad-pearl);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
 }
 /* On the holo band: the band drifts, the label is night plum and the white word takes a darker shadow to read. */
@@ -1007,6 +1029,8 @@ defineExpose({ close, requestClose, stepForm });
 }
 .tone-holo .kind {
   --tag-bg: var(--night);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: #fff;
 }
 .tone-holo .word {
@@ -1026,6 +1050,7 @@ h3 {
   padding: 4px 12px 4px 9px;
   border-radius: var(--radius-key-s);
   background: var(--surface);
+  --paper: 1;
   box-shadow: var(--shadow-paper);
   color: var(--ink);
   font-size: 18px;
@@ -1124,6 +1149,8 @@ h3 {
 }
 .spot.night .flash {
   background: linear-gradient(90deg, rgb(64 236 255 / 0.9), #fff 42%, #ffd2ae 58%, rgb(255 52 196 / 0.9));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .spot.night .spot-rays i {
   background: repeating-conic-gradient(rgb(255 150 70 / 0.62) 0 4.5deg, transparent 4.5deg 18deg);

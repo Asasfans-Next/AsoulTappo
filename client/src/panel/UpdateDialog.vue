@@ -62,7 +62,7 @@ const failedNote = computed(() =>
   margin: 14px 0 0;
   font-size: var(--fs-label);
   font-weight: 700;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .acts {
   display: flex;

@@ -57,11 +57,14 @@ onBeforeUnmount(() => stop());
   box-sizing: border-box;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1px rgba(var(--c-900-rgb), 0.05), 0 18px 40px -16px rgba(var(--c-900-rgb), 0.45);
   animation: result-in 420ms var(--ease-spring) both;
 }
 .link-result.clear {
   background: linear-gradient(180deg, #FFFDF6, #FFF6DD);
+  --paper: 0;
   box-shadow: inset 0 0 0 2px var(--gold), 0 18px 40px -16px rgba(var(--gold-rgb), 0.6);
 }
 .close {

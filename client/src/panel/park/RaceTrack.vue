@@ -990,6 +990,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   padding: calc(var(--rim) * var(--u));
   border-radius: calc(var(--ring-r) + var(--rim) * var(--u));
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
     inset 0 -1px 0 rgba(var(--c-900-rgb), 0.12),
@@ -1022,6 +1024,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   grid-template-rows: repeat(var(--h), var(--u));
   border-radius: var(--ring-r);
   background: var(--c-300);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /*
  * On a route the squares are stepping stones linked along a recessed stone course: no full face of its own, a faint
@@ -1035,6 +1039,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   position: absolute;
   inset: 0;
   background: #fff;
+  --paper: 0;
   opacity: 0.14;
   -webkit-mask: url("../../assets/patterns/halftone.svg") 0 0 / calc(var(--u) * 3.2) calc(var(--u) * 1.6);
   mask: url("../../assets/patterns/halftone.svg") 0 0 / calc(var(--u) * 3.2) calc(var(--u) * 1.6);
@@ -1100,6 +1105,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   padding: 1px 2.5px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.9);
+  --paper: 0;
   font: 800 max(8.5px, calc(var(--u) * 0.135)) / 1 var(--font-latin);
   font-style: normal;
   color: var(--ink-3);
@@ -1109,6 +1115,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
 .routed .tile.finish {
   overflow: hidden;
   background: repeating-conic-gradient(var(--c-500) 0 25%, #fff 0 50%) 0 0 / calc(var(--u) * 0.28) calc(var(--u) * 0.28);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .routed .tile.start::after {
   display: none;
@@ -1120,6 +1128,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   place-items: center;
   border-radius: 50%;
   background: linear-gradient(180deg, color-mix(in oklab, var(--gold-soft) 32%, #fff), var(--gold-soft));
+  --paper: 0;
   box-shadow:
     0 0 0 max(1.5px, calc(var(--u) * 0.04)) var(--gold),
     0 calc(var(--u) * 0.03) calc(var(--u) * 0.08) rgba(var(--c-900-rgb), 0.28);
@@ -1223,6 +1232,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
 .scene.alpaca {
   margin: 10%;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   -webkit-mask: url("../../assets/brand/side-alpaca.webp") center / contain no-repeat;
   mask: url("../../assets/brand/side-alpaca.webp") center / contain no-repeat;
 }
@@ -1247,10 +1258,14 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   place-items: center;
   margin: calc(var(--line) / 2);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   transition: box-shadow var(--dur-base) var(--ease-out);
 }
 .tile.alt {
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* Active mover's stone: ringed in warm coral so the mover anchors to the board. */
 .tile.spot {
@@ -1269,6 +1284,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   background:
     radial-gradient(circle, rgba(255, 255, 255, 0.82) 34%, transparent 66%),
     repeating-conic-gradient(var(--c-200) 0 25%, var(--c-50) 0 50%) 0 0 / calc(var(--u) * 0.25) calc(var(--u) * 0.25);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .routed .tile.start {
   box-shadow:
@@ -1297,6 +1314,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   bottom: 0;
   height: calc(var(--u) * 0.2);
   background: repeating-conic-gradient(var(--c-500) 0 25%, #fff 0 50%) 0 0 / calc(var(--u) * 0.2) calc(var(--u) * 0.2);
+  --paper: 0;
 }
 .tile.flash {
   animation: finish-flash 900ms var(--ease-out) 2;
@@ -1345,6 +1363,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
 /* Boost: warm coral inlay flush with the tile, double chevron up. */
 .cap {
   background: linear-gradient(180deg, var(--c-200), var(--c-300));
+  --paper: 1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     inset 0 0 0 max(1.5px, calc(var(--u) * 0.038)) var(--c-500);
@@ -1353,6 +1372,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
 /* Trip: recessed terracotta pit sunk into the slab, crisp white chevron & digits. */
 .pit {
   background: var(--c-700);
+  --paper: 0;
   box-shadow:
     inset 0 calc(var(--u) * 0.06) calc(var(--u) * 0.09) rgba(var(--c-900-rgb), 0.48),
     inset 0 -1px 0 rgba(255, 255, 255, 0.28),
@@ -1367,6 +1387,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   place-items: center;
   border-radius: 50%;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
     inset 0 0 0 max(1px, calc(var(--u) * 0.025)) var(--c-600);
@@ -1376,6 +1398,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   height: 58%;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 40%, #fff, var(--c-300) 58%, var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 calc(var(--u) * 0.04) calc(var(--u) * 0.06) rgba(var(--c-900-rgb), 0.42), 0 0 0 calc(var(--u) * 0.038) #fff;
 }
 /* The flip square: flush inlaid disc on the tile, arrows up and down. */
@@ -1386,10 +1410,11 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   place-items: center;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.75),
     inset 0 0 0 max(1.5px, calc(var(--u) * 0.042)) var(--c-500);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .turn svg {
   width: 62%;
@@ -1408,10 +1433,11 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   place-items: center;
   border-radius: 24%;
   background: var(--surface);
+  --paper: 1;
   box-shadow:
     inset 0 1px 0 #fff,
     inset 0 0 0 max(1.5px, calc(var(--u) * 0.04)) var(--c-500);
-  color: var(--c-700);
+  color: var(--coral-ink);
   rotate: -6deg;
 }
 .redo svg {
@@ -1432,6 +1458,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   place-items: center;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--c-300), var(--c-400));
+  --paper: 0;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
     inset 0 0 0 max(1.5px, calc(var(--u) * 0.038)) var(--c-600);
@@ -1506,6 +1533,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   margin: calc(var(--line) * -0.5);
   border-radius: calc(var(--u) * 0.1);
   background: linear-gradient(180deg, var(--c-400), var(--c-500) 45%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.38),
     0 calc(var(--u) * 0.045) 0 var(--c-600),
@@ -1530,6 +1559,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   aspect-ratio: 3.172;
   translate: -50% -50%;
   background: #fff;
+  --paper: 0;
   opacity: 0.2;
   -webkit-mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
   mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
@@ -1560,6 +1590,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   padding: calc(var(--u) * 0.1) calc(var(--u) * 0.14);
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--c-900-rgb), 0.18), 0 calc(var(--u) * 0.06) calc(var(--u) * 0.18) calc(var(--u) * -0.06) rgba(var(--c-900-rgb), 0.3);
 }
 
@@ -1699,10 +1731,13 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   bottom: 84%;
   z-index: 4;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--surface), 0 6px 12px -6px rgba(var(--c-900-rgb), 0.4);
 }
 .say.bump::after {
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 2px 2px 0 0 var(--surface);
 }
 /* A puff of exhaust where the car left a square for the finish. */
@@ -1722,6 +1757,8 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 max(1px, calc(var(--u) * 0.02)) rgba(var(--c-900-rgb), 0.14);
   animation: puff 720ms var(--ease-out) both;
 }
@@ -1801,6 +1838,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   height: clamp(6px, calc(var(--d) * 0.15), 10px);
   border-radius: 50%;
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--surface), 0 1px 2px rgba(var(--c-900-rgb), 0.28);
   pointer-events: none;
 }
@@ -1892,6 +1930,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 0 0 2px var(--c-300), 0 6px 12px -6px rgba(var(--c-900-rgb), 0.4);
   font: 800 var(--fs-strong)/1.1 var(--font);
   color: var(--ink);
@@ -1909,6 +1948,7 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   width: 8px;
   height: 8px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 2px 2px 0 0 var(--c-300);
   transform: rotate(45deg) skew(8deg, 8deg);
   border-radius: 0 0 3px 0;
@@ -1925,31 +1965,37 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
 .say.skill,
 .say.boost {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
   box-shadow: 0 0 0 2px var(--surface), 0 6px 12px -6px rgba(var(--c-900-rgb), 0.4);
 }
 .say.skill::after,
 .say.boost::after {
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 2px 2px 0 0 var(--surface);
 }
 /* 1st-place lead callout: legendary gold-soft pill. */
 .say.lead {
   background: linear-gradient(180deg, color-mix(in oklab, var(--gold-soft) 32%, #fff), var(--gold-soft));
+  --paper: 0;
   color: var(--ink);
   box-shadow: 0 0 0 2px var(--gold), 0 6px 12px -6px rgba(var(--c-900-rgb), 0.4);
 }
 .say.lead::after {
   background: var(--gold-soft);
+  --paper: 0;
   box-shadow: 2px 2px 0 0 var(--gold);
 }
 .say.trip {
   background: var(--c-100);
+  --paper: 1;
   color: var(--c-800);
   box-shadow: 0 0 0 2px var(--c-500), 0 6px 12px -6px rgba(var(--c-900-rgb), 0.4);
 }
 .say.trip::after {
   background: var(--c-100);
+  --paper: 1;
   box-shadow: 2px 2px 0 0 var(--c-500);
 }
 @keyframes say {

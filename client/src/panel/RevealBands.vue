@@ -106,12 +106,18 @@ defineExpose({ cover, leave });
 }
 .under {
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .mid {
   background: linear-gradient(108deg, var(--c-300), color-mix(in oklab, var(--c-300) 55%, #fff));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .over {
   background: linear-gradient(108deg, var(--c-400) 0%, var(--c-500) 42%, var(--c-600) 100%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* Travelling diagonal silk luster that bridges cover() into leave(). */
 .gleam {

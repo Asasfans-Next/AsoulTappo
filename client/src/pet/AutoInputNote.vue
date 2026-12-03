@@ -33,7 +33,8 @@ const lines = computed(() => [
 h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font: 800 var(--fs-strong)/1.2 var(--font); color: var(--ink); }
 .mark {
   flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--c-500); color: var(--surface); font: 800 var(--fs-number)/1 var(--font-latin);
+  background: var(--c-500);
+  --paper: 0; color: var(--surface); font: 800 var(--fs-number)/1 var(--font-latin);
 }
 p { margin: 0; font: 500 var(--fs-body)/1.6 var(--font); color: var(--ink); }
 .ui-btn { align-self: flex-end; margin-top: 2px; }

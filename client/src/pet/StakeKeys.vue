@@ -32,10 +32,10 @@ const TIERS = ["low", "mid", "high"];
 }
 .key .icon { color: var(--c-600); }
 /* The keycap's own colours, one step deeper per bet. */
-.stake .ui-btn.mid:not(:disabled) { --key-top: var(--c-100); --key-bottom: var(--c-200); --key-lip: var(--c-300); }
-.stake .ui-btn.high:not(:disabled) { --key-top: var(--c-400); --key-bottom: var(--c-500); --key-lip: var(--c-600); }
-.stake .ui-btn.mid:hover:not(:disabled) { --key-top: var(--c-50); --key-bottom: var(--c-100); }
-.stake .ui-btn.high:hover:not(:disabled) { --key-top: var(--c-300); --key-bottom: var(--c-400); }
+.stake .ui-btn.mid:not(:disabled) { --key-top: var(--c-100); --paper: 1; --key-bottom: var(--c-200); --key-lip: var(--c-300); }
+.stake .ui-btn.high:not(:disabled) { --key-top: var(--c-400); --paper: 0; --key-bottom: var(--c-500); --key-lip: var(--c-600); }
+.stake .ui-btn.mid:hover:not(:disabled) { --key-top: var(--c-50); --paper: 1; --key-bottom: var(--c-100); }
+.stake .ui-btn.high:hover:not(:disabled) { --key-top: var(--c-300); --paper: 1; --key-bottom: var(--c-400); }
 .high:not(:disabled) .icon { color: var(--c-800); }
 small { font: 700 var(--fs-caption)/1 var(--font); color: var(--ink-2); white-space: nowrap; }
 .key:disabled { color: var(--ink-3); }

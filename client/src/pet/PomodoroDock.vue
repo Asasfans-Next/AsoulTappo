@@ -145,6 +145,7 @@ function stop() {
   box-sizing: border-box;
   border-radius: 14px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 8px 20px -6px rgba(var(--shadow-rgb), 0.35);
   font-family: var(--font);
   color: var(--ink);
@@ -175,6 +176,8 @@ function stop() {
   padding: 5px 4px 4px;
   border-radius: 12px;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .dial small {
   font: 700 11px/1 var(--font);
@@ -211,10 +214,12 @@ function stop() {
 }
 .step:hover:not(:disabled) {
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
 }
 .step:active:not(:disabled) {
   background: var(--c-100);
+  --paper: 1;
 }
 .step:disabled {
   opacity: 0.3;
@@ -302,10 +307,12 @@ function stop() {
 }
 .opt:hover {
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink-2);
 }
 .opt[aria-pressed="true"] {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
 }
 .opt[aria-pressed="true"] .icon {

@@ -205,6 +205,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   letter-spacing: 0.12em;
   text-transform: uppercase;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 2px rgba(var(--c-900-rgb), 0.06), var(--shadow-paper);
   transition: box-shadow var(--dur-fast), background var(--dur-fast), opacity var(--dur-fast);
 }
@@ -220,6 +222,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .code:focus {
   background: #fff;
+  --paper: 0;
   box-shadow: 0 0 0 2px var(--ink), 0 6px 14px -8px rgba(var(--c-900-rgb), 0.25);
 }
 .code-wrap.invalid .code:not(:focus) {
@@ -227,6 +230,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .code:disabled {
   background: color-mix(in oklab, var(--c-100) 45%, var(--surface));
+  --paper: 1;
   color: var(--ink-3);
   cursor: default;
 }
@@ -241,12 +245,14 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   border: 0;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
   cursor: pointer;
   transition: background var(--dur-fast), color var(--dur-fast);
 }
 .clear-key:hover {
   background: var(--c-200);
+  --paper: 1;
   color: var(--ink);
 }
 .go {
@@ -263,10 +269,11 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   padding: 3px 9px;
   border-radius: var(--radius-s);
   background: color-mix(in oklab, var(--bad-soft) 72%, var(--surface));
+  --paper: 1;
   font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1.3;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 /* The reward lands like the update reward: big coral numbers, popping in. */
 .got {
@@ -281,7 +288,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   gap: 5px;
   font: 800 30px/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
   animation: got-pop 520ms var(--ease-pop) both;
 }
 .got span + span {
@@ -321,7 +328,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   color: var(--ink);
 }
 .why svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .login {
   justify-content: space-between;

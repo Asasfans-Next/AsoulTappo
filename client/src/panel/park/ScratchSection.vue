@@ -247,7 +247,7 @@ mark.onload = () => {
 const MARK_RATIO = 2287 / 721;
 
 const FALLBACK: Record<string, string> = {
-  "--c-200": "#FFDDCA", "--c-300": "#FFC6AA", "--c-400": "#FFAD8A",
+  "--keep-200": "#FFDDCA", "--keep-300": "#FFC6AA", "--c-400": "#FFAD8A",
   "--c-500": "#FC966E", "--c-600": "#F17D5C", "--c-700": "#C34637", "--c-800": "#A12F35",
 };
 const rgbOf = (hex: string) => {
@@ -298,13 +298,13 @@ function drawCoat(el: HTMLCanvasElement, k: CardKind): boolean {
   if (wine) {
     // Burnished rose-wine metallic foil across the coral ramp (--c-300 .. --c-800).
     shade = tok("--c-800");
-    fill.addColorStop(0, mix(tok("--c-300"), "#FFFFFF", 0.72));
+    fill.addColorStop(0, mix(tok("--keep-300"), "#FFFFFF", 0.72));
     fill.addColorStop(0.28, tok("--c-500"));
     fill.addColorStop(0.62, tok("--c-700"));
     fill.addColorStop(1, shade);
   } else {
     shade = tok("--c-600");
-    fill.addColorStop(0, mix(tok("--c-300"), "#FFFFFF", 0.8));
+    fill.addColorStop(0, mix(tok("--keep-300"), "#FFFFFF", 0.8));
     fill.addColorStop(0.45, tok("--c-400"));
     fill.addColorStop(1, tok("--c-500"));
   }
@@ -938,6 +938,8 @@ watch(() => status.value?.player, (player, was) => {
     var(--c-500) var(--notch),
     color-mix(in oklab, var(--c-500) 86%, var(--c-600)) 100%
   );
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   -webkit-mask:
     radial-gradient(circle at 0 var(--notch), transparent 10.5px, #000 11px),
     radial-gradient(circle at 100% var(--notch), transparent 10.5px, #000 11px);
@@ -955,6 +957,8 @@ watch(() => status.value?.player, (player, was) => {
     var(--c-800) var(--notch),
     color-mix(in oklab, var(--c-800) 78%, var(--c-900)) 100%
   );
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* Printed inner border and top catchlight; premium uses restrained white/rose bevel without abusing --gold. */
 .paper::before {
@@ -1019,6 +1023,8 @@ watch(() => status.value?.player, (player, was) => {
   width: 56px;
   aspect-ratio: 3.172;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   -webkit-mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
   mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
 }
@@ -1079,10 +1085,14 @@ watch(() => status.value?.player, (player, was) => {
   margin: 3px var(--pad) var(--pad);
   border-radius: var(--radius-m);
   background: color-mix(in oklab, var(--c-200) 55%, var(--surface));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.94), inset 0 1px 3px rgba(var(--c-900-rgb), 0.14);
 }
 .premium .field {
   background: color-mix(in oklab, var(--c-700) 24%, var(--c-100));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.88), inset 0 1px 4px rgba(var(--c-900-rgb), 0.28);
 }
 .ticket.deal {
@@ -1115,9 +1125,12 @@ watch(() => status.value?.player, (player, was) => {
   box-sizing: border-box;
   border-radius: calc(var(--radius-m) - 2px);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .ticket.on .cells li {
   background: var(--surface);
+  --paper: 1;
   box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(var(--c-900-rgb), 0.08);
 }
 
@@ -1126,7 +1139,9 @@ watch(() => status.value?.player, (player, was) => {
   --burst: rgba(var(--c-500-rgb), 0.62);
   --pop-delay: calc(var(--wi, 0) * 65ms);
   z-index: 1;
-  background: linear-gradient(180deg, #fff, var(--c-50));
+  background: linear-gradient(180deg, var(--surface), var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2.5px var(--c-600), 0 0 14px 1px var(--burst);
   animation:
     cell-pop 520ms var(--ease-spring) var(--pop-delay) both,
@@ -1135,12 +1150,16 @@ watch(() => status.value?.player, (player, was) => {
 /* Coins back / sub-2x refund: calm crisp outline, no pop or pulse. */
 .lv-plain .cells .win {
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 2px var(--c-300), 0 1px 3px rgba(var(--c-900-rgb), 0.1);
   animation: none;
 }
 .lv-2 .cells .win {
   --burst: color-mix(in srgb, var(--c-700) 58%, transparent);
-  background: linear-gradient(180deg, #fff, var(--c-100));
+  background: linear-gradient(180deg, var(--surface), var(--c-100));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px var(--c-800), 0 0 18px 2px var(--burst);
 }
 .lv-3 .cells .win {
@@ -1149,10 +1168,14 @@ watch(() => status.value?.player, (player, was) => {
   background:
     linear-gradient(180deg, #FFFDF6, var(--gold-soft)) padding-box,
     var(--frame-fill) var(--frame-at) / var(--frame-size) border-box;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 22px 3px var(--burst);
 }
 .cells .lose {
   background: color-mix(in oklab, var(--c-50) 68%, var(--surface));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: none;
   transition: background var(--dur-slow) var(--ease-out);
 }
@@ -1292,16 +1315,19 @@ watch(() => status.value?.player, (player, was) => {
 }
 .result.light {
   background: var(--surface);
+  --paper: 1;
   box-shadow: inset 0 0 0 1.5px var(--c-200), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.24);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .result.coral {
   background: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --paper: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 5px 14px -4px rgba(var(--c-500-rgb), 0.65);
   color: var(--ink);
 }
 .result.dark {
   background: var(--grad-deep);
+  --paper: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px -4px rgba(var(--c-900-rgb), 0.45);
   color: var(--on-ink);
   text-shadow: 0 1px 2px rgba(var(--c-900-rgb), 0.4);
@@ -1311,6 +1337,7 @@ watch(() => status.value?.player, (player, was) => {
   background:
     linear-gradient(180deg, color-mix(in oklab, var(--gold-soft) 28%, #fff), var(--gold-soft) 56%, var(--gold)) padding-box,
     var(--frame-fill) var(--frame-at) / var(--frame-size) border-box;
+  --paper: 0;
   box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.9), 0 6px 18px -4px rgba(var(--gold-rgb), 0.72);
   color: var(--ink);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -1374,11 +1401,15 @@ watch(() => status.value?.player, (player, was) => {
   border-radius: var(--radius-m);
   border: 1.5px dashed var(--c-200);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 2px 4px rgba(var(--c-900-rgb), 0.08);
 }
 .stickers .has {
   border: 0;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(var(--c-900-rgb), 0.08);
 }
 /* Owned: the sticker in colour, stuck on a little crooked; it straightens and lifts under the pointer.
@@ -1478,7 +1509,7 @@ watch(() => status.value?.player, (player, was) => {
   gap: 5px;
   margin: 0;
   font-size: var(--fs-strong);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 /* Display cradle for 阿草's sweep NamePlate: a recessed --c-100 easel stand with a tactile pedestal ledge. */
@@ -1494,6 +1525,8 @@ watch(() => status.value?.player, (player, was) => {
   border: 0;
   border-radius: var(--radius-m);
   background: linear-gradient(180deg, var(--c-50), var(--c-100));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     0 var(--key-lip-h) 0 var(--c-200),
     0 4px 10px -4px rgba(var(--c-900-rgb), 0.18),
@@ -1504,10 +1537,12 @@ watch(() => status.value?.player, (player, was) => {
 }
 .album-plate.locked {
   background: var(--c-100);
+  --paper: 1;
 }
 .album-plate:hover {
   --key-y: -1px;
-  background: linear-gradient(180deg, #fff, var(--c-50));
+  background: linear-gradient(180deg, var(--surface), var(--c-50));
+  --paper: 1;
 }
 .album-plate:active {
   --key-y: 2px;
@@ -1537,6 +1572,7 @@ watch(() => status.value?.player, (player, was) => {
   height: 18px;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 3px rgba(var(--c-900-rgb), 0.24);
   color: var(--ink-2);
 }
@@ -1545,10 +1581,13 @@ watch(() => status.value?.player, (player, was) => {
   height: 3px;
   border-radius: 2px;
   background: var(--c-300);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   opacity: 0.7;
 }
 .album-plate:not(.locked) .plate-ledge {
   background: linear-gradient(90deg, transparent, var(--c-500), transparent);
+  --paper: 0;
   opacity: 0.9;
 }
 .album-plate:focus-visible {

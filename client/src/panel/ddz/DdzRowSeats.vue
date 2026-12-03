@@ -56,14 +56,16 @@ watch(() => props.left?.slice(), (now, was) => {
   border: 0;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--c-200);
 }
 .face > :first-child { border-radius: 50%; }
 .empty .face { background: none; box-shadow: none; border: 1.5px dashed var(--c-300); box-sizing: border-box; }
-.other .face { background: var(--c-100); box-shadow: none; }
+.other .face { background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); box-shadow: none; }
 /* An empty seat to sit at: the ring fills a little under the pointer and lifts, as a key does. */
 button.face { cursor: pointer; transition: translate var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-button.face:hover { translate: 0 -1px; background: var(--c-50); }
+button.face:hover { translate: 0 -1px; background: var(--c-50); --paper: 1; }
 button.face:focus-visible { outline: 2px solid var(--c-500); outline-offset: 2px; }
 .pending .face { animation: wait 6s linear infinite; }
 @keyframes wait {
@@ -79,6 +81,7 @@ button.face:focus-visible { outline: 2px solid var(--c-500); outline-offset: 2px
   height: 15px;
   border-radius: 50%;
   background: var(--gold);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--surface);
   color: #fff;
 }
@@ -96,8 +99,9 @@ button.face:focus-visible { outline: 2px solid var(--c-500); outline-offset: 2px
   box-sizing: border-box;
   border-radius: 4px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 0 0 1px var(--c-200), 0 2px 4px -2px rgba(var(--shadow-rgb), 0.3);
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 10px/15px var(--font-latin);
   text-align: center;
   font-variant-numeric: tabular-nums;

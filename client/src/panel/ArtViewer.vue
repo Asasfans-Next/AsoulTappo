@@ -210,6 +210,7 @@ onBeforeUnmount(() => {
 .controls :slotted(.ui-btn),
 .controls :slotted(.ui-btn[aria-pressed]:not(:disabled)) {
   --key-top: rgba(255, 255, 255, 0.86);
+  --paper: 0;
   --key-bottom: rgba(255, 255, 255, 0.86);
   --key-y: 0px;
   --key-lip-h: 0px;
@@ -221,6 +222,7 @@ onBeforeUnmount(() => {
 .x.ui-btn:hover:not(:disabled),
 .controls :slotted(.ui-btn:hover:not(:disabled)) {
   --key-top: #fff;
+  --paper: 0;
   --key-bottom: #fff;
 }
 .x.ui-btn {

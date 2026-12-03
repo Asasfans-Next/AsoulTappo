@@ -26,6 +26,7 @@ defineProps<{ calm?: boolean }>();
   overflow: hidden;
   border-radius: var(--radius-m);
   background: var(--seal-fill, var(--tone-fill, var(--c-500)));
+  --paper: 0;
   box-shadow: inset 0 0 0 3px #fff, inset 0 1px 0 4px rgba(255, 255, 255, 0.35);
   color: var(--seal-mark, #fff);
   container-type: inline-size;

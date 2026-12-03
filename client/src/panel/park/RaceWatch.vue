@@ -812,6 +812,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--c-50);
+  --paper: 1;
   font-family: var(--font);
   color: var(--ink);
   container: watch / size;
@@ -832,6 +833,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   gap: 10px;
   padding: 0 8px 0 18px;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 0 rgba(var(--c-900-rgb), 0.12);
   user-select: none;
 }
@@ -857,6 +860,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .map {
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(var(--c-900-rgb), 0.12);
 }
@@ -866,6 +870,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .mode.live {
   background: var(--c-800);
+  --paper: 0;
   color: #fff;
   box-shadow: 0 1px 3px rgba(var(--c-900-rgb), 0.22);
 }
@@ -877,6 +882,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .round.final {
   background: var(--surface);
+  --paper: 1;
   color: var(--c-800);
   box-shadow: 0 1px 3px rgba(var(--c-900-rgb), 0.16);
 }
@@ -894,11 +900,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .round-pips i.done {
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .round-pips i.now {
   width: 7px;
   height: 7px;
   background: var(--ink);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--surface);
 }
 .dot {
@@ -941,6 +950,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: 100%;
   border-radius: inherit;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .mark {
   position: absolute;
@@ -950,6 +961,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   border-radius: 50%;
   translate: -50% -50%;
   background: rgba(255, 255, 255, 0.85);
+  --paper: 0;
   box-shadow: 0 0 0 1px rgba(var(--c-900-rgb), 0.28);
   transition: transform var(--dur-fast) var(--ease-out);
 }
@@ -957,10 +969,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   width: 6px;
   height: 6px;
   background: var(--c-800);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1.5px var(--surface);
 }
 .mark.lead {
   background: var(--gold-soft);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1px var(--gold);
 }
 /* The alpaca hitting someone: a short bar, like its car. */
@@ -969,6 +985,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: 5px;
   border-radius: 2px;
   background: var(--c-600);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1.5px var(--surface);
 }
 .progress-wrap:hover .mark {
@@ -988,6 +1006,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .speed-key.on:not(:disabled) {
   --key-top: var(--surface);
+  --paper: 1;
   --key-bottom: var(--surface);
 }
 .live-key {
@@ -996,6 +1015,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .live-key .dot {
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 
 /* ---- the stage: the board as large as it fits, what is between races on a card over it */
@@ -1040,6 +1061,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   align-items: center;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper), 0 20px 48px -14px rgba(var(--c-900-rgb), 0.42);
 }
 .card-enter-active {
@@ -1064,8 +1087,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   padding: 4px 11px;
   border-radius: 999px;
   background: var(--c-100);
+  --paper: 1;
   font: 800 var(--fs-label)/1.1 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .wait b {
   font: 800 46px/1 var(--font-latin);
@@ -1131,6 +1155,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: 18px;
   border-radius: var(--radius-s) var(--radius-s) 0 0;
   background: color-mix(in oklab, var(--c-100) 65%, var(--surface));
+  --paper: 1;
   font: 800 var(--fs-heading)/1 var(--font-latin);
   color: var(--ink-3);
 }
@@ -1139,6 +1164,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: 66px;
   font-size: 30px;
   background: var(--grad-gold);
+  --paper: 0;
   color: var(--ink);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.72),
@@ -1147,12 +1173,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 .p2 .step {
   height: 44px;
   background: var(--c-200);
+  --paper: 1;
   color: var(--ink-2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .p3 .step {
   height: 30px;
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
@@ -1162,6 +1190,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .place.lit:not(.p1) .step {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 14px rgba(var(--c-500-rgb), 0.5);
 }
@@ -1179,7 +1208,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .net-coin {
   --size: 36px;
@@ -1240,6 +1269,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
   transition: background 240ms var(--ease-out), box-shadow 240ms var(--ease-out);
 }
@@ -1249,6 +1280,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 /* Whose turn it is: the row latched in coral. */
 .runner.turn {
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--c-500), var(--shadow-paper);
 }
 .no {
@@ -1291,6 +1324,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
   font: 800 var(--fs-caption)/1.1 var(--font);
   color: var(--ink);
   white-space: nowrap;
@@ -1314,6 +1348,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: 4px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .along > i {
@@ -1321,10 +1357,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width 480ms var(--ease-out);
 }
 .runner.first .along > i {
   background: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .sq-num {
   flex: none;
@@ -1335,7 +1375,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   color: var(--ink-3);
 }
 .runner.first .sq-num {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .tail {
   display: flex;
@@ -1390,6 +1430,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   box-sizing: border-box;
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   -webkit-mask:
     radial-gradient(circle at var(--x) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
     radial-gradient(circle at var(--x) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
@@ -1407,6 +1449,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   width: 3px;
   margin-left: -1.5px;
   background: radial-gradient(circle, var(--c-400) 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ticket small {
   font: 700 var(--fs-label)/1 var(--font);
@@ -1430,9 +1474,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .ticket.won .ticket-paper {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ticket.won .perf {
   background: radial-gradient(circle, #fff 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ticket.won small,
 .ticket.won .coin {
@@ -1462,6 +1510,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   list-style: none;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .seat {
@@ -1511,6 +1561,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   height: calc(var(--seat) * 0.8);
   border-radius: 999px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tuanzi-size: var(--face);
   transition:
     translate 280ms var(--ease-pop),
@@ -1525,6 +1577,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   opacity: 1;
   translate: 0 -4px;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-backlight);
 }
 .seat.waiting .head {
@@ -1569,6 +1623,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   padding: 6px 10px 6px 14px;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .dock-label {
@@ -1589,6 +1645,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 0 0 2px var(--surface), var(--shadow-backlight);
   font: 800 var(--fs-body)/1.2 var(--font);
   color: var(--ink);

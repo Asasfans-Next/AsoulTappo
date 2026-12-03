@@ -39,6 +39,8 @@ const taken = computed(() => seat.value?.seats.filter((s) => s.id || s.pending).
   height: 26px;
   border-radius: 8px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1.5px var(--c-300), 0 6px 14px -6px rgba(var(--c-900-rgb), 0.55);
   white-space: nowrap;
 }
@@ -50,11 +52,11 @@ const taken = computed(() => seat.value?.seats.filter((s) => s.id || s.pending).
   height: 100%;
   padding: 0 8px 0 10px;
   font: 800 var(--fs-label)/1 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .open b { font: 800 13px/1 var(--font-latin); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 /* A coral dot that breathes while it waits. */
-.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-500); animation: wait 1.6s var(--ease-in-out) infinite; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-500); --paper: 0; color: var(--ground-ink, currentColor); animation: wait 1.6s var(--ease-in-out) infinite; }
 @keyframes wait {
   50% { opacity: 0.3; }
 }
@@ -66,7 +68,7 @@ const taken = computed(() => seat.value?.seats.filter((s) => s.id || s.pending).
   border-left: 1.5px solid var(--c-200);
   color: var(--ink-2);
 }
-.sign .stop:hover { color: var(--c-700); }
+.sign .stop:hover { color: var(--coral-ink); }
 /* A little tail down to the head. */
 .sign::after {
   content: "";
@@ -78,6 +80,7 @@ const taken = computed(() => seat.value?.seats.filter((s) => s.id || s.pending).
   translate: -50% -4px;
   rotate: 45deg;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 1.5px 1.5px 0 0 var(--c-300);
 }
 @media (prefers-reduced-motion: reduce) {

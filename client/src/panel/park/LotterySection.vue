@@ -1380,6 +1380,8 @@ function onPopKey(e: KeyboardEvent) {
     color-mix(in srgb, var(--c-100) 91%, transparent) 74%,
     color-mix(in srgb, var(--c-200) 96%, transparent) 100%
   );
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     0 0 0 2px var(--c-300),
     0 10px 20px -12px rgba(var(--c-900-rgb), 0.28),
@@ -1455,6 +1457,8 @@ function onPopKey(e: KeyboardEvent) {
   margin-top: -9px;
   border-radius: 9px 9px 5px 5px;
   background: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 4px 5px -2px rgba(var(--c-900-rgb), 0.22),
     inset 0 -1px 0 rgba(255, 255, 255, 0.35),
@@ -1475,6 +1479,7 @@ function onPopKey(e: KeyboardEvent) {
 }
 .stand.blowing .base::after {
   background: var(--gold-soft);
+  --paper: 0;
   box-shadow: 0 0 8px 1px rgba(255, 255, 255, 0.8);
 }
 /* The cabinet: a molded coral console with a bottom lip; the track runs in its top band, the windows under it. */
@@ -1483,6 +1488,8 @@ function onPopKey(e: KeyboardEvent) {
   padding: 37px 14px 12px;
   border-radius: 20px;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.45),
     0 5px 0 var(--c-600),
@@ -1519,6 +1526,8 @@ function onPopKey(e: KeyboardEvent) {
   padding: 10px 10px;
   border-radius: 14px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 3px 6px rgba(var(--c-900-rgb), 0.2), 0 1px 0 rgba(255, 255, 255, 0.38);
   transition: background var(--dur-slow), box-shadow var(--dur-slow);
 }
@@ -1537,10 +1546,14 @@ function onPopKey(e: KeyboardEvent) {
 /* The draw readies the windows in cream, then lights each one white as its ball lands. */
 .keys.drum .key-col {
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 2px var(--c-300), inset 0 3px 6px rgba(var(--c-900-rgb), 0.12);
 }
 .keys.drum .key-col.filled {
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 3px var(--c-300), 0 0 16px 3px rgba(255, 255, 255, 0.72);
 }
 .socket {
@@ -1556,6 +1569,7 @@ function onPopKey(e: KeyboardEvent) {
   height: var(--slot-ball);
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
   box-shadow: inset 0 2px 5px rgba(var(--c-900-rgb), 0.14);
 }
 .slot-ball {
@@ -1579,12 +1593,14 @@ function onPopKey(e: KeyboardEvent) {
 /* Latched (the key being changed): a step of the ramp under the white. */
 .numkey.on:not(:disabled) {
   --key-top: var(--c-200);
+  --paper: 1;
   --key-bottom: var(--c-200);
   --key-lip: var(--c-300);
 }
 /* Sales over: the keys sit flat in their windows. */
 .numkey:disabled {
   --key-top: var(--c-50);
+  --paper: 1;
   --key-bottom: var(--c-50);
 }
 .numkey:disabled .face {
@@ -1593,6 +1609,7 @@ function onPopKey(e: KeyboardEvent) {
 /* Low-profile rocker tabs on a number key's top and bottom bezel: quiet at rest, crisp on hover or selection. */
 .step {
   --key-top: var(--c-50);
+  --paper: 1;
   --key-bottom: var(--c-100);
   --key-lip-h: 1.5px;
   position: absolute;
@@ -1615,6 +1632,7 @@ function onPopKey(e: KeyboardEvent) {
 .key-col.selected .step:not(:disabled),
 .step:focus-visible {
   --key-top: #fff;
+  --paper: 0;
   --key-bottom: var(--key-white-shade);
   opacity: 1;
 }
@@ -1677,6 +1695,8 @@ function onPopKey(e: KeyboardEvent) {
   margin-left: -1.5px;
   border-radius: 2px;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: caret 1.1s steps(1) infinite;
 }
 .inactive .caret,
@@ -1762,6 +1782,8 @@ function onPopKey(e: KeyboardEvent) {
   padding: 12px 12px 12px 14px;
   border-radius: var(--radius-l);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .stubs {
   display: grid;
@@ -1786,6 +1808,8 @@ function onPopKey(e: KeyboardEvent) {
 }
 .cell.multi :deep(.paper) {
   background: linear-gradient(90deg, var(--c-200) var(--x), var(--surface) var(--x));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .cell.echo:not(.held) :deep(.ticket-stub) {
   filter:
@@ -1834,7 +1858,7 @@ function onPopKey(e: KeyboardEvent) {
 }
 .drawn .digit.on,
 .past-stubs .digit.on {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .drawn .digit.on::after {
   content: "";
@@ -1846,9 +1870,11 @@ function onPopKey(e: KeyboardEvent) {
   margin-left: -2px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
 }
 .cell.top-win .digit.on::after {
   background: var(--gold);
+  --paper: 0;
 }
 /* What a stub won, on its corner; gold foil for the top jackpot. */
 .stamp {
@@ -1859,13 +1885,15 @@ function onPopKey(e: KeyboardEvent) {
   padding: 2px 5px 1px;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: inset 0 0 0 2px var(--c-400), 0 2px 4px -1px rgba(var(--shadow-rgb), 0.2);
   font: 800 14px/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
 }
 .stamp.top {
   background: var(--grad-gold);
+  --paper: 0;
   box-shadow: 0 0 0 2px var(--surface), 0 4px 12px rgba(var(--gold-rgb), 0.68);
   color: var(--ink);
 }
@@ -1878,6 +1906,7 @@ function onPopKey(e: KeyboardEvent) {
   padding: 2px 5px 1px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--surface), 0 2px 4px -1px rgba(var(--c-900-rgb), 0.25);
   font: 800 12px/1 var(--font-latin);
   color: var(--ink);
@@ -1892,6 +1921,7 @@ function onPopKey(e: KeyboardEvent) {
   padding: 1px 4px;
   border-radius: 999px;
   background: var(--c-200);
+  --paper: 1;
   box-shadow: 0 0 0 1.5px var(--surface);
   font: 800 11px/1 var(--font-latin);
   color: var(--c-800);
@@ -1965,7 +1995,7 @@ function onPopKey(e: KeyboardEvent) {
   padding: 0 11px 0 9px;
 }
 .past-key svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .past-dot {
   position: absolute;
@@ -1975,6 +2005,8 @@ function onPopKey(e: KeyboardEvent) {
   height: 7px;
   border-radius: 50%;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1.5px var(--c-100);
   pointer-events: none;
 }
@@ -2000,7 +2032,7 @@ function onPopKey(e: KeyboardEvent) {
 .result.won {
   font: 800 22px/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .note {
   min-width: 0;
@@ -2014,7 +2046,7 @@ function onPopKey(e: KeyboardEvent) {
   display: none;
 }
 .note.warn {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 /* The buy keys: what the key does, then the coins it takes. */
 .buy-key {
@@ -2070,6 +2102,8 @@ function onPopKey(e: KeyboardEvent) {
   overflow-y: auto;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper), 0 12px 32px -12px rgba(var(--c-900-rgb), 0.34);
   transform-origin: 24px 100%;
 }
@@ -2103,6 +2137,7 @@ function onPopKey(e: KeyboardEvent) {
   padding: 7px 11px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--ink-2);
@@ -2121,7 +2156,7 @@ function onPopKey(e: KeyboardEvent) {
   font: 800 var(--fs-number)/1 var(--font-latin);
 }
 .past-total.on {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 /* My stubs of the last draw, on a tinted card above the list. */
 .past-aside {
@@ -2131,6 +2166,8 @@ function onPopKey(e: KeyboardEvent) {
   padding: 9px 11px 10px;
   border-radius: var(--radius-m);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .past-aside-head {
   display: flex;
@@ -2152,10 +2189,11 @@ function onPopKey(e: KeyboardEvent) {
   height: 20px;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
   box-shadow: inset 0 0 0 1.5px var(--c-300);
   font: 800 13px/1 var(--font-latin);
   font-style: normal;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .past-aside-won {
   margin-left: auto;
@@ -2166,7 +2204,7 @@ function onPopKey(e: KeyboardEvent) {
 }
 .past-aside-won.on {
   font: 800 var(--fs-number)/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .past-stubs {
   display: flex;
@@ -2234,6 +2272,7 @@ function onPopKey(e: KeyboardEvent) {
 .history li.mine-hit {
   padding-left: 9px;
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink);
 }
 .history li.mine-hit::before {
@@ -2245,6 +2284,7 @@ function onPopKey(e: KeyboardEvent) {
   width: 3px;
   border-radius: 2px;
   background: var(--c-500);
+  --paper: 0;
 }
 .history b {
   font: 800 var(--fs-number)/1 var(--font-latin);
@@ -2252,7 +2292,7 @@ function onPopKey(e: KeyboardEvent) {
   color: var(--ink-2);
 }
 .history li.mine-hit b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .history .won {
   display: inline-flex;
@@ -2267,7 +2307,7 @@ function onPopKey(e: KeyboardEvent) {
 }
 .history .won.on {
   font: 800 var(--fs-number)/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 /* ---- the first showing of a draw: each digit of my stubs lights as the key above it comes to rest; once all three
@@ -2278,7 +2318,7 @@ function onPopKey(e: KeyboardEvent) {
 @keyframes digit-lit {
   from { color: var(--ink-3); }
   45% { transform: translateY(-4px) scale(1.18); }
-  to { color: var(--c-700); }
+  to { color: var(--coral-ink); }
 }
 .reveal .stamp,
 .reveal .result.in {

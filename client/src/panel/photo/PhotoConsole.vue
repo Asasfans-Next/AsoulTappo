@@ -146,7 +146,7 @@ const swap = computed(() => {
 }
 .gauge svg {
   align-self: center;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .gauge b {
   margin-left: auto;
@@ -169,11 +169,14 @@ const swap = computed(() => {
 .sign .ui-bar > i,
 .swap.full .ui-bar > i {
   background: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .near-tag {
   padding: 1px 5px;
   border-radius: 4px;
   background: color-mix(in oklab, var(--gold-soft) 55%, var(--surface));
+  --paper: 0;
   color: var(--ink);
   font: 800 10px/1.2 var(--font);
   font-style: normal;
@@ -208,9 +211,12 @@ const swap = computed(() => {
   height: 7px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .cells i.on {
   background: var(--c-500);
+  --paper: 0;
 }
 .whole {
   display: flex;
@@ -219,7 +225,7 @@ const swap = computed(() => {
   margin: 0;
   font-size: var(--fs-body);
   font-weight: 800;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .supply {
   flex: 1;
@@ -241,7 +247,7 @@ const swap = computed(() => {
 }
 .left-line b {
   font: 800 26px/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .left-line b.empty {
   color: var(--ink-3);
@@ -252,7 +258,7 @@ const swap = computed(() => {
 }
 .supply .today svg {
   align-self: center;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .supply .today b {
   margin-left: 2px;

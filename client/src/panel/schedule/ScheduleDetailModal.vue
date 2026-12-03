@@ -329,22 +329,32 @@ onBeforeUnmount(() => {
 }
 .kind-tag {
   --tag-bg: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink-2);
 }
 .status-tag.pre-live {
   --tag-bg: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .status-tag.upcoming {
   --tag-bg: var(--c-100);
-  --tag-fg: var(--c-700);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
+  --tag-fg: var(--coral-ink);
 }
 .status-tag.ended {
   --tag-bg: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink-3);
 }
 .status-tag.cancelled {
   --tag-bg: var(--bad-soft);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--bad);
 }
 
@@ -367,6 +377,8 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   border-radius: var(--radius-m);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .info-row {
   display: flex;
@@ -399,6 +411,7 @@ onBeforeUnmount(() => {
   padding: 1px 6px;
   border-radius: var(--radius-s);
   background: var(--c-100);
+  --paper: 1;
   font: 700 var(--fs-caption)/1.2 var(--font);
   color: var(--ink-2);
 }
@@ -415,6 +428,7 @@ onBeforeUnmount(() => {
   padding: 4px 10px 4px 5px;
   border-radius: var(--radius-key-s);
   background: var(--c-100);
+  --paper: 1;
   font: 700 var(--fs-label)/1.2 var(--font);
   color: var(--ink);
 }
@@ -440,6 +454,8 @@ onBeforeUnmount(() => {
   padding: 12px 14px;
   border-radius: var(--radius-m);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .desc-text {
   margin: 0;
@@ -478,6 +494,6 @@ onBeforeUnmount(() => {
   stroke: var(--c-700);
 }
 .follow-key.on {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 </style>

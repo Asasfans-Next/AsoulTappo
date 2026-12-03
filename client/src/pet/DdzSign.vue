@@ -44,9 +44,10 @@ function sit(e: MouseEvent) {
   border: 0;
   border-radius: 8px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 0 0 1.5px var(--c-300), 0 6px 14px -6px rgba(var(--c-900-rgb), 0.55);
   font: 800 13px/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
   cursor: pointer;
   transition: translate var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
@@ -66,6 +67,7 @@ function sit(e: MouseEvent) {
   translate: -50% -4px;
   rotate: 45deg;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 1.5px 1.5px 0 0 var(--c-300);
 }
 </style>

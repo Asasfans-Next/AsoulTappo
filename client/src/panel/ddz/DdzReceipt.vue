@@ -100,6 +100,8 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
   position: relative;
   border-radius: 20px 20px 0 0;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   padding-bottom: 28px;
   mask: linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat,
     radial-gradient(circle at 10px 0, #000 9.5px, transparent 10px) bottom left / 20px 10px repeat-x;
@@ -114,10 +116,10 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
   border-bottom: 2px dashed var(--c-200);
 }
 .head h3 { margin: 0; font: 800 32px/1 var(--font); letter-spacing: 1px; color: var(--ink); }
-.head .x { font: 800 70px/1 var(--font-latin); letter-spacing: -1px; color: var(--c-700); }
+.head .x { font: 800 70px/1 var(--font-latin); letter-spacing: -1px; color: var(--coral-ink); }
 .head .x i { font-style: normal; font-size: 38px; margin-right: 2px; opacity: 0.9; }
 .why { display: flex; flex-wrap: wrap; gap: 8px; padding: 15px 26px 2px; }
-.why .ui-tag { --tag-bg: var(--c-100); --tag-fg: var(--c-700); line-height: 28px; padding: 0 12px; font-size: 15px; }
+.why .ui-tag { --tag-bg: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); --tag-fg: var(--coral-ink); line-height: 28px; padding: 0 12px; font-size: 15px; }
 .why .ui-tag b { font: 800 18px/1 var(--font-latin); margin-left: 5px; }
 .rows { display: flex; flex-direction: column; gap: 8px; padding: 13px 20px 0; }
 .row {
@@ -128,13 +130,15 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
   padding: 0 20px 0 10px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   animation: row 300ms var(--ease-out) backwards;
 }
 @keyframes row {
   from { opacity: 0; translate: -14px 0; }
 }
-.row.lose { background: color-mix(in oklab, var(--ink-3) 9%, var(--surface)); }
-.face { position: relative; flex: none; display: flex; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #fff; }
+.row.lose { background: color-mix(in oklab, var(--ink-3) 9%, var(--surface)); --paper: 1; color: var(--ground-ink, currentColor); }
+.face { position: relative; flex: none; display: flex; border-radius: 50%; background: #fff; --paper: 0; color: var(--ground-ink, currentColor); box-shadow: 0 0 0 2px #fff; }
 .face > :first-child { border-radius: 50%; }
 .row.lose .face > :first-child { filter: grayscale(0.6); }
 /* Asked for another game: a tick on the face. */
@@ -147,6 +151,7 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
   height: 20px;
   border-radius: 50%;
   background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat;
+  --paper: 0;
   box-shadow: 0 0 0 2px var(--c-100);
   animation: tick 240ms var(--ease-pop);
 }
@@ -156,11 +161,11 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
 .nick { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px; font-weight: 800; white-space: nowrap; }
 .nick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nick .ui-tag { flex: none; }
-.amount { margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; font: 800 30px/1 var(--font-latin); color: var(--c-700); }
+.amount { margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; font: 800 30px/1 var(--font-latin); color: var(--coral-ink); }
 .row.lose .amount { color: var(--ink-2); }
 /* The time left to ask for another game, along the foot of the paper. */
-.wait { display: block; height: 5px; margin: 18px 20px 0; border-radius: 2px; background: var(--c-100); overflow: hidden; }
-.wait i { display: block; height: 100%; border-radius: 2px; background: var(--c-300); transform-origin: 0 50%; animation: wait linear forwards; }
+.wait { display: block; height: 5px; margin: 18px 20px 0; border-radius: 2px; background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); overflow: hidden; }
+.wait i { display: block; height: 100%; border-radius: 2px; background: var(--c-300); --paper: 1; color: var(--ground-ink, currentColor); transform-origin: 0 50%; animation: wait linear forwards; }
 @keyframes wait {
   to { transform: scaleX(0); }
 }

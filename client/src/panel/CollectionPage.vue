@@ -398,7 +398,7 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
 }
 .progress b {
   font: 800 var(--fs-section)/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .search-input {
   flex: none;
@@ -448,7 +448,7 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
 .group-toggle small { color: var(--ink-3); font: 500 var(--fs-label)/1 var(--font); white-space: nowrap; }
 .group-arrow { flex: none; color: var(--ink-2); transition: transform var(--dur-fast) var(--ease-out); }
 .group-arrow.expanded { transform: rotate(90deg); }
-.group-toggle:hover { color: var(--c-700); }
+.group-toggle:hover { color: var(--coral-ink); }
 .group-toggle:focus-visible { outline-offset: 3px; border-radius: var(--radius-s); }
 .albums {
   display: grid;
@@ -528,7 +528,7 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
 }
 .album-count b {
   font: inherit;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .album-bar {
   height: 5px;
@@ -560,6 +560,8 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
   --radius: var(--radius-l);
   padding: 16px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .emote-detail h3 {
   margin: 4px 0 0;
@@ -571,7 +573,7 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
   color: var(--ink-2);
 }
 .note {
-  color: var(--c-700);
+  color: var(--coral-ink);
   font-weight: 700;
 }
 .held {
@@ -584,7 +586,7 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
   color: var(--ink-2);
 }
 .held :deep(.icon) {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .buttons {
   display: flex;

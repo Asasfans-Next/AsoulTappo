@@ -68,8 +68,8 @@ const FILTERS: readonly { id: SkinFilter; label: string }[] = STANDALONE
 .skin-album { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 12px; }
 .stats { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: var(--fs-label); color: var(--ink-2); white-space: nowrap; }
-.stats b { font: 800 var(--fs-section)/1 var(--font-latin); color: var(--c-700); }
-.random-stat { display: inline-flex; align-items: center; gap: 4px; color: var(--c-700); font-weight: 700; }
+.stats b { font: 800 var(--fs-section)/1 var(--font-latin); color: var(--coral-ink); }
+.random-stat { display: inline-flex; align-items: center; gap: 4px; color: var(--coral-ink); font-weight: 700; }
 .wall { flex: 1; min-height: 0; overflow: auto; padding: 3px 6px 12px 2px; }
 .skin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 24px 18px; }
 .skin-card { min-width: 0; max-width: 260px; align-items: stretch; text-align: left; }

@@ -73,6 +73,8 @@ function watchRace() {
   height: 7px;
   border-radius: 50%;
   background: var(--c-600);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--c-200);
   animation: race-beat 1.2s var(--ease-out) infinite;
 }

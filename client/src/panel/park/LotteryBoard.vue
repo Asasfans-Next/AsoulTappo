@@ -51,6 +51,8 @@ const unseen = (day: string) => !!props.reveal && props.reveal === day && props.
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .board-head,
 .rows li {
@@ -64,6 +66,7 @@ const unseen = (day: string) => !!props.reveal && props.reveal === day && props.
   flex: none;
   height: 30px;
   background: var(--c-100);
+  --paper: 1;
   font: 700 var(--fs-caption)/1 var(--font);
   color: var(--ink-2);
 }
@@ -92,6 +95,7 @@ const unseen = (day: string) => !!props.reveal && props.reveal === day && props.
 }
 .rows li:not(:first-child):hover {
   background: color-mix(in oklab, var(--c-100) 55%, var(--c-50));
+  --paper: 1;
 }
 .rows li.hit:not(:first-child) {
   color: var(--ink);
@@ -104,6 +108,7 @@ const unseen = (day: string) => !!props.reveal && props.reveal === day && props.
   min-height: 46px;
   padding-left: 14px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 0 var(--c-100);
   color: var(--ink);
 }
@@ -116,9 +121,11 @@ const unseen = (day: string) => !!props.reveal && props.reveal === day && props.
   width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: var(--c-500);
+  --paper: 0;
 }
 .rows li:first-child.hit::before {
   background: var(--gold);
+  --paper: 0;
 }
 /* The drawn number in crisp fixed-width tabular digits; the newest one framed in soft coral tint. */
 .num {
@@ -139,13 +146,15 @@ const unseen = (day: string) => !!props.reveal && props.reveal === day && props.
 .rows li:first-child .num {
   gap: 2px;
   font-size: 21px;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .rows li:first-child .num i {
   width: 0.76em;
   padding: 2px 0;
   border-radius: 4px;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .day {
   white-space: nowrap;

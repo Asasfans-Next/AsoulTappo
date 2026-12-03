@@ -201,7 +201,7 @@ section {
   min-width: 64px;
 }
 .follow-btn.on {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .star-label {
   display: inline-flex;
@@ -211,6 +211,6 @@ section {
 .star-count {
   font: 800 var(--fs-number)/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 </style>

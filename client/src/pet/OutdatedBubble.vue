@@ -27,6 +27,7 @@ const shift = useCentredShift(paper, () => props.middle);
 .outdated {
   position: absolute; left: 0; bottom: 8px; width: max-content; max-width: 240px; padding: 8px 10px;
   transform: translateX(calc(-50% + var(--shift, 0px))); border-radius: 14px; background: var(--surface);
+  --paper: 1;
   box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4); color: var(--ink);
 }
 /* The point stays on the pet when the paper shifts. */

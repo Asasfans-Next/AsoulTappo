@@ -222,6 +222,8 @@ function send() {
   align-items: flex-end;
   justify-content: center;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .strip::before {
   content: "";
@@ -236,6 +238,7 @@ function send() {
   position: absolute;
   inset: 0;
   background: #fff;
+  --paper: 0;
   opacity: 0.3;
   pointer-events: none;
   mask: radial-gradient(circle, #000 1.1px, transparent 1.5px) 0 0 / 14px 14px, radial-gradient(120% 120% at 100% 0, #000 10%, transparent 55%);
@@ -257,6 +260,8 @@ function send() {
   padding: 6px 6px 8px;
   border-radius: calc(var(--radius-key) + 6px);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .stake { height: 44px; min-width: 0; padding: 0; gap: 3px; font: 800 18px/1 var(--font-latin); }
 .stake .icon { color: var(--c-600); }
@@ -285,11 +290,11 @@ function send() {
 .member { height: 44px; min-width: 0; padding: 0 12px 0 6px; justify-content: flex-start; gap: 8px; font-size: 13px; }
 .member .face { border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
 .member span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.member .tick { margin-left: auto; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c-500); display: grid; place-items: center; color: #fff; }
+.member .tick { margin-left: auto; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c-500); --paper: 0; display: grid; place-items: center; color: #fff; }
 .member:disabled .face { filter: grayscale(1); opacity: 0.7; }
 
 /* The stake of the table called to: as a stake key, but fixed. */
-.fixed { margin: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: var(--radius-key); background: var(--c-100); font: 800 18px/1 var(--font-latin); color: var(--ink); }
+.fixed { margin: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: var(--radius-key); background: var(--c-100); --paper: 1; font: 800 18px/1 var(--font-latin); color: var(--ink); }
 .fixed .icon { color: var(--c-600); }
 
 /* The hall's tables at the stake picked. The sheet fits the panel at its smallest (a 460px face, 420px for the sheet):
@@ -302,5 +307,5 @@ function send() {
 }
 
 .go { height: 42px; font-size: 15px; }
-.blocked { margin: 0; height: 42px; display: grid; place-items: center; border-radius: var(--radius-key); background: var(--c-50); font: 800 var(--fs-body)/1.3 var(--font); color: var(--ink-2); text-align: center; }
+.blocked { margin: 0; height: 42px; display: grid; place-items: center; border-radius: var(--radius-key); background: var(--c-50); --paper: 1; font: 800 var(--fs-body)/1.3 var(--font); color: var(--ink-2); text-align: center; }
 </style>

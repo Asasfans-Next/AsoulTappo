@@ -37,7 +37,8 @@ const wait = computed(() => (left.value >= 120 ? `${Math.ceil(left.value / 60)} 
 .anchor { position: absolute; left: 50%; top: 0; width: 0; height: 0; pointer-events: none; z-index: 5; }
 .cool {
   position: absolute; left: 0; bottom: 8px; margin: 0; padding: 6px 12px; transform: translateX(calc(-50% + var(--shift, 0px)));
-  border-radius: 14px; background: var(--surface); box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4);
+  border-radius: 14px; background: var(--surface);
+  --paper: 1; box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4);
   font: 800 var(--fs-strong)/1.3 var(--font); color: var(--ink); white-space: nowrap;
 }
 /* The point stays on the pet when the paper shifts. */

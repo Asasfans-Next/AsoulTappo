@@ -213,6 +213,8 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   box-sizing: border-box;
   border-radius: 6px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px var(--c-300);
   overflow: hidden;
 }
@@ -220,6 +222,8 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
 .sq.start {
   padding-bottom: 3px;
   background: repeating-conic-gradient(var(--c-200) 0 25%, var(--c-50) 0 50%) 0 0 / 8px 8px;
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .sq.start::after {
   content: "";
@@ -229,6 +233,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   bottom: 0;
   height: 6px;
   background: repeating-conic-gradient(var(--c-500) 0 25%, #fff 0 50%) 0 0 / 6px 6px;
+  --paper: 0;
 }
 .sq.start .tuanzi-token {
   position: relative;
@@ -258,11 +263,13 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
 }
 .cap {
   background: linear-gradient(180deg, var(--c-200), var(--c-300));
+  --paper: 1;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1.5px var(--c-500);
   color: var(--ink);
 }
 .pit {
   background: var(--c-700);
+  --paper: 0;
   box-shadow: inset 0 2.5px 3px rgba(var(--c-900-rgb), 0.48), inset 0 -1px 0 rgba(255, 255, 255, 0.28);
   color: #fff;
 }
@@ -278,6 +285,8 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   place-items: center;
   border-radius: 50%;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px var(--c-600);
 }
 .gate i {
@@ -285,6 +294,8 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   height: 58%;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 40%, #fff, var(--c-300) 58%, var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 2px rgba(var(--c-900-rgb), 0.42), 0 0 0 1.5px #fff;
 }
 .turn {
@@ -294,8 +305,9 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   place-items: center;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 0 1.5px var(--c-500);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .race-rules .turn svg {
   width: 62%;
@@ -309,8 +321,9 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   place-items: center;
   border-radius: 24%;
   background: var(--surface);
+  --paper: 1;
   box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1.5px var(--c-500);
-  color: var(--c-700);
+  color: var(--coral-ink);
   rotate: -6deg;
 }
 .race-rules .redo svg {
@@ -331,6 +344,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   place-items: center;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--c-300), var(--c-400));
+  --paper: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 1.5px var(--c-600);
   color: var(--ink);
 }
@@ -356,6 +370,8 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   padding: 8px 6px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   text-align: center;
 }
 .skills small {
@@ -382,6 +398,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   padding: 3px 7px;
   border-radius: 999px;
   background: var(--c-500);
+  --paper: 0;
   font: 800 var(--fs-caption)/1.1 var(--font);
   color: var(--ink);
   white-space: nowrap;
@@ -410,7 +427,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   left: 14px;
   bottom: calc(10px + var(--k) * 9px);
   font: 800 var(--fs-number)/1 var(--font-latin);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 /* A kind of bet: the five places as steps, the ones it pays on in coral. */
 .podium {
@@ -426,12 +443,17 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   height: calc(30px - var(--p) * 5px);
   border-radius: 3px 3px 0 0;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .podium i.on {
   background: var(--c-500);
+  --paper: 0;
 }
 .podium i.gold {
   background: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 0 0 1px var(--gold);
 }
 .odds {
@@ -439,7 +461,7 @@ const PLACE_WORDS: Record<RaceKind, string> = { win: "第 1 名", top2: "前 2 �
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .odds b {
   font: 800 var(--fs-number)/1 var(--font-latin);

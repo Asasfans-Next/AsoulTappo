@@ -56,6 +56,8 @@ onBeforeUnmount(() => window.removeEventListener("pointerdown", away, true));
   padding: 10px;
   border-radius: 16px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4);
 }
 .emo { width: 56px; height: 56px; padding: 0; }

@@ -140,6 +140,8 @@ onBeforeUnmount(() => clearInterval(timer));
   border: 2.5px solid transparent;
   border-radius: var(--radius-l);
   background: var(--plaque-face) padding-box, var(--frame-fill) var(--frame-at) / var(--frame-size) border-box;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
     0 8px 18px -12px rgba(var(--gold-rgb), 0.6),
@@ -159,6 +161,7 @@ onBeforeUnmount(() => clearInterval(timer));
   padding: 2px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.78);
+  --paper: 0;
   font: 800 var(--fs-caption)/1.2 var(--font-latin);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
@@ -182,6 +185,8 @@ onBeforeUnmount(() => clearInterval(timer));
   padding: 14px 10px 11px;
   border-radius: var(--radius-l);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 2px 4px rgba(var(--c-900-rgb), 0.06);
 }
 .items {
@@ -236,6 +241,8 @@ onBeforeUnmount(() => clearInterval(timer));
   place-items: end center;
   overflow: hidden;
   background: linear-gradient(180deg, var(--c-50) 18%, var(--c-300));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .bust {
   display: block;
@@ -247,6 +254,8 @@ onBeforeUnmount(() => clearInterval(timer));
 .photo {
   border-radius: 5cqw;
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .photo img {
   position: absolute;
@@ -263,6 +272,7 @@ onBeforeUnmount(() => clearInterval(timer));
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
+  --paper: 0;
   white-space: nowrap;
 }
 .label b {

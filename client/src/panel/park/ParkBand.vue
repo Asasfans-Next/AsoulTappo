@@ -107,6 +107,8 @@ function onTabKey(e: KeyboardEvent) {
   box-sizing: border-box;
   border-radius: var(--radius-l) var(--radius-l) 0 0;
   background: linear-gradient(180deg, color-mix(in oklab, var(--c-400) 86%, #fff), var(--c-400) 28%, var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.44),
     inset 0 -1px 0 rgba(var(--c-900-rgb), 0.08);
@@ -119,6 +121,7 @@ function onTabKey(e: KeyboardEvent) {
   inset: 0;
   border-radius: inherit;
   background: #fff;
+  --paper: 0;
   pointer-events: none;
   opacity: 0.3;
   -webkit-mask:
@@ -193,7 +196,9 @@ function onTabKey(e: KeyboardEvent) {
 .timer.live {
   gap: 7px;
   padding: 0 13px 0 11px;
-  background: linear-gradient(180deg, #fff, var(--c-50));
+  background: linear-gradient(180deg, var(--surface), var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 #fff,
     0 2px 8px -2px rgba(var(--c-900-rgb), 0.24);
@@ -204,12 +209,14 @@ function onTabKey(e: KeyboardEvent) {
   height: 7px;
   border-radius: 50%;
   background: var(--c-600);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px rgba(var(--c-500-rgb), 0.28);
   animation: live-pulse 2s var(--ease-in-out) infinite;
 }
 .timer strong {
   font: 800 var(--fs-strong)/1 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 @keyframes timer-soon {
   50% {

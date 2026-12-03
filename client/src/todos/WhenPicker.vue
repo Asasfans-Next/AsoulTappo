@@ -228,6 +228,7 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
   padding: 8px;
   border-radius: 14px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.1), 0 10px 28px -8px rgba(var(--shadow-rgb), 0.32);
   color: var(--ink);
 }
@@ -240,6 +241,8 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
   padding: 3px;
   border-radius: 11px;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .day {
   display: flex;
@@ -267,9 +270,11 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
 }
 .day:hover {
   background: var(--surface);
+  --paper: 1;
 }
 .day[aria-checked="true"] {
   background: var(--surface);
+  --paper: 1;
   color: var(--c-600);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12);
 }
@@ -318,6 +323,7 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
   border-radius: 7px;
   outline: none;
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink);
   text-align: center;
   font: 800 16px/1 var(--font-latin);
@@ -343,6 +349,7 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
   border: 0;
   border-radius: 8px;
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink-2);
   font: 800 13px/1 var(--font-latin);
   font-variant-numeric: tabular-nums;
@@ -355,11 +362,13 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
 }
 .hour:hover:not(:disabled) {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
 }
 .hour[aria-pressed="true"] {
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   box-shadow: inset 0 0 0 1.5px var(--c-500);
 }
 .hour:disabled {
@@ -373,6 +382,8 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
   padding: 2px;
   border-radius: 9px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .seg button {
   flex: auto;
@@ -392,6 +403,7 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
 }
 .seg button[aria-checked="true"] {
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.15);
 }
@@ -421,6 +433,7 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
 }
 .turn:hover:not(:disabled) {
   background: var(--c-50);
+  --paper: 1;
 }
 .turn:disabled {
   opacity: 0.3;
@@ -455,12 +468,14 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
 }
 .cell:hover:not(:disabled) {
   background: var(--c-50);
+  --paper: 1;
 }
 .cell.today {
   color: var(--c-600);
 }
 .cell[aria-pressed="true"] {
   background: var(--c-500);
+  --paper: 0;
   color: var(--surface);
 }
 .cell:disabled {

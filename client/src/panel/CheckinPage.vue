@@ -230,6 +230,8 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   flex-direction: column;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .calendar.jolt {
@@ -249,6 +251,8 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   box-sizing: border-box;
   border-radius: var(--radius-l) var(--radius-l) 0 0;
   background: var(--grad-sky);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* Printed into the coral, faint and behind the type: halftone dots that grow toward the sheet. */
 .head::after {
@@ -257,6 +261,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   inset: 0;
   border-radius: inherit;
   background: #fff;
+  --paper: 0;
   pointer-events: none;
   opacity: 0.32;
   mask:
@@ -363,6 +368,8 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   padding: 12px 16px 16px;
   border-radius: 0 0 var(--radius-l) var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .weekdays,
 .days {
@@ -384,7 +391,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   color: var(--ink-3);
 }
 .weekdays .weekend {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .days {
   flex: 1;
@@ -398,9 +405,13 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
 /* A day still to come is an empty slot, a step of the ramp; weekends a step deeper, as the weekday row marks them. */
 .days .future {
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .days .future.weekend {
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* A missed day is a slot left empty: drawn in dashes, no fill. */
 .days .missed {
@@ -510,7 +521,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   transition: none;
 }
 .today .num {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 /* ---- a day checked in: 阿草's face from that day on a tile, what it paid on a tag in the prize's tone */
@@ -520,11 +531,15 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .tile.frame-gold,
 .tile.frame-rose {
   border: 3px solid transparent;
   background: var(--tile-face) padding-box, var(--frame-fill) var(--frame-at) / var(--frame-size) border-box;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .tile.frame-gold {
   --tile-face: linear-gradient(180deg, #FFFBF1, var(--gold-soft));
@@ -631,6 +646,8 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   overflow: hidden;
   transform: rotateY(180deg);
   background: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 3px 0 var(--c-600), var(--shadow-backlight);
   transition: box-shadow var(--dur-release) var(--ease-spring);
 }
@@ -648,6 +665,8 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   width: 46%;
   aspect-ratio: 3.172;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   filter: drop-shadow(0 1px 1px rgba(var(--c-900-rgb), 0.2));
   mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
   -webkit-mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
@@ -671,6 +690,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
 }
 .card.open:hover .back {
   background: linear-gradient(180deg, color-mix(in oklab, var(--c-400) 70%, #fff), var(--c-400));
+  --paper: 0;
 }
 .card.open:active .flipper {
   translate: 0 3px;
@@ -683,6 +703,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
 /* Offline, or the month is still on its way: a flat card that cannot be pressed. */
 .card:disabled:not(.asking):not(.turn) .back {
   background: var(--c-100);
+  --paper: 1;
   box-shadow: none;
 }
 .card:disabled:not(.asking):not(.turn) .back :is(b, .num) {
@@ -690,6 +711,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
 }
 .card:disabled:not(.asking):not(.turn) .back .mark {
   background: var(--c-300);
+  --paper: 1;
   filter: none;
 }
 .card:disabled:not(.asking):not(.turn) .back .rule {
@@ -710,6 +732,7 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   inset: 0;
   border-radius: inherit;
   background: #fff;
+  --paper: 0;
   pointer-events: none;
   animation: turn-flash 760ms var(--ease-out) both;
 }

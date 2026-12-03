@@ -466,6 +466,8 @@ function fireEmote(key: string) {
   overflow: hidden;
   border-radius: var(--radius-l);
   background: linear-gradient(180deg, var(--c-200), var(--c-300));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* A soft white spotlight behind the pet, and its shadow on the floor. */
 .stage-light {
@@ -556,6 +558,8 @@ function fireEmote(key: string) {
   gap: 10px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .fav-head {
@@ -571,7 +575,7 @@ function fireEmote(key: string) {
 .fav-note {
   font-size: var(--fs-caption);
   font-weight: 700;
-  color: var(--c-700);
+  color: var(--coral-ink);
   white-space: nowrap;
 }
 .slots {
@@ -600,6 +604,7 @@ function fireEmote(key: string) {
 /* A sticker on its way: every empty key lights up as a place to drop it. */
 .dropping .sq-slot:not(.filled) {
   --key-top: var(--c-100);
+  --paper: 1;
   --key-bottom: var(--c-100);
   outline: 2px solid var(--c-500);
   outline-offset: -2px;
@@ -730,12 +735,14 @@ function fireEmote(key: string) {
 }
 .rand-mini.on:not(:disabled) {
   --key-top: var(--c-400);
+  --paper: 0;
   --key-bottom: var(--c-500);
   --key-lip: var(--c-600);
   color: var(--ink);
 }
 .rand-mini.on:hover:not(:disabled) {
   --key-top: color-mix(in oklab, var(--c-400) 70%, #fff);
+  --paper: 0;
   --key-bottom: var(--c-400);
 }
 .pet-card {
@@ -756,6 +763,7 @@ function fireEmote(key: string) {
   height: 9px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.85);
+  --paper: 0;
   box-shadow: 0 2px 0 var(--c-200);
 }
 .pet-svg {
@@ -804,6 +812,8 @@ function fireEmote(key: string) {
   align-items: center;
   justify-content: center;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .plate-card.picked .plate-well {
   outline: 2px solid var(--c-500);
@@ -855,10 +865,12 @@ function fireEmote(key: string) {
 }
 .badge.in-use {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
 }
 .badge.lock {
   background: var(--surface);
+  --paper: 1;
   color: var(--ink-3);
 }
 .dynamic { position: absolute; right: 5px; bottom: 5px; }
@@ -874,6 +886,7 @@ function fireEmote(key: string) {
   box-sizing: border-box;
   border-radius: 9px;
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
   font: 800 var(--fs-label)/17px var(--font-latin);
   text-align: center;
@@ -899,11 +912,12 @@ function fireEmote(key: string) {
 /* A quiet tile: no slot until the pointer is over it. */
 .more-card .ui-well {
   background: transparent;
-  color: var(--c-700);
+  color: var(--coral-ink);
   transition: background var(--dur-fast);
 }
 .more-card:hover .ui-well {
   background: var(--c-100);
+  --paper: 1;
 }
 .more-card .ui-tile-name {
   color: var(--ink-2);

@@ -139,6 +139,7 @@ const waited = useWaited(() => queued.value?.since);
   gap: 14px;
   border-radius: var(--radius-l);
   background: var(--grad-sky);
+  --paper: 0;
   box-shadow: 0 10px 22px -14px rgba(var(--c-900-rgb), 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   color: #fff;
   overflow: hidden;
@@ -161,6 +162,7 @@ const waited = useWaited(() => queued.value?.since);
   position: absolute;
   inset: 0;
   background: #fff;
+  --paper: 0;
   opacity: 0.3;
   pointer-events: none;
   mask: radial-gradient(circle, #000 1.1px, transparent 1.5px) 0 0 / 14px 14px, radial-gradient(90% 160% at 100% 0, #000 10%, transparent 55%);
@@ -193,7 +195,7 @@ const waited = useWaited(() => queued.value?.since);
 .stake { display: flex; align-items: center; gap: 4px; font: 800 20px/1 var(--font-latin); }
 .stake small { width: 30px; font: 800 var(--fs-caption)/1 var(--font); opacity: 0.9; }
 .clock { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
-.clock i { display: block; height: 100%; border-radius: 2px; background: #fff; transform-origin: 0 50%; animation: drain linear forwards; }
+.clock i { display: block; height: 100%; border-radius: 2px; background: #fff; --paper: 0; color: var(--ground-ink, currentColor); transform-origin: 0 50%; animation: drain linear forwards; }
 @keyframes drain {
   to { transform: scaleX(0); }
 }

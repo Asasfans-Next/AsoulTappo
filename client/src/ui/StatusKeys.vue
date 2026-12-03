@@ -73,16 +73,19 @@ const root = ref<HTMLElement>();
 .tile:hover,
 .none:hover {
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink);
 }
 .tile.on,
 .none.on {
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
 }
 .tile:active,
 .none:active {
   background: var(--c-200);
+  --paper: 1;
 }
 /* One row of seven equal tiles; a hairline sets "none" apart. */
 .keys.row {
@@ -107,6 +110,7 @@ const root = ref<HTMLElement>();
   bottom: 8px;
   width: 1px;
   background: var(--c-100);
+  --paper: 1;
 }
 .tile:focus-visible,
 .none:focus-visible {

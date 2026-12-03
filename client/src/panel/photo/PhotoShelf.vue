@@ -419,6 +419,7 @@ const posterStyle = computed(() => ({
 }
 .mini.on {
   background: var(--c-100);
+  --paper: 1;
   box-shadow: 0 0 0 2px var(--c-500);
 }
 .mini:focus-visible {

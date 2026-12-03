@@ -82,6 +82,8 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   height: calc(var(--cu) * 2.22);
   translate: 0 -50%;
   background: linear-gradient(180deg, var(--c-400), var(--c-500) 56%, var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 calc(var(--cu) * 0.075) 0 var(--surface),
     inset 0 calc(var(--cu) * -0.075) 0 var(--surface),
@@ -110,6 +112,7 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   position: absolute;
   inset: calc(var(--cu) * 0.075) 0;
   background: #fff;
+  --paper: 0;
   opacity: 0.26;
   -webkit-mask:
     url("../../assets/patterns/halftone.svg") 0 0 / 280px 140px repeat-x,
@@ -156,6 +159,8 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   position: absolute;
   inset: -20%;
   background: repeating-conic-gradient(#fff 0 6.5deg, transparent 6.5deg 24deg);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: spin 24s linear infinite;
   animation-delay: var(--delay);
   animation-fill-mode: none;
@@ -179,6 +184,8 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   translate: -50% -50%;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 38%, var(--surface) 0%, var(--c-100) 64%, var(--c-200) 100%);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 0 0 max(2px, calc(var(--cu) * 0.04)) var(--c-300),
     0 0 0 max(3px, calc(var(--cu) * 0.065)) var(--surface),
@@ -255,6 +262,8 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   translate: -50% -50%;
   border-radius: 50%;
   background: radial-gradient(circle, #fff 28%, transparent 66%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation-name: flash;
 }
 @keyframes flash {
@@ -282,6 +291,7 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   padding: max(2px, calc(var(--cu) * 0.04)) max(8px, calc(var(--cu) * 0.13)) max(2px, calc(var(--cu) * 0.04)) max(6px, calc(var(--cu) * 0.09));
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 2px 0 rgba(var(--c-900-rgb), 0.16);
   font: 800 max(11px, calc(var(--cu) * 0.21)) / 1.15 var(--font);
   color: var(--ink);
@@ -292,6 +302,8 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   height: max(10px, calc(var(--cu) * 0.18));
   border-radius: 2px;
   background: var(--who, var(--c-700));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 /* The skill's name: die-cut white lettering with the ink's outline, springing in a glyph at a time. */
 .name {
@@ -322,6 +334,7 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
   padding: max(3px, calc(var(--cu) * 0.065)) max(8px, calc(var(--cu) * 0.16));
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
   font: 800 max(11px, calc(var(--cu) * 0.26)) / 1.2 var(--font);
   white-space: nowrap;

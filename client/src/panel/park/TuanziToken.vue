@@ -74,6 +74,8 @@ const box = computed(() => `var(--tuanzi-size, ${props.size}px)`);
 .blank {
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   filter: none;
 }
 </style>

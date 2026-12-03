@@ -142,6 +142,7 @@ onBeforeUnmount(() => sizes?.disconnect());
 /* A limited pool: the pearl sheen drifts along its rounded lip, and fills the face once latched. */
 .pool-tab.limited:not(.on):not(:disabled) {
   --face: linear-gradient(180deg, #fff 36%, color-mix(in srgb, var(--holo-lilac) 14%, #fff));
+  --paper: 0;
   --lip: var(--grad-pearl);
   color: var(--night);
 }
@@ -161,6 +162,7 @@ onBeforeUnmount(() => sizes?.disconnect());
 .pool-tab.limited.on {
   --face: linear-gradient(115deg, color-mix(in srgb, var(--holo-pink) 62%, #fff), color-mix(in srgb, var(--holo-lilac) 72%, #fff) 44%,
     color-mix(in srgb, var(--holo-mint) 62%, #fff) 78%, color-mix(in srgb, var(--holo-cream) 74%, #fff));
+  --paper: 0;
   --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.68);
   --lip: var(--pearl);
   color: var(--ink);
@@ -190,7 +192,7 @@ onBeforeUnmount(() => sizes?.disconnect());
   --lip-shadow: 0 4px 9px -3px rgb(255 120 40 / 0.4);
 }
 .signal.on {
-  --rift-face: linear-gradient(180deg, #fff, var(--key-white-shade));
+  --rift-face: linear-gradient(180deg, var(--key-white), var(--key-white-shade));
   --rift-ink: var(--ink);
   --rift-glow: none;
   --ghost-cy: #40ecff;
@@ -298,6 +300,7 @@ onBeforeUnmount(() => sizes?.disconnect());
   padding: 2px 5px;
   border-radius: 5px;
   background: var(--c-700);
+  --paper: 0;
   color: #fff;
   font: 800 10px/1.1 var(--font-latin);
   font-style: normal;

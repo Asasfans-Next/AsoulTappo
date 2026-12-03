@@ -25,6 +25,8 @@ const wide = computed(() => isWidePhoto(props.item));
   overflow: hidden;
   border-radius: 1.5px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .wide {
   aspect-ratio: 86 / 54;

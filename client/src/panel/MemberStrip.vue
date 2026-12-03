@@ -40,9 +40,10 @@ const pick = (name: string) => emit("update:modelValue", name);
 }
 /* Round keycaps, like a typewriter's. The picked member is latched in coral and opens up to show the name. */
 .member {
-  --key-top: #fff;
+  --key-top: var(--key-white);
+  --paper: 1;
   --key-bottom: var(--key-white-shade);
-  --key-lip: var(--c-200);
+  --key-lip: var(--key-white-lip);
   --key-lip-h: 3px;
   --key-y: 0px;
   position: relative;
@@ -66,11 +67,12 @@ const pick = (name: string) => emit("update:modelValue", name);
     box-shadow var(--dur-release) var(--ease-spring);
 }
 .member:hover {
-  --key-bottom: #fff;
+  --key-bottom: var(--key-white-lit);
   --key-y: -1px;
 }
 .member.on {
   --key-top: var(--c-500);
+  --paper: 0;
   --key-bottom: var(--c-500);
   --key-lip: var(--c-600);
   --key-lip-h: 1px;
@@ -95,7 +97,7 @@ const pick = (name: string) => emit("update:modelValue", name);
 }
 .everyone {
   width: 32px;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .on .everyone {
   color: var(--ink);

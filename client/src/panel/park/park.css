@@ -17,6 +17,8 @@
   padding: 11px 22px 13px;
   box-sizing: border-box;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 rgba(var(--c-900-rgb), 0.05);
 }
 /* The strip is --c-100, the face of a key that can't be pressed too: on the strip that face goes one step darker.
@@ -24,6 +26,7 @@
 .park-actions .ui-btn:not(.ghost):disabled,
 .park-actions .ui-btn.primary:disabled {
   --key-top: var(--c-200);
+  --paper: 1;
   --key-bottom: var(--c-200);
 }
 /* The page's history key (明细), first in the bar on the coin and scratch pages. */
@@ -33,7 +36,7 @@
   padding: 0 14px 0 12px;
 }
 .park-actions > .park-ledger-key svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .park-actions > .park-actions-main {
   margin-left: auto;

@@ -471,6 +471,7 @@ onDeactivated(() => {
 }
 .opening.flat {
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink);
 }
 .opening.plain {
@@ -544,6 +545,7 @@ onDeactivated(() => {
 }
 .cells i.on {
   background: rgba(255, 255, 255, 0.72);
+  --paper: 0;
 }
 .cells i.rare {
   scale: 1.18;
@@ -611,6 +613,7 @@ onDeactivated(() => {
 }
 .desk-key[aria-pressed="true"] {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
 }
 .desk-key:focus-visible {
@@ -624,6 +627,7 @@ onDeactivated(() => {
 }
 .flat .desk-key {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
 }
 
@@ -649,11 +653,13 @@ onDeactivated(() => {
 }
 .sign .kind {
   background: var(--grad-gold);
+  --paper: 0;
   color: var(--ink);
 }
 .duo .kind,
 .group .kind {
   background: #fff;
+  --paper: 0;
   color: var(--night);
 }
 .who {
@@ -677,6 +683,7 @@ onDeactivated(() => {
 }
 .mark.fresh {
   background: var(--c-500);
+  --paper: 0;
   color: var(--ink);
   letter-spacing: 0.06em;
 }
@@ -709,6 +716,7 @@ onDeactivated(() => {
   padding: 2px 6px;
   border-radius: 5px;
   background: var(--c-500);
+  --paper: 0;
   box-shadow: 0 2px 5px rgba(20, 10, 24, 0.4);
   color: var(--ink);
   font: 800 11px/1.15 var(--font-latin);
@@ -745,6 +753,7 @@ onDeactivated(() => {
   padding: 13px 20px 17px 24px;
   border-radius: 20px 20px 0 0;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 -12px 34px -12px rgba(0, 0, 0, 0.5);
   color: var(--ink);
 }
@@ -784,6 +793,8 @@ onDeactivated(() => {
   height: 6px;
   border-radius: 3px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .bar i {
@@ -792,6 +803,8 @@ onDeactivated(() => {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: bar-on 900ms var(--ease-out) 520ms backwards;
 }
 .calm .bar i {
@@ -813,6 +826,7 @@ onDeactivated(() => {
   padding: 0 12px;
   border-radius: 999px;
   background: var(--c-50);
+  --paper: 1;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--ink-2);
@@ -825,10 +839,11 @@ onDeactivated(() => {
 }
 .pill.fresh {
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
 }
 .pill.fresh b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .pill.fresh svg {
   stroke-width: 0;
@@ -836,11 +851,13 @@ onDeactivated(() => {
 }
 .pill.sign {
   background: var(--grad-gold);
+  --paper: 0;
   color: var(--ink);
 }
 .pill.group,
 .pill.duo {
   background: color-mix(in srgb, var(--holo-lilac) 42%, #fff);
+  --paper: 0;
   color: var(--night);
 }
 .pill.group b,
@@ -848,7 +865,7 @@ onDeactivated(() => {
   color: var(--night);
 }
 .pill.paid svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .failed {
   margin: 0;

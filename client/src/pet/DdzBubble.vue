@@ -89,7 +89,7 @@ const callKeys = useInviteKeys(() => call.value?.table, (sit, table) => (sit ? s
 .who { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 30px; padding: 0 2px; }
 /* On paper an empty seat's ring takes the coral of the mat. */
 .who :deep(.empty .face) { border-color: var(--c-300); }
-.stake { flex: none; display: inline-flex; align-items: center; gap: 2px; font: 800 var(--fs-strong)/1 var(--font-latin); color: var(--c-700); }
+.stake { flex: none; display: inline-flex; align-items: center; gap: 2px; font: 800 var(--fs-strong)/1 var(--font-latin); color: var(--coral-ink); }
 /* One row for every step, so the paper keeps its size; without a countdown the row also takes the bar's place. */
 .body { height: 44px; display: flex; align-items: center; justify-content: center; }
 .body.tall { height: 58px; }

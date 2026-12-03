@@ -529,6 +529,8 @@ h3.small {
   padding: 13px 18px 10px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .peek {
@@ -618,6 +620,7 @@ h3.small {
   border-radius: 50%;
   vertical-align: 3px;
   background: var(--c-300);
+  --paper: 1;
 }
 .total {
   justify-self: end;
@@ -638,6 +641,8 @@ h3.small {
   margin-top: 4px;
   border-radius: 4px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .bar i {
@@ -645,6 +650,8 @@ h3.small {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width var(--dur-stage) var(--ease-out);
 }
 /* The title says the name; what is left of it stands in two lines beside the count. */
@@ -776,7 +783,7 @@ h3.small {
   color: var(--ink-3);
 }
 .done .name b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .rate {
   font: 800 var(--fs-strong)/1 var(--font-latin);
@@ -799,12 +806,16 @@ h3.small {
   height: var(--pip);
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .pips i.on {
   background: var(--c-500);
+  --paper: 0;
 }
 .k-sign .pips i.on {
   background: var(--grad-gold);
+  --paper: 0;
 }
 .pips i.pop {
   transform-origin: 0 50%;

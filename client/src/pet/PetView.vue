@@ -411,6 +411,7 @@ const bubbleAnchor = computed(() => ({
   place-items: center;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
   color: var(--c-600);
   box-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.35);
   pointer-events: none;

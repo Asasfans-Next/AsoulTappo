@@ -225,6 +225,8 @@ button.c-row:focus-visible {
   cursor: pointer;
   background: linear-gradient(125deg, var(--pearl), var(--holo-pink) 20%, #fff 30%, var(--holo-lilac) 45%, var(--pearl-deep) 62%,
     var(--holo-mint) 80%, var(--holo-cream));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   background-size: 200% 200%;
 }
 .closet.peeking .thumb.pearl,
@@ -236,6 +238,8 @@ button.c-row:focus-visible {
 }
 .thumb.foil {
   background: var(--grad-holo);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   background-size: 300% 100%;
   animation: holo-drift 7s ease-in-out infinite alternate;
 }
@@ -258,6 +262,8 @@ button.c-row:focus-visible {
   position: absolute;
   inset: 0;
   background: var(--grad-holo);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   background-size: 300% 100%;
   -webkit-mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -275,6 +281,7 @@ button.c-row:focus-visible {
   display: grid !important;
   place-items: center;
   background: var(--grad-holo);
+  --paper: 0;
   background-size: 300% 100%;
   color: #fff;
 }
@@ -314,6 +321,8 @@ button.c-row:focus-visible {
   height: 11px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* A lit pip shows its own stretch of one spectrum laid along the whole row. */
 .pips i.on {
@@ -354,6 +363,7 @@ button.c-row:focus-visible {
 }
 .group.active:not(:disabled) {
   background: var(--c-50);
+  --paper: 1;
 }
 .group:focus-visible {
   outline: 2px solid var(--c-500);

@@ -24,6 +24,7 @@ const emit = defineEmits<{ ok: [] }>();
   padding: 10px 10px 8px 12px;
   border-radius: 14px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4);
   color: var(--ink);
   font-family: var(--font);

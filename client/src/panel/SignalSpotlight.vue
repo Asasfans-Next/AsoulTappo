@@ -288,6 +288,7 @@ const seizeShown = computed(() => seize.value >= 0);
   box-sizing: border-box;
   padding: 0 28px 24px;
   background: var(--surface);
+  --paper: 1;
   border-radius: 22px;
   color: var(--line);
   box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.08), 0 24px 48px -20px rgba(var(--shadow-rgb), 0.45);
@@ -323,6 +324,7 @@ const seizeShown = computed(() => seize.value >= 0);
   font: 900 30px/1 var(--font-latin);
   letter-spacing: 0.06em;
   background: linear-gradient(180deg, #fff, #ffd2ae 55%, #ff9646);
+  --paper: 0;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -367,6 +369,10 @@ const seizeShown = computed(() => seize.value >= 0);
 }
 .dark .lineup li :deep(.skin-art) {
   background: #141417;
+}
+/* On the Aulos look's graphite the shadows need a lighter slot to stand out, until the signal takes the sheet dark. */
+:root[data-theme="aulos"] .sheet:not(.dark) .lineup li :deep(.skin-art) {
+  background: var(--c-300);
 }
 .lit .lineup li :deep(.figure) {
   filter: brightness(0) drop-shadow(0 0 1px #ff9646) drop-shadow(0 0 1px #ff9646) drop-shadow(0 0 10px rgb(255 120 40 / 0.6));
@@ -469,6 +475,8 @@ const seizeShown = computed(() => seize.value >= 0);
     linear-gradient(180deg, transparent 18%, #fff 18%, #fff 21%, transparent 21%, transparent 47%, rgb(64 236 255) 47%,
       rgb(64 236 255) 52%, transparent 52%, transparent 71%, #fff 71%, #fff 72.5%, transparent 72.5%,
       transparent 86%, rgb(255 52 196) 86%, rgb(255 52 196) 90%, transparent 90%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   mix-blend-mode: difference;
   animation: burst-bars 420ms steps(1, end) both;
 }

@@ -116,6 +116,7 @@ onMounted(more);
   margin: 0;
   padding: 10px 0 6px;
   background: var(--surface);
+  --paper: 1;
   font: 800 var(--fs-label)/1 var(--font);
   color: var(--ink-3);
 }
@@ -141,6 +142,8 @@ ol {
   border-radius: var(--radius-s);
   overflow: hidden;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .meta {
   flex: 1;
@@ -177,6 +180,8 @@ ol {
   height: 11px;
   border-radius: 2px;
   background: var(--swatch, var(--c-200));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .legendary { --swatch: var(--grad-gold); }
 .skin { --swatch: var(--c-500); }
@@ -189,9 +194,13 @@ ol {
 }
 .ui-tag.holo {
   background: var(--grad-holo);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .ui-tag.from {
   --tag-bg: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--c-800);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -226,6 +235,8 @@ time {
   width: 33px;
   height: 6px;
   background: radial-gradient(circle 3px, var(--c-400) 96%, transparent) 0 0 / 11px 6px repeat-x;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: wait 900ms steps(3, jump-none) infinite;
 }
 .dots.calm {

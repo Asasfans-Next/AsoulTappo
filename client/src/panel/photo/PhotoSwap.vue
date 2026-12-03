@@ -107,9 +107,12 @@ onMounted(() => { photoError.value = ""; });
   height: 11px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .cells i.on {
   background: var(--grad-gold);
+  --paper: 0;
 }
 .groups {
   display: grid;
@@ -120,6 +123,8 @@ onMounted(() => { photoError.value = ""; });
   padding: 12px 14px 16px;
   border-radius: 14px;
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 h4 {
   display: flex;
@@ -143,6 +148,8 @@ h4 i {
   border: 0;
   border-radius: 4px;
   background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 6px 14px -8px rgba(var(--shadow-rgb), 0.45);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
@@ -156,6 +163,8 @@ h4 i {
 }
 .card.held {
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: none;
   cursor: default;
 }
@@ -172,7 +181,8 @@ h4 i {
   height: 24px;
   border-radius: 50%;
   background: var(--surface);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   box-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.3);
 }
 .foot {

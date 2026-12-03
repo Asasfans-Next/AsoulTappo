@@ -21,6 +21,7 @@ withDefaults(defineProps<{ open: boolean; width: number; shift?: number; below?:
 .bubble {
   position: absolute; left: 0; bottom: 8px; padding: 8px 10px 10px; box-sizing: border-box;
   transform: translateX(calc(-50% + var(--shift))); border-radius: 14px; background: var(--surface);
+  --paper: 1;
   box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4); color: var(--ink);
 }
 .below .bubble { bottom: auto; top: 8px; }

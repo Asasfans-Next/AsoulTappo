@@ -579,6 +579,8 @@ async function copy() {
   min-height: 68px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .stub {
@@ -611,10 +613,14 @@ async function copy() {
 }
 .dot.open {
   background: var(--ok);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .dot.connecting,
 .dot.reconnecting {
   background: var(--warn);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .loading {
   width: 18px;
@@ -633,6 +639,7 @@ async function copy() {
   flex: 1;
   min-width: 0;
   background: var(--c-100);
+  --paper: 1;
   box-shadow: none;
 }
 .ticket-body .ui-input:focus {
@@ -745,6 +752,8 @@ async function copy() {
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .member :deep(.avatar) {
@@ -772,13 +781,15 @@ async function copy() {
 }
 .who .at-table {
   --tag-bg: var(--c-100);
-  --tag-fg: var(--c-700);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
+  --tag-fg: var(--coral-ink);
 }
 .who .host {
   display: inline-flex;
   margin-left: 6px;
   vertical-align: -2px;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 /* One line: the skin's name gives way to an ellipsis, the tags after it keep their width. */
 .who small {
@@ -807,7 +818,7 @@ async function copy() {
   align-items: center;
   gap: 2px;
   margin-left: 4px;
-  color: var(--c-700);
+  color: var(--coral-ink);
   font-weight: 800;
 }
 .who small .pet-off {
@@ -902,6 +913,7 @@ async function copy() {
   height: 26px;
   border: 2px dashed var(--c-300);
   background: var(--surface);
+  --paper: 1;
 }
 .cheer-bar {
   flex: 1;
@@ -920,6 +932,7 @@ async function copy() {
   position: absolute;
   inset: 0;
   background: var(--c-500);
+  --paper: 0;
   animation: cheer-full 1.2s var(--ease-out) forwards;
 }
 @keyframes cheer-full {
@@ -931,7 +944,7 @@ async function copy() {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 20px/1 var(--font-latin);
 }
 .cheer-prize.off {
@@ -966,6 +979,7 @@ async function copy() {
   place-items: center;
   border-radius: var(--radius-key);
   background: var(--c-50);
+  --paper: 1;
   font: 800 var(--fs-body)/1.3 var(--font);
   color: var(--ink-2);
   text-align: center;

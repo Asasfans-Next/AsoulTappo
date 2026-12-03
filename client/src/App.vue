@@ -966,8 +966,9 @@ button.own-tag {
   translate: 0 -50%;
   border-radius: 2px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 3px rgba(var(--shadow-rgb), 0.45);
   transition: background var(--dur-fast), height var(--dur-fast) var(--ease-out);
 }
-.plate-grip:hover::before { height: 20px; background: var(--c-500); }
+.plate-grip:hover::before { height: 20px; background: var(--c-500); --paper: 0; }
 </style>

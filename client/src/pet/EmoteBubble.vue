@@ -79,6 +79,8 @@ const style = computed(() => ({ left: `${props.anchor.x}px`, top: `${props.ancho
   width: 30px;
   height: 18px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   clip-path: polygon(0 100%, 20% 0, 100% 0);
 }
 .flip .point { left: auto; right: var(--tip); transform: scaleX(-1); }
@@ -86,6 +88,7 @@ const style = computed(() => ({ left: `${props.anchor.x}px`, top: `${props.ancho
 .times {
   position: absolute; right: -9px; top: -10px; padding: 0 7px; font: 800 var(--fs-strong)/19px var(--font-latin);
   background: var(--ink); color: var(--on-ink);
+  --paper: 0;
   animation: times var(--dur-base) var(--ease-pop);
 }
 .bubble-enter-active { animation: bubble-in var(--dur-base) var(--ease-spring); }

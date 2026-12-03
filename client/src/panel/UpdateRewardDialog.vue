@@ -46,7 +46,7 @@ async function claim() {
   justify-content: center;
   gap: 6px;
   margin: 8px 0 0;
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 40px/1 var(--font-latin);
 }
 .acts {

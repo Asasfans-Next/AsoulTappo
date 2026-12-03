@@ -17,7 +17,7 @@ const frameRatio = `${FACE_CROP.w} / ${FACE_CROP.h + 8}`;
 </template>
 
 <style scoped>
-.skin-art { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius-l); background: var(--c-100); isolation: isolate; }
+.skin-art { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius-l); background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); isolation: isolate; }
 .edition {
   position: absolute;
   z-index: 2;

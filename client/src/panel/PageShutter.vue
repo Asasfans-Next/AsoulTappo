@@ -107,9 +107,13 @@ defineExpose({ hold, cover, reveal, rewind });
 }
 .under {
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .over {
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .title {

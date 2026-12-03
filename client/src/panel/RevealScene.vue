@@ -727,6 +727,8 @@ onDeactivated(() => {
 .reveal.phase-board,
 .reveal.calm {
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 
 /* Over the Aulos pool: a dark glass over its stage, which plays on under it. */
@@ -741,6 +743,8 @@ onDeactivated(() => {
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--c-200) 75%, transparent));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 
 /* In the night the board's floor darkens toward the bar, its strip and its bar are the action bar's graphite glass
@@ -822,6 +826,7 @@ onDeactivated(() => {
   box-sizing: border-box;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: var(--shadow-paper);
   font-size: var(--fs-label);
   font-weight: 700;
@@ -843,11 +848,12 @@ onDeactivated(() => {
 }
 .fresh-pill {
   background: var(--c-100);
+  --paper: 1;
   box-shadow: none;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .fresh-pill b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .fresh-pill :deep(svg) {
   stroke-width: 0;
@@ -859,14 +865,17 @@ onDeactivated(() => {
 }
 .hit-pill.legendary {
   background: var(--grad-gold);
+  --paper: 0;
   color: var(--ink);
 }
 .hit-pill.skin {
   background: var(--c-200);
+  --paper: 1;
   color: var(--ink);
 }
 .hit-pill.limited {
   background: var(--grad-pearl);
+  --paper: 0;
   color: var(--night);
 }
 .hit-pill.limited b {
@@ -874,6 +883,7 @@ onDeactivated(() => {
 }
 .hit-pill.holo {
   background: var(--night);
+  --paper: 0;
   color: #fff;
 }
 .hit-pill.holo b {
@@ -882,6 +892,7 @@ onDeactivated(() => {
 .head .paid {
   margin-left: auto;
   background: var(--surface);
+  --paper: 1;
   box-shadow: var(--shadow-paper), inset 0 0 0 1.5px var(--c-200);
   color: var(--ink);
   transition: opacity 180ms var(--ease-out), box-shadow var(--dur-base);
@@ -935,6 +946,8 @@ onDeactivated(() => {
   padding: 11px 20px 14px 24px;
   border-radius: 20px 20px 0 0;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 -10px 28px -18px rgba(var(--shadow-rgb), 0.38), 0 -1px 2px rgba(var(--shadow-rgb), 0.05);
 }
 .foot-gap {
@@ -986,7 +999,7 @@ onDeactivated(() => {
 }
 .tally .count {
   display: inline-block;
-  color: var(--c-700);
+  color: var(--coral-ink);
   animation: count-pop 320ms var(--ease-pop) both;
 }
 .calm .tally .count {
@@ -1078,6 +1091,8 @@ onDeactivated(() => {
   top: 24%;
   height: 46%;
   background: var(--tone-fill, var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.55);
   animation: solo-band-in 420ms var(--ease-in-out) both;
 }
@@ -1092,10 +1107,14 @@ onDeactivated(() => {
 }
 .tone-legendary .solo-kind {
   --tag-bg: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .tone-limited .solo-kind {
   --tag-bg: var(--grad-pearl);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
 }
 .solo-band.tone-holo {
@@ -1104,6 +1123,8 @@ onDeactivated(() => {
 }
 .tone-holo .solo-kind {
   --tag-bg: var(--night);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .tone-holo .solo-word {
   text-shadow: 0 2px 0 color-mix(in srgb, var(--night) 30%, transparent), 0 0 22px color-mix(in srgb, var(--night) 20%, transparent);
@@ -1140,6 +1161,7 @@ onDeactivated(() => {
   padding: 4px 12px 4px 9px;
   border-radius: var(--radius-key-s);
   background: var(--surface);
+  --paper: 1;
   box-shadow: var(--shadow-paper);
   color: var(--ink);
   font-size: 18px;

@@ -135,6 +135,8 @@ onMounted(() => {
   inset: 0;
   border-radius: 24%;
   background: linear-gradient(180deg, #fff 36%, var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 1px 0 #fff,
     inset 0 0 0 max(1px, calc(var(--s) * 0.038)) var(--c-300),
@@ -149,6 +151,8 @@ onMounted(() => {
     var(--die) 58%,
     color-mix(in oklab, var(--die) 90%, var(--c-900))
   );
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 0 0 max(1px, calc(var(--s) * 0.04)) color-mix(in oklab, var(--die) 78%, var(--c-900)),
     inset 0 max(1px, calc(var(--s) * 0.05)) 0 rgba(255, 255, 255, 0.38),
@@ -170,6 +174,8 @@ onMounted(() => {
   place-self: center;
   border-radius: 50%;
   background: var(--c-700);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 max(0.5px, calc(var(--s) * 0.025)) max(0.5px, calc(var(--s) * 0.025)) rgba(var(--c-900-rgb), 0.2);
 }
 .f1 i {
@@ -178,6 +184,8 @@ onMounted(() => {
 }
 .tinted .pips i {
   background: #FFFFFF;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   opacity: 1;
   box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.38);
 }

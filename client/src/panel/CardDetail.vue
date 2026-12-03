@@ -240,11 +240,15 @@ function togglePlay() {
   aspect-ratio: 2 / 3;
   box-sizing: border-box;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* Hidden and dance cards sit in their metal frame, as in the album and on the resonance page. */
 .art.framed {
   padding: 6px;
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .art video,
 .art img {
@@ -291,6 +295,7 @@ function togglePlay() {
 .controls .ui-btn,
 .controls .ui-btn[aria-pressed]:not(:disabled) {
   --key-top: rgba(255, 255, 255, 0.86);
+  --paper: 0;
   --key-bottom: rgba(255, 255, 255, 0.86);
   --key-y: 0px;
   --key-lip-h: 0px;
@@ -301,10 +306,12 @@ function togglePlay() {
 }
 .controls .ui-btn:hover:not(:disabled) {
   --key-top: #fff;
+  --paper: 0;
   --key-bottom: #fff;
 }
 .controls .ui-btn:active:not(:disabled) {
   --key-top: var(--c-100);
+  --paper: 1;
   --key-bottom: var(--c-100);
 }
 /* Plain or holo face: one frosted pill, the face on show in coral. Used over the art here and in the viewer. */
@@ -313,11 +320,13 @@ function togglePlay() {
   padding: 2px;
   border-radius: var(--radius-key-s);
   background: rgba(255, 255, 255, 0.86);
+  --paper: 0;
   backdrop-filter: blur(6px);
 }
 .controls .faces .ui-btn,
 .faces .ui-btn[aria-pressed]:not(:disabled) {
   --key-top: transparent;
+  --paper: inherit;
   --key-bottom: transparent;
   --key-y: 0px;
   --key-lip-h: 0px;
@@ -330,6 +339,7 @@ function togglePlay() {
 }
 .faces .ui-btn[aria-pressed="true"]:not(:disabled) {
   --key-top: var(--c-500);
+  --paper: 0;
   --key-bottom: var(--c-500);
   color: #fff;
 }

@@ -108,6 +108,8 @@ function confirm() {
   padding: 14px 16px;
   border-radius: var(--radius-m);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .statement p {
   margin: 0;
@@ -130,6 +132,8 @@ function confirm() {
   margin-top: 14px;
   border-radius: 4px;
   background: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .hold i {
@@ -137,10 +141,14 @@ function confirm() {
   height: 100%;
   border-radius: inherit;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width 100ms linear;
 }
 .hold.done i {
   background: var(--ok);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .lead {
   margin: 0 0 20px;
@@ -179,5 +187,7 @@ function confirm() {
   margin: 8px -24px -24px;
   padding: 12px 24px 18px;
   background: linear-gradient(180deg, transparent, var(--surface) 14px);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 </style>

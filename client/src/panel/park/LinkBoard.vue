@@ -336,6 +336,8 @@ watch(() => props.flip, flipIn, { flush: "post" });
   box-sizing: border-box;
   border-radius: calc(var(--tile) * 0.2);
   background: linear-gradient(180deg, #fff 55%, var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow:
     inset 0 -2px 0 rgba(var(--c-900-rgb), 0.05),
     0 0 0 1px rgba(var(--c-900-rgb), 0.05),

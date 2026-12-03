@@ -51,6 +51,8 @@ withDefaults(defineProps<{ side?: "left" | "right"; size?: "s" | "m" | "l" }>(),
   border-radius: var(--radius-s);
   /* A tinted tear-tab on one side of the perforation and crisp white paper on the other. */
   background: linear-gradient(90deg, var(--c-100) var(--x), var(--surface) var(--x));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   /* The two bites, top and bottom, on the perforation's line. */
   -webkit-mask:
@@ -66,6 +68,8 @@ withDefaults(defineProps<{ side?: "left" | "right"; size?: "s" | "m" | "l" }>(),
   --x: calc(100% - var(--tab));
   padding: 0 calc(var(--tab) + 10px) 0 14px;
   background: linear-gradient(90deg, var(--surface) var(--x), var(--c-100) var(--x));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* The perforation: a column of small coral dots between the two bites. */
 .perf {
@@ -76,6 +80,8 @@ withDefaults(defineProps<{ side?: "left" | "right"; size?: "s" | "m" | "l" }>(),
   width: 3px;
   margin-left: -1.5px;
   background: radial-gradient(circle, var(--c-500) 1.2px, transparent 1.6px) 50% 0 / 3px 6px repeat-y;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .num {
   font: 800 var(--font-size)/1 var(--font-latin);

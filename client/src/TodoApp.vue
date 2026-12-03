@@ -422,12 +422,15 @@ html.browser-preview.framed body { background: transparent; }
   background:
     linear-gradient(135deg, transparent 50%, var(--c-300) 50%, var(--c-300) 58%, transparent 58%,
       transparent 70%, var(--c-300) 70%, var(--c-300) 78%, transparent 78%);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   border-bottom-right-radius: var(--radius-l);
 }
 .grip:hover {
   background:
     linear-gradient(135deg, transparent 50%, var(--c-500) 50%, var(--c-500) 58%, transparent 58%,
       transparent 70%, var(--c-500) 70%, var(--c-500) 78%, transparent 78%);
+  --paper: 0;
 }
 .card {
   position: relative;
@@ -436,6 +439,8 @@ html.browser-preview.framed body { background: transparent; }
   height: 100%;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 6px 16px -6px rgba(var(--shadow-rgb), 0.32);
 }
 
@@ -462,6 +467,7 @@ html.browser-preview.framed body { background: transparent; }
   box-sizing: border-box;
   border-radius: 9px;
   background: var(--c-100);
+  --paper: 1;
   color: var(--c-600);
   text-align: center;
   font: 800 12px/18px var(--font-latin);
@@ -487,6 +493,7 @@ html.browser-preview.framed body { background: transparent; }
 }
 .key:hover {
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink-2);
 }
 .key[aria-pressed="true"] {
@@ -557,6 +564,7 @@ html.browser-preview.framed body { background: transparent; }
 }
 .fold:hover {
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink-2);
 }
 .fold .icon {
@@ -581,6 +589,8 @@ html.browser-preview.framed body { background: transparent; }
   padding: 8px;
   border-radius: 0 0 var(--radius-l) var(--radius-l);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .pop, .pop-menu {
   position: absolute;
@@ -609,6 +619,8 @@ html.browser-preview.framed body { background: transparent; }
   padding: 0 4px 0 12px;
   border-radius: 12px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.08);
 }
 .box {
@@ -637,16 +649,19 @@ html.browser-preview.framed body { background: transparent; }
   border: 0;
   border-radius: 50%;
   background: color-mix(in oklab, var(--ink-3) 22%, var(--surface));
+  --paper: 1;
   color: var(--surface);
   cursor: default;
   transition: background var(--dur-fast), transform var(--dur-release) var(--ease-spring);
 }
 .send.on {
   background: var(--c-500);
+  --paper: 0;
   cursor: pointer;
 }
 .send.on:hover {
   background: var(--c-600);
+  --paper: 0;
 }
 .send.on:active {
   transform: scale(0.92);
@@ -666,6 +681,8 @@ html.browser-preview.framed body { background: transparent; }
 }
 .opt-pair.set {
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .opt {
   display: flex;
@@ -686,13 +703,15 @@ html.browser-preview.framed body { background: transparent; }
 }
 .opt:hover, .opt[aria-expanded="true"] {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
 }
 .opt-pair.set .opt {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .opt-pair.set .opt:hover, .opt-pair.set .opt[aria-expanded="true"] {
   background: var(--c-200);
+  --paper: 1;
 }
 .opt-x {
   display: grid;
@@ -704,11 +723,12 @@ html.browser-preview.framed body { background: transparent; }
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--c-700);
+  color: var(--coral-ink);
   cursor: pointer;
 }
 .opt-x:hover {
   background: var(--c-200);
+  --paper: 1;
 }
 
 /* The repeat menu over its key. */
@@ -720,6 +740,8 @@ html.browser-preview.framed body { background: transparent; }
   padding: 4px;
   border-radius: 12px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.1), 0 10px 28px -8px rgba(var(--shadow-rgb), 0.32);
 }
 .repeat-menu button {
@@ -737,6 +759,7 @@ html.browser-preview.framed body { background: transparent; }
 }
 .repeat-menu button:hover {
   background: var(--c-50);
+  --paper: 1;
 }
 .repeat-menu .mark {
   color: var(--c-600);

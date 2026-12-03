@@ -642,7 +642,7 @@ watch(linkState, (s) => {
   margin: 0;
   pointer-events: none;
   font: 800 var(--fs-section)/1 var(--font);
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .spin {
   animation: spin 900ms linear infinite;
@@ -679,6 +679,8 @@ watch(linkState, (s) => {
   height: 76px;
   border-radius: 16px;
   background: linear-gradient(180deg, #fff 55%, var(--c-50));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1px rgba(var(--c-900-rgb), 0.05), 0 2px 3px rgba(var(--c-900-rgb), 0.12), 0 10px 18px -8px rgba(var(--c-900-rgb), 0.34);
   transform: translateX(calc(-50% + var(--i) * 62px)) translateY(calc(var(--i) * var(--i) * 8px)) rotate(calc(var(--i) * 12deg));
 }
@@ -712,6 +714,7 @@ watch(linkState, (s) => {
   padding: 10px 10px 12px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-3);
 }
 .slot-no {
@@ -727,6 +730,8 @@ watch(linkState, (s) => {
 }
 .slot.done {
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1px rgba(var(--c-900-rgb), 0.05), 0 1px 2px rgba(var(--c-900-rgb), 0.1), 0 6px 12px -8px rgba(var(--c-900-rgb), 0.3);
 }
 .slot.done .slot-no {
@@ -749,6 +754,8 @@ watch(linkState, (s) => {
   height: 6px;
   border-radius: 3px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .slot-bar i {
@@ -756,6 +763,8 @@ watch(linkState, (s) => {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transform-origin: left center;
   animation: bar-fill 700ms var(--ease-out) 120ms both;
 }
@@ -765,18 +774,23 @@ watch(linkState, (s) => {
 .slot.clear {
   box-shadow: inset 0 0 0 2px var(--gold), 0 6px 12px -8px rgba(var(--gold-rgb), 0.6);
   background: linear-gradient(180deg, #FFFBF1, var(--gold-soft));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .slot.clear .slot-bar i {
   background: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .slot.next {
   background: var(--surface);
+  --paper: 1;
   color: var(--ink-2);
   box-shadow: 0 0 0 3px var(--c-500), 0 10px 18px -8px rgba(var(--c-500-rgb), 0.7);
   transform: translateY(-4px);
 }
 .slot.next .slot-no {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .slot.next .slot-max svg {
   color: var(--c-600);
@@ -831,6 +845,7 @@ watch(linkState, (s) => {
   box-sizing: border-box;
   border-radius: 999px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 0 0 2px var(--c-300), 0 2px 6px -2px rgba(var(--c-900-rgb), 0.25);
   color: var(--c-600);
 }
@@ -893,6 +908,7 @@ watch(linkState, (s) => {
   padding: 22px 24px 20px;
   border-radius: var(--radius-l);
   background: linear-gradient(180deg, #FFFDF6, #FFF6DD);
+  --paper: 0;
   box-shadow: inset 0 0 0 2px var(--gold), 0 18px 40px -16px rgba(var(--gold-rgb), 0.6);
   animation: practice-in 420ms var(--ease-spring) both;
 }

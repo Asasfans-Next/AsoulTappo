@@ -26,6 +26,9 @@ import FeedbackDialog from "./FeedbackDialog.vue";
 import LegalDoc from "./LegalDoc.vue";
 import { DOC_TITLES, type DocName } from "../legal";
 import { STANDALONE } from "../edition";
+import SegTabs from "../ui/SegTabs.vue";
+import { currentTheme, themeUnlocked } from "../stores/uiTheme";
+import type { UiTheme } from "../uiTheme";
 
 const emit = defineEmits<{ resetPet: [] }>();
 const notice = ref("");
@@ -116,6 +119,12 @@ onBeforeUnmount(() => {
 });
 /** The health reminders' own dialog; the row's key says how many are on. */
 const tipsOpen = ref(false);
+/** The look's keys show the look drawn; Aulos stays locked until the three Aulos skins are owned. */
+const themeTabs = computed<{ id: UiTheme; label: string; disabled?: boolean; icon?: string }[]>(() => [
+  { id: "default", label: "默认" },
+  { id: "aulos", label: "Aulos", ...(themeUnlocked.value ? {} : { disabled: true, icon: "lock" }) },
+]);
+const pickTheme = (theme: UiTheme) => { settings.theme = theme; };
 const tipsLabel = computed(() => {
   if (!settings.healthTips) return "已关闭";
   const on = settings.reminders.filter((r) => r.on).length + [settings.tipGreet, settings.tipLunch, settings.tipNight].filter(Boolean).length;
@@ -382,6 +391,13 @@ async function exportLogFile() {
                 <span>健康提醒</span>
                 <button type="button" class="ui-btn small" @click="tipsOpen = true">{{ tipsLabel }}</button>
               </div>
+              <div class="ui-row" data-row="theme">
+                <span class="theme-title">
+                  <span>主题</span>
+                  <small v-if="!themeUnlocked" class="theme-note">集齐三款 Aulos 皮肤解锁</small>
+                </span>
+                <SegTabs :model-value="currentTheme()" :tabs="themeTabs" label="主题" @update:model-value="pickTheme" />
+              </div>
             </div>
           </section>
 
@@ -631,6 +647,8 @@ async function exportLogFile() {
 /* The mystery key's row: a faint coral wash sets it apart from the white rows. */
 .ui-row.promo-row {
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 /* Until it has been opened once, the sparkle twinkles every 8 seconds: it swells with a quarter turn and settles. */
 .promo-key.wiggle .icon {
@@ -671,6 +689,18 @@ async function exportLogFile() {
 }
 .swatch::-webkit-color-swatch {
   border: 0;
+}
+.theme-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.theme-note {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 .check-note {
   font-size: var(--fs-label);
@@ -714,6 +744,7 @@ async function exportLogFile() {
   padding: 16px;
   border: 0;
   background: var(--c-100);
+  --paper: 1;
   font: inherit;
   text-align: left;
   color: var(--ink);
@@ -737,7 +768,7 @@ async function exportLogFile() {
 .way small {
   font-size: var(--fs-caption);
   font-weight: 700;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 
 .profile {
@@ -749,6 +780,8 @@ async function exportLogFile() {
   padding: 0 8px 0 12px;
   box-sizing: border-box;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 /* The current pet rises from a coral disc cut off by the card's bottom edge. */
@@ -770,6 +803,7 @@ async function exportLogFile() {
   border-radius: 50%;
   transform: translateX(-50%);
   background: var(--c-500);
+  --paper: 0;
 }
 .bust {
   position: absolute;

@@ -256,6 +256,8 @@ onDeactivated(() => {
     radial-gradient(50cqw 66cqh at 58cqw 66cqh, color-mix(in oklch, var(--b) 30%, transparent), transparent 72%),
     radial-gradient(36cqw 46cqh at 42cqw 14cqh, color-mix(in oklch, var(--c) 22%, transparent), transparent 72%),
     var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   animation: ground-in 240ms var(--ease-out) both;
   transition: opacity 260ms var(--ease-in);
 }
@@ -330,10 +332,14 @@ onDeactivated(() => {
 }
 .kind.sign {
   --tag-bg: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .kind.duo,
 .kind.group {
   --tag-bg: var(--night);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: #fff;
 }
 .no {
@@ -388,7 +394,7 @@ h3 {
   color: var(--ink-3);
 }
 .own.yes {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .share {
   margin-top: 4px !important;
@@ -406,7 +412,7 @@ h3 {
   color: var(--ink-2);
 }
 .settled svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .settled b {
   font: 800 var(--fs-strong)/1 var(--font-latin);
@@ -438,6 +444,7 @@ h3 {
 }
 .x.ui-btn {
   --key-top: rgba(255, 255, 255, 0.86);
+  --paper: 0;
   --key-bottom: rgba(255, 255, 255, 0.86);
   --key-lip-h: 0px;
   position: absolute;

@@ -35,6 +35,7 @@ const shown = computed(() => roomStatus(props.status));
   box-sizing: border-box;
   border-radius: 11px;
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 4px 10px -4px rgba(var(--shadow-rgb), 0.3);
   font-family: var(--font);
   font-size: var(--fs-label);
@@ -60,6 +61,7 @@ const shown = computed(() => roomStatus(props.status));
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   background: color-mix(in oklab, var(--cheer, var(--c-500)) 22%, var(--surface));
+  --paper: 0;
   color: color-mix(in oklab, var(--cheer, var(--c-500)) 62%, var(--ink));
   white-space: nowrap;
 }

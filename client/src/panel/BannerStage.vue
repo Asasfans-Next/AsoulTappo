@@ -1212,6 +1212,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 14% 8%;
   background: var(--grad-pearl);
+  --paper: 0;
   filter: blur(28px);
   opacity: 0.42;
 }
@@ -1565,6 +1566,8 @@ onBeforeUnmount(() => {
   height: var(--star);
   translate: -50% -50%;
   background: radial-gradient(closest-side, #fff, rgb(224 212 255 / 0.7) 45%, transparent);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
   opacity: 0;
   animation: star 3.6s ease-in-out var(--at) infinite;
@@ -1643,6 +1646,8 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background: radial-gradient(120% 90% at 40% 24%, rgb(228 216 255), var(--c-50) 72%);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   animation: develop var(--develop-ms) cubic-bezier(0.5, 0, 0.75, 1) both;
 }
 @keyframes develop {
@@ -1835,6 +1840,8 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 16px 28px -16px rgba(var(--shadow-rgb), 0.6);
   transform: rotate(-3deg) perspective(900px) rotateX(calc(var(--ly) * -1 * var(--lean))) rotateY(calc(var(--lx) * var(--lean)));
   transform-origin: 50% 100%;
@@ -1860,6 +1867,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: linear-gradient(160deg, #fff 10%, color-mix(in srgb, var(--holo-lilac) 26%, #fff) 52%,
     color-mix(in srgb, var(--holo-pink) 30%, #fff) 82%, color-mix(in srgb, var(--holo-mint) 22%, #fff));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .rays {
   position: absolute;
@@ -1878,6 +1887,8 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: -20%;
   background: repeating-conic-gradient(#fff 0 5deg, transparent 5deg 20deg);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   animation: rays-turn 96s linear infinite;
 }
 .hold .rays i,
@@ -1913,6 +1924,7 @@ onBeforeUnmount(() => {
   padding: 3px 18px 4px;
   border-radius: 0 0 var(--radius-l) var(--radius-l);
   background: var(--night);
+  --paper: 0;
   box-shadow: 0 0 0 1px var(--pearl);
   color: var(--holo-cream);
   font: 800 var(--fs-caption)/1 var(--font-latin);
@@ -2044,6 +2056,8 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--frame-fill) var(--frame-at) / var(--frame-size);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 12px 20px -14px rgba(var(--shadow-rgb), 0.6);
   transition: filter var(--dur-base);
 }
@@ -2087,6 +2101,7 @@ onBeforeUnmount(() => {
   padding: 3px 10px 3px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--pearl), 0 6px 14px -6px rgba(var(--shadow-rgb), 0.35);
   color: var(--night);
   font: 800 var(--fs-caption)/1.2 var(--font);
@@ -2146,6 +2161,8 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
@@ -2159,6 +2176,8 @@ onBeforeUnmount(() => {
   height: 100%;
   border-radius: calc(var(--radius-s) - 2px);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .mini-art > * {
@@ -2177,6 +2196,7 @@ onBeforeUnmount(() => {
 .mini.on .mini-art {
   filter: none;
   background: color-mix(in srgb, var(--holo-lilac) 18%, var(--surface));
+  --paper: 1;
 }
 /* The turn of the item on show: when the bar is full the next one comes forward. */
 .tick {
@@ -2187,6 +2207,8 @@ onBeforeUnmount(() => {
   height: 3px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--pearl-deep), var(--holo-lilac));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transform-origin: 0 50%;
   animation: tick 7s linear both;
 }
@@ -2241,6 +2263,8 @@ h3 {
   padding: 13px 18px 12px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .meter :deep(.c-row:last-child) {
@@ -2371,6 +2395,7 @@ h3 {
   box-sizing: border-box;
   border-radius: 5px;
   background: color-mix(in srgb, var(--holo-lilac) 24%, var(--c-50));
+  --paper: 1;
   color: var(--night);
   font: 800 var(--fs-caption)/1 var(--font);
   font-variant-numeric: tabular-nums;
@@ -2389,6 +2414,8 @@ h3 {
 }
 .up {
   --tag-bg: var(--grad-pearl);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--night);
   display: inline-flex;
   align-items: center;
@@ -2401,6 +2428,7 @@ h3 {
   padding: 0 5px;
   border-radius: 4px;
   background: var(--night);
+  --paper: 0;
   color: var(--holo-cream);
   font: 800 var(--fs-caption)/16px var(--font-latin);
   font-style: normal;
@@ -2443,7 +2471,7 @@ h3 {
   color: var(--ink-3);
 }
 .owned.yes {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .feature-enter-active {
   transition: opacity 260ms, transform 360ms var(--ease-out);
@@ -2515,6 +2543,8 @@ h3 {
   box-sizing: border-box;
   border-radius: 3px;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 7px 14px -9px rgba(var(--shadow-rgb), 0.5), 0 0 0 0.5px rgba(var(--shadow-rgb), 0.08);
 }
 .photo img {
@@ -2529,6 +2559,7 @@ h3 {
   inset: 0;
   border-radius: inherit;
   background: #fff;
+  --paper: 0;
   opacity: 0;
 }
 .sticker {
@@ -2644,6 +2675,7 @@ h3 {
 }
 .form-key {
   --face: linear-gradient(180deg, #fff, var(--key-white-shade));
+  --paper: 1;
   --lip: var(--c-200);
   --key-lip-h: 3px;
   --key-y: 0px;
@@ -2694,11 +2726,13 @@ h3 {
 }
 .form-key:hover:not(:disabled):not(.on) {
   --face: #fff;
+  --paper: 0;
   --key-y: -1px;
   color: var(--ink);
 }
 .form-key.on {
   --face: linear-gradient(180deg, #fff 35%, color-mix(in srgb, var(--holo-lilac) 16%, #fff));
+  --paper: 0;
   --lip: var(--pearl-deep);
   --key-y: 2px;
   --key-lip-h: 1px;
@@ -2718,6 +2752,7 @@ h3 {
 }
 .form-key:disabled {
   --face: var(--c-100);
+  --paper: 1;
   --lip: transparent;
   --key-y: 0px;
   --key-lip-h: 0px;
@@ -2735,6 +2770,8 @@ h3 {
   box-sizing: border-box;
   border-radius: var(--radius-s);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
   transition: background var(--dur-base);
 }
@@ -2754,6 +2791,7 @@ h3 {
 .form-key.on .form-art {
   background: linear-gradient(115deg, color-mix(in srgb, var(--holo-pink) 48%, #fff), color-mix(in srgb, var(--holo-lilac) 56%, #fff) 45%,
     color-mix(in srgb, var(--holo-mint) 48%, #fff) 80%, color-mix(in srgb, var(--holo-cream) 54%, #fff));
+  --paper: 0;
 }
 .form-bridge {
   flex: none;
@@ -2776,6 +2814,8 @@ h3 {
   height: 3px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .form-timer i {
@@ -2784,6 +2824,8 @@ h3 {
   height: 100%;
   border-radius: inherit;
   background: var(--grad-pearl);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transform: scaleX(0);
   transform-origin: 0 50%;
 }
@@ -2817,6 +2859,7 @@ h3 {
 }
 .banner-stage.night .form-key.on {
   --face: linear-gradient(180deg, #fff, #fff3ea);
+  --paper: 0;
   --lip: color-mix(in srgb, #ff9646 60%, #fff);
   --lip-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.6);
   color: #0a0a0b;
@@ -2917,7 +2960,8 @@ h3 {
   padding: 3px 7px;
   border-radius: var(--radius-s);
   background: var(--c-50);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   font: 800 var(--fs-caption)/1 var(--font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2965,6 +3009,7 @@ h3 {
   height: 12px;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
   box-shadow: 0 2px 0 var(--c-200), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.22);
   transition: background var(--dur-base), box-shadow var(--dur-base);
 }
@@ -3003,6 +3048,7 @@ h3 {
 }
 .stand-key.on .stand::before {
   background: var(--c-400);
+  --paper: 0;
   box-shadow: 0 2px 0 var(--c-500), 0 5px 10px -2px rgba(var(--c-500-rgb), 0.45);
 }
 .stand-name {
@@ -3035,6 +3081,8 @@ h3 {
   right: 22%;
   bottom: 0;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .stands:has(:focus-visible) .tick {
   animation-play-state: paused;
@@ -3150,6 +3198,8 @@ h3 {
   padding-bottom: 10px;
   /* Frosted over the key visual, which shows through it. */
   background: color-mix(in srgb, var(--surface) 72%, transparent);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }

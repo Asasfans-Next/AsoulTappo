@@ -102,11 +102,11 @@ function go(page: "resonance" | "park") { ui.page = page; emit("close"); }
 
 <style scoped>
 .plate-detail { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: stretch; gap: 24px; }
-.art { --radius: var(--radius-l); align-self: center; width: 100%; aspect-ratio: 2 / 3; box-sizing: border-box; padding: 6px; background: var(--frame-fill) var(--frame-at) / var(--frame-size); }
+.art { --radius: var(--radius-l); align-self: center; width: 100%; aspect-ratio: 2 / 3; box-sizing: border-box; padding: 6px; background: var(--frame-fill) var(--frame-at) / var(--frame-size); --paper: 0; color: var(--ground-ink, currentColor); }
 .art img, .art video { width: 100%; height: 100%; display: block; object-fit: cover; background: center / cover no-repeat; border-radius: calc(var(--radius-l) - 5px); }
 .art.locked img { filter: brightness(0.74); }
 /* A cut-out picture on the coral it stands on in the plate. */
-.art.sweep img { background: var(--c-500); }
+.art.sweep img { background: var(--c-500); --paper: 0; color: var(--ground-ink, currentColor); }
 .info { display: flex; min-width: 0; align-items: flex-start; flex-direction: column; gap: 9px; padding-top: 4px; }
 h3 { margin: 6px 0 2px; font: 800 clamp(22px, 3cqw, 28px)/1.25 var(--font); text-wrap: balance; }
 .member { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ink); font-size: var(--fs-body); font-weight: 700; }
@@ -116,15 +116,15 @@ dl div { display: flex; justify-content: space-between; padding: 10px 0; border-
 dt { color: var(--ink-3); } dd { margin: 0; font-weight: 700; }
 /* The set in one row, in the metal frames of the album: missing cards dimmed. */
 .set { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 36px)); gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.set li { aspect-ratio: 2 / 3; box-sizing: border-box; padding: 2px; border-radius: 5px; background: var(--c-100); }
-.set li.frame-gold, .set li.frame-rose, .set li.frame-pearl { background: var(--frame-fill) var(--frame-at) / var(--frame-size); }
+.set li { aspect-ratio: 2 / 3; box-sizing: border-box; padding: 2px; border-radius: 5px; background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); }
+.set li.frame-gold, .set li.frame-rose, .set li.frame-pearl { background: var(--frame-fill) var(--frame-at) / var(--frame-size); --paper: 0; color: var(--ground-ink, currentColor); }
 .set img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 3px; }
 .set li.missing img { filter: var(--dim); }
 /* The emote set in two rows of ten: missing ones in grey, still whole. */
 .emotes { display: grid; grid-template-columns: repeat(10, minmax(0, 36px)); gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.emotes li { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--c-100); }
+.emotes li { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); }
 .emotes img { width: 86%; height: 86%; display: block; object-fit: contain; }
-.emotes li.missing { background: var(--c-50); }
+.emotes li.missing { background: var(--c-50); --paper: 1; color: var(--ground-ink, currentColor); }
 .emotes li.missing img { filter: grayscale(1); }
 .live-preview { display: flex; flex: 1; width: 100%; align-items: center; justify-content: flex-end; flex-direction: column; gap: 2px; padding: 12px 0; }
 .live-preview small { margin-top: 6px; font-size: var(--fs-caption); color: var(--ink-3); }

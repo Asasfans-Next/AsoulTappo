@@ -340,6 +340,8 @@ onBeforeUnmount(disconnect);
   padding: 13px 18px 12px;
   border-radius: var(--radius-l);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: var(--shadow-paper);
 }
 .feature-slot {
@@ -425,6 +427,8 @@ h3 {
 }
 .tier.gold {
   --tag-bg: var(--grad-gold);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .tier em {
@@ -472,7 +476,7 @@ h3 {
   color: var(--ink-3);
 }
 .owned.yes {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .owned b {
   margin-left: 2px;
@@ -526,6 +530,8 @@ h3 {
   margin-left: 10px;
   border-radius: 5px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .all-bar i {
@@ -533,6 +539,8 @@ h3 {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width var(--dur-stage) var(--ease-out);
 }
 .tiers {
@@ -567,6 +575,7 @@ h3 {
   place-items: center;
   border-radius: 50%;
   background: conic-gradient(var(--fill) var(--p), var(--c-100) 0);
+  --paper: 1;
   color: var(--mark, var(--c-700));
 }
 /* The paper inside the ring: what is left is a band 5px wide. */
@@ -576,12 +585,14 @@ h3 {
   inset: 5px;
   border-radius: 50%;
   background: var(--surface);
+  --paper: 1;
 }
 .t-ring svg {
   position: relative;
 }
 .tiers .done .t-ring::before {
   background: color-mix(in srgb, var(--fill) 14%, var(--surface));
+  --paper: 1;
 }
 .t-count {
   display: flex;
@@ -594,7 +605,7 @@ h3 {
   color: var(--ink);
 }
 .tiers .done .t-count b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .tiers .legendary.done .t-count b {
   color: color-mix(in oklab, var(--gold) 72%, var(--ink));
@@ -669,6 +680,7 @@ h3 {
   height: 10px;
   border-radius: 50%;
   background: var(--c-100);
+  --paper: 1;
   box-shadow: 0 2px 0 var(--c-200), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.22);
   transition: background var(--dur-base), box-shadow var(--dur-base);
 }
@@ -686,6 +698,7 @@ h3 {
 }
 .skin-stand:hover:not(:disabled) .stand::before {
   background: var(--c-200);
+  --paper: 1;
   box-shadow: 0 2px 0 var(--c-300), 0 4px 8px -2px rgba(var(--shadow-rgb), 0.24);
 }
 .skin-name {

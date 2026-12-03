@@ -130,13 +130,15 @@ function toShop() {
 .count b {
   margin-right: 4px;
   font-size: 24px;
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .bar {
   grid-column: 1 / 4;
   height: 6px;
   border-radius: 3px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   overflow: hidden;
 }
 .bar i {
@@ -144,6 +146,8 @@ function toShop() {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transition: width var(--dur-stage) var(--ease-out);
 }
 .shelf {
@@ -168,7 +172,7 @@ h4 small b {
   color: var(--ink);
 }
 h4 small.full b {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .row {
   display: grid;
@@ -200,6 +204,8 @@ h4 small.full b {
   border: 0;
   border-radius: 4px;
   background: #fff;
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 6px 14px -8px rgba(var(--shadow-rgb), 0.4);
   cursor: pointer;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
@@ -225,9 +231,13 @@ h4 small.full b {
 }
 .sleeve.sign {
   background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .sleeve.miss {
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.08);
 }
 .sleeve.miss :deep(img) {
@@ -246,11 +256,13 @@ h4 small.full b {
   height: 17px;
   border-radius: 50%;
   background: var(--grad-gold);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px #fff, 0 2px 4px rgba(var(--shadow-rgb), 0.25);
   color: var(--ink);
 }
 .miss .mark {
   background: var(--c-200);
+  --paper: 1;
   color: var(--ink-3);
 }
 @container panel (max-width: 760px) {

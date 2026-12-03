@@ -231,6 +231,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
   font: 800 var(--fs-caption)/1 var(--font);
   flex: none;
@@ -264,6 +265,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
   font: 800 10px/1 var(--font);
   flex: none;
@@ -275,7 +277,8 @@ onBeforeUnmount(() => {
   padding: 0 7px;
   border-radius: 999px;
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   font: 800 var(--fs-caption)/1 var(--font);
   white-space: nowrap;
 }
@@ -285,6 +288,8 @@ onBeforeUnmount(() => {
   height: 7px;
   border-radius: 50%;
   background: var(--member-accent, var(--c-600));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--member-accent, var(--c-600)) 25%, transparent);
   animation: live-beat 1.2s var(--ease-out) infinite;
 }
@@ -304,13 +309,15 @@ onBeforeUnmount(() => {
   padding: 0 7px;
   border-radius: 999px;
   background: var(--c-50);
+  --paper: 1;
   color: var(--ink-2);
   font: 700 var(--fs-caption)/1 var(--font);
   white-space: nowrap;
 }
 .time-pill.live {
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   font-weight: 800;
 }
 .title {

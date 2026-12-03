@@ -144,6 +144,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--c-50);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .board-head,
 .day-line,
@@ -158,6 +160,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   flex: none;
   height: 32px;
   background: var(--c-100);
+  --paper: 1;
   font: 700 var(--fs-caption)/1 var(--font);
   color: var(--ink-2);
 }
@@ -183,6 +186,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .day-entry:first-child {
   background: var(--surface);
+  --paper: 1;
   box-shadow: 0 1px 0 var(--c-100);
   color: var(--ink);
 }
@@ -198,9 +202,11 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: var(--c-500);
+  --paper: 0;
 }
 .day-entry:first-child.hit::before {
   background: var(--gold);
+  --paper: 0;
 }
 
 .day-line {
@@ -231,10 +237,13 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .tier-badge {
   --tag-bg: var(--c-200);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   --tag-fg: var(--ink);
 }
 .day-entry:first-child .tier-badge:not(.dark) {
   --tag-bg: var(--c-400);
+  --paper: 0;
 }
 .cards-num {
   font: 800 var(--fs-strong)/1 var(--font-latin);
@@ -283,7 +292,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 }
 .coin-back,
 .shard-won.up {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .shard-won.up svg {
   color: var(--c-600);
@@ -319,9 +328,13 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   height: 11px;
   border-radius: 2px;
   background: var(--c-400);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .swatch.dark {
   background: var(--c-800);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .sub-line .won {
   font-size: var(--fs-strong);
@@ -344,6 +357,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   padding: 4px 10px 4px 5px;
   border-radius: var(--radius-m);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .drop-art {
   flex: none;
@@ -353,6 +368,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   height: 38px;
   border-radius: var(--radius-s);
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .drop-meta {
   display: flex;

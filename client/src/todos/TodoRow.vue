@@ -90,6 +90,7 @@ function onEnter(e: KeyboardEvent) {
 }
 .row:hover, .row.picking {
   background: var(--c-50);
+  --paper: 1;
 }
 .tick {
   flex: none;
@@ -112,6 +113,7 @@ function onEnter(e: KeyboardEvent) {
 .tick[aria-pressed="true"] {
   border-color: var(--c-500);
   background: var(--c-500);
+  --paper: 0;
   color: var(--surface);
 }
 .text {
@@ -177,6 +179,7 @@ function onEnter(e: KeyboardEvent) {
 }
 .when:hover, .row.picking .when {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
 }
 .when.late {
@@ -196,6 +199,7 @@ function onEnter(e: KeyboardEvent) {
 }
 .when-x:hover {
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink);
 }
 .side {
@@ -218,6 +222,7 @@ function onEnter(e: KeyboardEvent) {
 }
 .side:hover {
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
 }
 </style>

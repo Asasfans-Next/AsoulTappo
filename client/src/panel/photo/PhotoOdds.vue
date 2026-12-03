@@ -102,10 +102,14 @@ tbody tr:last-child td {
   height: 13px;
   border-radius: 2px;
   background: var(--swatch, var(--c-200));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .sign {
   --swatch: var(--grad-gold);
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 28%, var(--surface)), transparent 80%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .sign .kind {
   font-weight: 800;
@@ -162,19 +166,21 @@ tr:has(+ .part) td {
   font-variant-numeric: tabular-nums;
 }
 .shards svg {
-  color: var(--c-700);
+  color: var(--coral-ink);
 }
 .pill {
   display: inline-block;
   padding: 3px 7px;
   border-radius: var(--radius-s);
   background: var(--c-100);
+  --paper: 1;
   color: var(--ink-2);
   font: 800 var(--fs-caption)/1 var(--font);
   font-variant-numeric: tabular-nums;
 }
 .sign .pill {
   background: color-mix(in oklab, var(--gold-soft) 45%, var(--surface));
+  --paper: 0;
   color: var(--ink);
 }
 .wait {

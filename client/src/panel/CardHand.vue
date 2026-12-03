@@ -281,6 +281,8 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--frame-fill, var(--surface)) var(--frame-at, 0 0) / var(--frame-size, auto);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 3px #fff, 0 16px 28px -16px rgba(var(--shadow-rgb), 0.6);
   transform: perspective(900px) rotateX(0deg) rotateY(0deg);
   transition: transform 160ms var(--ease-out), box-shadow var(--dur-base);
@@ -382,6 +384,8 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   background: var(--c-900);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .art img,
 .art video {
@@ -399,6 +403,7 @@ onBeforeUnmount(() => {
   padding: 3px 18px 4px;
   border-radius: 0 0 var(--radius-l) var(--radius-l);
   background: var(--c-800);
+  --paper: 0;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
   color: #fff;
   font: 800 var(--fs-caption)/1 var(--font-latin);
@@ -407,6 +412,7 @@ onBeforeUnmount(() => {
 }
 .gold .crest {
   background: linear-gradient(180deg, var(--c-900), var(--ink));
+  --paper: 0;
   box-shadow: 0 0 0 1px var(--gold);
   color: var(--gold-soft);
 }
@@ -423,6 +429,7 @@ onBeforeUnmount(() => {
   padding: 3px 10px 3px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
+  --paper: 0;
   box-shadow: 0 0 0 1.5px var(--c-300), 0 6px 14px -6px rgba(var(--shadow-rgb), 0.35);
   color: var(--ink);
   font: 800 var(--fs-caption)/1.2 var(--font);
@@ -491,6 +498,8 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: var(--radius-s);
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast);
 }
@@ -509,6 +518,8 @@ onBeforeUnmount(() => {
   height: 3px;
   border-radius: 2px;
   background: var(--c-500);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
   transform-origin: 0 50%;
   animation: tick 6s linear both;
 }

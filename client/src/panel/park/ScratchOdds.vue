@@ -188,14 +188,20 @@ const barOf = (row: OddsRow) => `${Math.min(100, row.rate)}%`;
   height: 14px;
   border-radius: 2px;
   background: var(--swatch, var(--c-200));
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .rates .legendary {
   --swatch: var(--grad-gold);
   --bar: var(--gold);
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 18%, var(--surface)), transparent 78%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .rates .legendary.top {
   background: linear-gradient(90deg, color-mix(in oklab, var(--gold-soft) 32%, var(--surface)), transparent 84%);
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .rates .epic {
   --swatch: var(--c-800);
@@ -277,6 +283,8 @@ const barOf = (row: OddsRow) => `${Math.min(100, row.rate)}%`;
   height: 4px;
   border-radius: 2px;
   background: var(--c-100);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
 }
 .pay-bar i {
   display: block;
@@ -284,6 +292,8 @@ const barOf = (row: OddsRow) => `${Math.min(100, row.rate)}%`;
   height: 100%;
   border-radius: inherit;
   background: var(--bar, var(--c-400));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
 }
 .num {
   min-width: 52px;
@@ -304,7 +314,8 @@ const barOf = (row: OddsRow) => `${Math.min(100, row.rate)}%`;
   padding: 3px 7px;
   border-radius: var(--radius-s);
   background: var(--c-100);
-  color: var(--c-700);
+  --paper: 1;
+  color: var(--coral-ink);
   font: 800 var(--fs-caption)/1 var(--font);
   font-variant-numeric: tabular-nums;
 }

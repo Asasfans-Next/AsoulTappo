@@ -109,6 +109,8 @@ onMounted(() => {
   padding: 4px;
   border-radius: 12px;
   background: var(--surface);
+  --paper: 1;
+  color: var(--ground-ink, currentColor);
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12), 0 8px 20px -6px rgba(var(--shadow-rgb), 0.35);
   font: 700 var(--fs-body)/1 var(--font);
   animation: rise-in var(--dur-base) var(--ease-out);
@@ -136,9 +138,11 @@ onMounted(() => {
 }
 .grip-menu button:hover {
   background: var(--c-50);
+  --paper: 1;
 }
 .grip-menu button:active {
   background: var(--c-100);
+  --paper: 1;
 }
 .grip-menu button:focus-visible {
   outline: 2px solid var(--c-500);
