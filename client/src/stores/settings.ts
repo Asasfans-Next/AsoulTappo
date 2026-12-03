@@ -8,6 +8,7 @@ import { isTauri, windowLabel } from "../composables/tauri";
 import { STANDALONE } from "../edition";
 import { cleanGuide, mergeGuide, type Guide } from "../guide";
 import { LIVE_REMIND_LEADS, type LiveRemindLead, type LiveStarItem } from "../calendar/types";
+import type { ScheduleZone } from "../calendar/time";
 
 export interface Settings {
   serverUrl: string;
@@ -107,6 +108,8 @@ export interface Settings {
   liveFollowMembers: string[];
   /** Individually starred calendar events, pruned once past endAt. */
   liveStarred: LiveStarItem[];
+  scheduleZone: ScheduleZone;
+  scheduleLiveBadge: boolean;
   /** The todos' window stays over other windows. */
   todoPinned: boolean;
   /** Where the todos' window was left: its top left corner in screen pixels; both -1 before it was first moved. */
@@ -279,6 +282,8 @@ export const DEFAULT_SETTINGS: Settings = {
   liveNotify: false,
   liveFollowMembers: [],
   liveStarred: [],
+  scheduleZone: "local",
+  scheduleLiveBadge: true,
   todoPinned: true,
   todoX: -1,
   todoY: -1,
@@ -470,6 +475,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   if (!(LIVE_REMIND_LEADS as readonly number[]).includes(out.liveRemindMin)) out.liveRemindMin = 5;
   out.liveFollowMembers = cleanLiveFollowMembers(out.liveFollowMembers);
   out.liveStarred = cleanLiveStarred(out.liveStarred);
+  if (out.scheduleZone !== "beijing" && out.scheduleZone !== "local") out.scheduleZone = DEFAULT_SETTINGS.scheduleZone;
   // As long as the server takes them (stores/feedback.ts).
   out.feedbackText = out.feedbackText.slice(0, 1000);
   out.feedbackContact = out.feedbackContact.slice(0, 100);

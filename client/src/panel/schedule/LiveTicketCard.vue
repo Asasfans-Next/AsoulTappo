@@ -8,6 +8,7 @@ import {
 import { buildReplaySearchUrl, isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
 import { openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
+import { settings } from "../../stores/settings";
 import { reducedMotion } from "../../stores/theme";
 import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
@@ -15,7 +16,7 @@ import {
   FIVE_MEMBER_DOT_BG,
   WEEKDAY_NAMES,
   eventDateKeys,
-  formatBeijingTime,
+  formatScheduleTime,
   formatShortDate,
   formatStubEndTime,
   formatTicketStatus,
@@ -49,21 +50,23 @@ const emit = defineEmits<{
   "manage-follow": [];
 }>();
 
-const state = computed(() => getTicketState(props.event, props.nowSec));
-const preLive = computed(() => isPreLive(props.event, props.nowSec));
-const statusText = computed(() => formatTicketStatus(props.event, props.nowSec));
+const state = computed(() => getTicketState(props.event, props.nowSec, settings.scheduleZone));
+const preLive = computed(() => isPreLive(props.event, props.nowSec, settings.scheduleZone));
+const statusText = computed(() => formatTicketStatus(props.event, props.nowSec, settings.scheduleZone));
 const stripeBg = computed(() =>
   resolveMemberStripe(props.event.memberIds, state.value === "ended" || state.value === "cancelled", props.members),
 );
 
-const dateKeys = computed(() => eventDateKeys(props.event));
+const dateKeys = computed(() => eventDateKeys(props.event, settings.scheduleZone));
 const dateHeader = computed(() => {
   const first = dateKeys.value[0];
   if (!first) return "";
   return `${formatShortDate(first)} ${WEEKDAY_NAMES[weekdayOfDateKey(first)]}`;
 });
-const startClock = computed(() => (props.event.startAt != null ? formatBeijingTime(props.event.startAt) : "--:--"));
-const endClock = computed(() => formatStubEndTime(props.event));
+const startClock = computed(() =>
+  props.event.startAt != null ? formatScheduleTime(props.event.startAt, settings.scheduleZone) : "--:--",
+);
+const endClock = computed(() => formatStubEndTime(props.event, settings.scheduleZone));
 const allDayDateText = computed(() => {
   if (!dateKeys.value.length) return "";
   const first = dateKeys.value[0]!;

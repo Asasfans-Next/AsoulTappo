@@ -25,13 +25,14 @@ import {
   buildMonthGrid,
   buildWeekAgenda,
   buildWeekStrip,
+  calendarRequestWindow,
   filterScheduleEvents,
   formatShortDate,
   memberColorForId,
   parseDateKey,
   shiftDateKey,
   shiftMonth,
-  toBeijingDateKey,
+  toScheduleDateKey,
   weekdayOfDateKey,
   type ScheduleCategoryFilter,
 } from "./schedule/scheduleView";
@@ -55,8 +56,8 @@ function stopClock() {
   }
 }
 
-const todayKey = computed(() => toBeijingDateKey(nowSec.value));
-const selectedDate = ref(toBeijingDateKey(nowSec.value));
+const todayKey = computed(() => toScheduleDateKey(nowSec.value, settings.scheduleZone));
+const selectedDate = ref(todayKey.value);
 const initialParsed = parseDateKey(selectedDate.value)!;
 const viewYear = ref(initialParsed.year);
 const viewMonth = ref(initialParsed.month);
@@ -136,6 +137,7 @@ const filteredEvents = computed(() =>
 
 const monthCells = computed(() =>
   buildMonthGrid(viewYear.value, viewMonth.value, filteredEvents.value, {
+    zone: settings.scheduleZone,
     todayKey: todayKey.value,
     selectedDate: selectedDate.value,
     nowSec: nowSec.value,
@@ -146,6 +148,7 @@ const monthCells = computed(() =>
 
 const weekCells = computed(() =>
   buildWeekStrip(selectedDate.value, filteredEvents.value, {
+    zone: settings.scheduleZone,
     todayKey: todayKey.value,
     selectedDate: selectedDate.value,
     nowSec: nowSec.value,
@@ -154,13 +157,13 @@ const weekCells = computed(() =>
   }),
 );
 
-const dayAgenda = computed(() => buildDayAgenda(filteredEvents.value, selectedDate.value, nowSec.value, 3));
-const weekAgenda = computed(() => buildWeekAgenda(filteredEvents.value, selectedDate.value, todayKey.value));
+const dayAgenda = computed(() => buildDayAgenda(filteredEvents.value, selectedDate.value, nowSec.value, settings.scheduleZone));
+const weekAgenda = computed(() => buildWeekAgenda(filteredEvents.value, selectedDate.value, todayKey.value, settings.scheduleZone));
 const weekNonEmptyDays = computed(() => weekAgenda.value.filter((d) => d.events.length > 0));
 const weekEventTotal = computed(() => weekAgenda.value.reduce((sum, d) => sum + d.events.length, 0));
 const upcomingAfterWeek = computed(() => {
   const sunday = weekAgenda.value[6]?.date ?? selectedDate.value;
-  return buildDayAgenda(filteredEvents.value, sunday, nowSec.value, 3).upcomingAfter;
+  return buildDayAgenda(filteredEvents.value, sunday, nowSec.value, settings.scheduleZone).upcomingAfter;
 });
 
 const agendaTitle = computed(() => {
@@ -179,8 +182,12 @@ const reminderCount = computed(() =>
   settings.liveRemind ? settings.liveFollowMembers.length + settings.liveStarred.length : 0,
 );
 
-async function maybeLoadWindow(from: string, inclusiveEnd: string, force = false) {
-  const until = shiftDateKey(inclusiveEnd, 1);
+const requestWindow = computed(() =>
+  calendarRequestWindow(monthCells.value[0]!.date, monthCells.value[41]!.date, settings.scheduleZone),
+);
+
+async function maybeLoadWindow(from: string, until: string, force = false) {
+  const seq = ++windowReqSeq;
   const win = liveCalendar.value.snapshot?.window;
   if (!force && win && from >= win.from && until <= win.until) {
     extraSnapshot.value = null;
@@ -189,7 +196,6 @@ async function maybeLoadWindow(from: string, inclusiveEnd: string, force = false
   if (!force && extraSnapshot.value && from >= extraSnapshot.value.window.from && until <= extraSnapshot.value.window.until) {
     return;
   }
-  const seq = ++windowReqSeq;
   const res = await loadLiveCalendar({ force, from, until });
   if (seq === windowReqSeq && res) extraSnapshot.value = res;
 }
@@ -217,11 +223,24 @@ function jumpToday() {
   selectDay(todayKey.value);
 }
 
+watch(() => settings.scheduleZone, (_, previousZone) => {
+  if (selectedDate.value !== toScheduleDateKey(nowSec.value, previousZone)) return;
+  const previous = parseDateKey(selectedDate.value)!;
+  if (viewYear.value === previous.year && viewMonth.value === previous.month) jumpToday();
+  else selectedDate.value = todayKey.value;
+});
+
 watch(
-  () => [monthCells.value[0]?.date, monthCells.value[41]?.date] as const,
-  ([from, until]) => {
-    if (from && until && liveCalendar.value.snapshot) maybeLoadWindow(from, until);
+  [
+    () => requestWindow.value.from,
+    () => requestWindow.value.until,
+    () => liveCalendar.value.snapshot?.window.from,
+    () => liveCalendar.value.snapshot?.window.until,
+  ],
+  ([from, until, baseFrom, baseUntil]) => {
+    if (baseFrom && baseUntil) void maybeLoadWindow(from, until);
   },
+  { immediate: true },
 );
 
 const detailEventId = ref<string | null>(null);
@@ -270,11 +289,10 @@ async function copyFailedLink() {
 function refresh() {
   linkErrorUrl.value = "";
   void loadLiveCalendar({ force: true });
-  const from = monthCells.value[0]?.date;
-  const last = monthCells.value[41]?.date;
+  const { from, until } = requestWindow.value;
   const win = liveCalendar.value.snapshot?.window;
-  if (from && last && win && (from < win.from || shiftDateKey(last, 1) > win.until)) {
-    void maybeLoadWindow(from, last, true);
+  if (win && (from < win.from || until > win.until)) {
+    void maybeLoadWindow(from, until, true);
   }
 }
 
@@ -626,7 +644,7 @@ onBeforeUnmount(() => {
       @close="closeDetail"
       @manage-follow="openReminderFromDetail"
     />
-    <ScheduleReminderDialog v-if="reminderOpen" @close="reminderOpen = false" />
+    <ScheduleReminderDialog v-if="reminderOpen" :now-sec="nowSec" @close="reminderOpen = false" />
   </div>
 </template>
 

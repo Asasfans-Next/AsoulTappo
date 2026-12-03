@@ -89,6 +89,19 @@ def test_parse_folds_text_uses_time_zones_and_ignores_alarms():
     assert (multiday.end_date, week.end_date) == ("2026-12-04", "2026-12-12")
 
 
+@pytest.mark.parametrize(("properties", "minutes"), [
+    (("DURATION:PT1H10M",), 70),
+    (("DURATION:PT2H",), 120),
+    (("DTEND:20261129T133000Z",), 90),
+    (("DTEND:20261129T110000Z",), 60),
+    ((), 60),
+])
+def test_parse_timed_event_duration(properties, minutes):
+    stream, = parse_ics(ics(event("stream", ":20261129T120000Z", "嘉然直播", *properties)), DEFAULT_MEMBERS)
+    assert stream.end_at - stream.start_at == minutes * 60
+    assert stream.fields["endAt"] - stream.fields["startAt"] == minutes * 60
+
+
 def test_parse_takes_the_post_from_the_description_and_the_room_from_the_url():
     room = "URL:https://live.bilibili.com/22632424"
     post, bare, none, page = parse_ics(ics(

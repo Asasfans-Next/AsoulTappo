@@ -6,11 +6,13 @@ export const LIVE_HEIGHT = 86;
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { primaryLiveUrl } from "../calendar/links";
+import { formatScheduleTime } from "../calendar/time";
 import { DEFAULT_CALENDAR_MEMBERS } from "../calendar/types";
 import { MEMBER_COLORS } from "../characterMeta";
 import { openLiveLink } from "../composables/tauri";
 import { liveCalendar } from "../stores/liveCalendar";
 import { activeLiveAlert, dismissLiveAlert, holdLiveAlert, liveServerNowMs } from "../stores/liveCalendarClock";
+import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import { openPanel } from "../stores/ui";
 import CharacterAvatar from "../ui/CharacterAvatar.vue";
@@ -78,11 +80,8 @@ const timeBadge = computed(() => {
   if (startAt == null) return "已开播";
   const leftMs = startAt * 1000 - nowMs.value;
   if (leftMs <= 0) return "已开播";
-  const d = new Date(startAt * 1000);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
   const mins = Math.max(1, Math.ceil(leftMs / 60_000));
-  return `${hh}:${mm} · 还有 ${mins} 分钟`;
+  return `${formatScheduleTime(startAt, settings.scheduleZone)} · 还有 ${mins} 分钟`;
 });
 
 const liveUrl = computed(() => (alert.value ? primaryLiveUrl(alert.value.event, members.value) : null));

@@ -119,6 +119,22 @@ describe("loadSettings", () => {
     expect(long.feedbackContact).toHaveLength(FEEDBACK_CONTACT_MAX);
     expect(loadSettings(store(JSON.stringify({ feedbackText: 3 }))).feedbackText).toBe("");
   });
+  it("defaults to local schedule time and shows the live badge for existing saves", () => {
+    expect(loadSettings(store(null))).toMatchObject({ scheduleZone: "local", scheduleLiveBadge: true });
+    expect(loadSettings(store(JSON.stringify({ liveRemind: false })))).toMatchObject({
+      scheduleZone: "local", scheduleLiveBadge: true,
+    });
+  });
+  it("keeps valid schedule preferences and falls back for invalid values", () => {
+    expect(loadSettings(store(JSON.stringify({ scheduleZone: "beijing", scheduleLiveBadge: false }))))
+      .toMatchObject({ scheduleZone: "beijing", scheduleLiveBadge: false });
+    expect(loadSettings(store(JSON.stringify({ scheduleZone: "local", scheduleLiveBadge: true }))))
+      .toMatchObject({ scheduleZone: "local", scheduleLiveBadge: true });
+    expect(loadSettings(store(JSON.stringify({ scheduleZone: "utc", scheduleLiveBadge: "false" }))))
+      .toMatchObject({ scheduleZone: "local", scheduleLiveBadge: true });
+    expect(loadSettings(store(JSON.stringify({ scheduleZone: 8, scheduleLiveBadge: 0 }))))
+      .toMatchObject({ scheduleZone: "local", scheduleLiveBadge: true });
+  });
   it("normalizes live calendar reminder settings, followed members and starred events", () => {
     expect(loadSettings(store(null))).toMatchObject({
       liveRemind: true,

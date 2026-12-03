@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { pomodoroTune, wakeAudio } from "../../audio/sfx";
+import { hasBeijingOffset, type ScheduleZone } from "../../calendar/time";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   FOLLOWABLE_MEMBER_IDS,
@@ -14,7 +15,13 @@ import Modal from "../../ui/Modal.vue";
 import SegTabs from "../../ui/SegTabs.vue";
 import { FIVE_MEMBER_DOT_BG, memberColorForId } from "./scheduleView";
 
+defineProps<{ nowSec: number }>();
 defineEmits<{ close: [] }>();
+
+const ZONE_TABS: { id: ScheduleZone; label: string }[] = [
+  { id: "local", label: "本地时间" },
+  { id: "beijing", label: "北京时间" },
+];
 
 type LeadId = "0" | "5" | "15" | "30";
 const LEAD_TABS: { id: LeadId; label: string }[] = [
@@ -97,6 +104,14 @@ function clearStarred() {
             :disabled="!settings.liveRemind"
           />
         </label>
+        <label class="ui-row">
+          <span>日程入口显示开播数</span>
+          <input v-model="settings.scheduleLiveBadge" class="ui-switch" type="checkbox" />
+        </label>
+        <div v-if="!hasBeijingOffset(nowSec)" class="ui-row lead-row">
+          <span>时间</span>
+          <SegTabs v-model="settings.scheduleZone" :tabs="ZONE_TABS" label="时间" class="lead-tabs" />
+        </div>
       </div>
 
       <section :class="{ dim: !settings.liveRemind }" :inert="!settings.liveRemind">

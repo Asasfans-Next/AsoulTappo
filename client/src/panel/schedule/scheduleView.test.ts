@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEventItem } from "../../calendar/types";
+import { hasBeijingOffset } from "../../calendar/time";
 import { MEMBER_COLORS } from "../../characterMeta";
 import {
   FIVE_MEMBER_BAR_BG,
@@ -8,9 +9,10 @@ import {
   buildMonthGrid,
   buildWeekAgenda,
   buildWeekStrip,
+  calendarRequestWindow,
   eventDateKeys,
   filterScheduleEvents,
-  formatBeijingTime,
+  formatScheduleTime,
   formatEventSummary,
   formatEventTimeRange,
   formatStubEndTime,
@@ -19,7 +21,7 @@ import {
   isPreLive,
   resolveMemberStripe,
   shownMemberIds,
-  toBeijingDateKey,
+  toScheduleDateKey,
   type ScheduleFilter,
 } from "./scheduleView";
 
@@ -55,10 +57,10 @@ describe("Beijing time & eventDateKeys", () => {
   it("converts timestamps using UTC+8 regardless of local timezone", () => {
     // 2026-11-20 16:00:00 UTC is 2026-11-21 00:00:00 Beijing Time.
     const utcMidnightBj = Date.UTC(2026, 10, 20, 16, 0, 0) / 1000;
-    expect(toBeijingDateKey(utcMidnightBj)).toBe("2026-11-21");
-    expect(formatBeijingTime(utcMidnightBj)).toBe("00:00");
-    expect(toBeijingDateKey(utcMidnightBj - 1)).toBe("2026-11-20");
-    expect(formatBeijingTime(utcMidnightBj - 1)).toBe("23:59");
+    expect(toScheduleDateKey(utcMidnightBj, "beijing")).toBe("2026-11-21");
+    expect(formatScheduleTime(utcMidnightBj, "beijing")).toBe("00:00");
+    expect(toScheduleDateKey(utcMidnightBj - 1, "beijing")).toBe("2026-11-20");
+    expect(formatScheduleTime(utcMidnightBj - 1, "beijing")).toBe("23:59");
   });
 
   it("keeps a timed event ending exactly at Beijing 00:00:00 on its starting day only", () => {
@@ -66,9 +68,9 @@ describe("Beijing time & eventDateKeys", () => {
       startAt: bjSec(2026, 11, 20, 20, 0),
       endAt: bjSec(2026, 11, 21, 0, 0),
     });
-    expect(eventDateKeys(ev)).toEqual(["2026-11-20"]);
-    expect(formatStubEndTime(ev)).toBe("24:00");
-    expect(formatEventTimeRange(ev)).toBe("2026年11月20日（周五） 20:00 – 24:00");
+    expect(eventDateKeys(ev, "beijing")).toEqual(["2026-11-20"]);
+    expect(formatStubEndTime(ev, "beijing")).toBe("24:00");
+    expect(formatEventTimeRange(ev, "beijing")).toBe("2026年11月20日（周五） 20:00 – 24:00");
   });
 
   it("assigns a timed event crossing past Beijing 00:00:00 to both days", () => {
@@ -76,8 +78,8 @@ describe("Beijing time & eventDateKeys", () => {
       startAt: bjSec(2026, 11, 20, 23, 0),
       endAt: bjSec(2026, 11, 21, 1, 0),
     });
-    expect(eventDateKeys(ev)).toEqual(["2026-11-20", "2026-11-21"]);
-    expect(formatStubEndTime(ev)).toBe("01:00");
+    expect(eventDateKeys(ev, "beijing")).toEqual(["2026-11-20", "2026-11-21"]);
+    expect(formatStubEndTime(ev, "beijing")).toBe("01:00");
   });
 
   it("handles single-day and multi-day all-day events with exclusive endDate", () => {
@@ -88,7 +90,7 @@ describe("Beijing time & eventDateKeys", () => {
       startDate: "2026-11-20",
       endDate: "2026-11-21",
     });
-    expect(eventDateKeys(single)).toEqual(["2026-11-20"]);
+    expect(eventDateKeys(single, "beijing")).toEqual(["2026-11-20"]);
 
     const multi = makeEvent({
       allDay: true,
@@ -97,7 +99,7 @@ describe("Beijing time & eventDateKeys", () => {
       startDate: "2026-11-20",
       endDate: "2026-11-23",
     });
-    expect(eventDateKeys(multi)).toEqual(["2026-11-20", "2026-11-21", "2026-11-22"]);
+    expect(eventDateKeys(multi, "beijing")).toEqual(["2026-11-20", "2026-11-21", "2026-11-22"]);
 
     const noEnd = makeEvent({
       allDay: true,
@@ -106,7 +108,107 @@ describe("Beijing time & eventDateKeys", () => {
       startDate: "2026-11-20",
       endDate: null,
     });
-    expect(eventDateKeys(noEnd)).toEqual(["2026-11-20"]);
+    expect(eventDateKeys(noEnd, "beijing")).toEqual(["2026-11-20"]);
+  });
+});
+
+describe("local schedule time", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses the UTC-5 system date for today, the week, and timed event grouping", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    const startAt = Date.UTC(2026, 10, 22, 23, 30) / 1000;
+    const event = makeEvent({ startAt, endAt: startAt + 70 * 60 });
+    const events = [event];
+    const localToday = toScheduleDateKey(startAt, "local");
+    const beijingToday = toScheduleDateKey(startAt, "beijing");
+
+    expect(hasBeijingOffset(startAt)).toBe(false);
+    expect(localToday).toBe("2026-11-22");
+    expect(beijingToday).toBe("2026-11-23");
+    expect(eventDateKeys(event, "local")).toEqual([localToday]);
+    expect(eventDateKeys(event, "beijing")).toEqual([beijingToday]);
+    expect(formatScheduleTime(startAt, "local")).toBe("18:30");
+    expect(formatStubEndTime(event, "local")).toBe("19:40");
+    expect(formatEventTimeRange(event, "local")).toBe("2026年11月22日（周日） 18:30 – 19:40");
+    expect(formatEventSummary(event, "local")).toContain("18:30 – 19:40（本地时间）");
+    expect(formatEventTimeRange(event, "beijing")).toBe("2026年11月23日（周一） 07:30 – 08:40");
+
+    for (const [zone, todayKey, otherDate, weekStart] of [
+      ["local", localToday, beijingToday, "2026-11-16"],
+      ["beijing", beijingToday, localToday, "2026-11-23"],
+    ] as const) {
+      const opts = { zone, todayKey, selectedDate: todayKey, nowSec: startAt, isFollowed: () => false };
+      const month = buildMonthGrid(2026, 11, events, opts);
+      expect(month.find((cell) => cell.date === todayKey)).toMatchObject({ isToday: true, count: 1 });
+      expect(month.find((cell) => cell.date === otherDate)).toMatchObject({ isToday: false, count: 0 });
+      const strip = buildWeekStrip(todayKey, events, opts);
+      expect(strip[0]?.date).toBe(weekStart);
+      expect(strip.find((cell) => cell.isToday)).toMatchObject({ date: todayKey, count: 1 });
+      expect(buildDayAgenda(events, todayKey, startAt, zone).dayEvents).toEqual(events);
+      const week = buildWeekAgenda(events, todayKey, todayKey, zone);
+      expect(week[0]?.date).toBe(weekStart);
+      expect(week.find((day) => day.isToday)).toMatchObject({ date: todayKey, events });
+    }
+    expect(calendarRequestWindow(localToday, localToday, "local")).toEqual({
+      from: "2026-11-22", until: "2026-11-24",
+    });
+  });
+
+  it("keeps date-only events identical even when the current local and Beijing dates differ", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    const nowSec = Date.UTC(2026, 10, 22, 23, 30) / 1000;
+    const event = makeEvent({
+      allDay: true, startAt: null, endAt: null, startDate: "2026-11-23", endDate: "2026-11-25",
+    });
+    for (const zone of ["local", "beijing"] as const) {
+      expect(eventDateKeys(event, zone)).toEqual(["2026-11-23", "2026-11-24"]);
+      expect(formatEventTimeRange(event, zone)).toBe("2026年11月23日（周一） – 11月24日 全天");
+      expect(formatTicketStatus(event, nowSec, zone)).toBe("今日全天");
+    }
+    expect(formatEventSummary(event, "local")).toBe(formatEventSummary(event, "beijing"));
+  });
+
+  it("keeps an event ending at local midnight on the previous date", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    const endAt = Date.UTC(2026, 10, 23, 5) / 1000;
+    const event = makeEvent({ startAt: endAt - 70 * 60, endAt });
+    expect(eventDateKeys(event, "local")).toEqual(["2026-11-22"]);
+    expect(formatEventTimeRange(event, "local")).toBe("2026年11月22日（周日） 22:50 – 24:00");
+    expect(eventDateKeys({ ...event, endAt: endAt + 1 }, "local")).toEqual(["2026-11-22", "2026-11-23"]);
+  });
+
+  it("matches Beijing output word for word when the system uses UTC+8", () => {
+    vi.stubEnv("TZ", "Asia/Shanghai");
+    const startAt = bjSec(2026, 11, 22, 22, 50);
+    const event = makeEvent({ startAt, endAt: startAt + 70 * 60 });
+    expect(hasBeijingOffset(startAt)).toBe(true);
+    expect(toScheduleDateKey(startAt, "local")).toBe(toScheduleDateKey(startAt, "beijing"));
+    expect(formatScheduleTime(startAt, "local")).toBe(formatScheduleTime(startAt, "beijing"));
+    expect(eventDateKeys(event, "local")).toEqual(eventDateKeys(event, "beijing"));
+    expect(formatStubEndTime(event, "local")).toBe("24:00");
+    expect(formatStubEndTime(event, "local")).toBe(formatStubEndTime(event, "beijing"));
+    expect(formatEventTimeRange(event, "local")).toBe(formatEventTimeRange(event, "beijing"));
+    expect(formatEventSummary(event, "local")).toBe(formatEventSummary(event, "beijing"));
+    expect(calendarRequestWindow("2026-11-22", "2026-11-22", "local")).toEqual(
+      calendarRequestWindow("2026-11-22", "2026-11-22", "beijing"),
+    );
+  });
+
+  it("uses the system daylight-saving offset at each endpoint", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    const startAt = Date.UTC(2026, 2, 8, 6, 30) / 1000;
+    const event = makeEvent({ startAt, endAt: startAt + 70 * 60 });
+    expect(formatEventTimeRange(event, "local")).toBe("2026年3月8日（周日） 01:30 – 03:40");
+    expect(getTicketState(event, startAt + 65 * 60, "local")).toBe("live");
+    expect(getTicketState(event, startAt + 70 * 60, "local")).toBe("ended");
+  });
+
+  it("includes the preceding Beijing date for a system offset east of UTC+8", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland");
+    expect(calendarRequestWindow("2026-11-22", "2026-11-22", "local")).toEqual({
+      from: "2026-11-21", until: "2026-11-23",
+    });
   });
 });
 
@@ -116,30 +218,40 @@ describe("getTicketState & formatTicketStatus", () => {
   const ev = makeEvent({ startAt: start, endAt: end });
 
   it("returns upcoming before the 15-minute pre-live window", () => {
-    expect(getTicketState(ev, start - 901)).toBe("upcoming");
-    expect(isPreLive(ev, start - 901)).toBe(false);
-    expect(formatTicketStatus(ev, start - 7200)).toBe("2 小时后");
-    expect(formatTicketStatus(ev, start - 1800)).toBe("30 分钟后");
+    expect(getTicketState(ev, start - 901, "beijing")).toBe("upcoming");
+    expect(isPreLive(ev, start - 901, "beijing")).toBe(false);
+    expect(formatTicketStatus(ev, start - 7200, "beijing")).toBe("2 小时后");
+    expect(formatTicketStatus(ev, start - 1800, "beijing")).toBe("30 分钟后");
   });
 
   it("returns live during the 15-minute lead window and live slot, and ended at exact endAt", () => {
-    expect(getTicketState(ev, start - 900)).toBe("live");
-    expect(isPreLive(ev, start - 900)).toBe(true);
-    expect(formatTicketStatus(ev, start - 720)).toBe("还有 12 分钟");
+    expect(getTicketState(ev, start - 900, "beijing")).toBe("live");
+    expect(isPreLive(ev, start - 900, "beijing")).toBe(true);
+    expect(formatTicketStatus(ev, start - 720, "beijing")).toBe("还有 12 分钟");
 
-    expect(getTicketState(ev, start)).toBe("live");
-    expect(isPreLive(ev, start)).toBe(false);
-    expect(formatTicketStatus(ev, start + 600)).toBe("直播时段中");
+    expect(getTicketState(ev, start, "beijing")).toBe("live");
+    expect(isPreLive(ev, start, "beijing")).toBe(false);
+    expect(formatTicketStatus(ev, start + 600, "beijing")).toBe("直播时段中");
 
-    expect(getTicketState(ev, end - 1)).toBe("live");
-    expect(getTicketState(ev, end)).toBe("ended");
-    expect(formatTicketStatus(ev, end)).toBe("已结束");
+    expect(getTicketState(ev, end - 1, "beijing")).toBe("live");
+    expect(getTicketState(ev, end, "beijing")).toBe("ended");
+    expect(formatTicketStatus(ev, end, "beijing")).toBe("已结束");
   });
 
   it("always returns cancelled when status is cancelled", () => {
     const cancelled = makeEvent({ startAt: start, endAt: end, status: "cancelled" });
-    expect(getTicketState(cancelled, start + 300)).toBe("cancelled");
-    expect(formatTicketStatus(cancelled, start + 300)).toBe("已取消");
+    expect(getTicketState(cancelled, start + 300, "beijing")).toBe("cancelled");
+    expect(formatTicketStatus(cancelled, start + 300, "beijing")).toBe("已取消");
+  });
+
+  it("uses the supplied 70-minute duration for live status and end time", () => {
+    const short = makeEvent({ startAt: start, endAt: start + 70 * 60 });
+    expect(getTicketState(short, start + 65 * 60, "beijing")).toBe("live");
+    expect(formatTicketStatus(short, start + 65 * 60, "beijing")).toBe("直播时段中");
+    expect(getTicketState(short, start + 70 * 60, "beijing")).toBe("ended");
+    expect(formatTicketStatus(short, start + 70 * 60, "beijing")).toBe("已结束");
+    expect(formatStubEndTime(short, "beijing")).toBe("21:10");
+    expect(formatEventTimeRange(short, "beijing")).toBe("2026年11月20日（周五） 20:00 – 21:10");
   });
 
   it("classifies all-day events as upcoming on today/future and ended on past, never live", () => {
@@ -151,14 +263,14 @@ describe("getTicketState & formatTicketStatus", () => {
       startDate: "2026-11-20",
       endDate: "2026-11-21",
     });
-    expect(getTicketState(allDay, bjSec(2026, 11, 19, 12, 0))).toBe("upcoming");
-    expect(formatTicketStatus(allDay, bjSec(2026, 11, 19, 12, 0))).toBe("明天");
+    expect(getTicketState(allDay, bjSec(2026, 11, 19, 12, 0), "beijing")).toBe("upcoming");
+    expect(formatTicketStatus(allDay, bjSec(2026, 11, 19, 12, 0), "beijing")).toBe("明天");
 
-    expect(getTicketState(allDay, bjSec(2026, 11, 20, 12, 0))).toBe("upcoming");
-    expect(formatTicketStatus(allDay, bjSec(2026, 11, 20, 12, 0))).toBe("今日全天");
+    expect(getTicketState(allDay, bjSec(2026, 11, 20, 12, 0), "beijing")).toBe("upcoming");
+    expect(formatTicketStatus(allDay, bjSec(2026, 11, 20, 12, 0), "beijing")).toBe("今日全天");
 
-    expect(getTicketState(allDay, bjSec(2026, 11, 21, 0, 0))).toBe("ended");
-    expect(formatTicketStatus(allDay, bjSec(2026, 11, 21, 0, 0))).toBe("已结束");
+    expect(getTicketState(allDay, bjSec(2026, 11, 21, 0, 0), "beijing")).toBe("ended");
+    expect(formatTicketStatus(allDay, bjSec(2026, 11, 21, 0, 0), "beijing")).toBe("已结束");
   });
 });
 
@@ -180,6 +292,7 @@ describe("buildMonthGrid & buildWeekStrip", () => {
 
     // November 2026 starts on Sunday -> 6 trailing October days + 30 November days + 6 December days = 42
     const grid = buildMonthGrid(2026, 11, events, {
+      zone: "beijing",
       todayKey: "2026-11-20",
       selectedDate: "2026-11-20",
       nowSec,
@@ -216,6 +329,7 @@ describe("buildMonthGrid & buildWeekStrip", () => {
     const nowSec = bjSec(2026, 11, 22, 12, 0);
     // 2026-11-22 is Sunday -> week is 2026-11-16 (Mon) .. 2026-11-22 (Sun)
     const strip = buildWeekStrip("2026-11-22", [], {
+      zone: "beijing",
       todayKey: "2026-11-20",
       selectedDate: "2026-11-22",
       nowSec,
@@ -252,7 +366,7 @@ describe("filterScheduleEvents, buildDayAgenda & buildWeekAgenda", () => {
 
   it("returns dayEvents and up to 3 nearest unstarted non-cancelled upcoming events after selectedDate", () => {
     const nowSec = bjSec(2026, 11, 20, 15, 0);
-    const agenda = buildDayAgenda(events, "2026-11-20", nowSec);
+    const agenda = buildDayAgenda(events, "2026-11-20", nowSec, "beijing");
     expect(agenda.dayEvents.map((e) => e.id)).toEqual(["d1"]);
     // Skips cancelled c1 on Nov 23, takes g1 (Nov 21), o1 (Nov 22), f1 (Nov 24), caps at 3 (drops s1)
     expect(agenda.upcomingAfter.map((item) => [item.date, item.event.id])).toEqual([
@@ -263,7 +377,7 @@ describe("filterScheduleEvents, buildDayAgenda & buildWeekAgenda", () => {
   });
 
   it("groups week agenda Monday through Sunday for the selected date", () => {
-    const week = buildWeekAgenda(events, "2026-11-20", "2026-11-20");
+    const week = buildWeekAgenda(events, "2026-11-20", "2026-11-20", "beijing");
     expect(week).toHaveLength(7);
     expect(week.map((d) => d.date)).toEqual([
       "2026-11-16",
@@ -304,7 +418,7 @@ describe("resolveMemberStripe & formatEventSummary", () => {
       memberIds: ["diana"],
       links: { live: "https://live.bilibili.com/22637261", original: null, replay: null },
     });
-    const summary = formatEventSummary(ev);
+    const summary = formatEventSummary(ev, "beijing");
     expect(summary).toContain("【直播】晚间歌回");
     expect(summary).toContain("2026年11月20日（周五） 20:00 – 22:00（北京时间）");
     expect(summary).toContain("成员：嘉然");

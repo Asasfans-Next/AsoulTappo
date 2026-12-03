@@ -382,7 +382,7 @@ onBeforeUnmount(() => window.clearTimeout(markSwapTimer));
 function badgeOf(id: Page): number {
   if (id === "resonance") return draws.value;
   if (id === "checkin") return status.value?.checkin?.available ? 1 : 0;
-  if (id === "schedule") return activeLiveCount();
+  if (id === "schedule") return settings.scheduleLiveBadge ? activeLiveCount() : 0;
   if (id === "room" && inRoom.value) return members.size;
   return 0;
 }

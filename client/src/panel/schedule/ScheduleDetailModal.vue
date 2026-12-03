@@ -8,11 +8,13 @@ import {
 import { buildReplaySearchUrl, isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
 import { copyText, openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
+import { settings } from "../../stores/settings";
 import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
 import Modal from "../../ui/Modal.vue";
 import {
   FIVE_MEMBER_DOT_BG,
+  eventTimeZoneLabel,
   formatEventSummary,
   formatEventTimeRange,
   formatTicketStatus,
@@ -39,10 +41,11 @@ const emit = defineEmits<{
   "manage-follow": [];
 }>();
 
-const state = computed(() => getTicketState(props.event, props.nowSec));
-const preLive = computed(() => isPreLive(props.event, props.nowSec));
-const statusText = computed(() => formatTicketStatus(props.event, props.nowSec));
-const timeRange = computed(() => formatEventTimeRange(props.event));
+const state = computed(() => getTicketState(props.event, props.nowSec, settings.scheduleZone));
+const preLive = computed(() => isPreLive(props.event, props.nowSec, settings.scheduleZone));
+const statusText = computed(() => formatTicketStatus(props.event, props.nowSec, settings.scheduleZone));
+const timeRange = computed(() => formatEventTimeRange(props.event, settings.scheduleZone));
+const zoneLabel = computed(() => eventTimeZoneLabel(props.event, settings.scheduleZone));
 const stripeBg = computed(() =>
   resolveMemberStripe(props.event.memberIds, state.value === "ended" || state.value === "cancelled", props.members),
 );
@@ -136,7 +139,7 @@ async function openExternal(key: string, url: string) {
 
 async function copySummary() {
   try {
-    await copyText(formatEventSummary(props.event, props.members));
+    await copyText(formatEventSummary(props.event, settings.scheduleZone, props.members));
     summaryCopied.value = true;
     clearTimeout(summaryTimer);
     summaryTimer = setTimeout(() => {
@@ -196,7 +199,7 @@ onBeforeUnmount(() => {
       <div class="info-well">
         <div class="info-row">
           <span class="info-k"><Icon name="clock" :size="14" />时间</span>
-          <span class="info-v latin">{{ timeRange }}<small class="tz">北京时间</small></span>
+          <span class="info-v latin">{{ timeRange }}<small v-if="zoneLabel" class="tz">{{ zoneLabel }}</small></span>
         </div>
         <div v-if="event.location.trim()" class="info-row">
           <span class="info-k"><Icon name="pin" :size="14" />地点</span>
