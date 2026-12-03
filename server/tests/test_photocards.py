@@ -907,6 +907,50 @@ def test_photocards_count_nowhere_else():
     assert list(g.collection(TOKEN, "1.0.0")["owned"]) == ["card:" + next(iter(g.manifest.cards))]
 
 
+def test_public_holder_counts_each_save_once_and_refreshes_after_five_minutes(monkeypatch):
+    g, _, clock, pid = setup(manifest=two_series(CFG))
+    monkeypatch.setattr(main, "game", g)
+    other = g.status(OTHER)["player"]
+    signed_only = g.status("photocard-player-token-03")["player"]
+    unknown_only = g.status("photocard-player-token-04")["player"]
+    solo = SERIES.solo[0]
+    duo = SERIES.duo[0]
+    signed = SERIES.sign[0]
+    later_signed = SERIES2.sign[0]
+    g.store.add_items(pid, {solo: 3, signed: 1, duo: 1}, clock())
+    g.store.add_items(other, {solo: 1, SERIES.group[0]: 0}, clock())
+    g.store.add_items(signed_only, {signed: 1, later_signed: 1}, clock())
+    g.store.add_items(unknown_only, {f"photo:{SID}/unknown": 1, "sign:unknown/card": 1}, clock())
+    start = clock.t + 0.25
+    clock.t = start
+
+    def counts(series, collectors, cards, signed):
+        return {"collectors": collectors, "cards": dict.fromkeys(series.cards, 0) | cards,
+                "signed": dict.fromkeys((photo_deal.card_of(i) for i in series.sign), 0) | signed}
+
+    expected = {"at": int(start), "series": {
+        SID: counts(SERIES, 3, {photo_deal.card_of(solo): 2, photo_deal.card_of(duo): 1},
+                    {photo_deal.card_of(signed): 2}),
+        LATER: counts(SERIES2, 1, {}, {photo_deal.card_of(later_signed): 1}),
+    }}
+    with TestClient(main.app) as client:
+        path = "/api/photocards/holders"
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.json() == expected
+        assert type(response.json()["at"]) is int
+
+        g.store.add_item(unknown_only, solo, clock())
+        clock.t = start + 299.75
+        assert client.get(path).json() == expected
+
+        clock.t = start + 300
+        expected["at"] = int(clock())
+        expected["series"][SID]["collectors"] = 4
+        expected["series"][SID]["cards"][photo_deal.card_of(solo)] = 3
+        assert client.get(path).json() == expected
+
+
 def test_a_reset_save_starts_its_photocards_over(monkeypatch):
     g, pc, _, pid = setup()
     deals(monkeypatch, [SERIES.sign[0]] * 3, [SERIES.duo[0]])

@@ -10,7 +10,7 @@ from concurrent.futures import Future
 from datetime import date
 from functools import cached_property
 from threading import Lock
-from typing import Any, Callable, Literal, Mapping
+from typing import Any, Callable, Iterable, Literal, Mapping
 
 from . import banners
 from . import cards as cardlogic
@@ -59,6 +59,8 @@ BOARD_SIZE = 100
 #: Drops on one page of a save's own history (drop_history()).
 HISTORY_PAGE = 50
 BOARD_SECONDS = 300
+# How long a photocard holder count is served before it is worked out again.
+PHOTO_HOLDERS_SECONDS = 300
 BOARD_DEFAULT_NICK = "匿名小面包"
 # Park news (park.py) that status carries to every running pet: the newest PARK_NEWS_LIMIT of the last PARK_NEWS_SECONDS.
 PARK_NEWS_SECONDS = 900
@@ -113,9 +115,13 @@ def _loadout_json(raw: str) -> dict[str, Any]:
     return out if isinstance(out, dict) else {}
 
 
+def _showcase_without_photos(cards: Iterable[str]) -> list[str]:
+    return [card for card in cards if not (isinstance(card, str) and card.startswith(photo_deal.PREFIXES))]
+
+
 def _showcase_head(loadout: dict[str, Any], shown: int) -> set[str]:
-    cards = (loadout.get("showcase") or [])[:loadout.get("showcaseHead", shown)]
-    return {card for card in cards if isinstance(card, str)}
+    cards = _showcase_without_photos(loadout.get("showcase") or [])
+    return {card for card in cards[:loadout.get("showcaseHead", shown)] if isinstance(card, str)}
 
 
 log = logging.getLogger(__name__)
@@ -183,6 +189,9 @@ class Game:
         self._board: dict[bool, dict[str, Any]] | None = None
         self._board_lock = Lock()
         self._board_pending: dict[bool, Future[dict[str, Any]]] = {}
+        self._photo_holders: tuple[float, dict[str, Any]] | None = None
+        self._photo_holders_lock = Lock()
+        self._photo_holders_pending: Future[dict[str, Any]] | None = None
         # Counts, room samples and clients for the admin pages.
         self.tracker = Tracker(store, lambda: self.now())
 
@@ -1195,6 +1204,14 @@ class Game:
     def _owns(self, owned: dict[str, int], item_id: str) -> bool:
         return item_id in owned or item_id in self.manifest.starter
 
+    def _showcase_item(self, entry: str) -> str | None:
+        """The item's inventory id for a known showcase entry."""
+        if entry.startswith(photo_deal.PREFIXES):
+            sid = entry.split(":", 1)[1].partition("/")[0]
+            series = self.manifest.photo_series.get(sid)
+            return entry if series is not None and entry in series.items else None
+        return f"card:{entry}" if entry in self.manifest.cards else None
+
     def _check_loadout(self, patch: dict[str, Any], owned: dict[str, int]) -> dict[str, Any]:
         """Validate the given loadout keys; raises GameError.  "" / None take the plate off."""
         out: dict[str, Any] = {}
@@ -1217,10 +1234,13 @@ class Game:
         if "plate" in patch:
             out["plate"] = self._check_plate(patch["plate"], owned)
         if "showcase" in patch and patch["showcase"] is not None:
-            cards = list(dict.fromkeys(patch["showcase"]))
-            if len(cards) > MAX_SHOWCASE or not all(isinstance(c, str) and c in self.manifest.cards for c in cards):
+            if not all(isinstance(c, str) for c in patch["showcase"]):
                 raise GameError("bad_item", f"at most {MAX_SHOWCASE} cards")
-            if any(f"card:{c}" not in owned for c in cards):
+            cards = list(dict.fromkeys(patch["showcase"]))
+            items = [self._showcase_item(c) for c in cards]
+            if len(cards) > MAX_SHOWCASE or None in items:
+                raise GameError("bad_item", f"at most {MAX_SHOWCASE} cards")
+            if any(owned.get(i, 0) <= 0 for i in items):
                 raise GameError("locked", "card not owned")
             out["showcase"] = cards
         if "nick" in patch and patch["nick"] is not None:
@@ -1264,33 +1284,35 @@ class Game:
         return plate_id
 
     def _stored_loadout(self, p: dict[str, Any], owned: dict[str, int]) -> dict[str, Any]:
-        try:
-            raw = json.loads(p["loadout"]) if p["loadout"] else {}
-        except ValueError:
-            raw = {}
+        raw = _loadout_json(p["loadout"])
         out: dict[str, Any] = {"character": None, "favorites": [], "plate": None, "showcase": [], "nick": "", "board": True}
         for key in LOADOUT_KEYS:  # drop parts that the manifest no longer knows
             value = raw.get(key)
             if key == "showcase" and isinstance(value, list):
-                # a card the save no longer holds leaves its own slot, not the whole showcase
-                value = [c for c in value if isinstance(c, str) and f"card:{c}" in owned]
+                # Drop retired or unowned cards from their own slots.
+                value = [c for c in value if isinstance(c, str) and
+                         (item := self._showcase_item(c)) is not None and owned.get(item, 0) > 0]
             try:
                 out.update(self._check_loadout({key: value}, owned))
             except GameError:
                 pass
         return out
 
-    def get_loadout(self, token: str, shown: int = MAX_SHOWCASE) -> dict[str, Any]:
+    def get_loadout(self, token: str, shown: int = MAX_SHOWCASE, photos: bool = False) -> dict[str, Any]:
         pid = player_id_for(token)
         p = self.store.get_player(pid, self.now())
         owned = self.store.owned(pid)
         loadout = self._stored_loadout(p, owned)
-        if shown < MAX_SHOWCASE:
-            head = _showcase_head(_loadout_json(p["loadout"]), shown)
-            loadout["showcase"] = [card for card in loadout["showcase"] if card in head]
+        if not photos:
+            cards = _showcase_without_photos(loadout["showcase"])
+            if shown < MAX_SHOWCASE:
+                head = _showcase_head(_loadout_json(p["loadout"]), shown)
+                cards = [card for card in cards if card in head]
+            loadout["showcase"] = cards
         return loadout
 
-    def set_loadout(self, token: str, patch: dict[str, Any], shown: int = MAX_SHOWCASE) -> dict[str, Any]:
+    def set_loadout(self, token: str, patch: dict[str, Any], shown: int = MAX_SHOWCASE,
+                    photos: bool = False) -> dict[str, Any]:
         """Update the selected character, favorite emotes, name plate and showcase cards."""
         pid = player_id_for(token)
         with self.store.transaction() as st:
@@ -1302,20 +1324,24 @@ class Game:
             if "showcase" not in changes and "showcaseHead" in raw:
                 head = _showcase_head(raw, shown)
                 loadout["showcaseHead"] = len(head.intersection(loadout["showcase"]))
-            if "showcase" in changes and shown < MAX_SHOWCASE:
+            if "showcase" in changes and not photos:
                 cards = changes["showcase"]
-                if len(cards) > shown:
-                    raise GameError("bad_item", f"at most {shown} cards")
-                # Older clients send their full showcase on unrelated edits too. Keep the stored tail even
-                # after an earlier edit left fewer than three cards in the visible part.
-                head = _showcase_head(raw, shown)
-                tail = [card for card in loadout["showcase"] if card not in head and card not in cards]
-                changes["showcase"] = cards + tail
-                if tail and len(cards) < shown:
-                    loadout["showcaseHead"] = len(cards)
+                if shown < MAX_SHOWCASE:
+                    if len(cards) > shown:
+                        raise GameError("bad_item", f"at most {shown} cards")
+                    # Keep the stored tail even after an edit left fewer cards in the visible part.
+                    head = _showcase_head(raw, shown)
+                    tail = [card for card in _showcase_without_photos(loadout["showcase"])
+                            if card not in head and card not in cards]
+                    if tail and len(head_cards := _showcase_without_photos(cards)) < shown:
+                        loadout["showcaseHead"] = len(head_cards)
+                    cards = cards + tail
+                kept = [card for card in loadout["showcase"]
+                        if card.startswith(photo_deal.PREFIXES) and card not in cards]
+                changes["showcase"] = (cards + kept)[:MAX_SHOWCASE]
             loadout.update(changes)
             st.update_player(pid, loadout=json.dumps(loadout, ensure_ascii=False))
-        return self.get_loadout(token, shown)
+        return self.get_loadout(token, shown, photos)
 
     def collection_progress(self, owned: dict[str, int]) -> dict[str, list[int]]:
         """[owned, total] of cards, emotes and skins, counted as the client's album does: starter emotes count, and so
@@ -1328,7 +1354,7 @@ class Game:
                 count[0] += 1
         return {"cards": counts["card"], "emotes": counts["emote"], "skins": counts["char"]}
 
-    def member_profile(self, token: str | None, shown: int = OLD_SHOWCASE) -> dict[str, Any]:
+    def member_profile(self, token: str | None, shown: int = OLD_SHOWCASE, photos: bool = False) -> dict[str, Any]:
         """What a room member's profile shows of a save: its showcase cards and collection progress.
         A member without a save has neither. [shown] is how many showcase cards the asker lays out."""
         if not token:
@@ -1340,13 +1366,49 @@ class Game:
         # A token no save was ever made for (a client that joined without one) shows nothing and makes no save.
         if not self.store.has_player(pid):
             return {"showcase": [], "progress": None}
-        return self._profile_of(pid, shown)
+        return self._profile_of(pid, shown, photos)
 
-    def _profile_of(self, pid: str, shown: int = OLD_SHOWCASE) -> dict[str, Any]:
+    def _profile_of(self, pid: str, shown: int = OLD_SHOWCASE, photos: bool = False) -> dict[str, Any]:
         p = self.store.get_player(pid, self.now())
         owned = self.store.owned(pid)
-        cards = self._stored_loadout(p, owned)["showcase"][:max(0, min(shown, MAX_SHOWCASE))]
-        return {"showcase": cards, "progress": self.collection_progress(owned)}
+        cards = self._stored_loadout(p, owned)["showcase"]
+        if not photos:
+            cards = _showcase_without_photos(cards)
+        return {"showcase": cards[:max(0, min(shown, MAX_SHOWCASE))], "progress": self.collection_progress(owned)}
+
+    def photocard_holders(self) -> dict[str, Any]:
+        """The latest holder counts. Concurrent requests share the calculation when they expire."""
+        with self._photo_holders_lock:
+            cached = self._photo_holders
+            if cached is not None and self.now() - cached[0] < PHOTO_HOLDERS_SECONDS:
+                return cached[1]
+            pending = self._photo_holders_pending
+            refresh = pending is None
+            if pending is None:
+                pending = self._photo_holders_pending = Future()
+        if refresh:
+            try:
+                data = self._calculate_photocard_holders()
+            except Exception as exc:
+                pending.set_exception(exc)
+            else:
+                with self._photo_holders_lock:
+                    self._photo_holders = self.now(), data
+                pending.set_result(data)
+            finally:
+                with self._photo_holders_lock:
+                    self._photo_holders_pending = None
+        return pending.result()
+
+    def _calculate_photocard_holders(self) -> dict[str, Any]:
+        series = self.manifest.photo_series
+        collectors, counts = self.store.photocard_holder_counts([item for s in series.values() for item in s.items])
+        return {"at": int(self.now()), "series": {
+            sid: {"collectors": collectors.get(sid, 0),
+                  "cards": {photo_deal.card_of(i): counts.get(i, 0) for i in s.solo + s.duo + s.group},
+                  "signed": {photo_deal.card_of(i): counts.get(i, 0) for i in s.sign}}
+            for sid, s in series.items()
+        }}
 
     # ------------------------------------------------------------------- boards
     def _listed(self, pid: str, loadout: dict[str, Any], linked: set[str] | None) -> str | None:
@@ -1472,13 +1534,14 @@ class Game:
             },
         }
 
-    def board_profile(self, bid: str, require_account: bool, shown: int = OLD_SHOWCASE) -> dict[str, Any]:
+    def board_profile(self, bid: str, require_account: bool, shown: int = OLD_SHOWCASE,
+                      photos: bool = False) -> dict[str, Any]:
         """The profile of a save on the collection board's top rows; raises GameError("no_member") otherwise."""
         data = self._work_out_board(require_account)
         pid = data["ids"].get(bid)
         if pid is None:
             raise GameError("no_member", "not on the board")
-        return self._profile_of(pid, shown)
+        return self._profile_of(pid, shown, photos)
 
     # -------------------------------------------------------------------- room
     def note_room_nick(self, token: str | None, nick: str) -> None:

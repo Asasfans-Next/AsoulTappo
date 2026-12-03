@@ -1,8 +1,10 @@
-"""Store methods of photocard boxes (photocards.py)."""
+"""Store methods for photocards and their boxes (photocards.py)."""
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
+from contextlib import AbstractContextManager
 from typing import Any, Iterable
 
 # Ids asked for in one statement, well under SQLite's limit of variables.
@@ -14,10 +16,28 @@ class _StoreState:
     _db: sqlite3.Connection
     _lock: threading.RLock
 
+    def _reading(self) -> AbstractContextManager[sqlite3.Connection]: ...
+
     def _commit(self) -> None: ...
 
 
 class PhotoStore(_StoreState):
+    def photocard_holder_counts(self, item_ids: list[str]) -> tuple[dict[str, int], dict[str, int]]:
+        """Distinct saves holding any known card per series, and distinct saves holding each known item."""
+        if not item_ids:
+            return {}, {}
+        with self._reading() as db:
+            rows = db.execute(
+                "WITH held AS (SELECT player_id, item_id, "
+                "substr(item_id, instr(item_id, ':') + 1, instr(item_id, '/') - instr(item_id, ':') - 1) AS series "
+                "FROM items WHERE count > 0 AND item_id IN (SELECT value FROM json_each(?))) "
+                "SELECT series, NULL, COUNT(DISTINCT player_id) FROM held GROUP BY series "
+                "UNION ALL SELECT NULL, item_id, COUNT(*) FROM held GROUP BY item_id",
+                (json.dumps(item_ids),)).fetchall()
+        collectors = {series: count for series, item, count in rows if item is None}
+        holders = {item: count for _, item, count in rows if item is not None}
+        return collectors, holders
+
     def photo_save(self, pid: str, series: str) -> dict[str, int]:
         """{boxes, dry, spare} of the save in [series]; zeros before its first box."""
         with self._lock:

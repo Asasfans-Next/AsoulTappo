@@ -16,6 +16,7 @@ TOKEN = "profile-player-token-01"
 OTHER = "profile-player-token-02"
 M = Manifest.load()
 CARDS = list(M.cards)
+PHOTOS = next(iter(M.photo_series.values()))
 
 
 def game():
@@ -52,6 +53,59 @@ def test_the_showcase_takes_up_to_five_owned_cards():
         g.set_loadout(TOKEN, {"showcase": [CARDS[5]]})
     assert e.value.code == "locked"
     assert g.set_loadout(TOKEN, {"showcase": []})["showcase"] == []
+
+
+def test_the_showcase_validates_and_keeps_owned_photocards():
+    g, pid = game()
+    photo = PHOTOS.solo[0]
+    signed = PHOTOS.sign[0]
+    unowned = PHOTOS.sign[1]
+    unknown = PHOTOS.duo[0].replace("photo:", "sign:")
+    give(g, pid, [*(f"card:{c}" for c in CARDS[:4]), photo, signed, unknown])
+    g.store.add_items(pid, {unowned: 0}, g.now())
+
+    mixed = [CARDS[0], photo, signed, *CARDS[1:3]]
+    assert g.set_loadout(TOKEN, {"showcase": mixed}, photos=True)["showcase"] == mixed
+    for entries, code in (([unowned], "locked"), ([unknown], "bad_item"), (mixed + [CARDS[3]], "bad_item")):
+        with pytest.raises(GameError) as e:
+            g.set_loadout(TOKEN, {"showcase": entries}, photos=True)
+        assert e.value.code == code
+
+    g.store.add_items(pid, {photo: -1, f"card:{CARDS[1]}": -1}, g.now())
+    assert g.get_loadout(TOKEN, photos=True)["showcase"] == [CARDS[0], signed, CARDS[2]]
+
+
+def test_loadout_hides_and_preserves_photocards_for_clients_without_photos(monkeypatch):
+    g, pid = game()
+    photo = PHOTOS.solo[0]
+    a, b, c = CARDS[:3]
+    give(g, pid, [f"card:{a}", f"card:{b}", f"card:{c}", photo])
+    monkeypatch.setattr(main, "game", g)
+    headers = {"X-Player-Token": TOKEN}
+    path = "/api/loadout"
+    with TestClient(main.app) as client:
+        mixed = [a, photo, b]
+        assert client.post(f"{path}?photos=1", headers=headers, json={"showcase": mixed}).json()["showcase"] == mixed
+        assert client.get(f"{path}?photos=1", headers=headers).json()["showcase"] == mixed
+        assert client.get(path, headers=headers).json()["showcase"] == [a, b]
+        assert client.get(f"{path}?photos=0", headers=headers).json()["showcase"] == [a, b]
+        assert client.post(path, headers=headers, json={"showcase": [b, c]}).json()["showcase"] == [b, c]
+        assert client.get(f"{path}?photos=1", headers=headers).json()["showcase"] == [b, c, photo]
+        assert client.post(f"{path}?photos=1", headers=headers, json={"showcase": [c]}).json()["showcase"] == [c]
+        assert client.get(f"{path}?photos=1", headers=headers).json()["showcase"] == [c]
+
+
+def test_three_slot_loadout_writes_keep_the_card_tail_and_photocards():
+    g, pid = game()
+    photo = PHOTOS.solo[0]
+    give(g, pid, [*(f"card:{c}" for c in CARDS[:4]), photo])
+    mixed = [photo, *CARDS[:4]]
+    assert g.set_loadout(TOKEN, {"showcase": mixed}, shown=3, photos=True)["showcase"] == mixed
+    assert g.get_loadout(TOKEN, shown=3)["showcase"] == CARDS[:3]
+    assert g.set_loadout(TOKEN, {"showcase": CARDS[:1]}, shown=3)["showcase"] == CARDS[:1]
+    assert g.get_loadout(TOKEN, photos=True)["showcase"] == [CARDS[0], CARDS[3], photo]
+    assert g.set_loadout(TOKEN, {"showcase": []}, shown=3)["showcase"] == []
+    assert g.get_loadout(TOKEN, photos=True)["showcase"] == [CARDS[3], photo]
 
 
 def test_other_loadout_writes_keep_the_showcase():
@@ -143,3 +197,25 @@ def test_room_members_ask_for_each_others_profiles(monkeypatch):
         time.sleep(PROFILE_INTERVAL)
         a.send_json({"type": "profile", "id": "nobody"})
         assert a.receive_json()["code"] == "no_member"
+
+
+def test_a_room_profile_includes_photocards_when_the_asker_supports_them(monkeypatch):
+    g, pid = game()
+    photo = PHOTOS.sign[0]
+    give(g, pid, [f"card:{CARDS[0]}", photo])
+    g.set_loadout(TOKEN, {"showcase": [photo, CARDS[0]]}, photos=True)
+    monkeypatch.setattr(main, "game", g)
+    monkeypatch.setattr(main, "PROFILE_INTERVAL", 0)
+    with TestClient(main.app) as client, client.websocket_connect("/ws") as a, client.websocket_connect("/ws") as b:
+        a.send_json({"type": "join", "room": "photo-profiles", "nick": "a", "token": TOKEN, "motionVersion": 3})
+        member = a.receive_json()["you"]
+        b.send_json({"type": "join", "room": "photo-profiles", "nick": "b", "motionVersion": 3})
+        b.receive_json()
+
+        ask = {"type": "profile", "id": member, "showcase": 5}
+        b.send_json(ask)
+        legacy = b.receive_json()
+        assert legacy["type"] == "profile" and legacy["showcase"] == [CARDS[0]]
+
+        b.send_json({**ask, "photos": True})
+        assert b.receive_json() == {**legacy, "showcase": [photo, CARDS[0]]}

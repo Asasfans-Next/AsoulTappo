@@ -688,11 +688,11 @@ async def api_board(order: Literal["cards", "score"] = "cards", who: PlayerId = 
 
 
 @app.get("/api/board/profile/{bid}")
-async def api_board_profile(bid: str, showcase: int = Query(default=3, ge=0, le=16),
+async def api_board_profile(bid: str, showcase: int = Query(default=3, ge=0, le=16), photos: bool = False,
                             who: PlayerId = Depends(player)) -> dict:
     """The showcase and progress of a save on the collection board's top rows. [showcase] is how many showcase cards
     the asker lays out (three, for a client from before 1.2.5)."""
-    out = await _limited(_board_slots, _guard, game.board_profile, bid, accounts is not None, showcase)
+    out = await _limited(_board_slots, _guard, game.board_profile, bid, accounts is not None, showcase, photos)
     game.tracker.count("board_profile")
     return out
 
@@ -1111,6 +1111,11 @@ def api_photocards(who: PlayerId = Depends(player)) -> dict:
     return _guard(photocards.state, who)
 
 
+@app.get("/api/photocards/holders")
+async def api_photocard_holders() -> dict:
+    return await _limited(_board_slots, game.photocard_holders)
+
+
 @app.post("/api/photocards/buy")
 def api_photocards_buy(body: PhotoBuyBody, who: PlayerId = Depends(player)) -> dict:
     """Buys a box of the series, or hands back its one not opened yet at no charge."""
@@ -1131,13 +1136,14 @@ def api_photocards_swap(body: PhotoSwapBody, who: PlayerId = Depends(player)) ->
 
 
 @app.get("/api/loadout")
-def api_loadout(who: PlayerId = Depends(player), x_client_version: str = Header(default="")) -> dict:
-    return _guard(game.get_loadout, who, showcase_size(x_client_version))
+def api_loadout(photos: bool = False, who: PlayerId = Depends(player), x_client_version: str = Header(default="")) -> dict:
+    return _guard(game.get_loadout, who, showcase_size(x_client_version), photos)
 
 
 @app.post("/api/loadout")
-def api_set_loadout(body: LoadoutBody, who: PlayerId = Depends(player), x_client_version: str = Header(default="")) -> dict:
-    return _guard(game.set_loadout, who, body.model_dump(exclude_unset=True), showcase_size(x_client_version))
+def api_set_loadout(body: LoadoutBody, photos: bool = False, who: PlayerId = Depends(player),
+                    x_client_version: str = Header(default="")) -> dict:
+    return _guard(game.set_loadout, who, body.model_dump(exclude_unset=True), showcase_size(x_client_version), photos)
 
 
 @app.get("/api/info")
@@ -2021,7 +2027,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     await err("no_member", "no such member")
                     continue
                 peer.profile_at = now
-                shown = await run_in_threadpool(game.member_profile, target.token, msg.showcase)
+                shown = await run_in_threadpool(game.member_profile, target.token, msg.showcase, msg.photos)
                 game.tracker.count("profile")
                 await send(ProfileReply(id=target.id, **shown).model_dump())
             elif isinstance(msg, EmoteMsg):

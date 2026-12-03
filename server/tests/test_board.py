@@ -137,6 +137,23 @@ def test_the_board_over_http_masks_nicks(monkeypatch):
         assert c.post("/api/loadout", json={"nick": "x" * 30}, headers=h).status_code == 400
 
 
+def test_the_board_profile_includes_photocards_when_requested(monkeypatch):
+    g = game()
+    t, pid = save(g, 1, NORMAL[:2])
+    photo = next(iter(M.photo_series.values())).solo[0]
+    g.store.add_item(pid, photo, NOW)
+    mixed = [photo, *NORMAL[:2]]
+    g.set_loadout(t, {"showcase": mixed}, photos=True)
+    monkeypatch.setattr(main, "game", g)
+    path = f"/api/board/profile/{board_id(pid)}"
+    headers = {"X-Player-Token": t}
+    with TestClient(main.app) as client:
+        legacy = client.get(f"{path}?showcase=5", headers=headers).json()
+        assert legacy["showcase"] == NORMAL[:2]
+        assert client.get(f"{path}?showcase=5&photos=1", headers=headers).json() == {**legacy, "showcase": mixed}
+        assert client.get(f"{path}?showcase=1&photos=0", headers=headers).json()["showcase"] == NORMAL[:1]
+
+
 def test_a_save_without_a_board_nick_shows_its_room_nick():
     g = game()
     t1, p1 = save(g, 1, NORMAL[:3])
