@@ -400,6 +400,10 @@ async function nextBatch() {
 .console.night .pity.featured {
   --near-glow: rgb(255 150 70 / 0.7);
 }
+/* The hidden card's 即将 keeps its pale gold label, so it keeps the paper's ink (--ink is silver here). */
+.console.night .pity.legendary .near-tag {
+  color: #3a222b;
+}
 .console.night .pity.featured svg {
   color: #ffb27a;
 }
