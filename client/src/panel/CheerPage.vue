@@ -1,14 +1,17 @@
 <script setup lang="ts">
 // 排行: the own namecard as others see it, editable in place, then the server-wide collection board once it loads:
 // the top three as their pets standing on a podium, the rest as rows, ranked by collection score.
-import { computed, onActivated, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onActivated, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import type { AlbumFilter } from "../cards";
 import { characters } from "../characters";
-import { characterColor, getCard, manifest, memberOf, type ManifestCard } from "../manifest";
+import { characterColor, manifest, memberOf, type ManifestCard } from "../manifest";
 import { collectionProgress } from "../items";
 import type { Board, BoardPointKind, BoardRow } from "../net/api";
 import { MAX_SHOWCASE } from "../net/protocol";
+import type { PhotoItem } from "../photocards";
+import type { CardPlace } from "../photo/place";
+import { showcaseEntries, type ShowcaseEntry } from "../showcase";
 import { activeAccount, collection, loadBoard } from "../stores/player";
 import { shownNick } from "../stores/room";
 import { settings } from "../stores/settings";
@@ -18,23 +21,43 @@ import { allPlates, getPlate, plateSize, plateUnlocked } from "../pet/plates";
 import CharacterAvatar from "../ui/CharacterAvatar.vue";
 import Icon from "../ui/Icon.vue";
 import Modal from "../ui/Modal.vue";
+import SegTabs from "../ui/SegTabs.vue";
 import CardAlbum from "./CardAlbum.vue";
 import CardDetail from "./CardDetail.vue";
 import ProfileCard from "./ProfileCard.vue";
 import PetBust from "./PetBust.vue";
 import ProfileDialog from "./ProfileDialog.vue";
 
+const PhotoPick = defineAsyncComponent(() => import("./photo/PhotoPick.vue"));
+const PhotoViewer = defineAsyncComponent(() => import("./photo/PhotoViewer.vue"));
+
 const pageActive = usePageActive();
 const name = computed(() => settings.nick.trim() || "匿名小面包");
 const color = computed(() => characterColor(settings.character));
 const plate = computed(() => getPlate(settings.plate));
-const showcase = computed(() => settings.showcase.map((id) => getCard(id)).filter((c): c is ManifestCard => !!c));
+const showcase = computed(() => showcaseEntries(settings.showcase));
 const progress = computed(() => collectionProgress(collection.owned));
 
 /** A card opened from the namecard: the plate's card or a showcase card, both owned. */
 const viewing = ref<ManifestCard | null>(null);
+/** A photocard opened from the namecard, with the others on show to step through. */
+const looking = ref<{ item: PhotoItem; list: PhotoItem[]; from?: CardPlace } | null>(null);
+function openEntry(entry: ShowcaseEntry, from?: CardPlace) {
+  if (entry.card) viewing.value = entry.card;
+  else looking.value = { item: entry.photo, list: showcase.value.flatMap((e) => (e.photo ? [e.photo] : [])), from };
+}
+function stepPhoto(item: PhotoItem) {
+  if (looking.value) looking.value = { item, list: looking.value.list };
+}
 /** The picker in front of the page. */
 const editing = ref<"plate" | "card" | null>(null);
+/** What the showcase picker lists. */
+const pickKind = ref<"card" | "photo">("card");
+const PICK_TABS = [{ id: "card", label: "卡片" }, { id: "photo", label: "小卡" }] as const;
+function pickEntry() {
+  pickKind.value = "card";
+  editing.value = "card";
+}
 
 /** Plates in the picker: the unlocked ones, at the backpack's size. */
 const PLATE = plateSize(0.8);
@@ -47,16 +70,17 @@ function choosePlate(id: string) {
 const pickable = computed(() => manifest.cards.filter((c) => !settings.showcase.includes(c.id)));
 /** The showcase is picked from the cards the save holds. */
 const OWNED_CARDS: AlbumFilter = { kind: "all", own: "owned" };
-function chooseCard(card: ManifestCard) {
-  if (!settings.showcase.includes(card.id) && settings.showcase.length < MAX_SHOWCASE) {
-    settings.showcase = [...settings.showcase, card.id];
+/** Pins a card (its id) or a photocard (its item id) after those on show. */
+function choose(id: string) {
+  if (!settings.showcase.includes(id) && settings.showcase.length < MAX_SHOWCASE) {
+    settings.showcase = [...settings.showcase, id];
   }
   editing.value = null;
 }
-function dropCard(card: ManifestCard) {
-  settings.showcase = settings.showcase.filter((id) => id !== card.id);
+function dropEntry(entry: ShowcaseEntry) {
+  settings.showcase = settings.showcase.filter((id) => id !== entry.id);
 }
-/** The cards shown in a new order; ids the manifest does not know keep their place after them. */
+/** The entries shown in a new order; ids this build does not know keep their place after them. */
 function reorderCards(ids: string[]) {
   settings.showcase = [...ids, ...settings.showcase.filter((id) => !ids.includes(id))];
 }
@@ -116,7 +140,7 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
     <ProfileCard
       data-rise :plate="plate" :name="name" :character="settings.character" :showcase="showcase" :progress="progress"
       editable :swappable="plates.length > 0"
-      @open="viewing = $event" @swap="editing = 'plate'" @pick="editing = 'card'" @drop="dropCard" @reorder="reorderCards"
+      @open="openEntry" @swap="editing = 'plate'" @pick="pickEntry" @drop="dropEntry" @reorder="reorderCards"
     />
 
     <section v-if="board" data-rise>
@@ -202,6 +226,10 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
     </section>
 
     <CardDetail v-if="viewing" :card="viewing" @close="viewing = null" />
+    <PhotoViewer
+      v-if="looking" :item="looking.item" :list="looking.list" :from="looking.from"
+      @step="stepPhoto" @close="looking = null"
+    />
     <Modal v-if="editing === 'plate'" title="换铭牌" heading wide @close="editing = null">
       <div class="plate-grid">
         <button type="button" class="plate-card ui-tile" :class="{ picked: !settings.plate }" @click="choosePlate('')">
@@ -226,7 +254,11 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
       </div>
     </Modal>
     <Modal v-else-if="editing === 'card'" title="选展示卡" heading wide @close="editing = null">
-      <div class="card-pick"><CardAlbum :cards="pickable" :filter="OWNED_CARDS" @inspect="chooseCard" /></div>
+      <SegTabs v-model="pickKind" class="pick-kind" :tabs="[...PICK_TABS]" label="展示的种类" />
+      <div class="card-pick">
+        <CardAlbum v-if="pickKind === 'card'" :cards="pickable" :filter="OWNED_CARDS" @inspect="choose($event.id)" />
+        <PhotoPick v-else :pinned="settings.showcase" @pick="choose($event.id)" />
+      </div>
     </Modal>
     <Modal v-if="showingPoints" title="收藏分" heading @close="showingPoints = false">
       <table class="points"><tbody>
@@ -514,6 +546,9 @@ button.row:hover {
   place-items: center;
   background: var(--c-500);
   color: var(--ink);
+}
+.pick-kind {
+  align-self: flex-start;
 }
 .card-pick {
   height: min(440px, calc(100cqh - 140px));

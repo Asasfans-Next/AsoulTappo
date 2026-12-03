@@ -398,6 +398,7 @@ export async function initDesktop(): Promise<() => void> {
         case "loadBoard": result = await player.loadBoard(); break;
         case "loadDdzLobby": result = await player.loadDdzLobby((args[0] as string | null | undefined) ?? undefined); break;
         case "loadBoardProfile": result = await player.loadBoardProfile(args[0] as string); break;
+        case "loadPhotoHolders": result = await player.loadPhotoHolders(); break;
         case "loadEconomy": await player.loadEconomy(args[0] as string); break;
         case "park": result = await parkStore.parkRequest(args[0] as parkStore.ParkMethod, args[1] as string, args[2]); break;
         case "tidyRemotes": tidyRemotes(); break;

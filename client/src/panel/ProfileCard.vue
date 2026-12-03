@@ -2,6 +2,8 @@
 // A profile as others see it, one namecard: the plate's artwork across the right fading into paper, the pet's bust
 // framed on the upper edge with the collection counts in a column under it, the name on the paper beside it, and up
 // to five showcase cards pinned over the lower right corner, held as a fanned hand once there are more than three.
+// Photocards pin among the cards in the same slots: upright ones stand in theirs, those lying on their side are turned
+// a quarter clockwise.
 // The own card on the 排行 page is the same card made editable: a key swaps the plate, the empty slot after the
 // pinned cards picks the next one, a pinned card's corner key takes it down, and a pinned card dragged along the row
 // takes another place. The owner opens the pickers and the cards.
@@ -9,20 +11,24 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { assetUrl } from "../asset";
 import { cardFrame } from "../cards";
 import { characters } from "../characters";
-import { characterColor, memberOf, type ManifestCard } from "../manifest";
+import { characterColor, memberOf } from "../manifest";
 import { MAX_SHOWCASE, type CollectionProgress } from "../net/protocol";
+import { placeOf, type CardPlace } from "../photo/place";
+import { photoThumb } from "../photo/thumbs";
 import { BANNER_ASPECT, BANNER_FIT, bannerArt, sweepArt, type Plate } from "../pet/plates";
 import { roomStatus } from "../roomStatus";
+import { entryName, type ShowcaseEntry } from "../showcase";
 import { reducedMotion } from "../stores/theme";
 import { moved, nearestSlot, slotWhileDragging } from "./showcaseDrag";
 import Icon from "../ui/Icon.vue";
 import PetBust from "./PetBust.vue";
+import PhotoThumb from "./photo/PhotoThumb.vue";
 
 const props = defineProps<{
   plate: Plate | null;
   name: string;
   character: string;
-  showcase: ManifestCard[];
+  showcase: ShowcaseEntry[];
   /** Undefined while it loads, null when it is not known. */
   progress: CollectionProgress | null | undefined;
   /** The profile did not load: no counts and no cards to show. */
@@ -35,8 +41,9 @@ const props = defineProps<{
 }>();
 const shownStatus = computed(() => roomStatus(props.status));
 const emit = defineEmits<{
-  open: [card: ManifestCard]; swap: []; pick: []; drop: [card: ManifestCard];
-  /** The pinned cards' ids in the order they were dragged into. */
+  /** [from]: where a pinned card was on the screen. */
+  open: [entry: ShowcaseEntry, from?: CardPlace]; swap: []; pick: []; drop: [entry: ShowcaseEntry];
+  /** The pinned entries' ids in the order they were dragged into. */
   reorder: [ids: string[]];
 }>();
 
@@ -74,7 +81,7 @@ const color = computed(() => characterColor(props.character));
 const bust = computed(() => (characters[props.character] ?? characters[memberOf(props.character)])?.bg ?? "");
 const pinned = computed(() => props.showcase.slice(0, MAX_SHOWCASE));
 /** Others' cards show only what is pinned; the own card has one empty slot after them while there is room. */
-const slots = computed<(ManifestCard | null)[]>(() =>
+const slots = computed<(ShowcaseEntry | null)[]>(() =>
   (props.editable && pinned.value.length < MAX_SHOWCASE ? [...pinned.value, null] : pinned.value));
 /** More than three are held as a hand: they overlap and fan out from the middle. */
 const fanned = computed(() => pinned.value.length > 3);
@@ -173,14 +180,18 @@ function cancel(e: PointerEvent) {
   if (!press || e.pointerId !== press.pointer) return;
   clear();
 }
-function openPin(card: ManifestCard) {
+/** A photocard opens only where this build has its picture. */
+const openable = (entry: ShowcaseEntry) => !entry.photo || !!photoThumb(entry.photo);
+function openPin(entry: ShowcaseEntry, e?: Event) {
   if (swallowClick) { swallowClick = false; return; }
-  emit("open", card);
+  if (!openable(entry)) return;
+  const el = e?.currentTarget as Element | null | undefined;
+  emit("open", entry, el ? placeOf(el) : undefined);
 }
 /** Where pinned card [i] stands while a card is dragged or has just been let go; undefined leaves it to the style. */
-function dragStyle(card: ManifestCard, i: number): Record<string, string> | undefined {
+function dragStyle(entry: ShowcaseEntry, i: number): Record<string, string> | undefined {
   const s = settling.value;
-  if (s?.id === card.id) return { transform: `translate(${s.dx}px, ${s.dy - 8}px) scale(1.06)`, zIndex: "3" };
+  if (s?.id === entry.id) return { transform: `translate(${s.dx}px, ${s.dy - 8}px) scale(1.06)`, zIndex: "3" };
   const d = drag.value;
   if (!d) return undefined;
   if (i === d.from) return { transform: `translate(${d.dx}px, ${d.dy - 8}px) scale(1.06)`, zIndex: "3", transition: "none" };
@@ -203,7 +214,7 @@ const px = (n: number) => `${n}px`;
         :is="plateCard ? 'button' : 'div'" class="art-box" :class="{ sweep: art?.sweep, bare: !art }"
         :style="{ width: px(artWidth) }"
         v-bind="plateCard ? { type: 'button', title: plateCard.name, 'aria-label': `查看${plateCard.name}` } : {}"
-        @click="plateCard && emit('open', plateCard)"
+        @click="plateCard && emit('open', { id: plateCard.id, card: plateCard })"
       >
         <img
           v-if="art" class="art" :src="art.src" alt="" draggable="false" decoding="async"
@@ -233,18 +244,22 @@ const px = (n: number) => `${n}px`;
       :class="{ fanned, sorting: !!drag, calm: reducedMotion || !!settling }" :style="{ '--squeeze': px(squeeze) }" aria-label="展示卡"
     >
       <li
-        v-for="(card, i) in slots" :key="card?.id ?? `empty-${i}`" :class="{ spare: !card }"
-        :style="[{ '--tilt': card ? `${tilt(i)}deg` : '0deg' }, card ? dragStyle(card, i) : undefined]"
+        v-for="(entry, i) in slots" :key="entry?.id ?? `empty-${i}`" :class="{ spare: !entry }"
+        :style="[{ '--tilt': entry ? `${tilt(i)}deg` : '0deg' }, entry ? dragStyle(entry, i) : undefined]"
       >
-        <template v-if="card">
+        <template v-if="entry">
           <button
-            type="button" class="pin" :class="[cardFrame(card), { framed: !!cardFrame(card), movable: editable && pinned.length > 1 }]"
-            :title="card.name" @click="openPin(card)"
+            type="button" class="pin"
+            :class="[entry.card ? cardFrame(entry.card) : 'photo', entry.photo?.kind, {
+              framed: !!entry.card && !!cardFrame(entry.card), movable: editable && pinned.length > 1, still: !openable(entry),
+            }]"
+            :title="entryName(entry)" :aria-label="entryName(entry)" @click="openPin(entry, $event)"
             @pointerdown="pressPin($event, i)" @pointermove="move" @pointerup="release" @pointercancel="cancel" @lostpointercapture="cancel"
           >
-            <img :src="assetUrl(card.thumb)" :alt="card.name" decoding="async" draggable="false" />
+            <img v-if="entry.card" :src="assetUrl(entry.card.thumb)" :alt="entry.card.name" decoding="async" draggable="false" />
+            <span v-else class="photo-fit"><PhotoThumb class="shot" :item="entry.photo" /></span>
           </button>
-          <button v-if="editable" type="button" class="drop" title="取下" :aria-label="`取下${card.name}`" @click="emit('drop', card)">
+          <button v-if="editable" type="button" class="drop" title="取下" :aria-label="`取下${entryName(entry)}`" @click="emit('drop', entry)">
             <Icon name="close" :size="10" />
           </button>
         </template>
@@ -494,6 +509,37 @@ button.art-box:hover .art {
 }
 .pin.framed img {
   border-radius: calc(var(--radius-m) - 3px);
+}
+/* A photocard in its clear sleeve, as in the album; the slot keeps the card's size. */
+.pin.photo {
+  position: relative;
+  border-radius: var(--radius-s);
+  background: #fff;
+}
+.pin.photo.sign {
+  background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
+}
+.pin.still {
+  cursor: default;
+}
+.photo-fit {
+  position: absolute;
+  inset: 3px;
+  container-type: size;
+}
+.photo-fit .shot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(100cqh * 54 / 86);
+  height: 100cqh;
+  translate: -50% -50%;
+}
+/* Turned a quarter clockwise: its long side runs down the slot. */
+.photo-fit .shot.wide {
+  width: 100cqh;
+  height: calc(100cqh * 54 / 86);
+  rotate: 90deg;
 }
 .pin.empty {
   display: grid;

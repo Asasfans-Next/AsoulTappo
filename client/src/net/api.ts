@@ -166,6 +166,12 @@ export interface Board {
   me: { rank: number | null; cards: number; big: number; skins: number; score: number; off: BoardOff | null };
 }
 export type LoadoutPatch = Partial<Loadout>;
+/** Saves holding photocards, by series (GET /api/photocards/holders): `collectors` hold any card of the series, `cards`
+ *  and `signed` each card and its signed version. `at` is when it was counted, in Unix seconds. */
+export interface PhotoHolders {
+  at: number;
+  series: Record<string, { collectors: number; cards: Record<string, number>; signed: Record<string, number> }>;
+}
 
 /** A feedback from the settings page (server/app/feedback.py); [requestId] names a draft's sends (servers from 1.3.0). */
 export interface FeedbackBody { text: string; contact: string; system: string; log: string; requestId?: string }
@@ -332,11 +338,14 @@ export class Api {
   /** Pays the card's prize; safe to repeat. */
   scratchReveal = (card: number) => this.call<ScratchRevealResult>("POST", "/api/scratch/reveal", { card });
   collection = () => this.call<Collection>("GET", "/api/collection");
-  loadout = () => this.call<Loadout>("GET", "/api/loadout");
-  setLoadout = (patch: LoadoutPatch) => this.call<Loadout>("POST", "/api/loadout", patch);
+  /** `photos=1`: this client knows photocard entries in the showcase (src/showcase.ts); servers before them ignore it. */
+  loadout = () => this.call<Loadout>("GET", "/api/loadout?photos=1");
+  setLoadout = (patch: LoadoutPatch) => this.call<Loadout>("POST", "/api/loadout?photos=1", patch);
   board = () => this.call<Board>("GET", "/api/board?order=score");
   boardProfile = (id: string) =>
-    this.call<MemberProfile>("GET", `/api/board/profile/${encodeURIComponent(id)}?showcase=${MAX_SHOWCASE}`);
+    this.call<MemberProfile>("GET", `/api/board/profile/${encodeURIComponent(id)}?showcase=${MAX_SHOWCASE}&photos=1`);
+  /** How many saves hold each photocard; 404 on servers from before it. */
+  photoHolders = () => this.call<PhotoHolders>("GET", "/api/photocards/holders");
   info = () => this.call<ServerInfo>("GET", "/api/info", undefined, {});
   /** The newest client release, which the server reads from the main site. */
   latestRelease = () => this.call<ReleaseInfo>("GET", "/api/client/release", undefined, {});

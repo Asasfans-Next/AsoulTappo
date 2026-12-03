@@ -186,7 +186,7 @@ export class RoomClient {
     this.send({ type: "set_name", name });
   }
   sendProfile(id: string): void {
-    this.send({ type: "profile", id, showcase: MAX_SHOWCASE });
+    this.send({ type: "profile", id, showcase: MAX_SHOWCASE, photos: true });
   }
   sendEmote(emote: string): void {
     this.send({ type: "emote", emote });

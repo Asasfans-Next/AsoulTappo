@@ -11,7 +11,9 @@ import { mountScene, onPhotoLost, photoGl, type Mount } from "../../photo/engine
 import type { CardPlace } from "../../photo/place";
 import { createViewer, type Viewer } from "../../photo/viewer";
 import { formatCount } from "../../income";
-import { photoView, type PhotocardSettled } from "../../stores/photocards";
+import { holderShare, photoHolders, refreshPhotoHolders, shareLine } from "../../stores/photoHolders";
+import { loadPhotocards, photoState, photoView, type PhotocardSettled } from "../../stores/photocards";
+import { online } from "../../stores/player";
 import { settings } from "../../stores/settings";
 import { reducedMotion } from "../../stores/theme";
 import { ui } from "../../stores/ui";
@@ -40,7 +42,12 @@ const calm = computed(() => reducedMotion.value);
 const pageActive = usePageActive();
 const info = computed(() => manifest.photocards.find((s) => s.id === props.item.series));
 const owned = computed(() => photoView(props.item.series).owned.has(props.item.id));
+// Opened from a profile, the save's own photocards may not have been loaded yet.
+if (online.value && !photoState.value) void loadPhotocards();
 const pair = computed(() => photoPair(props.item));
+/** How much of the server holds this face of the card; null without a count. */
+const share = computed(() => holderShare(photoHolders.value, props.item));
+void refreshPhotoHolders();
 const signed = computed(() => props.item.kind === "sign");
 const tones = computed(() => props.item.characters.map(characterColor));
 const wash = computed(() => {
@@ -206,6 +213,7 @@ onDeactivated(() => {
             </p>
             <p class="where"><b>{{ info?.name }}</b>{{ info?.event }}</p>
             <p class="own" :class="{ yes: owned }"><Icon :name="owned ? 'check' : 'lock'" :size="14" />{{ owned ? "已拥有" : "未拥有" }}</p>
+            <p v-if="share !== null" class="share">{{ shareLine(share) }}</p>
             <p v-if="settled" class="settled"><Icon name="shard" :size="13" />换签名余下 {{ settled.cards }} 张<b>+{{ formatCount(settled.shards) }}</b></p>
           </div>
         </Transition>
@@ -381,6 +389,12 @@ h3 {
 }
 .own.yes {
   color: var(--c-700);
+}
+.share {
+  margin-top: 4px !important;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--ink-3);
 }
 .settled {
   display: flex;

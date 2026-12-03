@@ -45,7 +45,7 @@ export interface Settings {
   hideNicks: boolean;
   /** Name plate worn on partners' desks: a big hidden card id or a manifest `plates` id ("" = none). */
   plate: string;
-  /** Card ids pinned to the profile room members open, at most three, in order. */
+  /** Card ids and photocard item ids pinned to the profile room members open (src/showcase.ts), at most MAX_SHOWCASE, in order. */
   showcase: string[];
   /** Ranked on the collection board (the 排行 page); off keeps the save off it. */
   onBoard: boolean;

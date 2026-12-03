@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { characterColor, manifest } from "../../manifest";
 import { photoItems, type PhotoItem } from "../../photocards";
 import { placeOf, type CardPlace } from "../../photo/place";
+import { holderShare, photoHolders, refreshPhotoHolders, shareFigure } from "../../stores/photoHolders";
 import { loadPhotocards, photoAlbums, photoShelf, photoState, photoView } from "../../stores/photocards";
 import { online } from "../../stores/player";
 import { ui } from "../../stores/ui";
@@ -33,6 +34,13 @@ const sections = computed(() => albumSections(shown.value).map((s) => ({
   ...s, color: s.member ? characterColor(s.member) : "",
   got: s.items.filter((i) => view.value.owned.has(i.id)).length,
 })));
+
+/** Under each card, how much of the server holds it; nothing without a count. */
+const figureOf = (item: PhotoItem) => {
+  const share = holderShare(photoHolders.value, item);
+  return share === null ? "" : shareFigure(share);
+};
+void refreshPhotoHolders();
 
 const wall = ref<HTMLElement>();
 watch(online, (on) => { if (on && !photoState.value) void loadPhotocards(); }, { immediate: true });
@@ -69,14 +77,17 @@ function toShop() {
         <small :class="{ full: s.got === s.items.length }"><b>{{ s.got }}</b>/{{ s.items.length }}</small>
       </h4>
       <div class="row" :class="{ wide: s.wide }">
-        <button
-          v-for="item in s.items" :key="item.id" type="button" class="sleeve" :class="[item.kind, { miss: !view.owned.has(item.id) }]"
-          :title="photoName(item)" :aria-label="photoName(item)" data-rise
-          @click="inspect(item, $event)"
-        >
-          <PhotoThumb :item="item" :dim="!view.owned.has(item.id)" lazy />
-          <span v-if="item.kind === 'sign'" class="mark" aria-hidden="true"><Icon name="pencil" :size="9" /></span>
-        </button>
+        <div v-for="item in s.items" :key="item.id" class="slot" data-rise>
+          <button
+            type="button" class="sleeve" :class="[item.kind, { miss: !view.owned.has(item.id) }]"
+            :title="photoName(item)" :aria-label="photoName(item)"
+            @click="inspect(item, $event)"
+          >
+            <PhotoThumb :item="item" :dim="!view.owned.has(item.id)" lazy />
+            <span v-if="item.kind === 'sign'" class="mark" aria-hidden="true"><Icon name="pencil" :size="9" /></span>
+          </button>
+          <small v-if="figureOf(item)" class="share">{{ figureOf(item) }}</small>
+        </div>
       </div>
     </section>
     <p v-if="!shown.length" class="ui-empty">没有符合的小卡</p>
@@ -166,6 +177,20 @@ h4 small.full b {
 }
 .row.wide {
   grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.slot > .sleeve {
+  align-self: stretch;
+}
+/* How much of the server holds the card. */
+.share {
+  font: 700 var(--fs-caption)/1 var(--font-latin);
+  color: var(--ink-3);
 }
 /* A sleeve: the card with the rim of clear film around it. */
 .sleeve {

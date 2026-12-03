@@ -139,11 +139,11 @@ describe("rollStartupCharacter", () => {
         } as Response;
       }
       if (url.endsWith("/collection")) return response({ owned: {}, recent: [] });
-      if (url.endsWith("/loadout") && init?.method === "POST") {
+      if (url.endsWith("/loadout?photos=1") && init?.method === "POST") {
         pushed.push(JSON.parse(String(init.body)));
         return response({ ok: true });
       }
-      if (url.endsWith("/loadout")) return response({ character: "贝拉", favorites: [], plate: null, showcase: [] });
+      if (url.endsWith("/loadout?photos=1")) return response({ character: "贝拉", favorites: [], plate: null, showcase: [] });
       return response({ player: "guest-player", shards: 0 });
     });
 

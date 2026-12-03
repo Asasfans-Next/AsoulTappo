@@ -32,6 +32,21 @@ describe("Api", () => {
       method: "POST", headers: expect.objectContaining({ Authorization: "Bearer acct", "X-Player-Token": "guest" }),
     }));
   });
+  it("says it knows photocards in the showcase when it reads and writes the loadout and opens a board profile", async () => {
+    const f = vi.fn(() => resp(200, {}));
+    const api = new Api(() => "http://h", () => "tok", f);
+    await api.loadout();
+    expect(f).toHaveBeenLastCalledWith("http://h/api/loadout?photos=1", expect.objectContaining({ method: "GET" }));
+    const showcase = ["c1", "photo:asoul2026/group-1", "sign:asoul2026/diana-1"];
+    await api.setLoadout({ showcase });
+    expect(f).toHaveBeenLastCalledWith("http://h/api/loadout?photos=1", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ showcase }),
+    }));
+    await api.boardProfile("a b");
+    expect(f).toHaveBeenLastCalledWith("http://h/api/board/profile/a%20b?showcase=5&photos=1", expect.objectContaining({ method: "GET" }));
+    await api.photoHolders();
+    expect(f).toHaveBeenLastCalledWith("http://h/api/photocards/holders", expect.objectContaining({ method: "GET" }));
+  });
   it("keeps the choice details of a 409", async () => {
     const detail = { code: "account_has_save", message: "账号已有桌宠存档", account: { shards: 1 }, guest: { shards: 2 } };
     const api = new Api(() => "http://h", () => "t", () => resp(409, { detail }));

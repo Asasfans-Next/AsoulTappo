@@ -2,7 +2,7 @@ import { computed, reactive, ref, watch } from "vue";
 import {
   Api, ActivityReporter, ApiError, newToken,
   type Board, type CheckinMonth, type CheckinResult, type Collection, type Credential, type Drop, type DropHistory, type HistoryDrop, type Loadout, type LoadoutPatch, type MainUser,
-  type PlayerStatus, type ResonanceResult, type ScratchCard, type ScratchRevealResult,
+  type PhotoHolders, type PlayerStatus, type ResonanceResult, type ScratchCard, type ScratchRevealResult,
 } from "../net/api";
 import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberProfile } from "../net/protocol";
 import { trustedOrigin } from "../net/trust";
@@ -20,6 +20,7 @@ import { APP_VERSION } from "../version";
 import { STANDALONE, StandaloneRefused } from "../edition";
 import { hallOn } from "../ddz/hall";
 import { noteAccepted, noteRefusal } from "./outdated";
+import { isPhotoEntry } from "../showcase";
 
 const TOKEN_KEY = "asoultappo.token.v1";
 
@@ -823,7 +824,8 @@ export function sanitizeLoadout(): void {
   const favs = settings.favorites.filter((k) => ownsEmote(k, owned));
   if (favs.length !== settings.favorites.length) settings.favorites = favs;
   if (settings.plate && !plateUnlocked(settings.plate, owned)) settings.plate = "";
-  const shown = settings.showcase.filter((id) => (owned[`card:${id}`] ?? 0) > 0);
+  // Photocards are not in the collection: stores/photocards.ts takes down those the save no longer holds.
+  const shown = settings.showcase.filter((id) => isPhotoEntry(id) || (owned[`card:${id}`] ?? 0) > 0);
   if (shown.length !== settings.showcase.length) settings.showcase = shown;
 }
 
@@ -878,6 +880,13 @@ export async function loadDdzLobby(hall?: string): Promise<DdzLobby | "off" | nu
       if (lobby && session === current) ddzHallOn.value = lobby !== "off" && (lobby.hallSame === true || hallOn(lobby));
       return lobby;
     });
+}
+
+/** How many saves hold each photocard; null when the server has no such count (404) or does not answer. */
+export async function loadPhotoHolders(): Promise<PhotoHolders | null> {
+  if (isMirrorWindow) return requestDesktop<PhotoHolders | null>("loadPhotoHolders").catch(() => null);
+  const session = current;
+  return serial(session, () => session.api.photoHolders()).catch(() => null);
 }
 
 /** The profile of a save on the collection board; null when it is no longer on it or the server does not answer. */

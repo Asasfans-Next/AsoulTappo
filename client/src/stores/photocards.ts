@@ -9,6 +9,7 @@
 import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 import { STANDALONE } from "../edition";
 import { toHttpBase } from "../net/protocol";
+import { isPhotoEntry } from "../showcase";
 import { photoItem, photoItems, photoItemsOf, photoSeries } from "../photocards";
 import { economy, type PhotocardConfig } from "./economy";
 import { parkTry, type ParkError } from "./park";
@@ -235,6 +236,13 @@ async function request(method: "GET" | "POST", path: string, body?: unknown): Pr
 
 function take(state: PhotocardState): void {
   photoState.value = state;
+  // Photocards on the profile that the save no longer holds come down, as cards do (stores/player.ts sanitizeLoadout).
+  const shown = settings.showcase.filter((id) => {
+    const item = isPhotoEntry(id) ? photoItem(id) : undefined;
+    const save = item && state.series[item.series];
+    return !save || !Array.isArray(save.owned) || save.owned.includes(id);
+  });
+  if (shown.length !== settings.showcase.length) settings.showcase = shown;
   for (const { id: series } of photoSeries) {
     const box = state.series[series]?.box;
     if (!box) {

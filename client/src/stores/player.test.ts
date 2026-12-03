@@ -204,7 +204,7 @@ it("equips an original member when a saved skin is locked after collection loads
 it("takes off a plate whose set is not collected and sends the one that is", async () => {
   const sent: unknown[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/loadout") && init?.body) sent.push(JSON.parse(String(init.body)));
+    if (url.endsWith("/loadout?photos=1") && init?.body) sent.push(JSON.parse(String(init.body)));
     return response(url.endsWith("/collection") ? { owned: {}, recent: [] } : { shards: 1600 });
   });
   const { settings, p } = await setup();
@@ -227,7 +227,7 @@ it("takes off a plate whose set is not collected and sends the one that is", asy
 it("takes off 阿草's plate before a server without the set ever hears of it", async () => {
   const sent: unknown[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/loadout") && init?.body) {
+    if (url.endsWith("/loadout?photos=1") && init?.body) {
       const body = JSON.parse(String(init.body));
       sent.push(body);
       // an older server knows no such plate
@@ -260,7 +260,7 @@ function loadoutServer(stored: unknown, failPull = false, pullGate: Promise<void
   const calls: string[] = [];
   const pushed: Record<string, unknown>[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/loadout")) {
+    if (url.endsWith("/loadout?photos=1")) {
       if (init?.method === "POST") {
         calls.push("push");
         pushed.push(JSON.parse(String(init.body)));
@@ -363,7 +363,7 @@ it("tries again after a heartbeat when another save's loadout could not be loade
   let fail = true;
   let pulls = 0;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/loadout") && init?.method !== "POST") {
+    if (url.endsWith("/loadout?photos=1") && init?.method !== "POST") {
       pulls++;
       return fail ? ({ ok: false, status: 500, json: async () => ({}) } as Response) : response({ character: "贝拉", favorites: [], plate: null });
     }
@@ -721,4 +721,37 @@ it("keeps the same status reference on equivalent heartbeats and updates when an
   expect(p.status.value).not.toBe(secondRef);
   expect(changes).toBe(2);
   stop();
+});
+
+// ---------------------------------------------------------------- photocards on the profile
+it("keeps pinned photocards when it takes down cards the save does not hold", async () => {
+  vi.stubGlobal("fetch", async (url: string) =>
+    response(url.endsWith("/collection") ? { owned: { "card:held": 1 }, recent: [] } : { player: "p1", shards: 0 }));
+  const { settings, p } = await setup();
+  await vi.advanceTimersByTimeAsync(0);
+  p.collection.owned["card:held"] = 1;
+  settings.showcase = ["photo:asoul2026/group-1", "gone", "held", "sign:asoul2026/diana-1"];
+  p.sanitizeLoadout();
+  expect(settings.showcase).toEqual(["photo:asoul2026/group-1", "held", "sign:asoul2026/diana-1"]);
+});
+
+it("answers the holders count, and null from a server without it or with no answer", async () => {
+  const count = { at: 1, series: { asoul2026: { collectors: 2, cards: { "diana-1": 1 }, signed: {} } } };
+  let answer: "ok" | "404" | "down" = "ok";
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/api/photocards/holders")) {
+      if (answer === "down") throw new TypeError("Failed to fetch");
+      if (answer === "404") return { ok: false, status: 404, json: async () => ({ detail: "Not Found" }) } as Response;
+      return response(count);
+    }
+    return response(url.endsWith("/collection") ? { owned: {}, recent: [] } : { player: "p1", shards: 0 });
+  });
+  const { p } = await setup();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(await p.loadPhotoHolders()).toEqual(count);
+  answer = "404";
+  expect(await p.loadPhotoHolders()).toBeNull();
+  answer = "down";
+  expect(await p.loadPhotoHolders()).toBeNull();
+  expect(p.error.value).toBe("");
 });
