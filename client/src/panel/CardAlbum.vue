@@ -21,7 +21,7 @@ defineEmits<{ inspect: [card: ManifestCard, from: DOMRect | undefined, cards: Ma
 const owned = (c: ManifestCard) => collection.owned[`card:${c.id}`] ?? 0;
 const holo = (c: ManifestCard) => ownsHolo(c, collection.owned);
 /** Under 镭射 a card without its holo version is dimmed, even when the card itself is owned. */
-const locked = (c: ManifestCard) => (props.filter === "holo" ? !holo(c) : !owned(c));
+const locked = (c: ManifestCard) => (props.filter.kind === "holo" ? !holo(c) : !owned(c));
 
 // One holo card at a time runs the shading: the one under the pointer, until it is level again after the pointer left.
 const tilting = ref<string | null>(null);
@@ -91,7 +91,7 @@ const visible = computed(() => albumCards(props.cards, props.filter, collection.
         class="slot ui-tile" :class="[card.tier, { locked: locked(card), tilting: tilting === card.id }]"
         :title="card.name" data-rise
         @pointerenter="enter(card)" @pointermove="move(card, $event)" @pointerleave="exit(card)"
-        @click="stopTilt(); $emit('inspect', card, owned(card) ? ($event.currentTarget as HTMLElement).querySelector('.art')?.getBoundingClientRect() : undefined, filter === 'missing' ? undefined : visible)"
+        @click="stopTilt(); $emit('inspect', card, owned(card) ? ($event.currentTarget as HTMLElement).querySelector('.art')?.getBoundingClientRect() : undefined, filter.own === 'missing' ? undefined : visible)"
       >
         <span
           class="art ui-frame ui-well" :class="[cardFrame(card), { framed: !!cardFrame(card) }]"

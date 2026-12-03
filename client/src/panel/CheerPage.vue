@@ -3,6 +3,7 @@
 // the top three as their pets standing on a podium, the rest as rows, ranked by collection score.
 import { computed, onActivated, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
+import type { AlbumFilter } from "../cards";
 import { characters } from "../characters";
 import { characterColor, getCard, manifest, memberOf, type ManifestCard } from "../manifest";
 import { collectionProgress } from "../items";
@@ -44,6 +45,8 @@ function choosePlate(id: string) {
 }
 /** Owned cards not on show yet; the album lists hidden cards first. */
 const pickable = computed(() => manifest.cards.filter((c) => !settings.showcase.includes(c.id)));
+/** The showcase is picked from the cards the save holds. */
+const OWNED_CARDS: AlbumFilter = { kind: "all", own: "owned" };
 function chooseCard(card: ManifestCard) {
   if (!settings.showcase.includes(card.id) && settings.showcase.length < MAX_SHOWCASE) {
     settings.showcase = [...settings.showcase, card.id];
@@ -223,7 +226,7 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
       </div>
     </Modal>
     <Modal v-else-if="editing === 'card'" title="选展示卡" heading wide @close="editing = null">
-      <div class="card-pick"><CardAlbum :cards="pickable" filter="owned" @inspect="chooseCard" /></div>
+      <div class="card-pick"><CardAlbum :cards="pickable" :filter="OWNED_CARDS" @inspect="chooseCard" /></div>
     </Modal>
     <Modal v-if="showingPoints" title="收藏分" heading @close="showingPoints = false">
       <table class="points"><tbody>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { albumCards, byTier, cardFrame, cardLabel, cardProgress, cardWord, holoId, ownsHolo, playsCardVideo, poolName } from "./cards";
+import { albumCards, byTier, cardFrame, cardLabel, cardProgress, cardWord, holoId, ownsHolo, playsCardVideo, poolName, type AlbumFilter } from "./cards";
 import { manifest } from "./manifest";
 
 describe("cardWord", () => {
@@ -119,21 +119,35 @@ describe("holo versions", () => {
 
 describe("albumCards", () => {
   const holos = manifest.cards.filter((c) => c.holo);
+  const by = (kind: AlbumFilter["kind"], own: AlbumFilter["own"] = "all"): AlbumFilter => ({ kind, own });
   it("lists the 21 holo cards under 镭射, owned or not", () => {
-    expect(albumCards(manifest.cards, "holo", {}).map((c) => c.id).sort()).toEqual(holos.map((c) => c.id).sort());
+    expect(albumCards(manifest.cards, by("holo"), {}).map((c) => c.id).sort()).toEqual(holos.map((c) => c.id).sort());
     const one = holos[3]!;
-    expect(albumCards(manifest.cards, "holo", { [`holo:${one.id}`]: 1 })).toHaveLength(21);
+    expect(albumCards(manifest.cards, by("holo"), { [`holo:${one.id}`]: 1 })).toHaveLength(21);
   });
 
   it("filters by the card itself otherwise, hidden cards first", () => {
     const card = holos[0]!;
     // A holo version alone does not make the card owned.
-    expect(albumCards(manifest.cards, "owned", { [`holo:${card.id}`]: 1 })).toEqual([]);
-    expect(albumCards(manifest.cards, "owned", { [`card:${card.id}`]: 1 }).map((c) => c.id)).toEqual([card.id]);
-    expect(albumCards(manifest.cards, "missing", { [`card:${card.id}`]: 1 })).toHaveLength(manifest.cards.length - 1);
-    expect(albumCards(manifest.cards, "hidden", {}).every((c) => c.tier !== "normal")).toBe(true);
-    const all = albumCards(manifest.cards, "all", {});
+    expect(albumCards(manifest.cards, by("all", "owned"), { [`holo:${card.id}`]: 1 })).toEqual([]);
+    expect(albumCards(manifest.cards, by("all", "owned"), { [`card:${card.id}`]: 1 }).map((c) => c.id)).toEqual([card.id]);
+    expect(albumCards(manifest.cards, by("all", "missing"), { [`card:${card.id}`]: 1 })).toHaveLength(manifest.cards.length - 1);
+    expect(albumCards(manifest.cards, by("hidden"), {}).every((c) => c.tier !== "normal")).toBe(true);
+    const all = albumCards(manifest.cards, by("all"), {});
     expect(all).toHaveLength(manifest.cards.length);
     expect(all.map((c) => c.tier)).toEqual([...all].sort(byTier).map((c) => c.tier));
+  });
+
+  it("takes a kind and what the save holds at once", () => {
+    const hidden = manifest.cards.filter((c) => c.tier !== "normal");
+    const [got, other] = [hidden[0]!, holos[0]!];
+    const owned = { [`card:${got.id}`]: 1, [`card:${other.id}`]: 1 };
+    expect(albumCards(manifest.cards, by("hidden", "owned"), owned).map((c) => c.id)).toEqual([got.id]);
+    expect(albumCards(manifest.cards, by("hidden", "missing"), owned)).toHaveLength(hidden.length - 1);
+    // Under 镭射, owned means the holo version: the card alone does not count.
+    expect(albumCards(manifest.cards, by("holo", "owned"), owned)).toEqual([]);
+    const holoOwned = { ...owned, [`holo:${other.id}`]: 1 };
+    expect(albumCards(manifest.cards, by("holo", "owned"), holoOwned).map((c) => c.id)).toEqual([other.id]);
+    expect(albumCards(manifest.cards, by("holo", "missing"), holoOwned)).toHaveLength(holos.length - 1);
   });
 });

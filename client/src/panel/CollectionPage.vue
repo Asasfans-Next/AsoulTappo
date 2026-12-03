@@ -14,13 +14,14 @@ import ItemArt from "../ui/ItemArt.vue";
 import VirtualGrid from "../ui/VirtualGrid.vue";
 import SegTabs from "../ui/SegTabs.vue";
 import FilterChips from "../ui/FilterChips.vue";
+import FacetChips from "../ui/FacetChips.vue";
 import Icon from "../ui/Icon.vue";
-import { cardProgress, poolName, type AlbumFilter } from "../cards";
+import { cardProgress, poolName, type AlbumFilter, type OwnFilter } from "../cards";
 import CardAlbum from "./CardAlbum.vue";
 import CardDetail from "./CardDetail.vue";
 import CraftAction from "../ui/CraftAction.vue";
 import SkinAlbum from "./SkinAlbum.vue";
-import { PHOTO_FILTERS, type PhotoFilter } from "./photo/labels";
+import { PHOTO_KIND_CHIPS, photoFilterOf, type PhotoFilter } from "./photo/labels";
 import { rise } from "../ui/motion";
 import { STANDALONE } from "../edition";
 
@@ -29,7 +30,6 @@ const PhotoAlbum = defineAsyncComponent(() => {
   return import("./photo/PhotoAlbum.vue");
 });
 
-type OwnFilter = "all" | "owned" | "missing";
 const OWN_FILTERS = [
   { id: "all", label: "全部" },
   { id: "owned", label: "已拥有" },
@@ -174,27 +174,27 @@ const category = computed({
   get: () => (picked.value === "photo" && !photoAlbums.value.length ? "card" : picked.value),
   set: (id) => { picked.value = id; },
 });
-const photoFilter = ref<PhotoFilter>("all");
+const photoFilter = ref<PhotoFilter>({ kind: "all", own: "all" });
 const selectedSeries = ref("all");
-const cardFilter = ref<AlbumFilter>("all");
+const cardFilter = ref<AlbumFilter>({ kind: "all", own: "all" });
 // Asked from another page (the resonance page's holo collection, its photocards): all the cards, at that filter.
 watch(() => ui.dexFilter, (filter) => {
   if (!filter) return;
   if (filter === "holo") {
     category.value = "card";
     selectedSeries.value = "all";
-    cardFilter.value = filter;
+    cardFilter.value = { kind: "holo", own: "all" };
   } else {
     category.value = "photo";
-    photoFilter.value = PHOTO_FILTERS.find((f) => `photo:${f.id}` === filter)?.id ?? "all";
+    photoFilter.value = photoFilterOf(filter.slice("photo:".length));
   }
   ui.dexFilter = "";
 }, { immediate: true });
-const CARD_FILTERS = [
-  { id: "all", label: "全部" }, { id: "hidden", label: "隐藏款" }, { id: "holo", label: "镭射" },
-  // The standalone edition owns everything: these would only show all or nothing.
-  ...(STANDALONE ? [] : [{ id: "owned", label: "已拥有" }, { id: "missing", label: "未拥有" }]),
-];
+/** The kinds of card the album filters by; what the save holds goes with any of them (FacetChips). */
+const CARD_KIND_CHIPS = [{ id: "hidden", label: "隐藏款" }, { id: "holo", label: "镭射" }] as const;
+const OWN_CHIPS = [{ id: "owned", label: "已拥有" }, { id: "missing", label: "未拥有" }] as const;
+// The standalone edition owns every card: these would only show all or nothing.
+const CARD_OWN_CHIPS = STANDALONE ? [] : OWN_CHIPS;
 const cards = computed(() => manifest.cards.filter((c) => selectedSeries.value === "all" || c.series === selectedSeries.value));
 /** Holo versions count as cards of their own, as in the collection progress. */
 const seriesCount = (list: ManifestCard[]) => cardProgress(list, collection.owned).join("/");
@@ -224,8 +224,8 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
   <div class="collection-page">
     <div class="dex-bar">
       <SegTabs v-model="category" class="dex-kind" :tabs="categories" :style="{ '--kinds': categories.length }" label="图鉴分类" />
-      <FilterChips v-if="category === 'card'" v-model="cardFilter" :options="CARD_FILTERS" label="卡片筛选" />
-      <FilterChips v-else-if="category === 'photo'" v-model="photoFilter" :options="PHOTO_FILTERS" label="小卡筛选" />
+      <FacetChips v-if="category === 'card'" v-model="cardFilter" :kinds="CARD_KIND_CHIPS" :owns="CARD_OWN_CHIPS" label="卡片筛选" />
+      <FacetChips v-else-if="category === 'photo'" v-model="photoFilter" :kinds="PHOTO_KIND_CHIPS" :owns="OWN_CHIPS" label="小卡筛选" />
       <span v-else-if="category === 'emote'" class="progress">已解锁 <b>{{ progress.owned }}</b> / {{ progress.total }}</span>
     </div>
     <template v-if="category === 'card'">

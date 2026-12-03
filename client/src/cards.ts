@@ -48,19 +48,27 @@ export function cardProgress(cards: readonly ManifestCard[], owned: Record<strin
   return [have, total];
 }
 
-/** `holo` lists the cards with a holo version, whether or not it is owned. */
-export type AlbumFilter = "all" | "hidden" | "owned" | "missing" | "holo";
+/** What the save holds, as the albums filter it. */
+export type OwnFilter = "all" | "owned" | "missing";
+/** Which cards an album lists: `holo` the cards with a holo version, whether or not it is owned. */
+export type CardKindFilter = "all" | "hidden" | "holo";
+/** An album's filter: a kind and what the save holds, both at once. */
+export interface AlbumFilter {
+  kind: CardKindFilter;
+  own: OwnFilter;
+}
 
-/** The album's cards under a filter, hidden cards first. */
+/**
+ * The album's cards under a filter, hidden cards first. Under 镭射 a card counts as owned by its holo version, as the
+ * album dims it (CardAlbum.vue); elsewhere by the card itself.
+ */
 export function albumCards(cards: readonly ManifestCard[], filter: AlbumFilter, owned: Record<string, number>): ManifestCard[] {
-  const has = (c: ManifestCard) => (owned[`card:${c.id}`] ?? 0) > 0;
+  const has = (c: ManifestCard) => (filter.kind === "holo" ? ownsHolo(c, owned) : (owned[`card:${c.id}`] ?? 0) > 0);
   return cards
     .filter((c) => {
-      if (filter === "owned") return has(c);
-      if (filter === "missing") return !has(c);
-      if (filter === "hidden") return c.tier !== "normal";
-      if (filter === "holo") return !!c.holo;
-      return true;
+      if (filter.kind === "hidden" && c.tier === "normal") return false;
+      if (filter.kind === "holo" && !c.holo) return false;
+      return filter.own === "all" || has(c) === (filter.own === "owned");
     })
     .sort(byTier);
 }
