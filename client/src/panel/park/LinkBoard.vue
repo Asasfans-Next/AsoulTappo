@@ -344,8 +344,13 @@ watch(() => props.flip, flipIn, { flush: "post" });
   transition: inset var(--dur-slow) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
 }
 .tile img {
-  width: 84%;
-  height: 84%;
+  width: 92%;
+  height: 92%;
+  /* Inside the tile's rounded corners: the face's radius less the 4% around the picture. */
+  border-radius: calc(var(--tile) * 0.16);
+  /* A grid item keeps a minimum size from its content: without these a tall picture stands out of the tile. */
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
