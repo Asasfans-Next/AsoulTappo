@@ -90,6 +90,36 @@ def test_announcements_are_stored_and_expire(notice_env, monkeypatch):
     assert [a["id"] for a in main.load_notice(g.store).announcements] == ["a1", "a2"]
 
 
+def test_announcement_image_and_button_round_trip(notice_env):
+    c, *_ = notice_env
+    image = {"url": "https://example.com/notice.png", "width": 800, "height": 400}
+    url = "https://example.com/notice"
+    body = {"announcements": [
+        {"id": "a1", "title": "活动", "image": image, "buttonLabel": "查看活动", "url": url},
+        {"id": "a2", "title": "维护"},
+    ]}
+    r = c.put("/admin/notice", json=body, headers=KEY)
+    assert r.status_code == 200
+    saved = r.json()["announcements"]
+    assert [(a["image"], a["buttonLabel"], a["url"]) for a in saved] == [
+        (image, "查看活动", url), (None, "", None),
+    ]
+    assert c.get("/admin/notice", headers=KEY).json()["announcements"] == saved
+    assert c.get("/api/client/release").json()["announcements"] == saved
+
+
+@pytest.mark.parametrize("fields", [
+    {"url": "http://example.com/notice"},
+    {"image": {"url": "http://example.com/notice.png", "width": 800, "height": 400}},
+    {"image": {"url": "https://example.com/notice.png", "width": 0, "height": 400}},
+    {"buttonLabel": "长" * 13},
+])
+def test_notice_rejects_invalid_announcement_image_and_button_fields(notice_env, fields):
+    c, *_ = notice_env
+    body = {"announcements": [{"id": "a1", "title": "活动", **fields}]}
+    assert c.put("/admin/notice", json=body, headers=KEY).status_code == 422
+
+
 def test_notice_needs_the_key_and_a_real_version(notice_env):
     c, *_ = notice_env
     assert c.put("/admin/notice", json={"minVersion": "1.1.3"}).status_code == 404

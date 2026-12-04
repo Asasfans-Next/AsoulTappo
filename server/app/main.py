@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, unquote
-from typing import Awaitable, Callable, Literal, TypeVar
+from typing import Annotated, Awaitable, Callable, Literal, TypeVar
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi import Path as PathParam
@@ -25,7 +25,7 @@ from starlette.websockets import WebSocketState
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import AfterValidator, BaseModel, Field, ValidationError, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from . import analytics
@@ -1524,6 +1524,12 @@ async def admin_set_blocked_words(body: BlockedWordsBody, who: str = Depends(act
     return {"count": len(body.words)}
 
 
+class NoticeImage(BaseModel):
+    url: Annotated[str, Field(max_length=512), AfterValidator(notices._https_url)]
+    width: int = Field(ge=1, le=10000, strict=True)
+    height: int = Field(ge=1, le=10000, strict=True)
+
+
 class Announcement(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     title: str = Field(min_length=1, max_length=40)
@@ -1533,6 +1539,9 @@ class Announcement(BaseModel):
     # Shown again on each China day's first panel opening until the player turns it off (clients from 1.2.2; older
     # ones show it once).
     daily: bool = False
+    image: NoticeImage | None = None
+    buttonLabel: str = Field(default="", max_length=12)
+    url: Annotated[str, Field(max_length=2048), AfterValidator(notices._https_url)] | None = None
 
 
 class NoticeBody(BaseModel):
