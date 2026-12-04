@@ -444,6 +444,26 @@ describe("minimum version, dual-track updates, and announcements", () => {
     vi.useRealTimers();
   });
 
+  it("keeps a notice's picture, button label and link only when they are well formed", async () => {
+    const image = { url: "https://example.com/a.png", width: 640, height: 360 };
+    answer = { version: "0.0.1", notes: "", announcements: [
+      { id: "full", title: "全", body: "", since: 5, image, buttonLabel: "去看看", url: "https://www.bilibili.com/video/BV1xx411c7mD" },
+      { id: "http-image", title: "图", body: "", since: 4, image: { ...image, url: "http://example.com/a.png" } },
+      { id: "zero-width", title: "宽", body: "", since: 3, image: { ...image, width: 0 } },
+      { id: "http-link", title: "链", body: "", since: 2, url: "http://www.bilibili.com/video/BV1xx411c7mD" },
+      { id: "old", title: "旧", body: "旧公告", since: 1 },
+    ] };
+    const u = await import("./update");
+    await u.lookForUpdate();
+    const byId = new Map(u.notices.value.map((a) => [a.id, a]));
+    expect([...byId.keys()]).toEqual(["full", "http-image", "zero-width", "http-link", "old"]);
+    expect(byId.get("full")).toMatchObject({ image, buttonLabel: "去看看", url: "https://www.bilibili.com/video/BV1xx411c7mD" });
+    expect(byId.get("http-image")?.image).toBeNull();
+    expect(byId.get("zero-width")?.image).toBeNull();
+    expect(byId.get("http-link")?.url).toBeNull();
+    expect(byId.get("old")).toMatchObject({ body: "旧公告", image: null, buttonLabel: "", url: null });
+  });
+
   it("dates announcements by the China day, with the year only when it is not this one", async () => {
     const u = await import("./update");
     const now = Date.UTC(2026, 10, 15, 4, 0);

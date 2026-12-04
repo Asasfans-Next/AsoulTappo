@@ -4,11 +4,18 @@
 import { computed, ref } from "vue";
 import Modal from "../ui/Modal.vue";
 import { closeNoticeBoard, dueNotices, noticeDate, notices, noticeSeen, readNotice } from "../stores/update";
+import { isAllowedLiveUrl } from "../calendar/links";
+import { openLiveLink } from "../composables/tauri";
 
 const fresh = ref(new Set(dueNotices.value.map((a) => a.id)));
 const picked = ref(dueNotices.value[0]?.id ?? notices.value[0]?.id ?? "");
 /** The page open now; the newest when the picked one has left the list. */
 const page = computed(() => notices.value.find((a) => a.id === picked.value) ?? notices.value[0]);
+/** Announcements whose picture failed to load; their page shows the text alone. */
+const brokenArt = ref(new Set<string>());
+function artFailed(id: string) {
+  brokenArt.value = new Set([...brokenArt.value, id]);
+}
 
 function pick(id: string) {
   picked.value = id;
@@ -44,11 +51,18 @@ function step(e: KeyboardEvent, i: number) {
       </div>
       <div class="pane">
         <article :key="page.id" class="page ui-scroll" role="tabpanel">
+          <img
+            v-if="page.image && !brokenArt.has(page.id)" class="art" :src="page.image.url"
+            :width="page.image.width" :height="page.image.height" alt="" loading="lazy" @error="artFailed(page.id)"
+          />
           <h4>{{ page.title }}</h4>
           <small v-if="page.since" class="date">{{ noticeDate(page.since) }}</small>
           <p v-if="page.body" class="body">{{ page.body }}</p>
         </article>
         <div class="acts">
+          <button v-if="page.url && isAllowedLiveUrl(page.url)" type="button" class="ui-btn" @click="void openLiveLink(page.url)">
+            {{ page.buttonLabel?.trim() || "查看详情" }}
+          </button>
           <button v-if="page.daily && !noticeSeen(page.id)" type="button" class="ui-btn" @click="readNotice(page.id)">不再出现</button>
           <button type="button" class="ui-btn primary" @click="closeNoticeBoard">知道了</button>
         </div>
@@ -146,6 +160,14 @@ function step(e: KeyboardEvent, i: number) {
   overflow-y: auto;
   padding-right: 4px;
   animation: turn var(--dur-base) var(--ease-out);
+}
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 14px;
+  border-radius: var(--radius-key);
+  background: var(--c-50);
 }
 .page h4 {
   margin: 0;

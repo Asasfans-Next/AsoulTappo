@@ -156,6 +156,20 @@ const isNotice = (a: unknown): a is Announcement => {
     && (n.daily === undefined || typeof n.daily === "boolean") && (n.since === undefined || typeof n.since === "number");
 };
 
+const isHttps = (v: unknown): v is string => typeof v === "string" && v.startsWith("https://");
+const isSize = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+/** Keeps the picture, button label and link only in the shape the board can show; older servers send none. */
+function noticeExtras(a: Announcement): Pick<Announcement, "image" | "buttonLabel" | "url"> {
+  const img = a.image as Partial<NonNullable<Announcement["image"]>> | null | undefined;
+  return {
+    image: img && isHttps(img.url) && isSize(img.width) && isSize(img.height)
+      ? { url: img.url, width: img.width, height: img.height }
+      : null,
+    buttonLabel: typeof a.buttonLabel === "string" ? a.buttonLabel : "",
+    url: isHttps(a.url) ? a.url : null,
+  };
+}
+
 const isOtaOffer = (b: unknown): b is OtaReleaseOffer => {
   const o = b as Partial<OtaReleaseOffer> | null;
   return !!o && typeof o === "object"
@@ -338,7 +352,7 @@ async function askServer(): Promise<ReleaseInfo | null> {
       minVersion: typeof found.minVersion === "string" ? found.minVersion : null,
       minShellVersion: typeof found.minShellVersion === "string" ? found.minShellVersion : null,
       announcements: Array.isArray(found.announcements)
-        ? found.announcements.filter(isNotice).map((a) => ({ ...a, body: a.body ?? "" }))
+        ? found.announcements.filter(isNotice).map((a) => ({ ...a, body: a.body ?? "", ...noticeExtras(a) }))
         : [],
       otaBundles: Array.isArray(found.otaBundles)
         ? found.otaBundles.filter(isOtaOffer).map((b) => ({ ...b, notes: b.notes?.trim() ?? "" }))

@@ -202,7 +202,16 @@ export interface SaveSummary { shards: number; owned: number; taps: number; last
 export interface ServerInfo { accountLogin: boolean; mainApi: string | null; packBase?: string | null }
 /** [daily]: shown again on the first panel opening of each China day until the player turns it off. */
 /** since: when the server first saved it (unix seconds), shown as its date; absent from servers before 1.2.4. */
-export interface Announcement { id: string; title: string; body: string; daily?: boolean; since?: number }
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  daily?: boolean;
+  since?: number;
+  image?: { url: string; width: number; height: number } | null;
+  buttonLabel?: string;
+  url?: string | null;
+}
 export interface ReleaseInfo {
   version: string;
   notes: string;
