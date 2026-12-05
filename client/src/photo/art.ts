@@ -1,6 +1,6 @@
 // What the photocards of a series look like: the pictures and finishes of every card, its colours, the members'
 // signatures. The list of cards is the manifest's; templates, places and signatures are the series' cards.json
-// (scripts/photocards). Nothing here draws.
+// (card/workflow, local notes). Nothing here draws.
 import { manifest, type PhotoKind } from "../manifest";
 import type { Vec2, Vec3, Vec4 } from "./gl";
 
@@ -78,7 +78,7 @@ export interface CardInfo extends Template {
   /** Set on a signed card. */
   signed?: SignArt;
 }
-/** A series' key visual (scripts/photocards/stage.py): the page stands on it. */
+/** A series' key visual (card/workflow/stage.py): the page stands on it. */
 export interface StageArt {
   id: string;
   look: StageLook;
@@ -97,7 +97,7 @@ export interface StageArt {
   /** The event's title. */
   title: string;
 }
-/** Where a key visual's pieces lie (scripts/photocards/stage.py), from the back. */
+/** Where a key visual's pieces lie (card/workflow/stage.py), from the back. */
 export interface StagePieces {
   /** How large the sheet is, in sizes of the picture. */
   sheet: Vec2;
@@ -143,7 +143,7 @@ export const OPEN_ART = {
 };
 
 const fileOf = (id: string, path: string): string | undefined => files[`../assets/photocards/${id}/${path}.webp`];
-/** The shelf as it stands, and the box alone (scripts/photocards/poster.cjs). */
+/** The shelf as it stands, and the box alone (card/workflow/poster.cjs). */
 export const seriesPoster = (id: string): string | undefined => fileOf(id, "shop/poster");
 export const seriesMini = (id: string): string | undefined => fileOf(id, "shop/mini");
 /** A card's small picture, for the spread. */

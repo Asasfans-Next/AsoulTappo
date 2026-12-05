@@ -1,7 +1,7 @@
 // The stage a photocards' page stands on: the key visual of its series, on a canvas of its own under the whole panel.
 // It comes up out of the page's paper as an instant photo does, and is seen by itself then, over the whole panel. Behind
 // the page it lies beside the sidebar, out of focus, and light gets in at its edges until it is paper again. The focus
-// goes over from one picture of it to the next, each more blurred (scripts/photocards/stage.py). It moves with the
+// goes over from one picture of it to the next, each more blurred (card/workflow/stage.py). It moves with the
 // pointer by how near everything in it is; lamps, dust and a glossy floor are added to it here.
 // One canvas for every visit, taken down a while after the last: each visit holds it from when it got it until it
 // leaves, and what is still being loaded when the last one has left is not put on it. Frames are drawn while something moves; what only

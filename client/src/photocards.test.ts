@@ -58,7 +58,7 @@ describe("the photocards of a series", () => {
   });
 });
 
-// Built by scripts/photocards.
+// Built by card/workflow.
 describe("the pictures of a series", () => {
   const files = Object.keys(import.meta.glob("./assets/photocards/asoul2026/{front,back,mat,sign,thumb}/*.webp")).sort();
   const template = (card: string) => card.replace(/-\d+$/, "");

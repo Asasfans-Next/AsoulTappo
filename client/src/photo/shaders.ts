@@ -355,7 +355,7 @@ void main() {
 // the card; flat foil (a deep purple bar and capsule with silver lettering, the name, the marks). Type lies over
 // the cross-hatching: no ridge crosses a letter.
 // Back: reverse-UV matte with glossy sparkles, and flat reflective lettering.
-// The finishes are FRAG of scripts/photocards/demo/index.html, word for word, for either side of one mesh; around them
+// The finishes are FRAG of card/workflow/demo/index.html (local notes), word for word, for either side of one mesh; around them
 // the shade and the light at a bag's mouth, a band of light, a flash.
 export const CARD_FS = `
 

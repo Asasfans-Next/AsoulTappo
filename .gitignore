@@ -138,6 +138,10 @@ global_config.json
 /protocol/
 /ASSETS.md
 
+# Photocards: scans, photos, the build and preview scripts and work in progress. Only what they build is kept,
+# under client/src/assets/photocards/.
+/card/
+
 # Private material: keys, credentials, the editor's session data. The live economy is below (server/config/).
 *.key
 *.p12

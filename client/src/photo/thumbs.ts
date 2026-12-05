@@ -1,4 +1,4 @@
-// Small pictures of the photocards (scripts/photocards/thumbs.py), for the pages: the shop's strip and rows, the album.
+// Small pictures of the photocards (card/workflow/thumbs.py), for the pages: the shop's strip and rows, the album.
 // A signed card is its solo card's picture with the signature laid over it.
 import type { PhotoItem } from "../photocards";
 

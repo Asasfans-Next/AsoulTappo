@@ -1,7 +1,0 @@
-{
-  "note": "贝拉 and 乃琳: the two names and their small type.",
-  "extends": "_duo",
-  "frame_source": "bella-eileen-1.png",
-  "names": [[80, 934, 392, 1024], [1312, 930, 1640, 1022]],
-  "lines": [{"x": 86.5, "y": 1034, "handle": "@贝拉kira", "handle_w": 102.5}, {"x": 1211, "y": 1033, "handle": "@乃琳Queen", "handle_w": 132.1}]
-}
