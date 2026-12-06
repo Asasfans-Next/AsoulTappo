@@ -60,8 +60,17 @@ export interface PosterOdds {
 export function posterOdds(n: number, have: number, dry: number, cfg: Pick<PosterConfig, "sure" | "pity">): PosterOdds {
   if (have >= n) return { chance: 0, sureIn: 0, sure: false };
   const first = sureCount(n, cfg.sure);
-  if (have < first || dry >= cfg.pity) return { chance: 1, sureIn: 1, sure: have < first };
+  // At the end of the sure part the chance (N − have) / (N − sureCount) is 1 as well.
+  if (have <= first || dry >= cfg.pity) return { chance: 1, sureIn: 1, sure: have < first };
   return { chance: (n - have) / (n - first), sureIn: Math.max(1, cfg.pity + 1 - dry), sure: false };
+}
+
+/** The most pulls the poster can take yet to be whole, at most [cap]: the server asks for the shards of that many. */
+export function pullsLeft(n: number, have: number, dry: number, cfg: Pick<PosterConfig, "sure" | "pity">, cap = 10): number {
+  const first = sureCount(n, cfg.sure);
+  let pulls = 0;
+  for (let h = have, d = dry; h < n && pulls < cap; h++, d = 0) pulls += h <= first ? 1 : Math.max(1, cfg.pity + 1 - d);
+  return Math.min(cap, pulls);
 }
 
 /** The chance as the page writes it: whole percents, a decimal below 10. */

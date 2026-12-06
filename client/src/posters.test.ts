@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ManifestPoster } from "./manifest";
-import { chanceText, decodeBits, encodeBits, openPosters, posterOdds, sureCount } from "./posters";
+import { chanceText, decodeBits, encodeBits, openPosters, posterOdds, pullsLeft, sureCount } from "./posters";
 
 const RULES = { sure: 0.5, pity: 9 };
 
@@ -36,7 +36,10 @@ describe("posterOdds", () => {
     expect(at.chance).toBeCloseTo(0.968, 3);
     expect(at.sureIn).toBe(7);
     expect(at.sure).toBe(false);
-    expect(posterOdds(252, 126, 0, RULES)).toMatchObject({ chance: 1, sureIn: 10 });
+    // The end of the sure part: certain as well, by either rule.
+    expect(posterOdds(252, 126, 0, RULES)).toEqual({ chance: 1, sureIn: 1, sure: false });
+    expect(posterOdds(252, 127, 0, RULES)).toMatchObject({ sureIn: 10, sure: false });
+    expect(posterOdds(252, 127, 0, RULES).chance).toBeCloseTo(125 / 126, 6);
     expect(posterOdds(252, 227, 0, RULES).chance).toBeCloseTo(25 / 126, 6);
   });
 
@@ -51,8 +54,19 @@ describe("posterOdds", () => {
 
   it("follows the rules it is given", () => {
     expect(sureCount(252, 0.4)).toBe(101);
-    expect(posterOdds(252, 101, 7, { sure: 0.4, pity: 7 })).toMatchObject({ chance: 1, sureIn: 1 });
-    expect(posterOdds(252, 101, 6, { sure: 0.4, pity: 7 })).toMatchObject({ chance: 1, sureIn: 2 });
+    expect(posterOdds(252, 102, 7, { sure: 0.4, pity: 7 })).toMatchObject({ chance: 1, sureIn: 1 });
+    expect(posterOdds(252, 102, 6, { sure: 0.4, pity: 7 })).toMatchObject({ sureIn: 2 });
+  });
+});
+
+describe("pullsLeft", () => {
+  it("counts the most pulls the poster can still take, up to ten", () => {
+    expect(pullsLeft(252, 0, 0, RULES)).toBe(10);
+    expect(pullsLeft(252, 251, 0, RULES)).toBe(10);
+    expect(pullsLeft(252, 251, 6, RULES)).toBe(4);
+    expect(pullsLeft(252, 251, 9, RULES)).toBe(1);
+    expect(pullsLeft(252, 252, 0, RULES)).toBe(0);
+    expect(pullsLeft(4, 0, 0, { sure: 1, pity: 9 })).toBe(4);
   });
 });
 
