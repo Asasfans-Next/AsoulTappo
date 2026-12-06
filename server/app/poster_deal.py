@@ -92,10 +92,11 @@ def chance(pieces: int, sure: int, pity: int, have: int, dry: int) -> float:
 
 
 def sure_in(pieces: int, sure: int, pity: int, have: int, dry: int) -> int:
-    """How many pulls from now one gives a missing piece for certain; 0 once the poster is whole."""
+    """How many pulls from now one gives a missing piece for certain; 0 once the poster is whole. At [sure] pieces the
+    chance is (N − sure) / (N − sure), so the next pull is certain too."""
     if have >= pieces:
         return 0
-    if have < sure:
+    if have <= sure:
         return 1
     return pity + 1 - dry
 

@@ -87,7 +87,7 @@ def test_the_chance_and_how_soon_a_new_piece_is_certain():
     assert chance(n, sure, pity, 0, 0) == 1 and sure_in(n, sure, pity, 0, 0) == 1
     assert chance(n, sure, pity, 125, 0) == 1 and sure_in(n, sure, pity, 125, 0) == 1
     # Half way the chance starts at 1 and falls with every new piece: (N − have) / (N − sure).
-    assert chance(n, sure, pity, 126, 0) == 1 and sure_in(n, sure, pity, 126, 0) == 10
+    assert chance(n, sure, pity, 126, 0) == 1 and sure_in(n, sure, pity, 126, 0) == 1
     assert chance(n, sure, pity, 151, 0) == pytest.approx(101 / 126)
     assert chance(n, sure, pity, 226, 3) == pytest.approx(26 / 126) and sure_in(n, sure, pity, 226, 3) == 7
     assert chance(n, sure, pity, 251, 8) == pytest.approx(1 / 126) and sure_in(n, sure, pity, 251, 8) == 2
