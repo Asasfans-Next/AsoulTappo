@@ -4,139 +4,139 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/LEN5010/AsoulTappo?label=%E7%89%88%E6%9C%AC&color=FC966E" /></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS-C34637" />
+  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/LEN5010/AsoulTappo?label=release&color=FC966E" /></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-C34637" />
   <img alt="Tauri" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" />
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/LEN5010/AsoulTappo?label=%E8%AE%B8%E5%8F%AF%E8%AF%81" /></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/LEN5010/AsoulTappo?label=license" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><b>下载</b></a> ·
-  <a href="https://len5010.top/download?app=tappo">国内下载</a> ·
-  <a href="#功能">功能</a> ·
-  <a href="https://github.com/LEN5010/AsoulTappo/issues">反馈</a>
+  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><b>Download</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="https://github.com/LEN5010/AsoulTappo/issues">Issues</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-AsoulTappo 是一款为枝江开发的开源联机桌宠软件
+AsoulTappo is an open-source multiplayer desktop pet for A-SOUL fans.
 
-<img src=".github/readme/room.webp" alt="同桌联机：房间里五位成员的桌宠在桌面上一起敲键盘、发表情，名字旁显示各自的状态" width="100%" />
+<img src=".github/readme/room.webp" alt="Shared room: desktop pets of five members typing and sending stickers together on the desktop, each name showing its owner's status" width="100%" />
 
-## 下载
+## Download
 
-在 [Releases](https://github.com/LEN5010/AsoulTappo/releases/latest) 页面下载对应平台的文件；无法访问 GitHub 时，可在 [len5010.top/download](https://len5010.top/download?app=tappo) 下载。
+Get the file for your platform from [Releases](https://github.com/LEN5010/AsoulTappo/releases/latest).
 
-| 平台 | 联机版 | 单机版 |
+| Platform | Online edition | Offline edition |
 | --- | --- | --- |
-| Windows（x64） | `AsoulTappo_<版本>_x64-setup.exe` | `AsoulTappoOffline_<版本>_x64-setup.exe` |
-| macOS 10.15+ | `AsoulTappo_<版本>_universal.dmg` | `AsoulTappoOffline_<版本>_universal.dmg` |
+| Windows (x64) | `AsoulTappo_<version>_x64-setup.exe` | `AsoulTappoOffline_<version>_x64-setup.exe` |
+| macOS 10.15+ | `AsoulTappo_<version>_universal.dmg` | `AsoulTappoOffline_<version>_universal.dmg` |
 
-- Windows 安装器未经 Microsoft 签名，SmartScreen 拦截时选择仍要运行。
-- macOS 安装包是通用包，支持 Apple 芯片和 Intel，未经 Apple 公证。
-- 单机版不联网，桌宠、背包、图鉴和本机工具全部解锁，素材都在安装包里。
-- 1.3.1 起，界面的小更新在后台下载，重启后生效，不用重新安装。
+- The Windows installer is not signed by Microsoft. If SmartScreen blocks it, choose Run anyway.
+- The macOS build is universal (Apple silicon and Intel) and is not notarized by Apple.
+- The offline edition never connects to the network. The pet, inventory, collection and local tools are fully unlocked, and all assets ship with the installer.
+- Since 1.3.1, small UI updates download in the background and apply on restart, with no reinstall.
 
-macOS 首次打开如提示已损坏或无法验证开发者，将应用拖入应用程序文件夹后在终端执行：
+If macOS says the app is damaged or the developer cannot be verified on first launch, move the app to Applications and run:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/AsoulTappo.app
 ```
 
-键鼠响应需要在系统设置的隐私与安全性 → 输入监控或辅助功能中允许 AsoulTappo，任选一项即可，允许后重启桌宠。开关已打开但桌宠仍不响应时，在列表中用减号删除 AsoulTappo 后重新添加：1.1.2 及更早的版本每次更新后都需要这样做，之后的版本使用固定签名，只在第一次更新后需要。
+To react to keyboard and mouse input, AsoulTappo needs Input Monitoring or Accessibility permission under System Settings → Privacy & Security (either one is enough). Restart the pet after granting it. If the switch is on but the pet still does not react, remove AsoulTappo from the list with the minus button and add it again. Versions 1.1.2 and earlier need this after every update; later versions use a fixed signing identity and only need it after the first update.
 
-## 功能
+## Features
 
-### 桌宠
+### Desktop pet
 
-<img src=".github/readme/forms.webp" alt="嘉然然龙、贝拉炎头队长、乃琳法师三款双形态皮肤连续打字后变身：展开翅膀、头上冒火、身后转出星盘" width="100%" />
+<img src=".github/readme/forms.webp" alt="Three two-form skins transform after continuous typing: wings unfold, flames appear on the head, a star chart spins behind" width="100%" />
 
-- 五位成员的桌宠跟着键盘、鼠标和手柄输入动作，窗口置顶，支持点击穿透。
-- 部分皮肤有第二形态，连续打字一段时间后变身，停手后变回。
-- Windows 支持 Xbox 及 XInput 兼容手柄；Windows 和 macOS 支持 DualShock 4、DualSense 和 DualSense Edge 的 USB、蓝牙输入，游戏全屏时按键和扳机也能驱动桌宠并累计敲击。
-- 桌宠旁边可以开番茄钟、待办和健康提醒；日程页列出成员的直播安排，开播前桌宠头上会提醒。
+- Pets of the five members react to keyboard, mouse and gamepad input. The window stays on top and supports click-through.
+- Some skins have a second form: keep typing for a while to transform, stop to change back.
+- Windows supports Xbox and XInput-compatible controllers. Windows and macOS support DualShock 4, DualSense and DualSense Edge over USB and Bluetooth. Buttons and triggers drive the pet and count as taps even while a game is fullscreen.
+- A Pomodoro timer, to-do list and health reminders sit next to the pet. The schedule page lists the members' upcoming streams, and the pet shows a reminder before a stream starts.
 
 <details>
-<summary>用 DS4Windows 等工具映射 PS 手柄</summary>
+<summary>Mapping PlayStation controllers with DS4Windows</summary>
 
-使用 DS4Windows 等工具把 PS 手柄映射成 Xbox 手柄时，在 HidHide 中隐藏实体手柄，并将映射工具加入允许访问的应用列表。桌宠通过 XInput 读取映射后的输入，同一次按键计数一次。[HidHide 配置说明](https://github.com/nefarius/HidHide#user-guide)
+When using DS4Windows or a similar tool to map a PlayStation controller as an Xbox controller, hide the physical controller in HidHide and add the mapping tool to its allowed applications. The pet reads the mapped input through XInput, so each press counts once. [HidHide user guide](https://github.com/nefarius/HidHide#user-guide)
 
 </details>
 
-### 同桌联机
+### Shared rooms
 
-- 通过房间号加入，单个房间最多 20 人。其他成员的桌宠显示在本机桌面上，位置可以拖动。
-- 可以戳一戳伙伴的桌宠、发表情，也可以选一个状态（摸鱼、工作、学习、打游戏、看直播）显示给同房间的人；一段时间没有输入时自动显示离开。
-- 同一房间的成员一起敲满应援条，每人获得碎片。
-- 猜拳：邀请房间里的成员石头剪刀布，三档下注，赢家拿走双方下注的大部分，输家的桌宠头上贴 5 分钟阿草贴纸。设置里可开免打扰。
-- 斗地主：在房间里邀请两位成员，或在房间外排队匹配，三档底分，用碎片结算。叫分、炸弹和春天决定倍数，倍数有封顶；开局时三人各付押金，结算时退回并加减输赢。可以用键盘选牌和出牌，超时或离开房间时由托管代打，也可以观战正在进行的牌局。
-- 猜拳和斗地主都需要累计足够的敲击，每天净赢有上限。
+- Join a room by its code; a room holds up to 20 people. Other members' pets appear on your desktop and can be dragged around.
+- Poke a friend's pet, send stickers, or pick a status (slacking off, working, studying, gaming, watching a stream) for your room to see. After a while without input, your status switches to away.
+- Fill the cheer bar together with your room, and everyone gets shards.
+- Rock-paper-scissors: challenge someone in the room with one of three stakes. The winner takes most of both stakes, and the loser's pet wears a sticker on its head for 5 minutes. Do Not Disturb is available in settings.
+- Dou Dizhu: a three-player card game. Invite two people in your room or queue for a match, with three base stakes settled in shards. Bids, bombs and spring wins set the multiplier, which is capped. Each player pays a deposit at the start, refunded with wins or losses at the end. Cards can be picked and played with the keyboard, an autoplayer takes over on timeout or when a player leaves the room, and ongoing games can be spectated.
+- Both games require enough accumulated taps, and daily net winnings are capped.
 
-### 共鸣与收集
+### Resonance and collection
 
-<img src=".github/readme/resonance.webp" alt="常驻共鸣十次：十张卡背铺开，全部翻开后皮肤压轴登场" width="100%" />
+<img src=".github/readme/resonance.webp" alt="Ten standard Resonance pulls: ten card backs spread out, and after all flip a skin appears last" width="100%" />
 
-- 敲击累计碎片，碎片用来共鸣，抽卡片、表情、皮肤和大隐藏。常驻共鸣一直开放，限定卡池按期开放。
-- 背包用于选择角色、皮肤和常用表情，拥有的皮肤可以起备注名；图鉴查看卡片、皮肤和表情的收集进度，部分卡片有镭射版。
-- 个人主页展示铭牌、收藏进度和展示卡；全服收藏榜按收藏分排名（大隐藏、皮肤、卡片和表情按获得难度计分），可在设置里关闭上榜。
-- 签到页每天领取奖励。
+- Taps earn shards, and shards are spent on Resonance pulls for cards, stickers, skins and secret rares. The standard banner is always open; limited banners open for set periods.
+- The inventory is where you choose your character, skin and favorite stickers, and owned skins can be given nicknames. The collection book tracks cards, skins and stickers, and some cards have holographic versions.
+- Your profile shows your nameplate, collection progress and featured cards. The global collection leaderboard ranks players by collection score (secret rares, skins, cards and stickers weighted by rarity); you can opt out in settings.
+- Claim a reward every day on the check-in page.
 
 <details>
-<summary>常驻共鸣与碎片规则</summary>
+<summary>Standard Resonance and shard rules</summary>
 
-五位成员共用一个卡池。各档概率、两项保底的次数和重复物品兑换的碎片数以客户端共鸣页的概率表为准。两项保底分别计数；小隐藏与跳舞卡集齐后这一档仍保留原概率，出的都是重复，自动兑换成碎片。
+All five members share one pool. Rates per tier, both pity counters and the shards given for duplicates are listed in the in-app odds table. The two pity counters are tracked separately. Once the small-hidden and dance cards are complete, that tier keeps its rate but only yields duplicates, which convert to shards automatically.
 
-碎片来自敲击，按当天计入的敲击数累计发放，越往后每下给得越少，逐渐接近每日上限，北京时间零点重新计算。每分钟计入的敲击数有上限，挂机不给碎片。
+Shards come from taps and are paid out by the number of taps counted that day. Each tap pays a little less than the one before, approaching a daily cap, and the count resets every day. Taps counted per minute are capped, and idling earns nothing.
 
 </details>
 
-### 官周小卡
+### Official photocards
 
-<img src=".github/readme/photocards.webp" alt="官周小卡开盒：盒子打开，拉开银袋取出单人卡；跳过后稀有的双人卡在暗处打光翻面" width="100%" />
+<img src=".github/readme/photocards.webp" alt="Opening a photocard box: the box opens, a silver pouch tears open to reveal a solo card; after skipping, a rare duo card flips under a spotlight" width="100%" />
 
-- 在共鸣页用碎片按盒购买，银袋逐个撕开取卡，双人、团体和签名卡单独翻面亮相。每天可买的盒数有限。
-- 抽到的卡收进相册，重复的卡可以兑换。
+- Buy boxes with shards on the Resonance page and tear open the silver pouches one by one. Duo, group and signed cards get their own reveal. The number of boxes per day is limited.
+- Cards go into your album, and duplicates can be exchanged.
 
-### 乐园
+### Park
 
-<img src=".github/readme/scratch.webp" alt="刮刮乐：买一张，刮开涂层，第一行三个相同奖额，中奖" width="100%" />
+<img src=".github/readme/scratch.webp" alt="Scratch card: buy one, scratch off the coating, three matching prizes in the first row win" width="100%" />
 
-- 刮刮乐、团子赛跑和每日夺宝用驼币，驼币用碎片兑换，兑换需要登录 Asasfans 账号；连连看用碎片报名。
-- 刮刮乐：奖品为碎片或阿草表情（有保底），阿草表情只在这里获得，集齐解锁阿草铭牌。
-- 团子赛跑：押注参赛的团子，赔率随下注变化，开赛后在单独的观赛窗口看比赛和技能特写。
-- 每日夺宝：买三位数号码，每天开奖，头奖没人中时奖池滚存。
-- 连连看：每天几局，按消除的进度给碎片；自由练习不限时，也不计奖励。
+- Scratch cards, the dango race and the daily lottery use alpaca coins, which are exchanged from shards (requires an Asasfans account). Tile matching takes a shard entry fee.
+- Scratch cards: prizes are shards or exclusive stickers (with pity). Those stickers only drop here, and completing the set unlocks a nameplate.
+- Dango race: bet on a racer with odds that move with the bets, then watch the race and skill close-ups in a separate window.
+- Daily lottery: buy three-digit numbers with a daily draw. The jackpot rolls over when nobody wins.
+- Tile matching: a few rounds a day, paying shards by how far you clear the board. Free practice has no time limit and no rewards.
 
-### 账号
+### Account
 
-支持 Asasfans 账号登录，与 Asasfans Web、Asasfans Next 共用同一账号。
+Sign in with an Asasfans account, shared with Asasfans Web and Asasfans Next.
 
-<sub>动图在本地演示服务端上录制，存档和数值都是演示数据；价格、概率和奖励以客户端里显示的为准。</sub>
+<sub>The animations were recorded on a local demo server with demo saves and numbers. Prices, rates and rewards shown in the client are authoritative.</sub>
 
-## 自建服务端
+## Self-hosting
 
-客户端默认连接官方服务器 `https://len5010.top/tappo`，可在设置中改为其他地址。`deploy/` 提供 Docker Compose 配置，同时启动服务端和负责 HTTPS 的 Caddy：
+The client connects to the official server `https://len5010.top/tappo` by default; you can point it to another address in settings. `deploy/` contains a Docker Compose setup that runs the server together with Caddy for HTTPS:
 
 ```sh
 cd deploy
 DOMAIN=tappo.example.com docker compose up -d --build
 ```
 
-价格、概率和防作弊阈值不在仓库里，服务端从环境变量 `ASOULTAPPO_ECONOMY` 指定的文件读取，没有这个文件不会启动。`server/economy.example.json` 是同格式的示例，字段说明见 `server/app/economy.py`；Compose 配置默认使用示例文件。
+Prices, rates and anti-cheat thresholds are not in the repository. The server reads them from the file named by the `ASOULTAPPO_ECONOMY` environment variable and will not start without it. `server/economy.example.json` is an example in the same format, with fields documented in `server/app/economy.py`; the Compose setup uses the example by default.
 
-未设置 `MAIN_API_URL` 的服务端不提供 Asasfans 账号登录，仅支持游客存档。
+A server without `MAIN_API_URL` set does not offer Asasfans sign-in and only supports guest saves.
 
-## 从源码构建
+## Building from source
 
-客户端使用 Tauri 2、Vue 3 和 TypeScript，需要 [Node.js 20+](https://nodejs.org/)、[Rust](https://rustup.rs/) 及对应平台的 [Tauri 依赖](https://tauri.app/start/prerequisites/)。服务端使用 FastAPI，需要 Python 3.12。
+The client uses Tauri 2, Vue 3 and TypeScript and needs [Node.js 20+](https://nodejs.org/), [Rust](https://rustup.rs/) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform. The server uses FastAPI and needs Python 3.12.
 
 ```sh
-# 服务端
+# Server
 cd server
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest -q
 ASOULTAPPO_ECONOMY=economy.example.json uvicorn app.main:app --port 8000
 
-# 客户端
+# Client
 cd client
 npm install
 npm run tauri dev
@@ -144,42 +144,42 @@ npm test
 ```
 
 <details>
-<summary>打包、发版与目录结构</summary>
+<summary>Packaging, releases and layout</summary>
 
-`npm run tauri build` 在 Windows 上生成 NSIS 安装器，在 macOS 上生成 `.app` 和 `.dmg`。配置启用了更新包签名，本地没有 `TAURI_SIGNING_PRIVATE_KEY` 时需加 `--no-sign`。
+`npm run tauri build` produces an NSIS installer on Windows and a `.app` plus `.dmg` on macOS. Update signing is enabled; without `TAURI_SIGNING_PRIVATE_KEY` locally, add `--no-sign`.
 
-推送 `v*` 标签会触发 Release workflow：先构建 Windows 安装器，再构建 macOS 通用 DMG，两者写入同一个 Release 并更新 `latest.json`；单机版由另一个 workflow 构建并写入同一个 Release。标签需与 `client/src-tauri/tauri.conf.json` 中的版本一致。
+Pushing a `v*` tag runs the Release workflow: it builds the Windows installer, then the macOS universal DMG, writes both to the same Release and updates `latest.json`. The offline edition is built by a separate workflow into the same Release. The tag must match the version in `client/src-tauri/tauri.conf.json`.
 
-推送 `web-v*` 标签会触发 OTA workflow：只打包前端，用更新包的同一把私钥签名，上传到同名的预发布 Release 和 CDN。版本号需高于基线安装包的版本，例如 `web-v1.3.2-ota.1`。
+Pushing a `web-v*` tag runs the OTA workflow: it packages only the frontend, signs it with the same update key and uploads it to a prerelease of the same name and the CDN. The version must be higher than the base installer's, for example `web-v1.3.2-ota.1`.
 
-| 目录 | 内容 |
+| Directory | Contents |
 | --- | --- |
-| `client/` | 客户端；`src-tauri/` 包含全局键鼠钩子、托盘和透明覆盖层窗口 |
-| `server/` | 房间与存档服务，SQLite 存储 |
-| `assets-packs/` | 服务端提供下载的高清卡面与主题素材 |
-| `scripts/` | 素材压缩、manifest 生成和发版脚本 |
-| `deploy/` | Docker Compose 与 Caddy 配置 |
+| `client/` | Client; `src-tauri/` holds the global input hooks, tray and transparent overlay windows |
+| `server/` | Room and save service, backed by SQLite |
+| `assets-packs/` | HD card art and theme assets served for download |
+| `scripts/` | Asset compression, manifest generation and release scripts |
+| `deploy/` | Docker Compose and Caddy configuration |
 
 </details>
 
-## 致谢
+## Credits
 
-角色皮肤由画师 [神秘三文鱼_](https://space.bilibili.com/2061322519) 绘制。
+Character skins are drawn by [神秘三文鱼_](https://space.bilibili.com/2061322519).
 
-日程页的直播安排来自 [枝江站](https://asoul.love/) 的公开日历。
+Stream schedules on the schedule page come from the public calendar of [asoul.love](https://asoul.love/).
 
-界面字体使用 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 和 [Barlow](https://github.com/jpt/barlow)，均以 SIL Open Font License 1.1 授权。
+UI fonts are [Noto Sans](https://github.com/notofonts/noto-cjk) and [Barlow](https://github.com/jpt/barlow), both under the SIL Open Font License 1.1.
 
-五位成员的基础桌宠素材来自 [Evelynall/ASoul-Little-Bun](https://github.com/Evelynall/ASoul-Little-Bun)，已获作者许可。
+The base pet sprites for the five members come from [Evelynall/ASoul-Little-Bun](https://github.com/Evelynall/ASoul-Little-Bun), used with the author's permission.
 
-## 反馈
+## Feedback
 
-问题反馈和功能建议请提交到 [GitHub Issues](https://github.com/LEN5010/AsoulTappo/issues)。
+Please report bugs and suggest features in [GitHub Issues](https://github.com/LEN5010/AsoulTappo/issues).
 
-## 声明与许可证
+## Disclaimer and license
 
-AsoulTappo 是非官方粉丝项目，与 A-SOUL 及相关公司没有官方关联。A-SOUL 标志和角色美术的版权归 A-SOUL 所有，不在本项目的许可范围内。
+AsoulTappo is an unofficial fan project with no official affiliation with A-SOUL or related companies. The A-SOUL logo and character art are copyrighted by A-SOUL and are not covered by this project's license.
 
-本项目代码基于 GNU General Public License v2.0 发布，详见 [LICENSE](LICENSE)。
+The code is released under the GNU General Public License v2.0; see [LICENSE](LICENSE).
 
-使用官方联机服务前需要同意[用户协议](client/src/legal/terms.md)和[隐私政策](client/src/legal/privacy.md)。
+Using the official online service requires agreeing to the [Terms of Service](client/src/legal/terms.md) and [Privacy Policy](client/src/legal/privacy.md).
