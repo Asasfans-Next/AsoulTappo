@@ -50,7 +50,7 @@ const rows = computed(() => {
       </table>
       <ul class="rules">
         <li>共 {{ n }} 块，每抽 <b>{{ formatCount(cfg.price) }}</b> 碎片，得到其中一块</li>
-        <li>前 {{ Math.min(n, first + 1) }} 块每抽必出新块</li>
+        <li>前 {{ first }} 块每抽必出新块</li>
         <li>之后新块概率 = 未拼块数 ÷ {{ n - first }}</li>
         <li>连续 {{ cfg.pity }} 抽重复，下一抽必出新块</li>
         <li>十连中途拼满时，按实际抽数扣碎片</li>

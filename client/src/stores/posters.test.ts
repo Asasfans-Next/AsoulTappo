@@ -91,7 +91,7 @@ describe("the shelf", () => {
     calls[0]!.answer(fail(404, "http_error", "Not Found"));
     expect(await pending).toBe(false);
     expect(P.posterShelf(Date.now())).toEqual([]);
-    (await import("./economy")).setEconomy({ ...exampleEconomy });
+    (await import("./economy")).setEconomy({ ...exampleEconomy, posters: undefined });
     await nextTick();
     expect(P.posterShelf(Date.now())).toEqual([]);
     // Only the refused load went out.
@@ -99,7 +99,7 @@ describe("the shelf", () => {
   });
 
   it("asks nothing where the economy has no posters", async () => {
-    (await import("./economy")).setEconomy({ ...exampleEconomy });
+    (await import("./economy")).setEconomy({ ...exampleEconomy, posters: undefined });
     const P = await store(null);
     expect(await P.loadPosters()).toBe(false);
     expect(calls).toHaveLength(0);
