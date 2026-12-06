@@ -555,6 +555,29 @@ def attach_holo(cards: list[dict]) -> list[dict]:
     return out
 
 
+def build_posters(src: Path, force: bool) -> int:
+    """The posters' pictures from <src>/<poster id>.jpg into the packs: `image` at POSTER_SIZE and `thumb` at
+    POSTER_THUMB, both cut to 16:9 about the middle first."""
+    built = 0
+    for poster in cat.POSTERS:
+        image, thumb = (PACKS / poster[key].split(":", 1)[1] for key in ("image", "thumb"))
+        if not force and image.exists() and thumb.exists():
+            continue
+        path = src / f"{poster['id']}.jpg"
+        if not path.is_file():
+            raise SystemExit(f"missing poster {path}")
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+        w, h = cat.POSTER_SIZE
+        # The largest 16:9 box about the middle, in fractions of a pixel so nothing is shifted by rounding.
+        cut_w, cut_h = min(im.width, im.height * w / h), min(im.height, im.width * h / w)
+        box = ((im.width - cut_w) / 2, (im.height - cut_h) / 2, (im.width + cut_w) / 2, (im.height + cut_h) / 2)
+        save_webp(im.resize(cat.POSTER_SIZE, Image.LANCZOS, box=box), image, q=cat.POSTER_Q)
+        save_webp(im.resize(cat.POSTER_THUMB, Image.LANCZOS, box=box), thumb, q=cat.POSTER_Q)
+        built += 1
+    return built
+
+
 def manifest_plates(motion: dict[str, dict]) -> list[dict]:
     """The catalog's plates, a wardrobe plate with its video when it has been built."""
     return [{**p, **motion.get(p["id"], {})} for p in cat.PLATES]
@@ -643,6 +666,8 @@ def collect_pack_files(manifest: dict) -> dict[str, list[str]]:
     for c in manifest["cards"]:
         if c.get("holo"):
             packs.setdefault("holo", []).append(c["holo"]["mask"].split(":", 1)[1])
+    for p in manifest.get("posters", []):
+        packs.setdefault("posters", []).extend(p[key].split(":", 1)[1] for key in ("image", "thumb"))
     return {k: sorted(v) for k, v in packs.items()}
 
 
@@ -662,6 +687,8 @@ def build_index(manifest: dict) -> dict:
             title = "铭牌"
         elif pid == "holo":
             title = "镭射遮罩"
+        elif pid == "posters":
+            title = "海报"
         out.append({"id": pid, "title": title, "size": sum(x["size"] for x in files), "files": files})
     return {"version": 1, "packs": out}
 
@@ -710,6 +737,10 @@ def main() -> None:
                     help="Update the holo masks and the cards' holo entries only, leaving every other asset as it is")
     ap.add_argument("--photocards-only", action="store_true",
                     help="Update the manifest's photocard list only, leaving every asset as it is")
+    ap.add_argument("--poster-src", help="The posters' source pictures (<poster id>.jpg); without it the pictures in the "
+                                         "packs are kept")
+    ap.add_argument("--posters-only", action="store_true",
+                    help="Update the manifest's poster list only, leaving every other asset as it is")
     ap.add_argument("--live-src", help="The live-room emotes' 648px PNGs (<set id>/<nn>.png); without it the pictures "
                                        "in the bundle are kept")
     ap.add_argument("--live-only", action="store_true",
@@ -730,11 +761,21 @@ def main() -> None:
     if args.live_only and (args.cards_only or args.emotes_only or args.wardrobe_only or args.holo_only
                            or args.photocards_only):
         ap.error("--live-only is a mode of its own")
+    if args.posters_only and (args.cards_only or args.emotes_only or args.wardrobe_only or args.holo_only
+                              or args.photocards_only or args.live_only):
+        ap.error("--posters-only is a mode of its own")
     previous = json.loads((PACKS / "manifest.json").read_text(encoding="utf-8"))
     if args.photocards_only:
         manifest = {**previous, "photocards": cat.PHOTOCARDS}
         write_manifests(manifest)
         print(f"{sum(len(s['cards']) for s in cat.PHOTOCARDS)} photocards")
+        return
+    if args.poster_src:
+        print(f"{build_posters(Path(args.poster_src), args.force)} posters built")
+    if args.posters_only:
+        manifest = {**previous, "posters": cat.POSTERS}
+        write_manifests(manifest)
+        print(f"{len(cat.POSTERS)} posters")
         return
     if args.live_src:
         print(f"{build_live_emotes(Path(args.live_src), args.force)} live-room emote pictures built")
@@ -809,6 +850,7 @@ def main() -> None:
         "skins": cat.SKINS,
         "plates": manifest_plates(motion),
         "photocards": cat.PHOTOCARDS,
+        "posters": cat.POSTERS,
     }
     from build_previews import build_emote_covers, build_pet_previews
     build_emote_covers(manifest)

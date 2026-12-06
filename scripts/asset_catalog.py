@@ -436,6 +436,27 @@ PHOTOCARDS = [
 ]
 
 
+# ----------------------------------------------------------------- posters
+# The signed posters (海报拼图) pieced together in a pool of their own (server/app/posters.py). `image` is cut
+# into cols × rows pieces, numbered row by row from the top left; `width` and `height` are its pixels. `signs` lay a
+# photocard signature (client/src/assets/photocards/<series>/sign/<member>.webp) over the poster at `box`: left, top,
+# width and height in poster pixels, at the signature's own aspect. --poster-src builds `image` and `thumb` from
+# <src>/<id>.jpg, cut to 16:9 about the middle. Prices, odds and opening times are in the economy file.
+POSTER_SIZE = (3360, 1890)
+POSTER_THUMB = (640, 360)
+POSTER_Q = 90
+POSTERS = [
+    {"id": "asoul2026-kv", "name": "此间共鸣", "members": ["嘉然", "贝拉", "乃琳"],
+     "image": "pack:posters/asoul2026-kv/poster.webp", "thumb": "pack:posters/asoul2026-kv/thumb.webp",
+     "width": POSTER_SIZE[0], "height": POSTER_SIZE[1], "cols": 21, "rows": 12,
+     "signs": [
+         {"series": "asoul2026", "member": "bella", "box": [230, 1290, 470, 253]},
+         {"series": "asoul2026", "member": "eileen", "box": [1280, 920, 440, 375]},
+         {"series": "asoul2026", "member": "diana", "box": [2250, 1380, 500, 417]},
+     ]},
+]
+
+
 # -------------------------------------------------------- frames and badges
 # id, kind, display name, source file (relative to <assets>/杂项), series, min cards
 # frame unlock: own >= min(5, series size) distinct cards; badge: own >= 1 card.

@@ -6380,5 +6380,54 @@
     }
    ]
   }
+ ],
+ "posters": [
+  {
+   "id": "asoul2026-kv",
+   "name": "此间共鸣",
+   "members": [
+    "嘉然",
+    "贝拉",
+    "乃琳"
+   ],
+   "image": "pack:posters/asoul2026-kv/poster.webp",
+   "thumb": "pack:posters/asoul2026-kv/thumb.webp",
+   "width": 3360,
+   "height": 1890,
+   "cols": 21,
+   "rows": 12,
+   "signs": [
+    {
+     "series": "asoul2026",
+     "member": "bella",
+     "box": [
+      230,
+      1290,
+      470,
+      253
+     ]
+    },
+    {
+     "series": "asoul2026",
+     "member": "eileen",
+     "box": [
+      1280,
+      920,
+      440,
+      375
+     ]
+    },
+    {
+     "series": "asoul2026",
+     "member": "diana",
+     "box": [
+      2250,
+      1380,
+      500,
+      417
+     ]
+    }
+   ]
+  }
  ]
 }

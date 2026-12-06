@@ -53,6 +53,9 @@ def all_refs(m: dict):
         for key in ("video", "poster", "still"):
             if p.get(key):
                 yield p[key]
+    for p in m.get("posters", []):
+        yield p["image"]
+        yield p["thumb"]
 
 
 def test_every_referenced_file_exists():
@@ -266,6 +269,25 @@ def test_pack_index_matches_files_and_manifest():
             listed.add(f["path"])
     pack_refs = {r.split(":", 1)[1] for r in all_refs(M.data) if r.startswith("pack:")}
     assert pack_refs == listed
+
+
+def test_posters_are_their_size_and_carry_photocard_signatures_at_their_aspect():
+    from PIL import Image
+
+    assert M.data["posters"]
+    for poster in M.data["posters"]:
+        with Image.open(resolve(poster["image"])) as im:
+            assert im.size == (poster["width"], poster["height"])
+        with Image.open(resolve(poster["thumb"])) as im:
+            assert im.width * poster["height"] == im.height * poster["width"]
+        for sign in poster["signs"]:
+            folder = REPO / "client" / "src" / "assets" / "photocards" / sign["series"]
+            sheet = json.loads((folder / "cards.json").read_text(encoding="utf-8"))["signs"][sign["member"]]
+            assert (folder / "sign" / f"{sign['member']}.webp").is_file()
+            x, y, w, h = sign["box"]
+            assert 0 <= x and x + w <= poster["width"] and 0 <= y and y + h <= poster["height"]
+            # The signature keeps its own aspect, to the pixel.
+            assert abs(h - w * sheet["box"][3] / sheet["box"][2]) < 1
 
 
 def test_client_manifest_copy_is_identical():

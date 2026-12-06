@@ -818,6 +818,23 @@
    ]
   },
   {
+   "id": "posters",
+   "title": "海报",
+   "size": 761648,
+   "files": [
+    {
+     "path": "posters/asoul2026-kv/poster.webp",
+     "size": 705084,
+     "sha256": "4c83eb3d7e77796d71038c38030410ed538c11550d4f02966131dd859fc6ac95"
+    },
+    {
+     "path": "posters/asoul2026-kv/thumb.webp",
+     "size": 56564,
+     "sha256": "d8ab54a5241dcc0cb97fa2758dc5cfd1fffdb72914a42bd515570df99dee22f8"
+    }
+   ]
+  },
+  {
    "id": "theme-beila-2-0",
    "title": "贝拉个性装扮 2.0",
    "size": 748830,
