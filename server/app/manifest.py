@@ -10,7 +10,8 @@ A card with a ``holo`` has a holo version (镭射款), an item of its own: reson
 Starter items (see ``starter`` in the manifest) are owned by every player and never drop.
 An emote set with a ``source`` (scratch) is won there only: its emotes are neither in the resonance pool nor crafted.
 A card, skin or emote set with a ``since`` ships with that release: older clients' pools leave it out.
-Photocards (``photocards``) are kept apart from these items: see photo_deal.py.
+Photocards (``photocards``) are kept apart from these items: see photo_deal.py. So are the whole posters of the
+poster puzzles (``posters``): see poster_deal.py.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from typing import Any
 from . import banners as banner_file
 from . import economy as economy_file
 from . import photo_deal
+from . import poster_deal
 from . import race as race_rules
 from .notice import version_key
 
@@ -62,6 +64,10 @@ class Manifest:
             for card in m.photo_shelf[series].get("weight", {}):
                 if card not in cards:
                     raise ValueError(f"photocards[{i}].weight: no card {card!r} in {series}")
+        m.posters  # so does a poster that could not be pieced together
+        for i, poster in enumerate(m.poster_shelf):
+            if poster not in m.posters:
+                raise ValueError(f"posters[{i}].id: no poster {poster!r} in the manifest")
         if (m.park or {}).get("race"):
             # So does a race map or skill the race could not be run with.
             race_rules.Rules.of(m.park["race"], [c["id"] for c in data["characters"]])
@@ -240,6 +246,17 @@ class Manifest:
     def photo_series(self) -> dict[str, photo_deal.Series]:
         """Photocard series by id, in manifest order, whether on the shelf or not."""
         return photo_deal.load(self.data.get("photocards"))
+
+    @cached_property
+    def posters(self) -> dict[str, poster_deal.Poster]:
+        """The poster puzzles by id, in manifest order, whether the economy opens them or not."""
+        return poster_deal.load(self.data.get("posters"))
+
+    @cached_property
+    def poster_shelf(self) -> dict[str, dict]:
+        """The poster puzzles the economy lists, by id: {id, price, sure, pity, start} each, start as written (see
+        economy.py). Empty on an economy without them; a poster it does not list is never open."""
+        return {cfg["id"]: cfg for cfg in self.data.get("economy", {}).get("posters") or []}
 
     @cached_property
     def scratch_emotes(self) -> tuple[str, ...]:

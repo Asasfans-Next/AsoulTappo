@@ -39,8 +39,8 @@ CREATE TABLE IF NOT EXISTS drops (
   rarity TEXT NOT NULL,
   is_new INTEGER NOT NULL,
   ts REAL NOT NULL,
-  -- Where it came from: 'draw', 'craft' or 'scratch', and for a draw from a limited pool that pool's id. Both empty
-  -- on rows from before the columns existed.
+  -- Where it came from: 'draw', 'craft', 'scratch' or 'poster', and for a draw from a limited pool that pool's id.
+  -- Both empty on rows from before the columns existed.
   source TEXT NOT NULL DEFAULT '',
   pool TEXT NOT NULL DEFAULT ''
 );
@@ -474,6 +474,19 @@ CREATE TABLE IF NOT EXISTS photo_saves (
   dry INTEGER NOT NULL DEFAULT 0,
   spare INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (player_id, series)
+);
+-- A save's progress on one poster puzzle (posters.py): the pieces it holds, a string of one bit a piece (piece i is
+-- bit i % 8 of byte i // 8), how many; the repeats since its last new piece, its pulls, and when it was whole (0
+-- until then). The whole poster is the item poster:<poster>; the pieces are never items.
+CREATE TABLE IF NOT EXISTS poster_saves (
+  player_id TEXT NOT NULL,
+  poster TEXT NOT NULL,
+  bits BLOB NOT NULL,
+  have INTEGER NOT NULL DEFAULT 0,
+  dry INTEGER NOT NULL DEFAULT 0,
+  pulls INTEGER NOT NULL DEFAULT 0,
+  done REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (player_id, poster)
 );
 CREATE TABLE IF NOT EXISTS calendar_source (
   source_key TEXT PRIMARY KEY,

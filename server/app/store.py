@@ -14,6 +14,7 @@ from .store_ddz import DdzStore
 from .store_feedback import FeedbackStore
 from .store_park import ParkStore
 from .store_photo import PhotoStore
+from .store_poster import PosterStore
 
 from .store_schema import SCHEMA  # noqa: F401 (tests import it from here)
 
@@ -35,7 +36,7 @@ def day_of(ts: float) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(ts + DAY_OFFSET))
 
 
-class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, CalendarStore):
+class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterStore, CalendarStore):
     """Thread-safe wrapper around one sqlite3 connection (":memory:" for tests)."""
 
     def __init__(self, path: str = ":memory:") -> None:
@@ -797,7 +798,7 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, Calendar
             self._commit()
 
     def log_drop(self, pid: str, item_id: str, rarity: str, is_new: bool, now: float, source: str) -> None:
-        """An item that came some other way than a draw: [source] is 'craft' or 'scratch'."""
+        """An item that came some other way than a draw: [source] is 'craft', 'scratch' or 'poster'."""
         with self._lock:
             self._db.execute(
                 "INSERT INTO drops (player_id, item_id, rarity, is_new, ts, source) VALUES (?,?,?,?,?,?)",

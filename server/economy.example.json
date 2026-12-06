@@ -858,6 +858,9 @@
       "refund": {"solo": 10, "rare": 200}
     }
   ],
+  "posters": [
+    {"id": "asoul2026-kv", "price": 100, "sure": 0.4, "pity": 7, "start": "2026-01-01T00:00:00+08:00"}
+  ],
   "antiCheat": {
     "min_taps_active_minute": 10,
     "max_taps_per_sec": 15,

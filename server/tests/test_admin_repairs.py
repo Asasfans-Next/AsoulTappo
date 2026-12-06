@@ -30,6 +30,7 @@ def test_reset_empties_the_collection_and_pity_and_keeps_the_rest(admin_env):
     c.post("/api/resonance/draw", json={"count": 5}, headers=bearer("tok-alice"))
     g.store.save_banner_draws(pid, "pool-a", 3, 9, ["epic"])
     g.store.update_player(pid, draw_pity=359, skin_pity=159)
+    g.store.set_poster_save(pid, "p", b"\x03", 2, 1, 3, 0)
     items = len(g.store.owned(pid))
     assert items and g.store.count_items(pid, g.collectible_ids) > 0
     before = g.store.get_player(pid, g.now())
@@ -41,6 +42,8 @@ def test_reset_empties_the_collection_and_pity_and_keeps_the_rest(admin_env):
 
     after = g.store.get_player(pid, g.now())
     assert g.store.owned(pid) == {} and g.store.banner_draws(pid) == {}
+    # its poster puzzles start again, or a whole one would stay whole without its item
+    assert g.store.poster_saves(pid) == {}
     assert (after["draw_pity"], after["skin_pity"]) == (0, 0)
     # the cached collectible count is dropped with the items
     assert g.store.count_items(pid, g.collectible_ids) == 0
@@ -155,6 +158,7 @@ def test_emptying_unused_saves_counts_first_then_needs_the_count(admin_env):
     g.store.save_banner_draws(pid_of(bulk[1]), "pool-a", 1, 2)
     g.store.set_photo_save(pid_of(bulk[2]), "s", 1, 1, 2)
     g.store.add_photo_box(pid_of(bulk[2]), "s", day_of(start), 1000, "{}", start)
+    g.store.set_poster_save(pid_of(bulk[2]), "p", b"\x01", 1, 0, 1, 0)
     # saves in the range that were used in some way
     tapped = guest(10)
     play(c, tapped)
@@ -210,7 +214,7 @@ def test_emptying_unused_saves_counts_first_then_needs_the_count(admin_env):
     out = r.json()
     assert out["saves"] == 3 and out["dryRun"] is False and out["ledger"] == totals and out["shardsZeroed"] == shards
     assert out["deleted"] == {"items": items, "drops": drops, "bannerDraws": 1, "photoBoxes": 1, "photoSaves": 1,
-                              "shardLedger": rows}
+                              "posterSaves": 1, "shardLedger": rows}
 
     for pid in ids:
         p = g.store.get_player(pid, g.now())
@@ -219,6 +223,7 @@ def test_emptying_unused_saves_counts_first_then_needs_the_count(admin_env):
         assert g.store.banner_draws(pid) == {}
     emptied = pid_of(bulk[2])
     assert g.store.photo_save(emptied, "s")["spare"] == 0 and g.store.photo_unopened(emptied, "s") is None
+    assert g.store.poster_saves(emptied) == {}
     # the save that claimed the reward still has the claim, so its token cannot claim it again
     assert g.store.open_update_rewards(pid_of(bulk[0])) == []
     for pid, p in before.items():

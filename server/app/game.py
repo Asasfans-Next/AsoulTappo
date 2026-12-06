@@ -15,6 +15,7 @@ from typing import Any, Callable, Iterable, Literal, Mapping
 from . import banners
 from . import cards as cardlogic
 from . import photo_deal
+from . import poster_deal
 from . import scratch as scratchlogic
 from .cards import DropConfig, Rng
 from .guard import Batch, Guard, Verdict
@@ -70,7 +71,8 @@ PARK_NEWS_LIMIT = 5
 # about 165. Epic cards (small hidden cards and epic normal cards share one 4.5% tier): about 22. Common cards: about
 # 2. Emotes count about half their craft price (480, 960 and 1600 shards), so the 475 of them do not outweigh the
 # cards; scratch emotes count as rare ones. Starter emotes count nothing. Limited cards and holo versions (镭射款) count
-# as epic ones; a holo version counts besides its card, but not as a card on the board by cards.
+# as epic ones; a holo version counts besides its card, but not as a card on the board by cards. A whole poster of the
+# poster puzzles counts the pulls it takes on average (poster_deal.board_points), about 490 for 252 pieces.
 BOARD_POINTS = {"big": 300, "skin": 150, "epic": 20, "limited": 20, "holo": 20, "card": 2,
                 "emoteRare": 3, "emoteScratch": 3, "emoteUncommon": 2, "emote": 1}
 
@@ -97,9 +99,14 @@ def board_kind(item: dict[str, Any], manifest: Manifest) -> str:
 
 
 def board_points(manifest: Manifest) -> dict[str, int]:
-    """item id -> collection-score points, for every item that counts."""
-    return {iid: BOARD_POINTS[board_kind(item, manifest)]
-            for iid, item in manifest.items.items() if iid not in manifest.starter}
+    """item id -> collection-score points, for every item that counts: a whole poster only while the economy lists
+    it, which its points are worked out from."""
+    out = {iid: BOARD_POINTS[board_kind(item, manifest)]
+           for iid, item in manifest.items.items() if iid not in manifest.starter}
+    for pid, cfg in manifest.poster_shelf.items():
+        poster = manifest.posters[pid]
+        out[poster.item] = poster_deal.board_points(poster.pieces, cfg["sure"], cfg["pity"])
+    return out
 
 
 def _board_counts() -> dict[str, Any]:
@@ -1175,10 +1182,11 @@ class Game:
 
     def drop_history(self, token: str, before: int | None = None, version: str | None = None) -> dict[str, Any]:
         """A page of the save's own drops, newest first: {"drops": [{id, item, rarity, new, ts, source?, pool?,
-        poolName?}], "next": the id to ask the page after this one with, None at the end}. `source` is 'draw', 'craft'
-        or 'scratch', and `pool` the limited pool of a draw there, `poolName` its name while the economy still lists
-        it; rows from before these were kept carry neither. A holo version a client of [version] cannot show is left
-        out, as in collection(): a page can come shorter than HISTORY_PAGE, and `next` tells whether more follows."""
+        poolName?}], "next": the id to ask the page after this one with, None at the end}. `source` is 'draw', 'craft',
+        'scratch' or 'poster', and `pool` the limited pool of a draw there, `poolName` its name while the economy
+        still lists it; rows from before these were kept carry neither. A holo version a client of [version] cannot
+        show is left out, as in collection(): a page can come shorter than HISTORY_PAGE, and `next` tells whether
+        more follows."""
         pid = player_id_for(token)
         self.store.get_player(pid, self.now())
         rows = self.store.drops_page(pid, before, HISTORY_PAGE + 1)

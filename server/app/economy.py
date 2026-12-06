@@ -97,6 +97,11 @@ Weights are percentages unless said otherwise.
   solo card turns into ``refund.solo`` shards, a repeat duo or group card into ``refund.rare``; ``swap`` repeats of
   signed cards are traded for one the save lacks, and turn into ``refund.rare`` shards each once it holds them all. All
   of it is counted by series.
+- ``posters``: poster puzzles (posters.py), a list of {id, price, sure, pity, start}, each naming a poster of the
+  manifest; missing or empty, there are none, and a poster not listed is not open. A pull costs ``price`` shards and
+  gives one piece; the first ceil(N × ``sure``) pieces of N come one a pull, after ``pity`` repeats in a row the next
+  pull gives a missing piece for certain, and otherwise one at (N − have) / (N − ceil(N × sure)) (poster_deal.py).
+  ``start`` (ISO 8601 with an offset) is when it opens; it stays open.
 - ``antiCheat``: fields of ``cards.DropConfig`` by name; missing ones keep their defaults. Never sent to clients.
   The rules that tell automatic input from a hand are not here: see ``app/guard.py``.
 """
@@ -106,11 +111,13 @@ import json
 import math
 import os
 from dataclasses import fields
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from .cards import DropConfig
 from .photo_deal import RARE_KINDS, odds as photo_odds
+from .poster_deal import ID as POSTER_ID
 
 ENV = "ASOULTAPPO_ECONOMY"
 EXAMPLE = Path(__file__).resolve().parent.parent / "economy.example.json"
@@ -152,6 +159,8 @@ def check(data: dict[str, Any]) -> None:
             raise ValueError("doudizhu.counter is paid in park coins: it needs park.coin")
     if data.get("photocards") is not None:
         check_photocards(data["photocards"])
+    if data.get("posters") is not None:
+        check_posters(data["posters"])
     link = (data.get("park") or {}).get("link")
     if link is not None:
         check_link(link)
@@ -229,6 +238,43 @@ def check_photocards(shelf: Any) -> None:
         back = rares * refund["rare"] + (cfg["size"] - rares) * refund["solo"]
         if back >= cfg["price"]:
             raise ValueError(f"{name}.refund pays {back:g} a box back on average, not less than its price {cfg['price']}")
+
+
+def poster_start(value: Any) -> float:
+    """A poster's `start` as a Unix time: an ISO 8601 time with an offset (2026-12-20T20:00:00+08:00)."""
+    try:
+        at = datetime.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        at = None
+    if at is None or at.tzinfo is None:
+        raise ValueError(f"must be an ISO 8601 time with an offset (…+08:00), not {value!r}")
+    return at.timestamp()
+
+
+def check_posters(shelf: Any) -> None:
+    """Refuses poster puzzles that could not be pulled from; Manifest.load checks that their posters exist."""
+    if not isinstance(shelf, list):
+        raise ValueError("posters must be a list")
+    listed: set[str] = set()
+    for i, cfg in enumerate(shelf):
+        name = f"posters[{i}]"
+        if not isinstance(cfg, dict):
+            raise ValueError(f"{name} must be an object")
+        pid = cfg.get("id")
+        if not isinstance(pid, str) or not POSTER_ID.fullmatch(pid):
+            raise ValueError(f"{name}.id must name a poster, not {pid!r}")
+        if pid in listed:
+            raise ValueError(f"{name}.id: {pid!r} is listed twice")
+        listed.add(pid)
+        _whole(cfg.get("price"), f"{name}.price")
+        _whole(cfg.get("pity"), f"{name}.pity")
+        sure = cfg.get("sure")
+        if not _number(sure) or not sure < 1:
+            raise ValueError(f"{name}.sure must be a number from 0 up to but not 1, not {sure!r}")
+        try:
+            poster_start(cfg.get("start"))
+        except ValueError as e:
+            raise ValueError(f"{name}.start {e}") from None
 
 
 def check_link(link: Any, emote_sets: list[dict[str, Any]] | None = None) -> None:
