@@ -6378,6 +6378,56 @@
       "乃琳"
      ]
     }
+   ],
+   "gifts": [
+    {
+     "id": "gift-diana-1",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "gift-diana-2",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "gift-diana-3",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "gift-bella-1",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "gift-bella-2",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "gift-bella-3",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "gift-eileen-1",
+     "characters": [
+      "乃琳"
+     ]
+    },
+    {
+     "id": "gift-eileen-2",
+     "characters": [
+      "乃琳"
+     ]
+    }
    ]
   }
  ],

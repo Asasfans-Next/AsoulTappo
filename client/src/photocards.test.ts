@@ -65,16 +65,23 @@ describe("the pictures of a series", () => {
   const cards = all.filter((i) => i.kind !== "sign");
   const templates = art.templates as Record<string, { size: number[]; back: string }>;
 
+  // 满赠: listed apart in the manifest; each has finishes of its own (`matEach`), as its picture stands out of its window
+  // in its own way.
+  const gifts = ((manifest.photocards.find((s) => s.id === CFG.series) as { gifts?: { id: string }[] }).gifts ?? [])
+    .map((g) => g.id);
+
   it("are a front for each card, a finish for each template and back, a signature for each member, and small ones", () => {
     const backs = new Set(Object.values(templates).map((t) => t.back));
+    const each = (t: string) => (templates[t] as { matEach?: boolean }).matEach;
     const want = [
-      ...cards.flatMap((c) => [`front/${c.card}`, `thumb/${c.card}`]),
-      ...Object.keys(templates).map((t) => `mat/front-${t}`),
+      ...[...cards.map((c) => c.card), ...gifts].flatMap((c) => [`front/${c}`, `thumb/${c}`]),
+      ...Object.keys(templates).filter((t) => !each(t)).map((t) => `mat/front-${t}`),
+      ...gifts.filter((g) => each(template(g))).map((g) => `mat/front-${g}`),
       ...[...backs].flatMap((b) => [`back/${b}`, `mat/back-${b}`]),
       ...Object.keys(art.signs).flatMap((m) => [`sign/${m}`, `thumb/sign-${m}`]),
     ];
     expect(files).toEqual(want.map((p) => `./assets/photocards/asoul2026/${p}.webp`).sort());
-    expect(new Set(cards.map((c) => template(c.card)))).toEqual(new Set(Object.keys(templates)));
+    expect(new Set([...cards.map((c) => template(c.card)), ...gifts.map(template)])).toEqual(new Set(Object.keys(templates)));
     expect(new Set(photoItemsOf(CFG.series, "sign").map((c) => template(c.card))))
       .toEqual(new Set(Object.keys(art.signs)));
   });

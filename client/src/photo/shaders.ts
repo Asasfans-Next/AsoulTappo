@@ -385,6 +385,7 @@ uniform vec2 u_size;      // texture size in texels; the short side is 1080
 uniform float u_scale;    // texels per canvas pixel
 
 uniform float u_on;
+uniform float u_look;      // the finish: 0 the concert cards, 1 the gift cards (满赠)
 uniform vec3 u_foilDark;
 uniform vec3 u_foilLit;
 uniform vec3 u_silverDark;
@@ -417,6 +418,13 @@ vec2 lattice(vec2 q) {
   float aa = u_scale / PITCH * 1.5;
   vec2 t = abs(fract(vec2(q.x + q.y, q.x - q.y) * 0.70711 / PITCH) - 0.5) * 2.0;
   return 1.0 - smoothstep(0.04 - aa, 0.40 + aa, t);
+}
+// The gift cards' lattice: the same two families of ridges, finer and narrower.
+const float GIFT_PITCH = 12.0;
+vec2 lattice2(vec2 q, float pitch) {
+  float aa = u_scale / pitch * 1.5;
+  vec2 t = abs(fract(vec2(q.x + q.y, q.x - q.y) * 0.70711 / pitch) - 0.5) * 2.0;
+  return 1.0 - smoothstep(0.02 - aa, 0.28 + aa, t);
 }
 
 
@@ -469,18 +477,40 @@ void main() {
     // flat between them, lit on the side facing the light and shaded on the other. Over them the frame mirrors the
     // light as the picture does, a little weaker and softer, without the picture's point and grains; where the
     // highlight is strong it washes out the hatching and the print, and on white paper that is all that shows of it.
-    vec2 L0 = lattice(q);
-    vec2 Lf = lattice(q + ld * 1.2);
-    vec2 Lb = lattice(q - ld * 1.2);
-    // Lines three pixels apart are drawn in full; closer than that they would crawl, and they fade out.
-    float fade = smoothstep(1.8, 3.0, PITCH / u_scale);
-    float relief = (max(Lf.x, Lf.y) - max(Lb.x, Lb.y)) * fade;
-    float pressed = matRest * (1.0 - smoothstep(0.05, 0.45, m.b));
-    float groove = pressed * max(L0.x, L0.y) * fade;
-    col += pressed * (max(-relief, 0.0) * 0.048 - max(relief, 0.0) * 0.058);
-    col *= 1.0 - groove * 0.035;
-    float soft = exp(-dist * dist / (2.0 * 0.08 * 0.08));
-    col = mix(col, LIGHT, clamp(matRest * (soft * 0.66 + mid * 0.20) * (1.0 - 0.15 * groove), 0.0, 0.9));
+    if (u_look < 0.5) {
+      vec2 L0 = lattice(q);
+      vec2 Lf = lattice(q + ld * 1.2);
+      vec2 Lb = lattice(q - ld * 1.2);
+      // Lines three pixels apart are drawn in full; closer than that they would crawl, and they fade out.
+      float fade = smoothstep(1.8, 3.0, PITCH / u_scale);
+      float relief = (max(Lf.x, Lf.y) - max(Lb.x, Lb.y)) * fade;
+      float pressed = matRest * (1.0 - smoothstep(0.05, 0.45, m.b));
+      float groove = pressed * max(L0.x, L0.y) * fade;
+      col += pressed * (max(-relief, 0.0) * 0.048 - max(relief, 0.0) * 0.058);
+      col *= 1.0 - groove * 0.035;
+      float soft = exp(-dist * dist / (2.0 * 0.08 * 0.08));
+      col = mix(col, LIGHT, clamp(matRest * (soft * 0.66 + mid * 0.20) * (1.0 - 0.15 * groove), 0.0, 0.9));
+    } else {
+      // A gift card's frame: white card under a holographic film pressed with a fine diamond lattice. Away from the
+      // light the pressed lines are faint grooves; around it they catch the light as bright threads and the film
+      // between them glitters in pale rainbow grains. The highlight lies over all of it, as on the concert cards.
+      vec2 G0 = lattice2(q, GIFT_PITCH);
+      vec2 Gf = lattice2(q + ld * 1.0, GIFT_PITCH);
+      vec2 Gb = lattice2(q - ld * 1.0, GIFT_PITCH);
+      float gfade = smoothstep(1.8, 3.0, GIFT_PITCH / u_scale);
+      float pressed = matRest * (1.0 - smoothstep(0.05, 0.45, m.b));
+      float thread = max(G0.x, G0.y) * gfade * pressed;
+      float relief = (max(Gf.x, Gf.y) - max(Gb.x, Gb.y)) * gfade * pressed;
+      col *= 1.0 - thread * 0.03;
+      col += max(-relief, 0.0) * 0.04 - max(relief, 0.0) * 0.05;
+      float ring = exp(-dist * dist / (2.0 * 0.17 * 0.17));
+      vec3 gr = grain3(q / 2.0);
+      vec3 hue = 0.5 + 0.5 * cos(6.2832 * (gr.g * 0.6 + dot(P - Lp, vec2(1.7, 1.1)) + vec3(0.0, 0.33, 0.67)));
+      vec3 pearl = mix(vec3(1.0), hue, 0.30);
+      col += pressed * ring * (thread * 0.30 + pow(gr.r, 16.0) * 0.55 * gfade) * pearl;
+      float soft = exp(-dist * dist / (2.0 * 0.08 * 0.08));
+      col = mix(col, LIGHT, clamp(matRest * (soft * 0.62 + mid * 0.18) * (1.0 - 0.15 * thread), 0.0, 0.9));
+    }
   } else {
     // Reverse UV: the matte ground scatters the light into a wide, faint glow with a very fine grain;
     // the sparkles stay mirror-smooth.
@@ -512,7 +542,8 @@ void main() {
     float r = smoothstep(0.2, 0.8, clamp(wide * 0.8 + mid * 0.5 + hot * 0.3, 0.0, 1.0));
     // Lettering on the pale part of the card answers less than the logo does, or it would fade into it: the name at
     // a portrait card's lower end, the line under a landscape card's logo.
-    r *= 1.0 - (u_size.x > u_size.y ? 0.4 * smoothstep(0.50, 0.57, v_uv.y) : 0.2 * smoothstep(0.45, 0.85, v_uv.y));
+    // A gift card's back has one piece of foil, the event logo: it answers the light as a whole.
+    r *= 1.0 - step(u_look, 0.5) * (u_size.x > u_size.y ? 0.4 * smoothstep(0.50, 0.57, v_uv.y) : 0.2 * smoothstep(0.45, 0.85, v_uv.y));
     fcol = mix(u_printDark, u_printLit, r);
   }
   col = mix(col, fcol, foilAmt);

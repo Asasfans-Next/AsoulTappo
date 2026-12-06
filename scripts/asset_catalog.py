@@ -426,13 +426,18 @@ WARDROBE_PLATE_VIDEOS = {
 # the economy file.
 _PHOTO_MEMBERS = {"diana": "嘉然", "bella": "贝拉", "eileen": "乃琳"}
 _PHOTO_DUOS = (("diana", "eileen"), ("bella", "eileen"), ("bella", "diana"))
+# 满赠 cards per member; 乃琳's third is still to be scanned.
+_PHOTO_GIFTS = {"diana": 3, "bella": 3, "eileen": 2}
 PHOTOCARDS = [
     {"id": "asoul2026", "name": "此间共鸣", "event": "A-SOUL2026 线下演唱会", "cards": [
         {"id": f"{m}-{n}", "kind": "solo", "characters": [name]}
         for m, name in _PHOTO_MEMBERS.items() for n in range(1, 5)] + [
         {"id": f"{a}-{b}-{n}", "kind": "duo", "characters": [_PHOTO_MEMBERS[a], _PHOTO_MEMBERS[b]]}
         for a, b in _PHOTO_DUOS for n in range(1, 3)] + [
-        {"id": f"group-{n}", "kind": "group", "characters": list(_PHOTO_MEMBERS.values())} for n in range(1, 5)]},
+        {"id": f"group-{n}", "kind": "group", "characters": list(_PHOTO_MEMBERS.values())} for n in range(1, 5)],
+     # 满赠: one comes with every box. Not dealt as cards of the box; a client that does not know `gifts` ignores them.
+     "gifts": [{"id": f"gift-{m}-{n}", "characters": [_PHOTO_MEMBERS[m]]}
+               for m, count in _PHOTO_GIFTS.items() for n in range(1, count + 1)]},
 ]
 
 

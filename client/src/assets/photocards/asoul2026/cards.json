@@ -7,7 +7,10 @@
   "diana-eileen": {"size": [1720, 1080], "back": "landscape", "foil": {"dark": [0.13, 0.11, 0.27], "lit": [0.62, 0.6, 0.88]}, "print": {"dark": [0.44, 0.42, 0.64], "lit": [0.97, 0.97, 0.99]}},
   "bella-eileen": {"size": [1720, 1080], "back": "landscape", "foil": {"dark": [0.13, 0.11, 0.27], "lit": [0.62, 0.6, 0.88]}, "print": {"dark": [0.44, 0.42, 0.64], "lit": [0.97, 0.97, 0.99]}},
   "bella-diana": {"size": [1720, 1080], "back": "landscape", "foil": {"dark": [0.13, 0.11, 0.27], "lit": [0.62, 0.6, 0.88]}, "print": {"dark": [0.44, 0.42, 0.64], "lit": [0.97, 0.97, 0.99]}},
-  "group": {"size": [1720, 1080], "back": "landscape", "foil": {"dark": [0.13, 0.11, 0.27], "lit": [0.62, 0.6, 0.88]}, "print": {"dark": [0.44, 0.42, 0.64], "lit": [0.97, 0.97, 0.99]}}
+  "group": {"size": [1720, 1080], "back": "landscape", "foil": {"dark": [0.13, 0.11, 0.27], "lit": [0.62, 0.6, 0.88]}, "print": {"dark": [0.44, 0.42, 0.64], "lit": [0.97, 0.97, 0.99]}},
+  "gift-diana": {"size": [1080, 1720], "back": "gift", "foil": {"dark": [0.62, 0.34, 0.31], "lit": [1.0, 0.83, 0.77]}, "print": {"dark": [0.56, 0.56, 0.58], "lit": [0.97, 0.86, 0.62]}, "look": "gift", "signer": "diana", "matEach": true},
+  "gift-bella": {"size": [1080, 1720], "back": "gift", "foil": {"dark": [0.28, 0.46, 0.27], "lit": [0.8, 0.95, 0.7]}, "print": {"dark": [0.56, 0.56, 0.58], "lit": [0.97, 0.86, 0.62]}, "look": "gift", "signer": "bella", "matEach": true},
+  "gift-eileen": {"size": [1080, 1720], "back": "gift", "foil": {"dark": [0.6, 0.44, 0.18], "lit": [1.0, 0.92, 0.62]}, "print": {"dark": [0.56, 0.56, 0.58], "lit": [0.97, 0.86, 0.62]}, "look": "gift", "signer": "eileen", "matEach": true}
  },
  "stand": {
   "diana-eileen-1": ["eileen", "diana"],
