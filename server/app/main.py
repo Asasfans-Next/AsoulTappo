@@ -55,6 +55,7 @@ from .park_race import OddsChanged, Races, RaceView, room_message as race_room_m
 from .park_link import ParkLink
 from .park_scratch import ParkScratch
 from .photocards import Photocards
+from .posters import Posters
 from .redeem import Locked, Redeem
 from .releases import GameNotes, ReleaseFeed
 from .rooms import (FEATURES, MOTION_VERSION, PROFILE_INTERVAL, Banned, NeedSave, Peer, PokeRefused, RoomClosed,
@@ -284,6 +285,8 @@ photocards = Photocards(lambda: game)
 _pruned = photocards.prune()
 if _pruned:
     print(f"pruned {_pruned} old photocard boxes", flush=True)
+# Poster puzzles (economy posters), paid in shards.
+posters = Posters(lambda: game)
 # park: redeem setup
 # Redeem codes: made through /admin/codes, entered through POST /api/redeem.
 redeem = Redeem(lambda: game, park)
@@ -468,6 +471,8 @@ STATUS = {"bad_token": 401, "account_expired": 401, "save_linked": 401, "no_shar
           # Photocards (photocards.py).
           "no_photocards": 404, "no_series": 404, "photo_off_sale": 409, "photo_sold_out": 409, "price_changed": 409,
           "no_box": 404, "no_spare": 409,
+          # Poster puzzles (posters.py).
+          "no_poster": 404, "poster_done": 409,
           # Feedback (feedback.py).
           "bad_feedback": 400, "feedback_limit": 429, "feedback_full": 429}
 
@@ -1133,6 +1138,26 @@ def api_photocards_swap(body: PhotoSwapBody, who: PlayerId = Depends(player)) ->
     """Trades rare repeats for a signed card of their series the save lacks: `swapped`, and `settled` with the last
     one."""
     return _guard(photocards.swap, who, body.item)
+
+
+class PosterPullBody(BaseModel):
+    poster: str = Field(min_length=1, max_length=64)
+    n: Literal[1, 10]
+    # The price the client showed; another one is refused (price_changed).
+    price: int = Field(ge=1, le=2**31)
+
+
+@app.get("/api/posters")
+def api_posters(who: PlayerId = Depends(player)) -> dict:
+    """Status and the save's progress on every open poster puzzle (`posters`)."""
+    return _guard(posters.state, who)
+
+
+@app.post("/api/posters/pull")
+def api_posters_pull(body: PosterPullBody, who: PlayerId = Depends(player)) -> dict:
+    """One or ten pulls on a poster puzzle; ten stop when the poster is whole. `poster`, `pulls`, `done`, and `item`
+    when this made the poster whole."""
+    return _guard(posters.pull, who, body.poster, body.n, body.price)
 
 
 @app.get("/api/loadout")
