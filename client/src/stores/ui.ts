@@ -8,8 +8,9 @@ export type Page = "emotes" | "resonance" | "dex" | "checkin" | "schedule" | "pa
 export const STANDALONE_PAGES: readonly Page[] = ["emotes", "dex", "settings"];
 export const ui = reactive({
   panelOpen: false, panelMinimized: false, page: "emotes" as Page, craftTarget: "", quickOpen: false,
-  /** The collection's page opens on this card filter once (the resonance page's holo collection asks for "holo"). */
-  dexFilter: "" as "" | "holo" | `photo:${string}`,
+  /** The collection's page opens on this card filter once (the resonance page's holo collection asks for "holo", its
+   *  posters for "poster"). */
+  dexFilter: "" as "" | "holo" | "poster" | `photo:${string}`,
   /**
    * The pool picked on the resonance page: a limited pool's id, or "" for the standing pool. null until one is picked:
    * the page then shows the first running limited pool, else the standing one.

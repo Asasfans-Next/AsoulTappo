@@ -10,6 +10,7 @@ import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, hel
 import { formatCount, nextTapText, todayIncome } from "../income";
 import { collection, resonate, draws, shards, status, online, error, loadEconomy } from "../stores/player";
 import { loadPhotocards, photoError, photoOn } from "../stores/photocards";
+import { loadPosters, posterError, posterShelf } from "../stores/posters";
 import { reducedMotion } from "../stores/theme";
 import { settings } from "../stores/settings";
 import { ground as panelGround, holdPanel, openPanel, ui } from "../stores/ui";
@@ -28,6 +29,7 @@ import {
   albumSeries, breakOff, buyOnShelf, leaveShop, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster, resumeOnShelf, shelfIds,
   shopFresh, shopSeries,
 } from "./photo/shop";
+import { currentPoster, leavePosters, pickPoster, POSTER_POOL, posterBusy, pullOnBoard } from "./poster/shop";
 import type { Plate } from "../pet/plates";
 
 // The photocards' page and what opens over it, with their art: only where a server sells them.
@@ -39,6 +41,11 @@ const PhotoStage = defineAsyncComponent(loadPhotoStage);
 const PhotoConsole = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoConsole.vue")));
 const PhotoOverlays = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoOverlays.vue")));
 const PhotoBackdrop = defineAsyncComponent(loadPhotoBackdrop);
+// The posters' page and its dialog: only where a server has posters.
+const loadPosterStage = () => (__STANDALONE__ ? never() : import("./poster/PosterStage.vue"));
+const PosterStage = defineAsyncComponent(loadPosterStage);
+const PosterConsole = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./poster/PosterConsole.vue")));
+const PosterRules = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./poster/PosterRules.vue")));
 
 const pool = computed(() => poolOf(heldItems()));
 // The pools: the standing one, and the limited ones the server runs now. A minute's tick opens and closes them and
@@ -65,16 +72,25 @@ watch(() => pageActive.value && online.value && expired.value, (ids) => {
   if (ids) void loadEconomy();
 }, { immediate: true });
 const banners = computed(() => runningBanners(now.value));
+/** The posters open now. */
+const posterIds = computed(() => posterShelf(now.value).map((c) => c.id));
+const postersOn = computed(() => posterIds.value.length > 0);
 /** The pool on show: the one picked, else a running limited pool, else the standing pool. */
-const poolId = computed(() => (ui.pool === PHOTO_POOL && !photoOn.value ? null : ui.pool) ?? banners.value[0]?.id ?? "");
+const poolId = computed(() => ((ui.pool === PHOTO_POOL && !photoOn.value) || (ui.pool === POSTER_POOL && !postersOn.value) ? null : ui.pool)
+  ?? banners.value[0]?.id ?? "");
 /** The photocards' page is on show. */
 const photos = computed(() => photoOn.value && poolId.value === PHOTO_POOL);
+/** The posters' page is on show, and the poster on it ("" for the list). */
+const posters = computed(() => postersOn.value && poolId.value === POSTER_POOL);
+const posterId = computed(() => currentPoster(posterIds.value));
+const posterRules = ref(false);
 const photosSeen = ref(false);
 watch(photos, (on) => { if (on) photosSeen.value = true; }, { immediate: true });
 const banner = computed(() => banners.value.find((b) => b.id === poolId.value) ?? null);
 const pools = computed(() => [
   { id: "", name: "常驻共鸣" },
   ...(photoOn.value ? [{ id: PHOTO_POOL, name: "官周小卡", fresh: shopFresh.value }] : []),
+  ...(postersOn.value ? [{ id: POSTER_POOL, name: "海报拼图" }] : []),
   ...banners.value.map((b) => ({ id: b.id, name: b.name, left: bannerLeft(b, now.value), signal: signalPool(b) })),
 ]);
 /** A pool of a series with a stage video (Aulos'): its key is haunted by the series' signal (PoolTabs.vue). */
@@ -82,7 +98,9 @@ function signalPool(b: Banner): boolean {
   return featuredItems(b).some((it) => it.kind === "character" && !!getCharacter(it.ref)?.stage);
 }
 // A picked pool that ended while it was on show hands the page back to the default.
-watch(banner, (b) => { if (!b && ui.pool && ui.pool !== PHOTO_POOL && economy.value) ui.pool = null; });
+watch(banner, (b) => {
+  if (!b && ui.pool && ui.pool !== PHOTO_POOL && ui.pool !== POSTER_POOL && economy.value) ui.pool = null;
+});
 // Their page is fetched while another pool is on show, so switching to it waits for nothing.
 watch(() => photoOn.value && pageActive.value, (on) => {
   if (!on) return;
@@ -97,7 +115,18 @@ watch(() => photos.value && pageActive.value && online.value, (on) => {
 }, { immediate: true });
 watch(() => photos.value && pageActive.value && shelfIds.value.join(), (ids) => { if (ids) markShopSeen(); }, { immediate: true });
 watch(photos, (on) => { if (!on) leaveShop(); });
+watch(() => posters.value && pageActive.value && online.value, (on) => {
+  if (on) void loadPosters();
+}, { immediate: true });
+watch(posters, (on) => {
+  if (on) void loadPosterStage();
+  else {
+    leavePosters();
+    posterRules.value = false;
+  }
+}, { immediate: true });
 onDeactivated(breakOff);
+onDeactivated(leavePosters);
 onBeforeUnmount(leaveShop);
 const featuredLeft = computed(() => !!banner.value?.items.some((id) => !collection.owned[id]));
 /** The shared tiers whose next draw in the pool on show gives a featured item. */
@@ -150,6 +179,14 @@ function openAlbum(kind: string) {
   ui.dexFilter = `photo:${kind}`;
   openPanel("dex");
 }
+/** The posters in the dex. */
+function openPosterAlbum() {
+  ui.dexFilter = "poster";
+  openPanel("dex");
+}
+function pullPosters(n: 1 | 10) {
+  if (posterId.value) void pullOnBoard(posterId.value, n);
+}
 /** Past this share of the hard pity the gauge glows with anticipation. */
 const PITY_NEAR = 90;
 /** The gauges of the bar: a limited pool's own promise first, then the save's two; the bar has room for two. */
@@ -190,7 +227,7 @@ function onRevealClose() {
 }
 // The guide's cards on the desk wait for the reveal (stores/guide.ts).
 // Closing the panel meanwhile keeps the page, so the draw's reveal or the box is there again on reopening (PanelApp.vue).
-watch(() => revealing.value || photoBusy.value, (up) => {
+watch(() => revealing.value || photoBusy.value || posterBusy.value, (up) => {
   panelQueue.reveal = up;
   holdPanel("draw", up);
 });
@@ -218,7 +255,9 @@ async function nextBatch() {
 <template>
   <div class="resonance-page ui-scroll" :class="{ calm: reducedMotion, poster: (photos && poster) || panelGround.whole, inactive: !pageActive }">
     <PhotoBackdrop v-if="photosSeen" :on="photos" />
-    <p v-if="photos ? photoError && !photoOver : error" class="ui-error" role="alert">{{ photos ? photoError : error }}</p>
+    <p v-if="photos ? photoError && !photoOver : posters ? posterError : error" class="ui-error" role="alert">
+      {{ photos ? photoError : posters ? posterError : error }}
+    </p>
     <Transition name="pool" mode="out-in" :css="!reducedMotion">
       <PhotoStage
         v-if="photos" key="photocards" :series="shopSeries" :shelf="shelfIds" :busy="photoBusy" :paused="!!photoOver"
@@ -228,6 +267,11 @@ async function nextBatch() {
           <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="photoBusy" @update:model-value="ui.pool = $event" />
         </template>
       </PhotoStage>
+      <PosterStage v-else-if="posters" key="posters" :shelf="posterIds" :poster-id="posterId" @pick="pickPoster">
+        <template #switch>
+          <PoolTabs :model-value="poolId" :pools="pools" :disabled="posterBusy" @update:model-value="ui.pool = $event" @near="near" />
+        </template>
+      </PosterStage>
       <BannerStage
         v-else-if="banner" :key="banner.id" :banner="banner" :left="bannerLeft(banner, now)" :busy="revealing"
         :paused="probabilities || history || !!detail || !!skin || !!plate" @inspect="inspect" @plate="plate = $event"
@@ -244,7 +288,7 @@ async function nextBatch() {
       class="console"
       :class="{
         'state-empty': !complete && draws < 1, 'state-once': !complete && draws >= 1 && draws < 10, 'state-ten': !complete && draws >= 10,
-        night: panelGround.aulos && !photos,
+        night: panelGround.aulos && !photos && !posters,
       }"
       :inert="(photos && !!poster) || panelGround.whole"
     >
@@ -252,6 +296,7 @@ async function nextBatch() {
         v-if="photos" :series="shopSeries" :busy="photoBusy" :now="now" @buy="buyOnShelf" @resume="resumeOnShelf"
         @swap="photoOver = { kind: 'swap' }" @odds="photoOver = { kind: 'odds' }" @album="openAlbum('all')"
       />
+      <PosterConsole v-else-if="posters" :poster-id="posterId" @pull="pullPosters" @rules="posterRules = true" @album="openPosterAlbum" />
       <template v-else>
       <div class="pities">
         <div
@@ -285,7 +330,7 @@ async function nextBatch() {
       <b v-if="complete" class="done">已集齐</b>
       <div class="keys">
         <button
-          v-if="panelGround.aulos && !photos" type="button" class="ui-btn stage-mute" title="静音" aria-label="静音"
+          v-if="panelGround.aulos && !photos && !posters" type="button" class="ui-btn stage-mute" title="静音" aria-label="静音"
           :aria-pressed="settings.stageMuted" @click="settings.stageMuted = !settings.stageMuted"
         >
           <Icon :name="settings.stageMuted ? 'mute' : 'sound'" :size="18" />
@@ -354,6 +399,7 @@ async function nextBatch() {
       <p v-if="banner && res" class="rates-note">卡池结束后，{{ featuredWord }}进入常驻共鸣。</p>
     </Modal>
     <PhotoOverlays v-if="photos" />
+    <PosterRules v-if="posters && posterRules && posterId" :poster-id="posterId" @close="posterRules = false" />
     <HistoryDialog v-if="history" @close="history = false" />
     <CardDetail v-if="detail" :card="detail" preview @close="detail = null" />
     <SkinDetail v-if="skin" :name="skin.ref" @close="skin = null" />
