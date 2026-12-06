@@ -247,7 +247,10 @@ const stage: BoardStage = {
       await Promise.all(all);
       if (steps.at(-1)?.whole && !r.skipped) {
         flash(r);
-        await wait(r, 260);
+        // Under the flash the cut goes: the board is drawn whole.
+        await wait(r, 140);
+        draw();
+        await wait(r, 120);
         await gleam(r);
       }
     } finally {

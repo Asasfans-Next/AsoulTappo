@@ -217,7 +217,8 @@ export function drawPiece(ctx: CanvasRenderingContext2D, layers: PosterLayers, i
 export function drawBoard(ctx: CanvasRenderingContext2D, layers: PosterLayers, held: ArrayLike<number>): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, layers.w, layers.h);
-  if (!layers.grey) {
+  // A whole poster is one picture again: no cut shows.
+  if (!layers.grey || layers.paths.every((_, i) => held[i])) {
     ctx.drawImage(layers.color, 0, 0);
     return;
   }
