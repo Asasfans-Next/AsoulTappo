@@ -5,7 +5,7 @@
 import { computed, shallowRef, watch } from "vue";
 import { formatCount, nextTapText, todayIncome } from "../../income";
 import { chanceText, getPoster, pieceCount, posterOdds, pullsLeft } from "../../posters";
-import { posterAlbum, posterConfig, posterDone } from "../../stores/posters";
+import { posterAlbum, posterConfig, posterDone, posterState } from "../../stores/posters";
 import { online, shards, status } from "../../stores/player";
 import Icon from "../../ui/Icon.vue";
 import { pityCells, posterBusy, pullKeys, shown } from "./shop";
@@ -30,7 +30,9 @@ watch([shards, posterBusy], () => { if (!posterBusy.value) purse.value = shards.
 const price = computed(() => cfg.value?.price ?? 0);
 const short = computed(() => (price.value ? Math.max(0, price.value - purse.value) : 0));
 const income = computed(() => todayIncome(status.value));
-const ready = computed(() => !posterBusy.value && online.value && !!cfg.value && !done.value);
+/** Pulls wait for the server's state of the poster: the board plays them from there. */
+const loaded = computed(() => !!posterState.value?.[props.posterId] && here.value);
+const ready = computed(() => !posterBusy.value && online.value && !!cfg.value && loaded.value && !done.value);
 const canOnce = computed(() => ready.value && purse.value >= price.value);
 /** Near the end the server asks for the shards of the most pulls the poster can still take, not of ten. */
 const tenCost = computed(() => price.value * (cfg.value ? Math.max(1, pullsLeft(n.value, have.value, dry.value, cfg.value)) : 10));

@@ -4,9 +4,9 @@ import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import { characterColor, getCard, manifest, RARITY_ORDER, type ManifestCard, type ManifestEmoteSet, type Rarity } from "../manifest";
 import { assetUrl } from "../asset";
 import { getItem, ownsEmote, RARITY_LABEL, type Item } from "../items";
-import { collection, error } from "../stores/player";
+import { collection, error, online } from "../stores/player";
 import { photoAlbums } from "../stores/photocards";
-import { posterAlbum } from "../stores/posters";
+import { loadPosters, posterAlbum, posterState } from "../stores/posters";
 import { settings } from "../stores/settings";
 import { sendEmote } from "../stores/room";
 import { ui } from "../stores/ui";
@@ -169,6 +169,8 @@ function fireSelectedEmote(item: Item) {
   selectedItem.value = null;
 }
 
+// Whether the save holds a poster whole: the item may not be in the collection, the server's posters tell.
+watch(online, (on) => { if (on && !posterState.value && !STANDALONE) void loadPosters(); }, { immediate: true });
 const picked = ref("card");
 const categories = computed(() => [
   { id: "card", label: "卡片" }, { id: "emote", label: "表情" }, { id: "skin", label: "皮肤" },
