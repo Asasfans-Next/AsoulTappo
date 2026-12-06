@@ -105,7 +105,8 @@ def most_pulls(pieces: int, sure: int, pity: int, have: int, dry: int) -> int:
     """The most pulls the poster can still take to be whole."""
     if have >= pieces:
         return 0
-    certain = max(0, sure - have)
+    # The pieces up to and with the [sure]-th one come one a pull: at [sure] pieces held the chance is 1 too.
+    certain = max(0, min(pieces - have, sure + 1 - have))
     left = pieces - have - certain
     if not left:
         return certain

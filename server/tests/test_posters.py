@@ -97,7 +97,8 @@ def test_the_chance_and_how_soon_a_new_piece_is_certain():
 
 
 def test_the_most_pulls_left():
-    assert most_pulls(12, 5, 3, 0, 0) == 5 + 7 * 4
+    # Up to and with the 5th piece one a pull each: at 5 held the chance is 1.
+    assert most_pulls(12, 5, 3, 0, 0) == 6 + 6 * 4 and most_pulls(12, 5, 3, 5, 0) == 1 + 6 * 4
     assert most_pulls(12, 5, 3, 11, 0) == 4 and most_pulls(12, 5, 3, 11, 2) == 2
     assert most_pulls(12, 5, 3, 10, 3) == 1 + 4 and most_pulls(12, 5, 3, 12, 0) == 0
     assert most_pulls(4, 4, 3, 2, 0) == 2
