@@ -38,6 +38,13 @@ export interface PhotocardConfig {
 }
 
 /**
+ * A poster to put together (server/app/posters.py): a pull costs `price` shards and gives one of its pieces. The first
+ * ceil(N × `sure`) pieces come one a pull; past them a pull gives a new piece at (N − have) / (N − sureCount), and for
+ * certain after `pity` repeats in a row. Open from `start` (ISO 8601) on.
+ */
+export interface PosterConfig { id: string; price: number; sure: number; pity: number; start: string }
+
+/**
  * A limited pool (server/app/banners.py): the standing pool with `items` in a tier of their own, drawn at `rate`
  * percent and for certain on the `pity`-th draw since the last one. `start` and `end` are seconds.
  */
@@ -146,6 +153,8 @@ export type Economy = {
   };
   /** In shelf order, a series at most once. Missing or empty on servers without photocards. */
   photocards?: PhotocardConfig[];
+  /** Missing on servers without posters. */
+  posters?: PosterConfig[];
 } & {
   /** Missing from servers before the economy left the manifest. */
   tapGuard?: TapGuardRules;

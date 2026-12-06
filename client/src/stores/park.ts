@@ -71,8 +71,10 @@ async function requestPark<T>(method: ParkMethod, path: string, body?: unknown):
   if (!r) return { ok: false, error: { status: 0, code: "stale", message: "", detail: {} } };
   if (!r.ok) return { ok: false, error: toParkError(r.error) };
   apply(r.value);
-  // A prize that is an item (a scratch card's emote, skin or big hidden card) reaches the collection.
-  const item = (r.value as { prize?: { item?: unknown } } | null)?.prize?.item;
+  // A prize that is an item (a scratch card's emote, skin or big hidden card), or a poster put together, reaches the
+  // collection.
+  const answer = r.value as { prize?: { item?: unknown }; item?: unknown } | null;
+  const item = answer?.prize?.item ?? (path.startsWith("/api/posters") ? answer?.item : undefined);
   if (typeof item === "string" && item) {
     freshItems.add(item);
     await reloadCollection();

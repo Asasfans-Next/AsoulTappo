@@ -186,8 +186,8 @@ export function newToken(rand: (n: number) => Uint8Array = (n) => crypto.getRand
   return Array.from(rand(24), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The paths Api.park may reach: /api/park, /api/redeem and /api/photocards, and below them. */
-export const PARK_PATH = /^\/api\/(park|redeem|photocards)(\/[\w\-/]*)?(\?[\w=&%.\-]*)?$/;
+/** The paths Api.park may reach: /api/park, /api/redeem, /api/photocards and /api/posters, and below them. */
+export const PARK_PATH = /^\/api\/(park|redeem|photocards|posters)(\/[\w\-/]*)?(\?[\w=&%.\-]*)?$/;
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 

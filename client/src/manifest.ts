@@ -106,6 +106,24 @@ export type PhotoKind = "solo" | "duo" | "group";
 export interface ManifestPhotocard { id: string; kind: PhotoKind; characters: string[] }
 /** Photocards sold together; card ids are unique within a series. `event` is what the cards were made for. */
 export interface ManifestPhotoSeries { id: string; name: string; event: string; cards: ManifestPhotocard[] }
+/**
+ * A poster put together piece by piece (海报拼图): `cols × rows` pieces, numbered row by row from the top left. `width` and
+ * `height` are the pixels of `image`. Each of `signs` is a photocard signature of the series' art laid over it, `box`
+ * in poster pixels: left, top, width, height. Completing it grants the item poster:<id>.
+ */
+export interface ManifestPoster {
+  id: string;
+  name: string;
+  members: string[];
+  image: string;
+  thumb: string;
+  width: number;
+  height: number;
+  cols: number;
+  rows: number;
+  signs: ManifestPosterSign[];
+}
+export interface ManifestPosterSign { series: string; member: string; box: [number, number, number, number] }
 export interface Manifest {
   version: number;
   characters: ManifestCharacter[];
@@ -122,6 +140,8 @@ export interface Manifest {
   skins: { name: string; member: string; title?: string; series?: string; since?: string }[];
   plates: ManifestPlate[];
   photocards: ManifestPhotoSeries[];
+  /** Missing from manifests before posters. */
+  posters?: ManifestPoster[];
 }
 
 export const manifest = raw as unknown as Manifest;

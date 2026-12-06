@@ -166,6 +166,11 @@ describe("PARK_PATH", () => {
       expect(PARK_PATH.test(p)).toBe(true);
     for (const p of ["/api/photocardsx", "/api/photocards/../me", "/x/api/photocards"]) expect(PARK_PATH.test(p)).toBe(false);
   });
+
+  it("lets posters through and nothing that only begins like them", () => {
+    for (const p of ["/api/posters", "/api/posters/pull"]) expect(PARK_PATH.test(p)).toBe(true);
+    for (const p of ["/api/postersx", "/api/posters/../me", "/x/api/posters"]) expect(PARK_PATH.test(p)).toBe(false);
+  });
 });
 
 describe("Api timeouts", () => {
