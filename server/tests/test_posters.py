@@ -365,8 +365,9 @@ def test_the_whole_poster_counts_on_the_board_only():
     with pytest.raises(GameError) as e:
         g.craft(TOKEN, POSTER.item)
     assert e.value.code == "bad_item"
-    # A poster the economy does not list scores nothing.
+    # A poster the economy does not list scores nothing, nor one the economy lists that the manifest lacks.
     assert POSTER.item not in board_points(with_posters(None))
+    assert "poster:nope" not in board_points(with_posters([{**CFG, "id": "nope"}]))
 
 
 def test_a_reset_save_starts_its_posters_over():

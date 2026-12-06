@@ -104,7 +104,10 @@ def board_points(manifest: Manifest) -> dict[str, int]:
     out = {iid: BOARD_POINTS[board_kind(item, manifest)]
            for iid, item in manifest.items.items() if iid not in manifest.starter}
     for pid, cfg in manifest.poster_shelf.items():
-        poster = manifest.posters[pid]
+        poster = manifest.posters.get(pid)
+        if poster is None:
+            # Manifest.load refuses it; a manifest made in code may still have one.
+            continue
         out[poster.item] = poster_deal.board_points(poster.pieces, cfg["sure"], cfg["pity"])
     return out
 
