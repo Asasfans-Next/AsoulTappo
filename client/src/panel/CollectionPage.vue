@@ -6,6 +6,7 @@ import { assetUrl } from "../asset";
 import { getItem, ownsEmote, RARITY_LABEL, type Item } from "../items";
 import { collection, error } from "../stores/player";
 import { photoAlbums } from "../stores/photocards";
+import { posterAlbum } from "../stores/posters";
 import { settings } from "../stores/settings";
 import { sendEmote } from "../stores/room";
 import { ui } from "../stores/ui";
@@ -28,6 +29,10 @@ import { STANDALONE } from "../edition";
 const PhotoAlbum = defineAsyncComponent(() => {
   if (__STANDALONE__) return new Promise<never>(() => {});
   return import("./photo/PhotoAlbum.vue");
+});
+const PosterAlbum = defineAsyncComponent(() => {
+  if (__STANDALONE__) return new Promise<never>(() => {});
+  return import("./poster/PosterAlbum.vue");
 });
 
 const OWN_FILTERS = [
@@ -168,10 +173,12 @@ const picked = ref("card");
 const categories = computed(() => [
   { id: "card", label: "卡片" }, { id: "emote", label: "表情" }, { id: "skin", label: "皮肤" },
   ...(photoAlbums.value.length ? [{ id: "photo", label: "小卡" }] : []),
+  ...(posterAlbum.value.length ? [{ id: "poster", label: "海报" }] : []),
 ]);
-/** The category on show; the photocards' while there are any. */
+/** The category on show; the photocards' and the posters' while there are any. */
 const category = computed({
-  get: () => (picked.value === "photo" && !photoAlbums.value.length ? "card" : picked.value),
+  get: () => ((picked.value === "photo" && !photoAlbums.value.length) || (picked.value === "poster" && !posterAlbum.value.length)
+    ? "card" : picked.value),
   set: (id) => { picked.value = id; },
 });
 const photoFilter = ref<PhotoFilter>({ kind: "all", own: "all" });
@@ -184,6 +191,8 @@ watch(() => ui.dexFilter, (filter) => {
     category.value = "card";
     selectedSeries.value = "all";
     cardFilter.value = { kind: "holo", own: "all" };
+  } else if (filter === "poster") {
+    category.value = "poster";
   } else {
     category.value = "photo";
     photoFilter.value = photoFilterOf(filter.slice("photo:".length));
@@ -234,6 +243,7 @@ if (ui.craftTarget && !ui.craftTarget.startsWith("profile:")) {
     </template>
     <SkinAlbum v-else-if="category === 'skin'" />
     <PhotoAlbum v-else-if="category === 'photo'" :filter="photoFilter" />
+    <PosterAlbum v-else-if="category === 'poster'" />
     <template v-else>
     <div class="emote-bar">
       <SegTabs v-model="charTab" plain class="tabs-bar" :tabs="charTabs" label="角色筛选" />
