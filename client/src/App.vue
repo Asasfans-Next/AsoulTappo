@@ -545,8 +545,17 @@ const livePlace = ownBubble.place({ w: LIVE_WIDTH, h: LIVE_HEIGHT });
 const ticketPlace = ownBubble.place({ w: TICKET_WIDTH, h: TICKET_HEIGHT });
 const liveBubblePaused = computed(() => !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value
   || accessHint.value || outdatedShown.value || autoShown.value || autoNote.value || !!deskCardShown.value);
+/** The cooldown's bubble is up: a ref with a timer of its own, as a time compared in a computed would never run out. */
+const cooling = ref(false);
+let coolTimer: ReturnType<typeof setTimeout> | undefined;
+watch(tapCooldown, (until) => {
+  clearTimeout(coolTimer);
+  cooling.value = until > Date.now();
+  if (cooling.value) coolTimer = setTimeout(() => { cooling.value = false; }, until - Date.now());
+}, { immediate: true });
+onBeforeUnmount(() => clearTimeout(coolTimer));
 const ticketBubblePaused = computed(() => liveBubblePaused.value || !windowVisible.value || !!activeLiveAlert.value
-  || !!nudge.value || tapCooldown.value > Date.now());
+  || !!nudge.value || cooling.value);
 const ticketBubbleShown = computed(() => ticketsEnabled.value && !!ticketNotice.value && !ticketBubblePaused.value);
 const nudgePlace = ownBubble.place({ w: NUDGE_WIDTH, h: NUDGE_HEIGHT });
 const autoNotePlace = ownBubble.place({ w: AUTO_NOTE_WIDTH, h: AUTO_NOTE_HEIGHT });

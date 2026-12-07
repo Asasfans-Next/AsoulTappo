@@ -15,6 +15,9 @@ import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
 import SegTabs from "../ui/SegTabs.vue";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
+import TicketFolder from "./tickets/TicketFolder.vue";
+import { ticketFolder, ticketsEnabled } from "../stores/tickets";
+import { ui } from "../stores/ui";
 import ScheduleDetailModal from "./schedule/ScheduleDetailModal.vue";
 import ScheduleReminderDialog from "./schedule/ScheduleReminderDialog.vue";
 import {
@@ -62,12 +65,21 @@ const initialParsed = parseDateKey(selectedDate.value)!;
 const viewYear = ref(initialParsed.year);
 const viewMonth = ref(initialParsed.month);
 
-type AgendaMode = "day" | "week";
+type AgendaMode = "day" | "week" | "tickets";
 const agendaMode = ref<AgendaMode>("day");
-const MODE_TABS: { id: AgendaMode; label: string }[] = [
+/** The day, the week, and the save's live tickets where the server gives them (panel/tickets/TicketFolder.vue). */
+const MODE_TABS = computed<{ id: AgendaMode; label: string }[]>(() => [
   { id: "day", label: "当天" },
   { id: "week", label: "周议程" },
-];
+  ...(ticketsEnabled.value ? [{ id: "tickets" as const, label: "票夹" }] : []),
+]);
+// The desk's ticket bubble opens the page on the tickets; they go when the server stops giving them.
+watch(() => ui.scheduleView, (view) => {
+  if (view !== "tickets") return;
+  ui.scheduleView = "";
+  if (ticketsEnabled.value) agendaMode.value = "tickets";
+}, { immediate: true });
+watch(ticketsEnabled, (on) => { if (!on && agendaMode.value === "tickets") agendaMode.value = "day"; });
 
 const category = ref<ScheduleCategoryFilter>("all");
 const CATEGORY_TABS: { id: ScheduleCategoryFilter; label: string }[] = [
@@ -167,6 +179,7 @@ const upcomingAfterWeek = computed(() => {
 });
 
 const agendaTitle = computed(() => {
+  if (agendaMode.value === "tickets") return "票夹";
   if (agendaMode.value === "day") {
     return `${formatShortDate(selectedDate.value)} ${WEEKDAY_NAMES[weekdayOfDateKey(selectedDate.value)]}`;
   }
@@ -175,7 +188,8 @@ const agendaTitle = computed(() => {
   return first && last ? `${formatShortDate(first)} – ${formatShortDate(last)}` : "";
 });
 const agendaCount = computed(() =>
-  agendaMode.value === "day" ? dayAgenda.value.dayEvents.length : weekEventTotal.value,
+  agendaMode.value === "tickets" ? ticketFolder.value?.tickets.length ?? 0
+    : agendaMode.value === "day" ? dayAgenda.value.dayEvents.length : weekEventTotal.value,
 );
 
 const reminderCount = computed(() =>
@@ -202,6 +216,7 @@ async function maybeLoadWindow(from: string, until: string, force = false) {
 
 function selectDay(date: string) {
   selectedDate.value = date;
+  if (agendaMode.value === "tickets") agendaMode.value = "day";
   const p = parseDateKey(date);
   if (p) {
     viewYear.value = p.year;
@@ -475,7 +490,7 @@ onBeforeUnmount(() => {
         <div class="agenda-heading">
           <h3 class="agenda-title">{{ agendaTitle }}</h3>
           <span v-if="agendaMode === 'day' && selectedDate === todayKey" class="ui-tag today-tag">今天</span>
-          <small class="agenda-count">{{ agendaCount }} 场</small>
+          <small class="agenda-count">{{ agendaCount }} {{ agendaMode === "tickets" ? "张" : "场" }}</small>
         </div>
         <div class="agenda-tools">
           <SegTabs v-model="agendaMode" :tabs="MODE_TABS" label="视图模式" class="mode-tabs" />
@@ -530,7 +545,8 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <p v-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
+        <TicketFolder v-if="agendaMode === 'tickets'" />
+        <p v-else-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
 
         <!-- Single-day mode -->
         <template v-else-if="agendaMode === 'day'">

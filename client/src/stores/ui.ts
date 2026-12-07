@@ -11,6 +11,8 @@ export const ui = reactive({
   /** The collection's page opens on this card filter once (the resonance page's holo collection asks for "holo", its
    *  posters for "poster"). */
   dexFilter: "" as "" | "holo" | "poster" | `photo:${string}`,
+  /** The schedule page opens on this view once (the desk's ticket bubble asks for the tickets). */
+  scheduleView: "" as "" | "tickets",
   /**
    * The pool picked on the resonance page: a limited pool's id, or "" for the standing pool. null until one is picked:
    * the page then shows the first running limited pool, else the standing one.
