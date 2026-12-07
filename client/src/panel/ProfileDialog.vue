@@ -60,7 +60,7 @@ function stepPhoto(item: PhotoItem) {
 <template>
   <CardDetail v-if="viewing" :card="viewing" preview @close="viewing = null" />
   <PhotoViewer
-    v-else-if="looking" :item="looking.item" :list="looking.list" :from="looking.from" @step="stepPhoto" @close="looking = null"
+    v-else-if="looking" :key="looking.item.series" :item="looking.item" :list="looking.list" :from="looking.from" @step="stepPhoto" @close="looking = null"
   />
   <Modal v-else :title="`${name}的主页`" wide @close="emit('close')">
     <ProfileCard

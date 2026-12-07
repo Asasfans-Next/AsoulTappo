@@ -1,5 +1,5 @@
 // What the pages call a photocard.
-import type { PhotoItem, PhotoItemKind } from "../../photocards";
+import { isWidePhoto, type PhotoItem, type PhotoItemKind } from "../../photocards";
 import type { OwnFilter } from "../../cards";
 
 export const PHOTO_KINDS: readonly PhotoItemKind[] = ["solo", "duo", "group", "sign"];
@@ -9,7 +9,7 @@ export const PHOTO_KIND_LABEL: Record<PhotoItemKind, string> = { solo: "单人",
 export const photoNo = (item: PhotoItem) => (/\d+$/.exec(item.card)?.[0] ?? "").padStart(2, "0");
 /** Who is on it. */
 export const photoWho = (item: PhotoItem) =>
-  (item.kind === "group" ? "A-SOUL" : item.characters.join(" × "));
+  (item.hidden ? "隐藏团卡" : item.kind === "group" ? "A-SOUL" : item.characters.join(" × "));
 export const photoName = (item: PhotoItem) =>
   `${photoWho(item)} ${photoNo(item)}${item.kind === "sign" ? " 签名" : ""}`;
 
@@ -35,13 +35,14 @@ export interface AlbumSection { key: string; label: string; member: string; wide
 export function albumSections(items: readonly PhotoItem[]): AlbumSection[] {
   const out = new Map<string, AlbumSection>();
   for (const item of items) {
-    const wide = item.kind === "duo" || item.kind === "group";
-    const member = wide ? "" : item.characters[0] ?? "";
-    const key = wide ? item.kind : member;
+    const multi = item.kind === "duo" || item.kind === "group";
+    const wide = isWidePhoto(item);
+    const member = multi ? "" : item.characters[0] ?? "";
+    const key = multi ? item.kind : member;
     let s = out.get(key);
-    if (!s) out.set(key, s = { key, label: wide ? PHOTO_KIND_LABEL[item.kind] : member, member, wide, items: [] });
+    if (!s) out.set(key, s = { key, label: multi ? PHOTO_KIND_LABEL[item.kind] : member, member, wide, items: [] });
     s.items.push(item);
   }
-  const rank = (s: AlbumSection) => (s.key === "group" ? 2 : s.wide ? 1 : 0);
+  const rank = (s: AlbumSection) => (s.key === "group" ? 2 : s.key === "duo" ? 1 : 0);
   return [...out.values()].sort((a, b) => rank(a) - rank(b));
 }

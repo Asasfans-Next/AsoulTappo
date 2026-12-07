@@ -1,12 +1,15 @@
 // What the photocards of a series look like: the pictures and finishes of every card, its colours, the members'
 // signatures. The list of cards is the manifest's; templates, places and signatures are the series' cards.json
 // (card/workflow, local notes). Nothing here draws.
+import { STANDALONE } from "../edition";
 import { manifest, type PhotoKind } from "../manifest";
 import type { Vec2, Vec3, Vec4 } from "./gl";
 
 interface Tint { dark: Vec3; lit: Vec3 }
 /** What the cards of a member, a pair or the group have in common. */
 interface Template {
+  look?: "gift" | "embossed";
+  matEach?: boolean;
   /** In texels; the short side is 1080. */
   size: Vec2;
   /** The name of its back: several templates share one. */
@@ -125,15 +128,15 @@ export interface SeriesArt {
   signed(id: string): CardInfo | undefined;
 }
 
-const files = import.meta.glob<string>("../assets/photocards/*/{front,back,mat,sign,thumb,shop}/*.webp",
+const files: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/{front,back,mat,sign,thumb,shop}/*.webp",
   { eager: true, query: "?url", import: "default" });
-const inks = import.meta.glob<string>("../assets/photocards/*/box.webp",
+const inks: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/box.webp",
   { eager: true, query: "?url", import: "default" });
-const sheets = import.meta.glob<Sheet>("../assets/photocards/*/cards.json", { eager: true, import: "default" });
-const stages = import.meta.glob<string>("../assets/photocards/*/{stage/*,title}.webp",
+const sheets: Record<string, Sheet> = STANDALONE ? {} : import.meta.glob<Sheet>("../assets/photocards/*/cards.json", { eager: true, import: "default" });
+const stages: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/{stage/*,title}.webp",
   { eager: true, query: "?url", import: "default" });
-const layouts = import.meta.glob<StagePieces>("../assets/photocards/*/stage/layout.json", { eager: true, import: "default" });
-const opening = import.meta.glob<string>("../assets/photocards/open/*.webp",
+const layouts: Record<string, StagePieces> = STANDALONE ? {} : import.meta.glob<StagePieces>("../assets/photocards/*/stage/layout.json", { eager: true, import: "default" });
+const opening: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/open/*.webp",
   { eager: true, query: "?url", import: "default" });
 
 /** The pictures every series shares: the room foil mirrors, a soft shadow. */
@@ -150,8 +153,9 @@ export const seriesMini = (id: string): string | undefined => fileOf(id, "shop/m
 export const cardThumb = (info: { series: string; id: string }): string | undefined => fileOf(info.series, `thumb/${info.id}`);
 
 /** Members, as the art names them. */
-const MEMBERS: Record<string, string> = { 嘉然: "diana", 贝拉: "bella", 乃琳: "eileen" };
+const MEMBERS: Record<string, string> = { 嘉然: "diana", 贝拉: "bella", 乃琳: "eileen", 心宜: "fiona", 思诺: "gladys" };
 const TONES: Record<string, Vec3> = {
+  fiona: [0.98, 0.59, 0.77], gladys: [0.69, 0.55, 0.91],
   diana: [0.98, 0.66, 0.77], bella: [0.98, 0.58, 0.52], eileen: [0.55, 0.68, 0.98],
 };
 const GOLD_TONE: Vec3 = [1.0, 0.84, 0.5];
@@ -192,13 +196,14 @@ function build(id: string): SeriesArt | null {
   }
   const cards: CardInfo[] = [];
   for (const { id: card, kind, characters } of list) {
-    const name = templateOf(card), t = sheet.templates[name];
+    const name = sheet.templates[card] ? card : templateOf(card);
+    const t = sheet.templates[name];
     if (!t) continue;
     const stand = sheet.stand[card] ?? characters.map((c) => MEMBERS[c]);
     const tones = stand.map((k) => TONES[k]);
     cards.push({
       series: id, id: card, kind, characters, stand, ...t, land: t.size[0] > t.size[1], tones, light: tones.map(deep),
-      front: [url(`front/${card}`), url(`mat/front-${name}`)],
+      front: [url(`front/${card}`), url(`mat/front-${t.matEach ? card : name}`)],
       behind: [url(`back/${t.back}`), url(`mat/back-${t.back}`)],
     });
   }

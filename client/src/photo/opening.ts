@@ -259,7 +259,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
     spot: 0, dusk: 0, warm: 0, lights: PALE, toneAmt: 0, rays: 0, rayAt: P(), flash: 0, flashTone: [1, 1, 1],
     cover: 1, coverAt: [0, 0], lensX: 0, lensY: 0, lift: 0,
   };
-  const RANK = (c: Card) => (c.info.signed ? 3 : c.info.kind === "group" ? 2 : c.info.land ? 1 : 0);
+  const RANK = (c: Card) => (c.info.signed ? 3 : c.info.kind === "group" ? 2 : c.info.kind === "duo" ? 1 : 0);
 
   /** Raised when the run ends early, so what it still had queued falls silent. */
   let epoch = 0;
@@ -287,7 +287,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
   let quick = 1, quickTo = 1;
   /** Time as it passed outside, however fast the table's clock ran; and when a press last sent a card on, by it. */
   let wall = 0, sentAt = -1e9;
-  let wides = 0;         // sideways cards so far in this box
+  let groupReveals = 0;  // duo or group cards shown so far in this box
   let view = { w: STAGE_W, h: STAGE_H, px: 1, css: 1 };
   /** Where the box comes from, until the size of the view is known. */
   let from = calm ? null : options.from ?? null;
@@ -697,7 +697,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
         p: P(at.x, at.y, { rz: at.rz * 0.4, s: at.s, rx: rnd(-14, 14), ry: rnd(-16, 16) }),
       });
       c.signT = 2;
-      if (c.info.land) wides += 1;
+      if (c.info.kind !== "solo") groupReveals += 1;
     }
     // What comes from the shelf has none of them up yet.
     if (n < COUNT && !visiting) bags[n].rise = 0.16;
@@ -728,7 +728,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
       });
       if (!live()) return;
       opened += 1;
-      if (b.card.info.land) await revealWide(b, live);
+      if (b.card.info.kind !== "solo") await revealGroupCard(b, live);
       else if (b.card.info.signed) await revealSigned(b, live);
       else await revealSolo(b, live);
       if (!live()) return;
@@ -855,8 +855,8 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
     tempo = 0;
     quickTo = 1;
     // The first of a box, the group and a signed one take their time; later ones and the automatic run are brisker.
-    haste = auto ? 1.4 : kind === "duo" && wides ? 1.2 : 1;
-    if (c.info.land) wides += 1;
+    haste = auto ? 1.4 : kind === "duo" && groupReveals ? 1.2 : 1;
+    if (c.info.kind !== "solo") groupReveals += 1;
     setDim(true);
     scene.lights = c.info.light;
     scene.rayAt = P(0, -14);
@@ -1070,10 +1070,10 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
     snd.flip(0.28, 1.25, at.x / 480);
   }
 
-  /* ---------------------------------------------------------------- a sideways card */
+  /* ---------------------------------------------------------------- a duo or group card */
   // Its light has said how many are on it. It comes up out of the bag, swings level and turns over; the colours it
   // stood in go behind it, each on its own side.
-  async function revealWide(b: Bag, live: Live): Promise<void> {
+  async function revealGroupCard(b: Bag, live: Live): Promise<void> {
     const c = b.card, group = c.info.kind === "group";
     if (!await pour(b, live)) return;
     popCard(b);
@@ -1097,7 +1097,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
     snd.slide(0.32, 0.85);
     await wait(820);
     if (!live()) return;
-    await turnWide(c, group);
+    await turnGroupCard(c, group);
     if (!live()) return;
     haste = 1;
     emit({ type: "shown", index: b.i });
@@ -1105,7 +1105,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
     if (live()) await settleRare(c);
   }
 
-  async function turnWide(c: Card, group: boolean): Promise<void> {
+  async function turnGroupCard(c: Card, group: boolean): Promise<void> {
     const my = epoch;
     snd.slide(0.4, 0.9);
     void tween(c.p, { ry: 0, s: 1.6 }, 1250, E.flow);
@@ -1342,7 +1342,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
         if (b.torn) done();
       });
       if (!live()) return;
-      if (b.card.info.land) await revealWide(b, live);
+      if (b.card.info.kind !== "solo") await revealGroupCard(b, live);
       else await revealSigned(b, live);
       if (!live()) return;
     }

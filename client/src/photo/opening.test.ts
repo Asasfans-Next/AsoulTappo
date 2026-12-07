@@ -23,12 +23,12 @@ type Told = [number, OpeningEvent][];
 /** "sign:bella-2" is the signed bella-2. [woken] is set by every event, as the host wakes the canvas for each. */
 function table(
   cards: string[], skipIntro = true,
-  { kit: k = kit, painter = {} as Painter, gl: g = gl, rest = undefined as boolean | undefined, sound = quiet } = {},
+  { kit: k = kit, painter = {} as Painter, gl: g = gl, rest = undefined as boolean | undefined, sound = quiet, series = "asoul2026" } = {},
 ): { o: Opening; told: Told; woken: { on: boolean } } {
   const told: Told = [], woken = { on: false };
   const deal = cards.map((c) => ({ card: c.replace(/^sign:/, ""), signed: c.startsWith("sign:") }));
   const o: Opening = createOpening(g, k, painter, {
-    art: seriesArt("asoul2026")!, deal, skipIntro, ...(rest === undefined ? {} : { rest }), sound, seed: 1,
+    art: seriesArt(series)!, deal, skipIntro, ...(rest === undefined ? {} : { rest }), sound, seed: 1,
     on: (e) => { told.push([o.clock, e]); woken.on = true; },
   });
   return { o, told, woken };
@@ -96,6 +96,18 @@ describe("a box opened by presses", () => {
   // Only for what was waited on to go on between frames: the table keeps its own time.
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it.each([false, true])("reveals a portrait duo in its own light (rush %s)", async (rush) => {
+    const { o, told: events } = table(["fiona-gladys-2"], true, { series: "shining2025" });
+    await until(o, sealed(o, 0));
+    if (rush) o.skip();
+    else o.press();
+    await until(o, () => o.state().spot === "fiona-gladys-2");
+    await until(o, told(events, "shown", 0));
+    o.press();
+    await until(o, () => o.state().phase === "end");
+    expect(keptOrder(events)).toEqual([0]);
+  });
 
   it("sends a plain card on at once once its face is round, however far it has turned", async () => {
     const ear = listening();

@@ -79,7 +79,7 @@ const got = computed(() => items.value.filter((i) => lit.value.has(i.id)).length
 const fill = computed(() => `${items.value.length ? (got.value / items.value.length) * 100 : 0}%`);
 const odds = computed(() => (view.value.cfg ? photoOdds(view.value.cfg) : null));
 
-const rows = computed(() => PHOTO_KINDS.map((kind) => {
+const rows = computed(() => PHOTO_KINDS.filter((kind) => items.value.some((i) => i.kind === kind)).map((kind) => {
   const mine = items.value.filter((i) => i.kind === kind);
   const groups = new Map<string, PhotoItem[]>();
   for (const item of mine) {

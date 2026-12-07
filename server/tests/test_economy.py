@@ -33,6 +33,10 @@ def test_the_client_gets_prices_odds_and_its_input_guard():
     cfg = main.game.cfg
     # The schedule of limited pools stays on the server (tests/test_banners.py covers what a client is sent).
     data["resonance"] = {k: v for k, v in data["resonance"].items() if k != "banners"}
+    # The certain bag is combined into the published per-card odds for Shining Stage.
+    stage = next(c for c in data["photocards"] if c["series"] == "shining2025")
+    del stage["sureSplit"]
+    stage["split"] = {"duo": 9.275, "group": 0.475, "sign": 0}
     assert got == {**data, "tapGuard": {"fastPerSecond": cfg.fast_taps_per_sec, "fastStreakSec": cfg.fast_streak_sec,
                                         "cooldownSec": cfg.tap_cooldown_sec}}
 

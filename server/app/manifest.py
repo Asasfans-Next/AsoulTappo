@@ -60,7 +60,11 @@ class Manifest:
         for i, series in enumerate(m.photo_shelf):
             if series not in m.photo_series:
                 raise ValueError(f"photocards[{i}].series: no photocard series {series!r}")
-            cards = m.photo_series[series].cards
+            pool = m.photo_series[series]
+            cfg = m.photo_shelf[series]
+            if not pool.sign and any(cfg[k]["sign"] for k in ("split", "sureSplit") if k in cfg):
+                raise ValueError(f"photocards[{i}]: {series} has no signed cards to draw")
+            cards = pool.cards
             for card in m.photo_shelf[series].get("weight", {}):
                 if card not in cards:
                     raise ValueError(f"photocards[{i}].weight: no card {card!r} in {series}")

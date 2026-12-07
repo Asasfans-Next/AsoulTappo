@@ -4,9 +4,9 @@ import { computed } from "vue";
 import { isWidePhoto, type PhotoItem } from "../../photocards";
 import { photoInk, photoThumb } from "../../photo/thumbs";
 
-const props = defineProps<{ item: PhotoItem; dim?: boolean; lazy?: boolean }>();
-const src = computed(() => photoThumb(props.item));
-const ink = computed(() => photoInk(props.item));
+const props = defineProps<{ item: PhotoItem; dim?: boolean; lazy?: boolean; full?: string; back?: boolean }>();
+const src = computed(() => props.full ?? photoThumb(props.item));
+const ink = computed(() => props.back ? null : photoInk(props.item));
 const wide = computed(() => isWidePhoto(props.item));
 </script>
 

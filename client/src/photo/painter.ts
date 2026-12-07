@@ -287,6 +287,7 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     const sides = kit.faces(c.info, c.small);
     if (!sides) return;
     const dim = dimOf(c.info);
+    const thickness = c.info.look === "embossed" ? 0.5 * MM : THICK;
     // Leaning and turning by hand go about the screen's axes, over the card's own pose.
     const leanY = c.tiltX * c.amp + (turn ? turn.yaw : 0), leanX = -c.tiltY * c.amp * 0.85 + (turn ? turn.pitch : 0);
     const yaw = p.ry + leanY, pitch = p.rx + leanX;
@@ -316,14 +317,18 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     rims.forEach((on, k) => {
       if (!on) return;
       r.set({
-        u_vp: vp, u_model: m, u_dim: dim, u_bend: c.bend, u_thick: THICK, u_face: 0, u_rim: k + 1, u_lit: 1,
+        u_vp: vp, u_model: m, u_dim: dim, u_bend: c.bend, u_thick: thickness, u_face: 0, u_rim: k + 1, u_lit: 1,
         u_lip: c.lip, u_lipOn: c.lipOn,
       });
       mesh.strip.draw();
     });
-    const face = sees(8, THICK * p.s / 2, 1) ? 1 : sees(8, THICK * p.s / 2, -1) ? -1 : 0;
+    const face = sees(8, thickness * p.s / 2, 1) ? 1 : sees(8, thickness * p.s / 2, -1) ? -1 : 0;
     if (!face) return;
     const { info } = c, sign = info.signed, ink = kit.sign(info);
+    // Light the printed margins at rest, leaving faces and reverse titles visible until the card tilts.
+    const lamp: Vec2 = info.look === "embossed"
+      ? [light[0] + (face < 0 ? 0.32 : -0.25), light[1] - 0.30]
+      : light;
     const g = progs.card;
     g.use();
     g.tex("u_base", 0, sides.base);
@@ -333,11 +338,12 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     g.tex("u_matB", 4, sides.matB);
     g.tex("u_sign", 5, ink ?? tex.noise);
     g.set({
-      u_vp: vp, u_model: m, u_dim: dim, u_size: info.size, u_light: light,
+      u_vp: vp, u_model: m, u_dim: dim, u_size: info.size, u_light: lamp,
       u_scale: info.size[0] / Math.max(1, dim[0] * p.s * px), u_on: 1,
+      u_look: info.look === "embossed" ? 2 : info.look === "gift" ? 1 : 0,
       u_foilDark: info.foil.dark, u_foilLit: info.foil.lit, u_printDark: info.print.dark, u_printLit: info.print.lit,
       u_silverDark: SILVER.dark, u_silverLit: SILVER.lit,
-      u_bend: c.bend, u_thick: THICK, u_face: face, u_rim: 0, u_lit: 1, u_lip: c.lip, u_lipOn: c.lipOn,
+      u_bend: c.bend, u_thick: thickness, u_face: face, u_rim: 0, u_lit: 1, u_lip: c.lip, u_lipOn: c.lipOn,
       u_sheen: c.sheen, u_sheenAmt: c.sheenAmt, u_tone: info.tones[0], u_flash: c.flash,
       u_signBox: sign && ink ? sign.box : NONE, u_signT: c.signT, u_signGleam: c.gleamInk,
       u_tip: [c.tip[0], c.tip[1], c.tipAmt],
@@ -349,7 +355,7 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     const sheet = kit.thumbs(c.info.series);
     if (!sheet.drawn) return;
     const rect = sheet.rect(c.info.id), dim = dimOf(c.info);
-    const t = THICK * c.p.s, sign = c.info.signed, ink = kit.sign(c.info);
+    const t = (c.info.look === "embossed" ? 0.5 * MM : THICK) * c.p.s, sign = c.info.signed, ink = kit.sign(c.info);
     gl.disable(gl.DEPTH_TEST);
     progs.thumb.use();
     progs.thumb.tex("u_sign", 1, ink ?? tex.noise);

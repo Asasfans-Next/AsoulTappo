@@ -227,7 +227,7 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
 
     <CardDetail v-if="viewing" :card="viewing" @close="viewing = null" />
     <PhotoViewer
-      v-if="looking" :item="looking.item" :list="looking.list" :from="looking.from"
+      v-if="looking" :key="looking.item.series" :item="looking.item" :list="looking.list" :from="looking.from"
       @step="stepPhoto" @close="looking = null"
     />
     <Modal v-if="editing === 'plate'" title="换铭牌" heading wide @close="editing = null">

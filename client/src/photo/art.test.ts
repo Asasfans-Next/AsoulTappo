@@ -9,8 +9,8 @@ const all = manifest.photocards.flatMap((s) => {
 const picture = (url: unknown) => expect(url).toMatch(/\.webp|^data:image\/webp/);
 
 describe("the art of the photocards", () => {
-  it("is there for the first series and for no other name", () => {
-    expect(all.map((a) => a.art.id)).toContain("asoul2026");
+  it("loads every listed series and skips unknown names", () => {
+    expect(all.map((a) => a.art.id)).toEqual(manifest.photocards.map((s) => s.id));
     expect(seriesArt("nope")).toBeNull();
     expect(seriesArt("asoul2026")).toBe(seriesArt("asoul2026"));
     expect(seriesArt("asoul2026")!.stage).not.toBeNull();
@@ -32,10 +32,10 @@ describe.each(all)("the art of $series.id", ({ series, art }) => {
     expect(new Set(art.cards.map((c) => c.front[0])).size).toBe(art.cards.length);
   });
 
-  it("has a signature for every solo card and for no other", () => {
+  it("has the signatures issued by the series", () => {
     for (const c of art.cards) {
       const signed = art.signed(c.id);
-      if (c.kind !== "solo") {
+      if (series.signed === false || c.kind !== "solo") {
         expect(signed).toBeUndefined();
         continue;
       }
@@ -88,9 +88,10 @@ describe.each(all)("the art of $series.id", ({ series, art }) => {
     for (const at of look.lamps) expect(at.every((v) => v > 0 && v < 1)).toBe(true);
   });
 
-  it("lays cards of several on their side", () => {
+  it("uses the orientation of the printed card", () => {
     for (const c of art.cards) {
-      expect(c.land).toBe(c.kind !== "solo");
+      const printed = series.cards.find((card) => card.id === c.id)!;
+      expect(c.land).toBe(printed.wide ?? (c.kind !== "solo"));
       expect(Math.min(...c.size)).toBe(1080);
     }
   });

@@ -856,6 +856,17 @@
       "signPity": 5,
       "swap": 4,
       "refund": {"solo": 10, "rare": 200}
+    },
+    {
+      "series": "dreamy2025", "price": 2000, "size": 20, "daily": 1,
+      "rare": 5, "sure": true, "split": {"duo": 3, "group": 1, "sign": 0},
+      "signPity": 5, "swap": 4, "refund": {"solo": 10, "rare": 200}
+    },
+    {
+      "series": "shining2025", "price": 2000, "size": 20, "daily": 1,
+      "rare": 5, "sure": true, "split": {"duo": 9, "group": 1, "sign": 0},
+      "sureSplit": {"duo": 1, "group": 0, "sign": 0},
+      "signPity": 5, "swap": 4, "refund": {"solo": 10, "rare": 200}
     }
   ],
   "posters": [

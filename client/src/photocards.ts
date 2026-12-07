@@ -14,17 +14,21 @@ export interface PhotoItem {
   card: string;
   kind: PhotoItemKind;
   characters: string[];
+  wide?: boolean;
+  hidden?: boolean;
 }
 
 export const PHOTO_RARE_KINDS: readonly PhotoRareKind[] = ["duo", "group", "sign"];
 const KIND_ORDER: readonly PhotoItemKind[] = ["solo", ...PHOTO_RARE_KINDS];
 
 function itemsOf(series: string): PhotoItem[] {
-  const cards = manifest.photocards.find((s) => s.id === series)?.cards ?? [];
+  const entry = manifest.photocards.find((s) => s.id === series)!;
+  const cards = entry.cards;
   const items: PhotoItem[] = cards.map((c) => ({
     id: `photo:${series}/${c.id}`, series, card: c.id, kind: c.kind, characters: c.characters,
+    wide: c.wide, hidden: c.hidden,
   }));
-  for (const c of cards.filter((c) => c.kind === "solo")) {
+  for (const c of cards.filter((c) => c.kind === "solo" && entry.signed !== false)) {
     items.push({ id: `sign:${series}/${c.id}`, series, card: c.id, kind: "sign", characters: c.characters });
   }
   return items.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
@@ -42,7 +46,7 @@ export const photoItemsOf = (series: string, kind: PhotoItemKind): PhotoItem[] =
   photoItems(series).filter((i) => i.kind === kind);
 export const isRarePhoto = (item: PhotoItem): boolean => item.kind !== "solo";
 /** Cards that lie on their side. */
-export const isWidePhoto = (item: PhotoItem): boolean => item.kind === "duo" || item.kind === "group";
+export const isWidePhoto = (item: PhotoItem): boolean => item.wide ?? (item.kind === "duo" || item.kind === "group");
 
 /** The signed version of a solo card, or the solo card of a signed one; undefined for the others. */
 export function photoPair(item: PhotoItem): PhotoItem | undefined {

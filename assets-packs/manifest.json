@@ -6429,6 +6429,252 @@
      ]
     }
    ]
+  },
+  {
+   "id": "dreamy2025",
+   "name": "梦幻奇妙夜",
+   "event": "2025 A-SOUL 线下演唱会",
+   "signed": false,
+   "cards": [
+    {
+     "id": "diana-1",
+     "kind": "solo",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "diana-2",
+     "kind": "solo",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "diana-3",
+     "kind": "solo",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "diana-4",
+     "kind": "solo",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "diana-5",
+     "kind": "solo",
+     "characters": [
+      "嘉然"
+     ]
+    },
+    {
+     "id": "bella-1",
+     "kind": "solo",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "bella-2",
+     "kind": "solo",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "bella-3",
+     "kind": "solo",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "bella-4",
+     "kind": "solo",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "bella-5",
+     "kind": "solo",
+     "characters": [
+      "贝拉"
+     ]
+    },
+    {
+     "id": "eileen-1",
+     "kind": "solo",
+     "characters": [
+      "乃琳"
+     ]
+    },
+    {
+     "id": "eileen-2",
+     "kind": "solo",
+     "characters": [
+      "乃琳"
+     ]
+    },
+    {
+     "id": "eileen-3",
+     "kind": "solo",
+     "characters": [
+      "乃琳"
+     ]
+    },
+    {
+     "id": "eileen-4",
+     "kind": "solo",
+     "characters": [
+      "乃琳"
+     ]
+    },
+    {
+     "id": "eileen-5",
+     "kind": "solo",
+     "characters": [
+      "乃琳"
+     ]
+    },
+    {
+     "id": "diana-bella-1",
+     "kind": "duo",
+     "characters": [
+      "嘉然",
+      "贝拉"
+     ]
+    },
+    {
+     "id": "diana-eileen-1",
+     "kind": "duo",
+     "characters": [
+      "嘉然",
+      "乃琳"
+     ]
+    },
+    {
+     "id": "bella-eileen-1",
+     "kind": "duo",
+     "characters": [
+      "贝拉",
+      "乃琳"
+     ]
+    },
+    {
+     "id": "group-1",
+     "kind": "group",
+     "characters": [
+      "嘉然",
+      "贝拉",
+      "乃琳"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "shining2025",
+   "name": "闪耀舞台",
+   "event": "心宜 × 思诺 双人专场",
+   "signed": false,
+   "cards": [
+    {
+     "id": "fiona-1",
+     "kind": "solo",
+     "characters": [
+      "心宜"
+     ]
+    },
+    {
+     "id": "fiona-2",
+     "kind": "solo",
+     "characters": [
+      "心宜"
+     ]
+    },
+    {
+     "id": "fiona-3",
+     "kind": "solo",
+     "characters": [
+      "心宜"
+     ]
+    },
+    {
+     "id": "fiona-4",
+     "kind": "solo",
+     "characters": [
+      "心宜"
+     ]
+    },
+    {
+     "id": "gladys-1",
+     "kind": "solo",
+     "characters": [
+      "思诺"
+     ]
+    },
+    {
+     "id": "gladys-2",
+     "kind": "solo",
+     "characters": [
+      "思诺"
+     ]
+    },
+    {
+     "id": "gladys-3",
+     "kind": "solo",
+     "characters": [
+      "思诺"
+     ]
+    },
+    {
+     "id": "gladys-4",
+     "kind": "solo",
+     "characters": [
+      "思诺"
+     ]
+    },
+    {
+     "id": "fiona-gladys-1",
+     "kind": "duo",
+     "characters": [
+      "心宜",
+      "思诺"
+     ],
+     "wide": false
+    },
+    {
+     "id": "fiona-gladys-2",
+     "kind": "duo",
+     "characters": [
+      "心宜",
+      "思诺"
+     ],
+     "wide": false
+    },
+    {
+     "id": "fiona-gladys-3",
+     "kind": "duo",
+     "characters": [
+      "心宜",
+      "思诺"
+     ],
+     "wide": false
+    },
+    {
+     "id": "group-1",
+     "kind": "group",
+     "characters": [
+      "心宜",
+      "思诺"
+     ],
+     "hidden": true
+    }
+   ]
   }
  ],
  "posters": [

@@ -3,6 +3,7 @@
 // waits to be opened), the boxes left today, and the key that buys a box or goes on with one.
 import { computed, shallowRef, watch } from "vue";
 import { formatCount, nextTapText, todayIncome } from "../../income";
+import { photoItemsOf } from "../../photocards";
 import { photoBuying, photoLeft, photoView } from "../../stores/photocards";
 import { online, shards, status } from "../../stores/player";
 import { reducedMotion } from "../../stores/theme";
@@ -70,7 +71,7 @@ const swap = computed(() => {
         <span><Icon name="swap" :size="14" />换签名<b>{{ swap.n }}</b><i>/ {{ swap.of }}</i></span>
         <div class="ui-bar"><i :style="{ width: `${swap.percent}%` }"></i></div>
       </div>
-      <p v-if="!view.opening && !pity && !swap && view.save" class="whole"><Icon name="check" :size="14" />签名已集齐</p>
+      <p v-if="!view.opening && !pity && !swap && view.save && photoItemsOf(series, 'sign').length" class="whole"><Icon name="check" :size="14" />签名已集齐</p>
     </div>
 
     <div class="supply">

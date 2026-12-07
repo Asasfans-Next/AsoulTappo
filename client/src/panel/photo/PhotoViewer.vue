@@ -69,6 +69,9 @@ const root = ref<HTMLElement>();
 const host = ref<HTMLElement>();
 const facts = ref<HTMLElement>();
 const flat = ref(false);
+const flatBack = ref(false);
+const faceArt = computed(() => seriesArt(props.item.series)?.card(props.item.card));
+const flatImage = computed(() => flatBack.value ? faceArt.value?.behind[0] : faceArt.value?.front[0]);
 const closing = ref(false);
 const viewer = shallowRef<Viewer | null>(null);
 let mount: Mount | null = null;
@@ -78,7 +81,7 @@ const faceOf = (item: PhotoItem) => ({ card: item.card, signed: item.kind === "s
 /** The cards beside [item] in the list: their textures are kept, for a step back or on. */
 function nearOf(item: PhotoItem) {
   const i = props.list.findIndex((x) => x.id === item.id);
-  return i < 0 ? [] : [props.list[i - 1], props.list[i + 1]].flatMap((x) => (x ? [faceOf(x)] : []));
+  return i < 0 ? [] : [props.list[i - 1], props.list[i + 1]].flatMap((x) => (x?.series === item.series ? [faceOf(x)] : []));
 }
 async function start(): Promise<void> {
   const gl = await photoGl();
@@ -99,12 +102,14 @@ async function start(): Promise<void> {
   mount.wake();
 }
 watch(() => props.item, (item, was) => {
+  flatBack.value = false;
   const same = item.series === was.series && item.card === was.card;
   const dir = props.list.findIndex((i) => i.id === item.id) < props.list.findIndex((i) => i.id === was.id) ? -1 : 1;
   viewer.value?.change(faceOf(item), same ? 0 : dir, nearOf(item));
   mount?.wake();
 });
 function turnOver() {
+  if (flat.value) flatBack.value = !flatBack.value;
   viewer.value?.turnOver();
   mount?.wake();
 }
@@ -199,7 +204,7 @@ onDeactivated(() => {
         ref="host" class="stage" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp"
         @pointerleave="viewer?.leavePointer()"
       >
-        <PhotoThumb v-if="flat" class="picture" :item="item" />
+        <PhotoThumb v-if="flat" class="picture" :item="item" :full="flatImage" :back="flatBack" />
       </div>
       <StepKeys :prev="!!next(-1)" :next="!!next(1)" keyboard @step="step" />
 
@@ -222,10 +227,10 @@ onDeactivated(() => {
             <button type="button" class="ui-btn small" :aria-pressed="!signed" @click="signed && swapFace()">普通</button>
             <button type="button" class="ui-btn small" :aria-pressed="signed" @click="!signed && swapFace()">签名</button>
           </span>
-          <span v-if="!flat" class="keys">
+          <span v-if="!flat || faceArt" class="keys">
             <button type="button" class="ui-btn small" @click="turnOver"><Icon name="swap" :size="14" />翻面</button>
-            <button v-if="signed" type="button" class="ui-btn small" @click="sign"><Icon name="pencil" :size="13" />签一遍</button>
-            <button type="button" class="ui-btn small" :aria-pressed="settings.photoLamp" @click="settings.photoLamp = !settings.photoLamp">光点</button>
+            <button v-if="signed && !flat" type="button" class="ui-btn small" @click="sign"><Icon name="pencil" :size="13" />签一遍</button>
+            <button v-if="!flat" type="button" class="ui-btn small" :aria-pressed="settings.photoLamp" @click="settings.photoLamp = !settings.photoLamp">光点</button>
           </span>
           <button v-if="shop && !owned" type="button" class="ui-btn primary" @click="emit('shop')">去买小卡</button>
         </div>
@@ -284,10 +289,12 @@ onDeactivated(() => {
   cursor: default;
 }
 .picture {
+  width: min(100%, 46cqh);
   max-width: 100%;
   max-height: 74cqh;
   box-shadow: 0 20px 44px -18px rgba(var(--shadow-rgb), 0.5);
 }
+.picture.wide { width: min(100%, 110cqh); }
 .look :deep(.step.next) {
   right: 262px;
 }

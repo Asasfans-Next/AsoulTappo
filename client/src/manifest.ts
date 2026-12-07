@@ -103,9 +103,9 @@ export type ManifestPlate = { id: string; name: string } & (
 );
 export type PhotoKind = "solo" | "duo" | "group";
 /** A photocard (官周小卡). A solo card also comes signed, an item of its own (src/photocards.ts). */
-export interface ManifestPhotocard { id: string; kind: PhotoKind; characters: string[] }
+export interface ManifestPhotocard { id: string; kind: PhotoKind; characters: string[]; wide?: boolean; hidden?: boolean }
 /** Photocards sold together; card ids are unique within a series. `event` is what the cards were made for. */
-export interface ManifestPhotoSeries { id: string; name: string; event: string; cards: ManifestPhotocard[] }
+export interface ManifestPhotoSeries { id: string; name: string; event: string; signed?: boolean; cards: ManifestPhotocard[] }
 /**
  * A poster put together piece by piece (海报拼图): `cols × rows` pieces, numbered row by row from the top left. `width` and
  * `height` are the pixels of `image`. Each of `signs` is a photocard signature of the series' art laid over it, `box`
@@ -144,7 +144,9 @@ export interface Manifest {
   posters?: ManifestPoster[];
 }
 
-export const manifest = raw as unknown as Manifest;
+// The standalone installation has neither the online card shelf nor the poster pool and their artwork.
+const bundled = raw as unknown as Manifest;
+export const manifest: Manifest = STANDALONE ? { ...bundled, photocards: [], posters: [] } : bundled;
 
 const cardIndex = new Map(manifest.cards.map((c) => [c.id, c]));
 const emoteIndex = new Map(manifest.emoteSets.flatMap((s) => s.emotes.map((e) => [e.key, e] as const)));

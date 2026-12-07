@@ -19,6 +19,7 @@ const odds = computed(() => (cfg.value ? photoOdds(cfg.value) : null));
 const allSigned = computed(() => photoItemsOf(props.series, "sign").every((i) => photoView(props.series).owned.has(i.id)));
 const rows = computed(() => ORDER.flatMap((kind) => {
   const items = photoItemsOf(props.series, kind);
+  if (!items.length) return [];
   const rate = odds.value ? (kind === "solo" ? 100 - odds.value.rare : odds.value[kind]) : 0;
   const row = {
     kind, label: PHOTO_KIND_LABEL[kind], count: items.length, rate: odds.value ? oddsText(rate) : "", part: false,

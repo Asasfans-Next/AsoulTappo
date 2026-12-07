@@ -74,7 +74,7 @@ def load(raw: Any) -> dict[str, Series]:
         if empty:
             raise ValueError(f"photocards: {sid} has no {', '.join(empty)} card")
         out[sid] = Series(sid, *(tuple(f"photo:{sid}/{c}" for c in by_kind[k]) for k in KINDS),
-                          tuple(f"sign:{sid}/{c}" for c in by_kind["solo"]))
+                          tuple(f"sign:{sid}/{c}" for c in by_kind["solo"]) if entry.get("signed", True) else ())
     return out
 
 

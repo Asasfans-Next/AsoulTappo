@@ -9,7 +9,7 @@ import { prime } from "../../audio/sfx";
 import { usePageActive } from "../../composables/usePageActive";
 import { formatCount } from "../../income";
 import { characterColor } from "../../manifest";
-import { photoItem, photoItems, type PhotoItem, type PhotoItemKind } from "../../photocards";
+import { isWidePhoto, photoItem, photoItems, type PhotoItem, type PhotoItemKind } from "../../photocards";
 import { seriesArt } from "../../photo/art";
 import { mountScene, onPhotoLost, photoGl, type Mount } from "../../photo/engine";
 import { createOpening, type Opening, type OpeningEvent } from "../../photo/opening";
@@ -395,7 +395,7 @@ onDeactivated(() => {
       ></div>
 
       <div v-if="flat" class="board ui-scroll">
-        <div v-for="b in bags" :key="b.index" class="tile" :class="{ wide: b.item.kind === 'duo' || b.item.kind === 'group' }">
+        <div v-for="b in bags" :key="b.index" class="tile" :class="{ wide: isWidePhoto(b.item) }">
           <PhotoThumb :item="b.item" />
           <i v-if="b.fresh" class="new">NEW</i>
         </div>

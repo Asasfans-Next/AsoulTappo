@@ -385,7 +385,7 @@ uniform vec2 u_size;      // texture size in texels; the short side is 1080
 uniform float u_scale;    // texels per canvas pixel
 
 uniform float u_on;
-uniform float u_look;      // the finish: 0 the concert cards, 1 the gift cards (满赠)
+uniform float u_look;      // the finish: 0 concert, 1 gift (满赠), 2 embossed stage cards
 uniform vec3 u_foilDark;
 uniform vec3 u_foilLit;
 uniform vec3 u_silverDark;
@@ -414,9 +414,9 @@ vec3 grain3(vec2 p) {
   return texture(u_noise, (floor(p) + 0.5) / 256.0).rgb;
 }
 // Height of the two families of pressed diagonal ridges, 0 to 1 each: a rounded ridge about a third of the pitch wide.
-vec2 lattice(vec2 q) {
-  float aa = u_scale / PITCH * 1.5;
-  vec2 t = abs(fract(vec2(q.x + q.y, q.x - q.y) * 0.70711 / PITCH) - 0.5) * 2.0;
+vec2 lattice(vec2 q, float pitch) {
+  float aa = u_scale / pitch * 1.5;
+  vec2 t = abs(fract(vec2(q.x + q.y, q.x - q.y) * 0.70711 / pitch) - 0.5) * 2.0;
   return 1.0 - smoothstep(0.04 - aa, 0.40 + aa, t);
 }
 // The gift cards' lattice: the same two families of ridges, finer and narrower.
@@ -461,7 +461,45 @@ void main() {
   vec3 col = base * (0.975 + 0.025 * wide);
   float matRest = (1.0 - gloss) * (1.0 - foilAmt);
 
-  if (u_back < 0.5) {
+  if (u_look > 1.5) {
+    if (u_back < 0.5) {
+      // A glossy picture window with fine orange peel and no individual glints.
+      float fine = noise3(q / 4.8).g - 0.5;
+      float peel = (noise3(q / 12.0).r - 0.5) * 0.7 + fine * 0.3;
+      float edge = dist + peel * 0.028;
+      float spec = min(1.0, exp(-edge * edge / (2.0 * 0.10 * 0.10)) * 1.8);
+      col = mix(col, LIGHT, clamp(gloss * (spec * (1.0 + fine * 0.10) + mid * 0.03), 0.0, 0.95));
+
+      // The frame reflects silver along its pressed ridges where the light passes.
+      const float pitch = 21.3;
+      vec2 ridge = lattice(q, pitch);
+      vec2 front = lattice(q + ld * 1.2, pitch), back = lattice(q - ld * 1.2, pitch);
+      float fade = smoothstep(1.8, 3.0, pitch / u_scale);
+      float relief = (max(front.x, front.y) - max(back.x, back.y)) * fade;
+      float pressed = matRest * (1.0 - smoothstep(0.05, 0.45, m.b));
+      float groove = pressed * max(ridge.x, ridge.y) * fade;
+      float lit = exp(-dist * dist / (2.0 * 0.17 * 0.17));
+      float strength = mix(0.06, 1.0, lit);
+      col += pressed * strength * (max(-relief, 0.0) * 0.048 - max(relief, 0.0) * 0.058);
+      col *= 1.0 - groove * strength * 0.035;
+      col = mix(col, LIGHT, groove * 0.85 * lit);
+      float soft = exp(-dist * dist / (2.0 * 0.08 * 0.08));
+      float sheen = (soft * 0.66 + mid * 0.20) * (1.0 - 0.15 * groove) * mix(1.0, 0.4, pressed);
+      col = mix(col, LIGHT, clamp(matRest * sheen, 0.0, 0.9));
+    } else {
+      // The reverse has a fine sand finish, with the title and bands reserved in gloss.
+      float haze = exp(-dist * dist / (2.0 * 0.15 * 0.15));
+      vec3 grain = grain3(q / 2.5);
+      col = mix(col * 0.965, vec3(1.0, 0.95, 0.97), matRest * haze * (0.09 + 0.06 * grain.r));
+      float spark = pow(grain3(q + 37.0).g, 5.0) * 0.25;
+      col += matRest * haze * spark * vec3(1.0, 0.90, 0.96);
+      float bump = noise3(q / 2.5 + ld * 0.6).b - noise3(q / 2.5 - ld * 0.6).b;
+      col += matRest * haze * bump * 0.05;
+      // The printed header catches the lamp more softly than the exposed gloss in the title.
+      float bandGloss = mix(1.0, 0.50, m.b);
+      col = mix(col, LIGHT, gloss * min(hot + mid * 0.42, 0.95) * bandGloss);
+    }
+  } else if (u_back < 0.5) {
     // Art window: a glossy film with a fine orange peel that breaks the reflection into grains.
     // The peel moves the edge of the highlight in and out; single grains glint just around it.
     float peel = noise3(q / 6.5).g;
@@ -478,9 +516,9 @@ void main() {
     // light as the picture does, a little weaker and softer, without the picture's point and grains; where the
     // highlight is strong it washes out the hatching and the print, and on white paper that is all that shows of it.
     if (u_look < 0.5) {
-      vec2 L0 = lattice(q);
-      vec2 Lf = lattice(q + ld * 1.2);
-      vec2 Lb = lattice(q - ld * 1.2);
+      vec2 L0 = lattice(q, PITCH);
+      vec2 Lf = lattice(q + ld * 1.2, PITCH);
+      vec2 Lb = lattice(q - ld * 1.2, PITCH);
       // Lines three pixels apart are drawn in full; closer than that they would crawl, and they fade out.
       float fade = smoothstep(1.8, 3.0, PITCH / u_scale);
       float relief = (max(Lf.x, Lf.y) - max(Lb.x, Lb.y)) * fade;

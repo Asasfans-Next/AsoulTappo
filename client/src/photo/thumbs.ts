@@ -1,14 +1,15 @@
 // Small pictures of the photocards (card/workflow/thumbs.py), for the pages: the shop's strip and rows, the album.
 // A signed card is its solo card's picture with the signature laid over it.
+import { STANDALONE } from "../edition";
 import type { PhotoItem } from "../photocards";
 
 interface Sheet {
   templates: Record<string, { size: [number, number]; back: string }>;
   signs: Record<string, { box: [number, number, number, number] }>;
 }
-const pictures = import.meta.glob<string>("../assets/photocards/*/thumb/*.webp",
+const pictures: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/thumb/*.webp",
   { eager: true, query: "?url", import: "default" });
-const sheets = import.meta.glob<Sheet>("../assets/photocards/*/cards.json", { eager: true, import: "default" });
+const sheets: Record<string, Sheet> = STANDALONE ? {} : import.meta.glob<Sheet>("../assets/photocards/*/cards.json", { eager: true, import: "default" });
 
 const at = (series: string, name: string) => pictures[`../assets/photocards/${series}/thumb/${name}.webp`];
 const template = (item: PhotoItem) =>
