@@ -1,8 +1,8 @@
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, shallowRef, watch } from "vue";
 import {
   Api, ActivityReporter, ApiError, newToken,
   type Board, type CheckinMonth, type CheckinResult, type Collection, type Credential, type Drop, type DropHistory, type HistoryDrop, type Loadout, type LoadoutPatch, type MainUser,
-  type PhotoHolders, type PlayerStatus, type ResonanceResult, type ScratchCard, type ScratchRevealResult,
+  type LiveTicket, type PhotoHolders, type PlayerStatus, type ResonanceResult, type ScratchCard, type ScratchRevealResult,
 } from "../net/api";
 import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberProfile } from "../net/protocol";
 import { trustedOrigin } from "../net/trust";
@@ -110,6 +110,7 @@ function credential(base: string): Credential {
 }
 
 export const status = ref<PlayerStatus | null>(null);
+export const presenceTicketNew = shallowRef<LiveTicket[]>([]);
 /** The server's configured asset pack CDN base URL from `/api/info`, or null when unset. */
 export const serverPackBase = ref<string | null>(null);
 /** The standalone edition owns everything from the start and never asks for the collection. */
@@ -151,6 +152,7 @@ export async function heartbeat(): Promise<void> {
     const result = await serial(session, () => session.api.presence(presenceSession));
     if (session === current && gen === generation) {
       if (!sameJson(status.value, result)) status.value = result;
+      if (result.ticketNew || presenceTicketNew.value.length) presenceTicketNew.value = result.ticketNew ?? [];
       online.value = true;
       noteAccepted();
       error.value = "";
@@ -450,6 +452,7 @@ watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const,
   generation++;
   current = next;
   status.value = null;
+  presenceTicketNew.value = [];
   collection.owned = {};
   collection.recent = [];
   checkins.value = null;

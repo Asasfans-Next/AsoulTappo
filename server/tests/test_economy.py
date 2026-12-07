@@ -37,6 +37,7 @@ def test_the_client_gets_prices_odds_and_its_input_guard():
     stage = next(c for c in data["photocards"] if c["series"] == "shining2025")
     del stage["sureSplit"]
     stage["split"] = {"duo": 8.42, "group": 0.38, "sign": 0.95}
+    data["tickets"] = {"enabled": True, "minutes": 15}
     assert got == {**data, "tapGuard": {"fastPerSecond": cfg.fast_taps_per_sec, "fastStreakSec": cfg.fast_streak_sec,
                                         "cooldownSec": cfg.tap_cooldown_sec}}
 

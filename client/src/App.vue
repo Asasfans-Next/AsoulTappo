@@ -59,6 +59,8 @@ import NudgeBubble from "./pet/NudgeBubble.vue";
 import TodoFrame from "./pet/TodoFrame.vue";
 import RaceBubble, { RACE_HEIGHT, RACE_WIDTH } from "./pet/RaceBubble.vue";
 import LiveBubble, { LIVE_HEIGHT, LIVE_WIDTH } from "./pet/LiveBubble.vue";
+import TicketBubble, { TICKET_HEIGHT, TICKET_WIDTH } from "./pet/TicketBubble.vue";
+import { ticketNotice, ticketsEnabled } from "./stores/tickets";
 import PomodoroChip from "./pet/PomodoroChip.vue";
 import { NUDGE_HEIGHT, NUDGE_WIDTH, noteNudgeInput, nudge, playerAway, startNudges } from "./stores/nudge";
 import { noCalendar, startLiveCalendarSync } from "./stores/liveCalendar";
@@ -540,6 +542,12 @@ const ddzPlace = ownBubble.place({ w: DDZ_WIDTH, h: DDZ_HEIGHT });
 const pokedPlace = ownBubble.place({ w: POKED_WIDTH, h: POKED_HEIGHT });
 const racePlace = ownBubble.place({ w: RACE_WIDTH, h: RACE_HEIGHT });
 const livePlace = ownBubble.place({ w: LIVE_WIDTH, h: LIVE_HEIGHT });
+const ticketPlace = ownBubble.place({ w: TICKET_WIDTH, h: TICKET_HEIGHT });
+const liveBubblePaused = computed(() => !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value
+  || accessHint.value || outdatedShown.value || autoShown.value || autoNote.value || !!deskCardShown.value);
+const ticketBubblePaused = computed(() => liveBubblePaused.value || !windowVisible.value || !!activeLiveAlert.value
+  || !!nudge.value || tapCooldown.value > Date.now());
+const ticketBubbleShown = computed(() => ticketsEnabled.value && !!ticketNotice.value && !ticketBubblePaused.value);
 const nudgePlace = ownBubble.place({ w: NUDGE_WIDTH, h: NUDGE_HEIGHT });
 const autoNotePlace = ownBubble.place({ w: AUTO_NOTE_WIDTH, h: AUTO_NOTE_HEIGHT });
 /** The own pet's middle and the screen's width, for the bubbles over it that size to their text (pet/centredShift.ts). */
@@ -655,7 +663,7 @@ onMounted(async () => {
     // tomato timer's focus and while a todo waits to go up.
     stopNudges = startNudges(() =>
       !windowVisible.value || !!duel.value || !!ddzBubble.value || !!poked.value || !!adminHint.value || accessHint.value || outdatedShown.value || autoShown.value || autoNote.value || tapCooldown.value > Date.now()
-        || !!deskCardShown.value || !!activeLiveAlert.value,
+        || !!deskCardShown.value || !!activeLiveAlert.value || ticketBubbleShown.value,
     () => focusing.value || todosWaiting());
     stopPomodoro = startPomodoroClock();
     stopTodos = startTodoClock();
@@ -815,7 +823,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       <!-- The standalone edition has no cooldown, no server notes and no room: only the local bubbles. -->
       <template v-if="!STANDALONE">
         <CooldownBubble :until="autoShown || autoNote ? 0 : tapCooldown" :auto="autoCooling" :middle="ownMiddle" />
-        <ParkNewsBubble :paused="!!duel || !!ddzBubble || !!adminHint || accessHint || outdatedShown || autoShown || autoNote || !!nudge || !!deskCardShown || !!activeLiveAlert" :middle="ownMiddle" />
+        <ParkNewsBubble v-show="!ticketBubbleShown" :paused="!!duel || !!ddzBubble || !!adminHint || accessHint || outdatedShown || autoShown || autoNote || !!nudge || !!deskCardShown || !!activeLiveAlert || ticketBubbleShown" :middle="ownMiddle" />
       </template>
       <AdminBubble v-if="adminHint" :hint="adminHint" :middle="ownMiddle" @close="adminHint = null" />
       <template v-if="!STANDALONE">
@@ -831,8 +839,9 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         <PokeBubble v-if="!duel && !ddzBubble" v-bind="pokedPlace" />
       </template>
       <NudgeBubble v-if="!duel && !ddzBubble && !poked" v-bind="nudgePlace" @todos="openTodo" />
-      <RaceBubble v-if="!STANDALONE" v-bind="racePlace" :paused="!!duel || !!ddzBubble || !!poked || !!nudge || autoNote || !!deskCardShown || !!activeLiveAlert" />
-      <LiveBubble v-if="!STANDALONE" v-bind="livePlace" :paused="!!duel || !!ddzBubble || !!poked || !!adminHint || accessHint || outdatedShown || autoShown || autoNote || !!deskCardShown" />
+      <RaceBubble v-if="!STANDALONE" v-bind="racePlace" :paused="!!duel || !!ddzBubble || !!poked || !!nudge || autoNote || !!deskCardShown || !!activeLiveAlert || ticketBubbleShown" />
+      <LiveBubble v-if="!STANDALONE" v-bind="livePlace" :paused="liveBubblePaused" />
+      <TicketBubble v-if="ticketsEnabled" v-bind="ticketPlace" :paused="ticketBubblePaused" />
       <!-- macOS: the first run of the guide keeps it up. -->
       <AccessBubble v-if="accessHint" :closable="!guideRun.started" :middle="ownMiddle" @close="accessHint = false" />
       <OutdatedBubble v-if="outdatedShown" :middle="ownMiddle" @open="openPanel()" />

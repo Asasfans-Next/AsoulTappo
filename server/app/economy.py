@@ -161,6 +161,8 @@ def check(data: dict[str, Any]) -> None:
         check_photocards(data["photocards"])
     if data.get("posters") is not None:
         check_posters(data["posters"])
+    if "tickets" in data:
+        check_tickets(data["tickets"])
     link = (data.get("park") or {}).get("link")
     if link is not None:
         check_link(link)
@@ -177,6 +179,15 @@ def _whole(value: Any, name: str, least: int = 1) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < least:
         raise ValueError(f"{name} must be a whole number of {least} or more, not {value!r}")
     return value
+
+
+DEFAULT_TICKET_MINUTES = 15
+
+
+def check_tickets(config: Any) -> None:
+    if not isinstance(config, dict):
+        raise ValueError("tickets must be an object")
+    _whole(config.get("minutes", DEFAULT_TICKET_MINUTES), "tickets.minutes")
 
 
 def _number(value: Any) -> bool:
@@ -354,6 +365,10 @@ def client_view(economy: dict[str, Any], cfg: DropConfig,
                                    "cooldownSec": cfg.tap_cooldown_sec}}
     if isinstance(economy.get("photocards"), list):
         out["photocards"] = [_photo_view(c) for c in economy["photocards"]]
+    tickets = economy.get("tickets")
+    out["tickets"] = {"enabled": False} if tickets is None else {
+        "enabled": True, "minutes": tickets.get("minutes", DEFAULT_TICKET_MINUTES),
+    }
     res = economy.get("resonance")
     if not res:
         return out

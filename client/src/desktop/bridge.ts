@@ -23,6 +23,7 @@ import { guideLink } from "../stores/guide";
 import * as feedbackStore from "../stores/feedback";
 import * as liveCalendarStore from "../stores/liveCalendar";
 import * as liveCalendarClock from "../stores/liveCalendarClock";
+import { readTicketFolder } from "../stores/tickets";
 import { requestDesktop, type DesktopRequest } from "./transport";
 
 const groupSources = {
@@ -404,6 +405,7 @@ export async function initDesktop(): Promise<() => void> {
         case "loadDdzLobby": result = await player.loadDdzLobby((args[0] as string | null | undefined) ?? undefined); break;
         case "loadBoardProfile": result = await player.loadBoardProfile(args[0] as string); break;
         case "loadPhotoHolders": result = await player.loadPhotoHolders(); break;
+        case "readTicketFolder": result = await readTicketFolder(); break;
         case "loadEconomy": await player.loadEconomy(args[0] as string); break;
         case "park": result = await parkStore.parkRequest(args[0] as parkStore.ParkMethod, args[1] as string, args[2]); break;
         case "tidyRemotes": tidyRemotes(); break;

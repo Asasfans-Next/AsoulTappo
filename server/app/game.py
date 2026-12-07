@@ -10,7 +10,7 @@ from concurrent.futures import Future
 from datetime import date
 from functools import cached_property
 from threading import Lock
-from typing import Any, Callable, Iterable, Literal, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Mapping
 
 from . import banners
 from . import cards as cardlogic
@@ -23,6 +23,9 @@ from .manifest import Manifest
 from .notice import version_key
 from .store import DAY_OFFSET, Store, day_of
 from .tracking import Tracker
+
+if TYPE_CHECKING:
+    from .tickets import Tickets
 
 TOKEN_MIN, TOKEN_MAX = 16, 128
 MAX_REPORT_TAPS = 5000
@@ -411,15 +414,22 @@ class Game:
         return out
 
     # ------------------------------------------------------------------ income
-    def presence(self, token: str, session: str) -> dict[str, Any]:
+    def presence(self, token: str, session: str, tickets: Tickets | None = None) -> dict[str, Any]:
         """Marks a running client online for today's statistics. Being online pays nothing; taps do.
         [session] is accepted from clients but no longer recorded."""
         pid = player_id_for(token)
+        now = self.now()
+        threshold = tickets.required_seconds if tickets else 0
+        active = tickets.active(int(now)) if tickets and threshold else []
         with self.store.transaction() as st:
-            now = self.now()
             st.get_player(pid, now)
             st.mark_active(pid, day_of(now))
-        return self.status(token)
+            for event in active:
+                st.count_ticket(pid, event, int(now), threshold)
+        out = self.status(token)
+        if tickets and threshold and (pending := tickets.pending(pid)):
+            out["ticketNew"] = pending
+        return out
 
     def _tap_exponent(self, taps: float) -> tuple[float, float]:
         """The curve's exponent at [taps] and its slope per tap: a·m + b·m² + c·m³ with m in thousands of taps."""

@@ -155,6 +155,7 @@ export type Economy = {
   photocards?: PhotocardConfig[];
   /** Missing on servers without posters. */
   posters?: PosterConfig[];
+  tickets?: { enabled: true; minutes: number } | { enabled: false };
 } & {
   /** Missing from servers before the economy left the manifest. */
   tapGuard?: TapGuardRules;

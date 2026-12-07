@@ -2,6 +2,7 @@
 // token kept in localStorage (the server only stores its hash); a linked save by a main-site account token.
 import { APP_VERSION } from "../version";
 import { serverFetch } from "../edition";
+import type { FollowableMemberId } from "../calendar/types";
 import type { OtaReleaseOffer } from "../otaContract";
 import type { Rarity } from "../manifest";
 import { MAX_SHOWCASE, type DdzLobby, type MemberProfile } from "./protocol";
@@ -49,7 +50,25 @@ export interface PlayerStatus {
   updateRewards?: UpdateReward[];
   /** The park: coins held and the server-wide news of big wins. Missing on servers without a park. */
   park?: ParkStatus;
+  /** Earned live tickets whose desk notifications are still unread. */
+  ticketNew?: LiveTicket[];
   credited?: number;
+}
+
+export type LiveTicketMember = FollowableMemberId;
+export type LiveTicketType = "surprise" | "regular" | "radio" | "show" | "other";
+export interface LiveTicket {
+  eventId: string;
+  date: string;
+  memberIds: LiveTicketMember[];
+  type: LiveTicketType;
+  title: string;
+  watchedSeconds: number;
+  earnedAt: number;
+}
+export interface TicketFolderData {
+  tickets: LiveTicket[];
+  yearCounts: Partial<Record<LiveTicketMember, number>>;
 }
 /** A big win somewhere on the server, told to every running pet once. Fields besides these depend on `kind`. */
 export interface ParkNews {
@@ -306,6 +325,8 @@ export class Api {
   }
 
   presence = (session: string) => this.call<PlayerStatus>("POST", "/api/presence", { session });
+  tickets = () => this.call<TicketFolderData>("GET", "/api/tickets");
+  seeTicket = (eventId: string) => this.call<Record<string, never>>("POST", "/api/tickets/seen", { eventId });
   /** [banner]: a limited pool's id; without it the standing pool. */
   resonate = (count = 1, banner?: string) =>
     this.call<ResonanceResult>("POST", "/api/resonance/draw", banner ? { count, banner } : { count }, undefined,

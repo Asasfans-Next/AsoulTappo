@@ -514,4 +514,20 @@ CREATE TABLE IF NOT EXISTS calendar_overrides (
   pinned INTEGER NOT NULL DEFAULT 0,
   revision INTEGER NOT NULL DEFAULT 1
 );
+-- The calendar can move or prune an event after a ticket is earned. Keep its face and start date on the ticket.
+CREATE TABLE IF NOT EXISTS live_tickets (
+  player_id TEXT NOT NULL REFERENCES players (id),
+  event_id TEXT NOT NULL,
+  watched_seconds INTEGER NOT NULL,
+  last_counted_at INTEGER,
+  earned_at INTEGER,
+  seen_at INTEGER,
+  event_start INTEGER,
+  member_ids TEXT,
+  kind TEXT,
+  title TEXT,
+  PRIMARY KEY (player_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS live_tickets_unseen ON live_tickets (player_id, earned_at, event_id)
+  WHERE earned_at IS NOT NULL AND seen_at IS NULL;
 """

@@ -1,4 +1,5 @@
 {
+  "tickets": {"minutes": 15},
   "_note": "示例数值，格式说明见 server/app/economy.py；线上配置不在本仓库。",
   "income": {
     "dailyCap": 18000,

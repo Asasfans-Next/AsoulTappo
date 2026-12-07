@@ -28,6 +28,7 @@ TIMEZONE = "Asia/Shanghai"
 DEFAULT_PAST_DAYS = 7
 DEFAULT_FUTURE_DAYS = 31
 MAX_WINDOW_DAYS = 90
+DEFAULT_LIVE_DURATION_SECONDS = 3600
 
 DEFAULT_MEMBERS: dict[str, dict[str, Any]] = {
     "diana": {"name": "嘉然", "characterId": "嘉然", "uid": "672328094", "roomId": "22637261"},
@@ -254,7 +255,7 @@ def _event(properties: dict[str, _Property], categories: list[str], members: dic
         start_bound = int(start.timestamp())
         end_bound = int(end.timestamp()) if end is not None else start_bound + _duration(value("DURATION"))
         if end_bound <= start_bound:
-            end_bound = start_bound + 3600
+            end_bound = start_bound + DEFAULT_LIVE_DURATION_SECONDS
         # Ensure a supplied duration fits the same time range as an explicit date-time.
         datetime.fromtimestamp(end_bound, timezone.utc)
         start_at, end_at = start_bound, end_bound
@@ -572,8 +573,7 @@ class CalendarService:
                 self._last_sync = {**self._source_view(state), "status": status, "retryAfter": retry_after}
             return self._last_sync
 
-    def _view(self, first: str | None, until: str | None, now: int, *, admin: bool) -> tuple[dict, dict, list[dict]]:
-        window, lower, upper = calendar_window(first, until, now)
+    def _events_between(self, lower: int, upper: int, *, admin: bool = False) -> tuple[dict, list[dict]]:
         source, rows = self.store.calendar_snapshot(self.source_url, lower, upper)
         items = []
         for row in rows:
@@ -586,7 +586,18 @@ class CalendarService:
             if overlaps or (admin and raw_overlaps):
                 key = (not event["pinned"], start, not event["allDay"], event["id"])
                 items.append((key, _admin_entry(row, event) if admin else event))
-        return window, self._source_view(source), [item for _, item in sorted(items)]
+        return self._source_view(source), [item for _, item in sorted(items)]
+
+    def ticket_events(self, lower: int, upper: int) -> list[dict]:
+        if not self.enabled:
+            return []
+        source, events = self._events_between(lower, upper)
+        return [] if source["stale"] else events
+
+    def _view(self, first: str | None, until: str | None, now: int, *, admin: bool) -> tuple[dict, dict, list[dict]]:
+        window, lower, upper = calendar_window(first, until, now)
+        source, events = self._events_between(lower, upper, admin=admin)
+        return window, source, events
 
     def public_view(self, first: str | None, until: str | None) -> dict:
         now = int(self._now())

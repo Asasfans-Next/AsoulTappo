@@ -61,6 +61,7 @@ from .releases import GameNotes, ReleaseFeed
 from .rooms import (FEATURES, MOTION_VERSION, PROFILE_INTERVAL, Banned, NeedSave, Peer, PokeRefused, RoomClosed,
                     RoomFull, RoomManager, room_status)
 from .store import Store
+from .tickets import Tickets
 from .ws_writes import CoalesceWebSocketWrites
 
 log = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ _admin_slots = asyncio.Semaphore(2)
 _board_slots = asyncio.Semaphore(2)
 _account_slots = asyncio.Semaphore(8)
 _lottery_slots = asyncio.Semaphore(2)
+_ticket_slots = asyncio.Semaphore(2)
 _Result = TypeVar("_Result")
 
 
@@ -176,6 +178,7 @@ _manifest_headers = {"ETag": _manifest_etag, "Cache-Control": "public, no-cache"
 game = Game(Store(os.environ.get("ASOULTAPPO_DB", "data/asoultappo.db")), manifest,
             economy_file.drop_config(manifest.anti_cheat), guard=guard_file.load())
 calendar_service = CalendarService(game.store, CalendarConfig.load(), now=lambda: game.now())
+tickets = Tickets(lambda: game, lambda: calendar_service)
 # 1.1: repeats turn into shards when drawn; cards kept as repeats before that are paid out once.
 _paid_players, _paid_shards = game.refund_duplicate_cards()
 if _paid_players:
@@ -776,7 +779,21 @@ async def api_activity(body: ActivityBody, request: Request, who: PlayerId = Dep
 
 @app.post("/api/presence")
 def api_presence(body: PresenceBody, who: PlayerId = Depends(player)) -> dict:
-    return _guard(game.presence, who, body.session)
+    return _guard(game.presence, who, body.session, tickets)
+
+
+@app.get("/api/tickets")
+async def api_tickets(who: PlayerId = Depends(player)) -> dict:
+    return await _limited(_ticket_slots, tickets.state, who)
+
+
+class TicketSeenBody(BaseModel):
+    eventId: str = Field(min_length=1, max_length=64)
+
+
+@app.post("/api/tickets/seen")
+def api_ticket_seen(body: TicketSeenBody, who: PlayerId = Depends(player)) -> dict:
+    return tickets.acknowledge(who, body.eventId)
 
 
 @app.post("/api/resonance/draw")
