@@ -36,7 +36,7 @@ def test_the_client_gets_prices_odds_and_its_input_guard():
     # The certain bag is combined into the published per-card odds for Shining Stage.
     stage = next(c for c in data["photocards"] if c["series"] == "shining2025")
     del stage["sureSplit"]
-    stage["split"] = {"duo": 9.275, "group": 0.475, "sign": 0}
+    stage["split"] = {"duo": 8.42, "group": 0.38, "sign": 0.95}
     assert got == {**data, "tapGuard": {"fastPerSecond": cfg.fast_taps_per_sec, "fastStreakSec": cfg.fast_streak_sec,
                                         "cooldownSec": cfg.tap_cooldown_sec}}
 

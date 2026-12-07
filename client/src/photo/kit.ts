@@ -68,6 +68,8 @@ export interface Kit {
   signs(series: string): Promise<void>;
   /** The print of a series' box; null until it is loaded. */
   print(series: string): WebGLTexture | null;
+  /** The colours a series' box is printed in; null for a box of one colour, and until the print is loaded. */
+  ground(series: string): WebGLTexture | null;
   /** The key visual far out of focus, for the floor of its stage; null until it is loaded, and without one. */
   floor(series: string): WebGLTexture | null;
   /** The texture of a signed card's signature; null until its series is loaded. */
@@ -138,6 +140,7 @@ export function createKit(gl: GL): Kit {
   /* ---------------------------------------------------------------- a series */
   const signs = new Map<string, WebGLTexture>();
   const prints = new Map<string, WebGLTexture>();
+  const grounds = new Map<string, WebGLTexture>();
   const floors = new Map<string, WebGLTexture>();
   /** What was asked for once, by what and whose it is; what did not all come is asked for anew. */
   const asked = new Map<string, Promise<void>>();
@@ -164,8 +167,17 @@ export function createKit(gl: GL): Kit {
     return there.every(Boolean);
   }
   async function loadInk(series: string): Promise<boolean> {
-    const art = seriesArt(series), picture = art && await G.picture(art.boxInk).catch(() => null);
+    const art = seriesArt(series);
+    // The colours come with the print, so that a box is never drawn in its plain colour first.
+    const [picture, colours] = await Promise.all([
+      art ? G.picture(art.boxInk).catch(() => null) : null,
+      art?.boxGround ? G.picture(art.boxGround).catch(() => null) : null,
+    ]);
+    if (art?.boxGround && !colours) return false;
+    const ground = colours && await upload(colours, (p) => G.texture(gl, p));
+    if (colours && !ground) return false;
     const made = picture && await upload(picture, (p) => G.texture(gl, p, { single: true }));
+    if (ground) grounds.set(series, ground);
     if (made) prints.set(series, made);
     return !!made;
   }
@@ -305,6 +317,7 @@ export function createKit(gl: GL): Kit {
     signs: signsOf,
     async load(series) { await Promise.all([inkOf(series), signsOf(series), loadBacks(series), floorOf(series)]); },
     print: (series) => prints.get(series) ?? null,
+    ground: (series) => grounds.get(series) ?? null,
     floor: (series) => floors.get(series) ?? null,
     sign: (info) => (info.signed && signs.get(`${info.series}/${info.signed.member}`)) ?? null,
     thumbs(series) {
@@ -331,11 +344,12 @@ export function createKit(gl: GL): Kit {
       for (const p of Object.values(progs)) p.dispose();
       for (const m of Object.values(mesh)) m.dispose();
       bits.dispose();
-      for (const t of [...Object.values(tex), ...signs.values(), ...prints.values(), ...floors.values()]) gl.deleteTexture(t);
+      for (const t of [...Object.values(tex), ...signs.values(), ...prints.values(), ...grounds.values(), ...floors.values()]) gl.deleteTexture(t);
       for (const t of sheets.values()) gl.deleteTexture(t.texture);
       for (const h of held.values()) if (h.tex) gl.deleteTexture(h.tex);
       signs.clear();
       prints.clear();
+      grounds.clear();
       floors.clear();
       sheets.clear();
       full.clear();

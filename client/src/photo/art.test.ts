@@ -22,9 +22,26 @@ describe("the art of the photocards", () => {
     for (const url of Object.values(OPEN_ART)) picture(url);
   });
 
-  it("stores both Shining Stage autographs separately from the issued cards", () => {
+  it("borrows the signatures of the first series for Dreamy Magical Night, at the same places", () => {
+    const art = seriesArt("dreamy2025")!, first = seriesArt("asoul2026")!;
+    expect(photoItemsOf("dreamy2025", "sign").map((i) => i.card)).toEqual(photoItemsOf("dreamy2025", "solo").map((i) => i.card));
+    expect(Object.keys(art.signs).sort()).toEqual(["bella", "diana", "eileen"]);
+    for (const member of Object.keys(art.signs)) {
+      const { url, ...mine } = art.signs[member];
+      const { url: theirs, ...same } = first.signs[member];
+      picture(url);
+      expect(url).not.toBe(theirs);
+      expect(mine).toEqual(same);
+    }
+  });
+
+  it("colours only the Shining Stage box with a picture", () => {
+    expect(manifest.photocards.filter((s) => seriesArt(s.id)!.boxGround).map((s) => s.id)).toEqual(["shining2025"]);
+  });
+
+  it("signs every Shining Stage solo card with its member's gold autograph", () => {
     const series = "shining2025", art = seriesArt(series)!;
-    expect(photoItemsOf(series, "sign")).toEqual([]);
+    expect(photoItemsOf(series, "sign").map((i) => i.card)).toEqual(photoItemsOf(series, "solo").map((i) => i.card));
     expect(Object.keys(art.signs).sort()).toEqual(["fiona", "gladys"]);
     const inks = new Set<string>();
     for (const member of ["fiona", "gladys"]) {
@@ -34,6 +51,7 @@ describe("the art of the photocards", () => {
       const solos = photoItemsOf(series, "solo").filter((item) => art.card(item.card)!.stand[0] === member);
       for (const solo of solos) {
         expect(photoInk(solo)).toBeNull();
+        expect(art.signed(solo.card)!.signed).toBe(sign);
         const ink = photoInk({ ...solo, kind: "sign" })!;
         picture(ink.src);
         const [w, h] = art.card(solo.card)!.size;
@@ -89,6 +107,28 @@ describe.each(all)("the art of $series.id", ({ series, art }) => {
       expect(signed.light.length).toBe(1);
       expect(bright(signed.light)).toBe(true);
       expect(signed.light[0]).not.toEqual(c.light[0]);
+    }
+  });
+
+  it("writes each signature inside its place", () => {
+    for (const sign of Object.values(art.signs)) {
+      const [x, y, w, h] = sign.box;
+      for (const at of sign.tip) {
+        if (!at) continue;
+        expect(at[0]).toBeGreaterThanOrEqual(x - 1);
+        expect(at[0]).toBeLessThanOrEqual(x + w + 1);
+        expect(at[1]).toBeGreaterThanOrEqual(y - 1);
+        expect(at[1]).toBeLessThanOrEqual(y + h + 1);
+      }
+    }
+  });
+
+  it("prints its box in the colours of its board", () => {
+    picture(art.boxInk);
+    if (art.boxGround) picture(art.boxGround);
+    for (const c of [art.look.box, art.look.rub]) {
+      expect(c.length).toBe(3);
+      expect(c.every((v) => v >= 0 && v <= 1)).toBe(true);
     }
   });
 

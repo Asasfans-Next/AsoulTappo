@@ -438,13 +438,13 @@ PHOTOCARDS = [
      # 满赠: one comes with every box. Not dealt as cards of the box; a client that does not know `gifts` ignores them.
      "gifts": [{"id": f"gift-{m}-{n}", "characters": [_PHOTO_MEMBERS[m]]}
                for m, count in _PHOTO_GIFTS.items() for n in range(1, count + 1)]},
-    {"id": "dreamy2025", "name": "梦幻奇妙夜", "event": "2025 A-SOUL 线下演唱会", "signed": False, "cards": [
+    {"id": "dreamy2025", "name": "梦幻奇妙夜", "event": "2025 A-SOUL 线下演唱会", "cards": [
         {"id": f"{m}-{n}", "kind": "solo", "characters": [name]}
         for m, name in _PHOTO_MEMBERS.items() for n in range(1, 6)] + [
         {"id": f"{a}-{b}-1", "kind": "duo", "characters": [_PHOTO_MEMBERS[a], _PHOTO_MEMBERS[b]]}
         for a, b in (("diana", "bella"), ("diana", "eileen"), ("bella", "eileen"))] + [
         {"id": "group-1", "kind": "group", "characters": list(_PHOTO_MEMBERS.values())}]},
-    {"id": "shining2025", "name": "闪耀舞台", "event": "心宜 × 思诺 双人专场", "signed": False, "cards": [
+    {"id": "shining2025", "name": "闪耀舞台", "event": "心宜 × 思诺 双人专场", "cards": [
         {"id": f"{m}-{n}", "kind": "solo", "characters": [name]}
         for m, name in (("fiona", "心宜"), ("gladys", "思诺")) for n in range(1, 5)] + [
         {"id": f"fiona-gladys-{n}", "kind": "duo", "characters": ["心宜", "思诺"], "wide": False}

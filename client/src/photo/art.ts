@@ -122,6 +122,8 @@ export interface SeriesArt {
   stage: StageArt | null;
   /** What is printed on its box. */
   boxInk: string;
+  /** The colours its box is printed in, laid out as [boxInk]; a box without one is all `look.box`. */
+  boxGround?: string;
   /** In the manifest's order. */
   cards: readonly CardInfo[];
   signs: Readonly<Record<string, SignArt>>;
@@ -133,6 +135,8 @@ export interface SeriesArt {
 const files: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/{front,back,mat,sign,thumb,shop}/*.webp",
   { eager: true, query: "?url", import: "default" });
 const inks: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/box.webp",
+  { eager: true, query: "?url", import: "default" });
+const grounds: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/box-ground.webp",
   { eager: true, query: "?url", import: "default" });
 const sheets: Record<string, Sheet> = STANDALONE ? {} : import.meta.glob<Sheet>("../assets/photocards/*/cards.json", { eager: true, import: "default" });
 const stages: Record<string, string> = STANDALONE ? {} : import.meta.glob<string>("../assets/photocards/*/{stage/*,title}.webp",
@@ -219,7 +223,8 @@ function build(id: string): SeriesArt | null {
   }
   const plain = new Map(cards.map((c) => [c.id, c]));
   return {
-    id, look: sheet.look, stage: stageOf(id, sheet.look.stage), boxInk: inks[`../assets/photocards/${id}/box.webp`]!, cards, signs,
+    id, look: sheet.look, stage: stageOf(id, sheet.look.stage), boxInk: inks[`../assets/photocards/${id}/box.webp`]!,
+    boxGround: grounds[`../assets/photocards/${id}/box-ground.webp`], cards, signs,
     card: (card) => plain.get(card), signed: (card) => signedCards.get(card),
   };
 }

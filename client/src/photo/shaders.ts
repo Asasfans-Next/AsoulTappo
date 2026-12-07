@@ -684,6 +684,8 @@ uniform vec4 u_fold;
 uniform vec2 u_corner;     // rounded corners of a flap: top, bottom
 uniform vec3 u_board;      // the colour it is printed in
 uniform vec3 u_rub;        // the same, rubbed
+uniform sampler2D u_ground; // the colours of the printed faces where they are not one, laid out as u_ink
+uniform float u_grounded;
 out vec4 o_c;
 void main() {
   vec3 N = normalize(v_n);
@@ -698,7 +700,8 @@ void main() {
     // Pressed pulp: pale, with faint layers.
     col = vec3(0.80, 0.775, 0.81) * diff * (1.0 + grain * 0.10);
   } else if (gl_FrontFacing) {
-    vec3 ground = u_board * (1.0 + grain * 0.05);
+    vec3 board = mix(u_board, texture(u_ground, v_tex).rgb, u_grounded * u_inked);
+    vec3 ground = board * (1.0 + grain * 0.05);
     float ink = u_inked * texture(u_ink, v_tex).r;
     col = ground * diff;
     col = mix(col, vec3(0.985, 0.97, 0.985) * min(1.0, diff * 1.22), ink);

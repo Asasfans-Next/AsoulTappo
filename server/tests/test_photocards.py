@@ -1125,13 +1125,13 @@ def test_the_api_without_photocards(monkeypatch, shelf):
         r = client.request(method, f"/api/photocards{path}", headers=h, json=body)
         assert (r.status_code, r.json()["detail"]["code"]) == (404, "no_photocards")
 
-@pytest.mark.parametrize(("sid", "count"), [("dreamy2025", 19), ("shining2025", 12)])
-def test_stage_boxes_open_and_resume_with_only_printed_cards(sid, count):
+@pytest.mark.parametrize(("sid", "printed"), [("dreamy2025", 19), ("shining2025", 12)])
+def test_the_2025_boxes_sign_every_solo_card_and_open_and_resume(sid, printed):
     game, shop, _, pid = setup()
     series = game.manifest.photo_series[sid]
-    assert not series.sign and len(series.items) == count
+    assert [s.split("/")[1] for s in series.sign] == [s.split("/")[1] for s in series.solo]
+    assert len(series.items) == printed + len(series.solo)
     bought = shop.buy(TOKEN, sid)["receipt"]["box"]
     assert len(bought["cards"]) == 20 and all(p["item"] in series.items for p in bought["cards"])
     assert shop.buy(TOKEN, sid)["receipt"]["box"] == bought
     assert shop.open(TOKEN, bought["id"])["photocards"]["series"][sid]["box"] is None
-    assert game.store.photo_save(pid, sid)["dry"] == 0

@@ -398,7 +398,9 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     g.use();
     g.tex("u_ink", 0, print);
     g.tex("u_noise", 1, tex.noise);
-    g.set({ u_board: look.box, u_rub: look.rub });
+    const ground = kit.ground(b.series);
+    g.tex("u_ground", 2, ground ?? tex.noise);
+    g.set({ u_board: look.box, u_rub: look.rub, u_grounded: ground ? 1 : 0 });
     const edge: Panel = { lit, edge: 1 };
     if (part !== "front") {
       const side: Vec4 = [780 / 1280, 0, 1180 / 1280, 1];
