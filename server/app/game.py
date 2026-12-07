@@ -414,21 +414,26 @@ class Game:
         return out
 
     # ------------------------------------------------------------------ income
-    def presence(self, token: str, session: str, tickets: Tickets | None = None) -> dict[str, Any]:
+    def presence(self, token: str, session: str, tickets: Tickets | None = None,
+                 ticket_notifications: bool = False) -> dict[str, Any]:
         """Marks a running client online for today's statistics. Being online pays nothing; taps do.
         [session] is accepted from clients but no longer recorded."""
         pid = player_id_for(token)
-        now = self.now()
         threshold = tickets.required_seconds if tickets else 0
-        active = tickets.active(int(now)) if tickets and threshold else []
-        with self.store.transaction() as st:
-            st.get_player(pid, now)
-            st.mark_active(pid, day_of(now))
-            for event in active:
-                st.count_ticket(pid, event, int(now), threshold)
+        while True:
+            window = tickets.attendance_window(int(self.now())) if tickets and threshold else None
+            with self.store.transaction() as st:
+                now = self.now()
+                # Resolve a new calendar window outside the write lock if time or the calendar moved.
+                if window is not None and not window.covers(int(now)):
+                    continue
+                st.get_player(pid, now)
+                st.mark_active(pid, day_of(now))
+                if window is not None:
+                    tickets.count_presence(st, pid, int(now), window, threshold)
+            break
         out = self.status(token)
-        # Tickets are earned only while a broadcast is on: the save's unread ones are looked for only then.
-        if active and (pending := tickets.pending(pid)):
+        if ticket_notifications and threshold and (pending := tickets.pending(pid)):
             out["ticketNew"] = pending
         return out
 

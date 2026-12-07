@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, contextmanager
 from typing import Any
 
 from .calendar import TIMING_FIELDS, ParsedCalendarEvent, _canonical
@@ -35,6 +36,7 @@ def _decode(row: sqlite3.Row) -> dict:
 
 class _StoreState:
     _db: sqlite3.Connection
+    _lock: threading.RLock
 
     def _reading(self) -> AbstractContextManager[sqlite3.Connection]: ...
 
@@ -42,6 +44,17 @@ class _StoreState:
 
 
 class CalendarStore(_StoreState):
+    calendar_version = 0
+
+    @contextmanager
+    def _calendar_write(self, *, immediate: bool = False):
+        with self._lock:
+            before = self._db.total_changes
+            with self.transaction(immediate=immediate):
+                yield
+            if self._db.total_changes != before:
+                self.calendar_version += 1
+
     @staticmethod
     def _calendar_source(db: sqlite3.Connection, source_url: str) -> dict:
         row = db.execute("SELECT * FROM calendar_source WHERE source_key = ? AND source_url = ?",
@@ -63,13 +76,19 @@ class CalendarStore(_StoreState):
                               f"UNION SELECT event_id FROM calendar_overrides WHERE {timing})", (start, end)).fetchall()
         return source, [_decode(row) for row in rows]
 
+    def calendar_event_snapshot(self, source_url: str, event_id: str) -> tuple[dict, dict | None]:
+        with self._reading() as db:
+            source = self._calendar_source(db, source_url)
+            row = db.execute(_EVENT_ROWS + "WHERE e.id = ?", (event_id,)).fetchone()
+        return source, _decode(row) if row else None
+
     def calendar_sync_result(self, source_url: str, now: int, *, etag: str | None = None,
                              last_modified: str | None = None, error: str = "",
                              events: list[ParsedCalendarEvent] | None = None) -> dict:
         if events is not None:
             ids = json.dumps([event.id for event in events])
             records = [(e.id, SOURCE_KEY, _canonical(e.fields), e.start_bound, e.end_bound) for e in events]
-        with self.transaction(immediate=True):
+        with self._calendar_write(immediate=True):
             if events is not None:
                 self._db.execute("UPDATE calendar_events SET gone_at = ? WHERE source_key <> 'manual' "
                                  "AND end_bound > ? AND gone_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))",
@@ -102,7 +121,7 @@ class CalendarStore(_StoreState):
 
     def calendar_put_override(self, event_id: str, patch: dict, hidden: bool, pinned: bool,
                               validate: Callable[[dict[str, Any]], object]) -> dict | None:
-        with self.transaction(immediate=True):
+        with self._calendar_write(immediate=True):
             event = self._calendar_event(event_id)
             if event is None:
                 return None
@@ -118,16 +137,16 @@ class CalendarStore(_StoreState):
             return self._calendar_event(event_id)
 
     def calendar_delete_override(self, event_id: str) -> bool:
-        with self.transaction():
+        with self._calendar_write():
             return bool(self._db.execute("DELETE FROM calendar_overrides WHERE event_id = ?", (event_id,)).rowcount)
 
     def calendar_put_manual(self, event_id: str, fields: dict, start_bound: int, end_bound: int) -> dict:
-        with self.transaction():
+        with self._calendar_write():
             self._db.execute(_UPSERT_EVENT, (event_id, "manual", _canonical(fields), start_bound, end_bound))
             return self._calendar_event(event_id)
 
     def calendar_delete_manual(self, event_id: str) -> bool:
-        with self.transaction(immediate=True):
+        with self._calendar_write(immediate=True):
             if self._db.execute("SELECT 1 FROM calendar_events WHERE source_key = 'manual' AND id = ?",
                                 (event_id,)).fetchone() is None:
                 return False

@@ -168,9 +168,9 @@ it("keeps a cooldown report and the last batch unsent before the terms are agree
 });
 
 it("reports running time even when there are no key presses", async () => {
-  const heartbeats: string[] = [];
+  const heartbeats: { session: string; tickets?: boolean }[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/presence")) heartbeats.push(JSON.parse(init!.body as string).session);
+    if (url.endsWith("/presence")) heartbeats.push(JSON.parse(init!.body as string));
     return response(url.endsWith("/collection") ? { owned: {}, recent: [] } : {
       shards: 320,
     });
@@ -178,7 +178,8 @@ it("reports running time even when there are no key presses", async () => {
   const { p } = await setup();
   await vi.advanceTimersByTimeAsync(40000);
   expect(heartbeats).toHaveLength(3);
-  expect(new Set(heartbeats).size).toBe(1);
+  expect(new Set(heartbeats.map((body) => body.session)).size).toBe(1);
+  expect(heartbeats.map((body) => body.tickets)).toEqual([true, true, true]);
   expect(p.draws.value).toBe(2);
   p.stopReporting();
   await vi.advanceTimersByTimeAsync(40000);

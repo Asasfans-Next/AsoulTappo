@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from .calendar import DEFAULT_LIVE_DURATION_SECONDS, CalendarService
@@ -13,13 +15,14 @@ from .store import day_of
 
 if TYPE_CHECKING:
     from .game import Game
+    from .store import Store
 
 log = logging.getLogger(__name__)
 TICKET_MEMBERS = ("diana", "eileen", "bella", "fiona", "gladys", "asoul")
 MAX_HEARTBEAT_SECONDS = 60
 RESUME_SECONDS = 5
-#: The live broadcasts on now are read from the calendar once in this many seconds, not on every heartbeat.
 ACTIVE_CACHE_SECONDS = 30
+MAKEUP_DELAY_SECONDS = 120
 
 
 def live_type(title: str, categories: list[str]) -> str:
@@ -56,38 +59,78 @@ def ticket_event(event: dict) -> TicketEvent | None:
     return TicketEvent(event["id"], start, end, members, live_type(event["title"], event["categories"]), event["title"])
 
 
-def heartbeat_seconds(last: int | None, now: int, start: int) -> int:
-    elapsed = now - last if last is not None else RESUME_SECONDS
-    if elapsed > MAX_HEARTBEAT_SECONDS:
-        elapsed = RESUME_SECONDS
-    return max(0, min(elapsed, now - start))
+@dataclass(frozen=True)
+class AttendanceWindow:
+    calendar: CalendarService
+    start: int
+    version: int
+    events: list[TicketEvent]
+
+    def covers(self, now: int) -> bool:
+        return self.start <= now < self.start + ACTIVE_CACHE_SECONDS and self.version == self.calendar.version
+
+
+@contextmanager
+def _read_calendar():
+    try:
+        yield
+    except Exception as exc:
+        log.exception("could not read the live calendar for tickets")
+        raise GameError("calendar_unavailable", "直播日历暂时无法读取，请稍后重试") from exc
+
+
+def _makeup_bounds(now: int, config: dict) -> tuple[int, int]:
+    return now - config.get("days", DEFAULT_TICKET_MAKEUP_DAYS) * 86400, now - MAKEUP_DELAY_SECONDS
 
 
 class Tickets:
     def __init__(self, game: Callable[[], Game], calendar: Callable[[], CalendarService]) -> None:
         self._game = game
         self._calendar = calendar
-        # (the calendar, the first second of the span, the broadcasts that overlap it)
-        self._active: tuple[object, int, list[TicketEvent]] | None = None
+        self._active: AttendanceWindow | None = None
+        self._active_lock = Lock()
 
     @property
     def config(self) -> dict | None:
         return self._game().manifest.economy.get("tickets")
 
-    def _scheduled(self, lower: int, upper: int) -> list[TicketEvent]:
+    def attendance_window(self, now: int) -> AttendanceWindow:
+        """Include broadcasts that ended within reach of a heartbeat in this window."""
+        calendar = self._calendar()
+        cached = self._active
+        if cached is not None and cached.calendar is calendar and cached.covers(now):
+            return cached
+        with self._active_lock:
+            cached = self._active
+            if cached is not None and cached.calendar is calendar and cached.covers(now):
+                return cached
+            start = now - now % ACTIVE_CACHE_SECONDS
+            # Capture the version before the read so a concurrent edit invalidates this snapshot.
+            version = calendar.version
+            events = self._attendance_events(calendar, start)
+            cached = self._active = AttendanceWindow(calendar, start, version, events)
+            return cached
+
+    @staticmethod
+    def _attendance_events(calendar: CalendarService, start: int) -> list[TicketEvent]:
         try:
-            return [event for raw in self._calendar().ticket_events(lower, upper) if (event := ticket_event(raw))]
-        except Exception:
-            log.exception("could not read the live calendar for tickets")
+            with _read_calendar():
+                rows = calendar.ticket_events(start - MAX_HEARTBEAT_SECONDS, start + ACTIVE_CACHE_SECONDS)
+                return [event for raw in rows if (event := ticket_event(raw))]
+        except GameError:
             return []
 
-    def active(self, now: int) -> list[TicketEvent]:
-        """The broadcasts on at [now]: read for a span of ACTIVE_CACHE_SECONDS at a time, as heartbeats come often."""
-        span, calendar = now - now % ACTIVE_CACHE_SECONDS, self._calendar()
-        cached = self._active
-        if cached is None or cached[0] is not calendar or cached[1] != span:
-            cached = self._active = (calendar, span, self._scheduled(span, span + ACTIVE_CACHE_SECONDS))
-        return [event for event in cached[2] if event.start <= now < event.end]
+    @staticmethod
+    def count_presence(store: Store, pid: str, now: int, window: AttendanceWindow, threshold: int) -> None:
+        last = store.record_ticket_heartbeat(pid, now)
+        if last is None or now - last > MAX_HEARTBEAT_SECONDS:
+            last = now - RESUME_SECONDS
+        if last >= now:
+            return
+        for event in window.events:
+            seconds = min(now, event.end) - max(last, event.start)
+            if seconds > 0:
+                store.count_ticket(pid, event, now, seconds, threshold)
 
     @property
     def required_seconds(self) -> int:
@@ -127,8 +170,10 @@ class Tickets:
         return {"tickets": tickets, "yearCounts": counts, "makeupOffers": offers}
 
     def _makeup_events(self, now: int, config: dict) -> list[TicketEvent]:
-        lower = now - config.get("days", DEFAULT_TICKET_MAKEUP_DAYS) * 86400
-        return [event for event in self._scheduled(lower, now + 1) if lower < event.end <= now]
+        lower, upper = _makeup_bounds(now, config)
+        with _read_calendar():
+            rows = self._calendar().ticket_events(lower, upper)
+            return [event for raw in rows if (event := ticket_event(raw)) and lower < event.end < upper]
 
     def makeup(self, pid: str, event_id: str, shown_price: int | None) -> dict:
         config = (self.config or {}).get("makeup")
@@ -138,18 +183,29 @@ class Tickets:
         if shown_price is not None and shown_price != price:
             raise GameError("price_changed", "价格已更新")
         game = self._game()
-        with game.store.transaction(immediate=True) as store:
-            now = int(game.now())
-            event = next((event for event in self._makeup_events(now, config) if event.id == event_id), None)
-            if event is None:
+        while True:
+            calendar = self._calendar()
+            version = calendar.version
+            with _read_calendar():
+                raw = calendar.ticket_event(event_id)
+                event = ticket_event(raw) if raw is not None else None
+            lower, upper = _makeup_bounds(int(game.now()), config)
+            if event is None or not lower < event.end < upper:
                 raise GameError("ticket_unavailable", "这场直播当前无法补票")
-            player = store.get_player(pid, now)
-            ticket = store.issue_makeup_ticket(pid, event, now)
-            if ticket is None:
-                raise GameError("ticket_held", "已拥有这张票根")
-            if player["shards"] < price:
-                raise GameError("no_shards", "碎片不足")
-            shards = player["shards"] - price
-            store.update_player(pid, shards=shards)
-            store.add_ledger(pid, day_of(now), "ticket", -price)
-        return {"ticket": ticket, "shards": shards}
+            with game.store.transaction(immediate=True) as store:
+                if calendar.version != version:
+                    continue
+                now = int(game.now())
+                lower, upper = _makeup_bounds(now, config)
+                if not lower < event.end < upper:
+                    raise GameError("ticket_unavailable", "这场直播当前无法补票")
+                player = store.get_player(pid, now)
+                ticket = store.issue_makeup_ticket(pid, event, now)
+                if ticket is None:
+                    raise GameError("ticket_held", "已拥有这张票根")
+                if player["shards"] < price:
+                    raise GameError("no_shards", "碎片不足")
+                shards = player["shards"] - price
+                store.update_player(pid, shards=shards)
+                store.add_ledger(pid, day_of(now), "ticket", -price)
+            return {"ticket": ticket, "shards": shards}

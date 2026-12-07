@@ -214,7 +214,7 @@ def test_emptying_unused_saves_counts_first_then_needs_the_count(admin_env):
     out = r.json()
     assert out["saves"] == 3 and out["dryRun"] is False and out["ledger"] == totals and out["shardsZeroed"] == shards
     assert out["deleted"] == {"items": items, "drops": drops, "bannerDraws": 1, "photoBoxes": 1, "photoSaves": 1,
-                              "posterSaves": 1, "shardLedger": rows}
+                              "posterSaves": 1, "liveTickets": 0, "shardLedger": rows}
 
     for pid in ids:
         p = g.store.get_player(pid, g.now())

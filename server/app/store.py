@@ -54,6 +54,7 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
         self._active_day = ""
         self._active: set[str] = set()
         self._counts: dict[str, tuple[frozenset[str], int]] = {}
+        self._ticket_heartbeats: dict[str, int] = {}
         self._tx: _Tx | None = None
         self._park_news_cache = None
         with self._lock:
@@ -67,6 +68,9 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
             self._drop_old_races()
             self._db.executescript(SCHEMA)
             self._migrate()
+            self._unread_ticket_players = {row[0] for row in self._db.execute(
+                "SELECT DISTINCT player_id FROM live_tickets WHERE earned_at IS NOT NULL AND seen_at IS NULL"
+            )}
         # The admin pages' whole-table reads run on a connection of their own: in WAL mode a reader neither waits
         # for the writer nor holds it up, so a slow statistic no longer stalls every player request behind _lock.
         # It sees committed data only. ":memory:" databases are private to their connection and keep using _db.
@@ -235,6 +239,26 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
     def transaction(self, *, immediate: bool = False):
         """Context manager: holds the lock and commits/rolls back."""
         return _Tx(self, immediate)
+
+    def record_ticket_heartbeat(self, pid: str, now: int) -> int | None:
+        previous = self._ticket_heartbeats.get(pid)
+        self._tx.ticket_heartbeats[pid] = now
+        return previous
+
+    def _set_ticket_unread(self, pid: str, unread: bool) -> None:
+        if self._tx is not None:
+            self._tx.ticket_unread[pid] = unread
+        elif unread:
+            self._unread_ticket_players.add(pid)
+        else:
+            self._unread_ticket_players.discard(pid)
+
+    def _reset_ticket_state(self, pid: str) -> None:
+        self._set_ticket_unread(pid, False)
+        if self._tx is None:
+            self._ticket_heartbeats.pop(pid, None)
+        else:
+            self._tx.ticket_heartbeats[pid] = None
 
     # --- players
     def get_player(self, pid: str, now: float) -> dict[str, Any]:
@@ -877,6 +901,8 @@ class _Tx:
         self.store = store
         self.immediate = immediate
         self.counts: dict[str, tuple[frozenset[str], int] | None] = {}
+        self.ticket_unread: dict[str, bool] = {}
+        self.ticket_heartbeats: dict[str, int | None] = {}
         self.active_day = ""
         self.active: set[str] = set()
 
@@ -912,6 +938,16 @@ class _Tx:
                         self.store._remember_count(pid, hit)
                 if self.active:
                     self.store._remember_active(self.active_day, self.active)
+                for pid, unread in self.ticket_unread.items():
+                    if unread:
+                        self.store._unread_ticket_players.add(pid)
+                    else:
+                        self.store._unread_ticket_players.discard(pid)
+                for pid, heartbeat in self.ticket_heartbeats.items():
+                    if heartbeat is None:
+                        self.store._ticket_heartbeats.pop(pid, None)
+                    else:
+                        self.store._ticket_heartbeats[pid] = heartbeat
             else:
                 self.store._undo()
         finally:

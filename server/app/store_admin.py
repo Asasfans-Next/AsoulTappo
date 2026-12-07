@@ -15,6 +15,8 @@ class _StoreState:
 
     def _invalidate_count(self, pid: str) -> None: ...
 
+    def _reset_ticket_state(self, pid: str) -> None: ...
+
     def _commit(self) -> None: ...
 
     def _reading(self) -> AbstractContextManager[sqlite3.Connection]: ...
@@ -150,9 +152,11 @@ class AdminStore(_StoreState):
             self._db.execute("UPDATE players SET draw_pity=0, skin_pity=0 WHERE id=?", (pid,))
             self._db.execute("DELETE FROM photo_saves WHERE player_id=?", (pid,))
             self._db.execute("DELETE FROM poster_saves WHERE player_id=?", (pid,))
+            self._db.execute("DELETE FROM live_tickets WHERE player_id=?", (pid,))
             self._db.execute("UPDATE photo_boxes SET opened=ts WHERE player_id=? AND opened=0", (pid,))
             self._invalidate_count(pid)
             self._commit()
+            self._reset_ticket_state(pid)
         return items, pools
 
     def grant_all(self, day: str, shards: int, exclude: list[str], min_taps: int, name: str, ts: float,
@@ -233,12 +237,14 @@ class AdminStore(_StoreState):
             deleted = {key: self._db.execute(f"DELETE FROM {table} WHERE player_id IN {_IDS}", (ids,)).rowcount
                        for key, table in (("items", "items"), ("drops", "drops"), ("bannerDraws", "banner_draws"),
                                           ("photoBoxes", "photo_boxes"), ("photoSaves", "photo_saves"),
-                                          ("posterSaves", "poster_saves"),
+                                          ("posterSaves", "poster_saves"), ("liveTickets", "live_tickets"),
                                           ("shardLedger", "shard_ledger"))}
             self._db.execute(f"UPDATE players SET shards=0, draw_pity=0, skin_pity=0 WHERE id IN {_IDS}", (ids,))
             for pid in pids:
                 self._invalidate_count(pid)
             self._commit()
+            for pid in pids:
+                self._reset_ticket_state(pid)
         return {"shardsZeroed": shards, "deleted": deleted}
 
     # --- admin analysis (days are China Standard Time dates)

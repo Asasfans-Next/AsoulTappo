@@ -149,7 +149,7 @@ export async function heartbeat(): Promise<void> {
   const session = current;
   const gen = generation;
   try {
-    const result = await serial(session, () => session.api.presence(presenceSession));
+    const result = await serial(session, () => session.api.presence(presenceSession, true));
     if (session === current && gen === generation) {
       if (!sameJson(status.value, result)) status.value = result;
       if (result.ticketNew || presenceTicketNew.value.length) presenceTicketNew.value = result.ticketNew ?? [];

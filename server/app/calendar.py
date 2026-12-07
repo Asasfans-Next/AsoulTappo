@@ -466,6 +466,11 @@ def _project(event: dict, members: dict[str, dict]) -> tuple[dict, int, int]:
             "revision": event["revision"] + (override["revision"] if override else 0)}, start, end
 
 
+def _visible(row: dict) -> bool:
+    return (row["source_key"] == "manual" or row["gone_at"] is None) and not (
+        row["override"] and row["override"]["hidden"])
+
+
 def _admin_entry(event: dict, effective: dict) -> dict:
     return {"id": event["id"], "sourceKey": event["source_key"], "goneAt": event["gone_at"],
             "raw": {**event["fields"], "revision": event["revision"]}, "override": event["override"],
@@ -517,6 +522,10 @@ class CalendarService:
     @property
     def enabled(self) -> bool:
         return self.config.enabled
+
+    @property
+    def version(self) -> int:
+        return self.store.calendar_version
 
     @property
     def source_url(self) -> str:
@@ -577,8 +586,7 @@ class CalendarService:
         source, rows = self.store.calendar_snapshot(self.source_url, lower, upper)
         items = []
         for row in rows:
-            if not admin and ((row["source_key"] != "manual" and row["gone_at"] is not None)
-                              or (row["override"] and row["override"]["hidden"])):
+            if not admin and not _visible(row):
                 continue
             event, start, end = _project(row, self.config.members)
             overlaps = end > lower and start < upper
@@ -593,6 +601,14 @@ class CalendarService:
             return []
         source, events = self._events_between(lower, upper)
         return [] if source["stale"] else events
+
+    def ticket_event(self, event_id: str) -> dict | None:
+        if not self.enabled:
+            return None
+        source, row = self.store.calendar_event_snapshot(self.source_url, event_id)
+        if row is None or self._source_view(source)["stale"] or not _visible(row):
+            return None
+        return _project(row, self.config.members)[0]
 
     def _view(self, first: str | None, until: str | None, now: int, *, admin: bool) -> tuple[dict, dict, list[dict]]:
         window, lower, upper = calendar_window(first, until, now)

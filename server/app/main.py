@@ -476,7 +476,7 @@ STATUS = {"bad_token": 401, "account_expired": 401, "save_linked": 401, "no_shar
           "no_box": 404, "no_spare": 409,
           # Poster puzzles (posters.py).
           "no_poster": 404, "poster_done": 409,
-          "ticket_unavailable": 409, "ticket_held": 409,
+          "ticket_unavailable": 409, "ticket_held": 409, "calendar_unavailable": 503,
           # Feedback (feedback.py).
           "bad_feedback": 400, "feedback_limit": 429, "feedback_full": 429}
 
@@ -664,6 +664,7 @@ class CraftBody(BaseModel):
 
 class PresenceBody(BaseModel):
     session: str = Field(min_length=16, max_length=128)
+    tickets: bool = False
 
 
 class ResonanceBody(BaseModel):
@@ -780,12 +781,12 @@ async def api_activity(body: ActivityBody, request: Request, who: PlayerId = Dep
 
 @app.post("/api/presence")
 def api_presence(body: PresenceBody, who: PlayerId = Depends(player)) -> dict:
-    return _guard(game.presence, who, body.session, tickets)
+    return _guard(game.presence, who, body.session, tickets, body.tickets)
 
 
 @app.get("/api/tickets")
 async def api_tickets(who: PlayerId = Depends(player)) -> dict:
-    return await _limited(_ticket_slots, tickets.state, who)
+    return await _limited(_ticket_slots, _guard, tickets.state, who)
 
 
 class TicketEventBody(BaseModel):

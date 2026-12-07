@@ -330,7 +330,7 @@ export class Api {
     }
   }
 
-  presence = (session: string) => this.call<PlayerStatus>("POST", "/api/presence", { session });
+  presence = (session: string, tickets?: boolean) => this.call<PlayerStatus>("POST", "/api/presence", { session, tickets });
   tickets = () => this.call<TicketFolderData>("GET", "/api/tickets");
   seeTicket = (eventId: string) => this.call<Record<string, never>>("POST", "/api/tickets/seen", { eventId });
   makeupTicket = (eventId: string, price: number) =>
