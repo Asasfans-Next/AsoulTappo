@@ -31,6 +31,8 @@ export interface StageLook {
   /** The colour of its light, and where its lamps are. */
   light: Vec3;
   lamps: readonly Vec2[];
+  /** The members from left to right as they stand in it; Bella, Eileen and Diana where it does not say. */
+  members?: readonly string[];
 }
 /** What a series looks like as a whole. */
 export interface SeriesLook {
@@ -170,11 +172,15 @@ const deep = (t: Vec3): Vec3 => {
   const most = Math.max(...t);
   return [(t[0] / most) ** 1.8, (t[1] / most) ** 1.8, (t[2] / most) ** 1.8];
 };
-/** What the stage's lamps do for a kind of card: the members' colours from left to right as they stand there, one lamp
- *  at a time, two, or all; gold for the signed. */
-export function memberLight(kind: PhotoKind | "sign"): { tones: readonly Vec3[]; turns: 1 | 2 | 3 } {
+const STANDING = ["bella", "eileen", "diana"];
+/** What the stage's lamps do for a kind of card: the colours of the members of [look] from left to right as they stand
+ *  there, one lamp at a time, two, or all; gold for the signed. */
+export function memberLight(kind: PhotoKind | "sign", look?: StageLook): { tones: readonly Vec3[]; turns: 1 | 2 | 3 } {
   if (kind === "sign") return { tones: [deep(GOLD_TONE)], turns: 3 };
-  return { tones: [TONES.bella, TONES.eileen, TONES.diana].map(deep), turns: kind === "solo" ? 1 : kind === "duo" ? 2 : 3 };
+  const tones = (look?.members ?? STANDING).flatMap((m) => (TONES[m] ? [deep(TONES[m])] : []));
+  const all = tones.length ? tones : STANDING.map((m) => deep(TONES[m]!));
+  // Two of two members are all of them.
+  return { tones: all, turns: kind === "solo" ? 1 : kind === "duo" && all.length > 2 ? 2 : 3 };
 }
 const templateOf = (card: string) => card.replace(/-\d+$/, "");
 

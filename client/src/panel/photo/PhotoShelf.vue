@@ -1,20 +1,18 @@
 <script setup lang="ts">
 // The shelf of the photocards' page: the box of the series on show, its cards coming up behind it and a sealed bag before
-// it (photo/shelf.ts in the shared canvas). With more than one series on sale the keys beside it and the row of small
-// boxes under it pick one. A box that was bought and not opened to the end waits here, with the bags that are left.
+// it (photo/shelf.ts in the shared canvas); another series is picked by its ticket along the page's edge (EventRack.vue).
+// A box that was bought and not opened to the end waits here, with the bags that are left.
 // Until the canvas draws, and where there is no WebGL 2, the series' poster stands there.
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
 import { usePageActive } from "../../composables/usePageActive";
-import { manifest } from "../../manifest";
 import { photoItem, photoItems, type PhotoItem, type PhotoItemKind } from "../../photocards";
-import { seriesArt, seriesMini, seriesPoster } from "../../photo/art";
+import { seriesArt, seriesPoster } from "../../photo/art";
 import { mountScene, onPhotoLost, photoGl, type Mount } from "../../photo/engine";
 import type { CardPlace } from "../../photo/place";
 import { createShelf, SHELF_FOOT, SHELF_ROOM, type Face, type Shelf } from "../../photo/shelf";
 import * as photoSound from "../../photo/sound";
 import { photoView } from "../../stores/photocards";
 import { reducedMotion } from "../../stores/theme";
-import Icon from "../../ui/Icon.vue";
 import { groundFoot, resumeOnShelf, shelfStage } from "./shop";
 
 const props = defineProps<{
@@ -31,7 +29,7 @@ const props = defineProps<{
   /** The kind to show, while its row is pointed at. */
   kind: PhotoItemKind | null;
 }>();
-const emit = defineEmits<{ inspect: [item: PhotoItem, from: CardPlace]; show: [item: PhotoItem]; pick: [series: string] }>();
+const emit = defineEmits<{ inspect: [item: PhotoItem, from: CardPlace]; show: [item: PhotoItem] }>();
 
 /** Another card comes up in the middle this often, until nobody has been there for so long. */
 const CYCLE_MS = 4600, LEFT_MS = 120_000;
@@ -273,13 +271,7 @@ function onUp(e: PointerEvent) {
   }
 }
 
-// ---------------------------------------------------------------- the other series
-const nameOf = (id: string) => manifest.photocards.find((s) => s.id === id)?.name ?? id;
-const index = computed(() => props.shelf.indexOf(props.series));
-function step(d: -1 | 1) {
-  const id = props.shelf[(index.value + d + props.shelf.length) % props.shelf.length];
-  if (id && id !== props.series) emit("pick", id);
-}
+// ---------------------------------------------------------------- the series
 const look = (id: string) => seriesArt(id)?.look;
 /** The poster lies where the canvas draws the same. */
 const posterStyle = computed(() => ({
@@ -288,7 +280,7 @@ const posterStyle = computed(() => ({
 </script>
 
 <template>
-  <div class="photo-shelf" :class="{ many: shelf.length > 1, up, flat, staged, calm: reducedMotion }">
+  <div class="photo-shelf" :class="{ up, flat, staged, calm: reducedMotion }">
     <div v-if="!staged" class="wash" aria-hidden="true" :style="{ '--photo-wash': look(series)?.wash }"></div>
     <div
       ref="host" class="glass" :style="{ cursor }" @pointermove="onMove" @pointerleave="onLeave" @pointerdown="onDown" @pointerup="onUp"
@@ -299,18 +291,6 @@ const posterStyle = computed(() => ({
         v-if="(flat || late && waiting === null) && !hold && seriesPoster(series)" class="poster" :src="seriesPoster(series)" :style="posterStyle" alt="" draggable="false"
       />
     </div>
-    <template v-if="shelf.length > 1">
-      <button type="button" class="turn prev ui-btn small" :class="{ ghost: !staged }" aria-label="上一盒" :disabled="busy" @click="step(-1)"><Icon name="back" :size="16" /></button>
-      <button type="button" class="turn next ui-btn small" :class="{ ghost: !staged }" aria-label="下一盒" :disabled="busy" @click="step(1)"><Icon name="back" :size="16" /></button>
-      <div class="lineup" role="tablist" aria-label="小卡系列">
-        <button
-          v-for="id in shelf" :key="id" type="button" role="tab" class="mini" :class="{ on: id === series }" :aria-selected="id === series"
-          :disabled="busy" :title="nameOf(id)" :aria-label="nameOf(id)" @click="id !== series && emit('pick', id)"
-        >
-          <img v-if="seriesMini(id)" :src="seriesMini(id)" alt="" draggable="false" />
-        </button>
-      </div>
-    </template>
   </div>
 </template>
 
@@ -352,14 +332,11 @@ const posterStyle = computed(() => ({
 .up .glass :deep(.photo-gl) {
   opacity: 1;
 }
-/* What of the canvas is neither under the sheet nor under the small boxes. */
+/* What of the canvas is not under the sheet. */
 .room {
   position: absolute;
   inset: 6px 84px 6px 0;
   pointer-events: none;
-}
-.many .room {
-  bottom: 58px;
 }
 .poster {
   position: absolute;
@@ -377,60 +354,6 @@ const posterStyle = computed(() => ({
 .calm .poster,
 .calm .glass :deep(.photo-gl) {
   transition: none;
-}
-.turn {
-  position: absolute;
-  top: 46%;
-  width: 28px;
-  height: 44px;
-  padding: 0;
-}
-.prev {
-  left: -22px;
-}
-.next {
-  right: 24px;
-}
-.next svg {
-  transform: rotate(180deg);
-}
-/* A row of small boxes, the one on show ringed. */
-.lineup {
-  position: absolute;
-  left: 0;
-  right: 18px;
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.mini {
-  width: 38px;
-  height: 48px;
-  padding: 3px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: none;
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast), background var(--dur-fast);
-}
-.mini:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-.mini.on {
-  background: var(--c-100);
-  --paper: 1;
-  box-shadow: 0 0 0 2px var(--c-500);
-}
-.mini:focus-visible {
-  outline: 2px solid var(--c-500);
-  outline-offset: 3px;
-}
-.mini img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 @container panel (max-width: 660px) {
   .glass {

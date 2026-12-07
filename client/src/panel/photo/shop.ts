@@ -16,14 +16,25 @@ export const shelfIds = computed(() => {
   const ids = photoShelf.value.map((c) => c.series);
   return [...ids, ...photoSeries.map((s) => s.id).filter((id) => !ids.includes(id) && photoView(id).box)];
 });
-/** The series on show: the one picked while it is on the shelf, else the first with a box that waits, else the first. */
-export const shopSeries = computed(() => {
+/** The series whose signed poster is open to be pieced together, in the posters' order (set by the resonance page,
+ *  which knows the time). */
+export const posterSeries = shallowRef<readonly string[]>([]);
+/** The events of the page (官周), each a series: those with boxes first, then those with a poster alone. */
+export const eventIds = computed(() => {
   const ids = shelfIds.value;
-  return ids.includes(picked.value) ? picked.value : ids.find((id) => photoView(id).opening) ?? ids[0] ?? "";
+  return [...ids, ...posterSeries.value.filter((id) => !ids.includes(id))];
+});
+/** The series on show: the one picked while it is an event, else the first with a box that waits, else the first. */
+export const shopSeries = computed(() => {
+  const ids = eventIds.value;
+  return ids.includes(picked.value) ? picked.value : shelfIds.value.find((id) => photoView(id).opening) ?? ids[0] ?? "";
 });
 export function pickSeries(id: string): void {
   if (!photoBusy.value) picked.value = id;
 }
+/** What of an event is on show: its box of photocards, or its signed poster to piece together. */
+export type EventSide = "box" | "poster";
+export const eventSide = ref<EventSide>("box");
 /** The series the album in the dex was last opened on. */
 export const albumSeries = ref("");
 

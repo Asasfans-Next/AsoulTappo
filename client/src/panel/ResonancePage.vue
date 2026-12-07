@@ -26,10 +26,12 @@ import SkinDetail from "./SkinDetail.vue";
 import HistoryDialog from "./HistoryDialog.vue";
 import PlateDetail from "./PlateDetail.vue";
 import {
-  albumSeries, breakOff, buyOnShelf, leaveShop, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster, resumeOnShelf, shelfIds,
-  shopFresh, shopSeries,
+  albumSeries, breakOff, buyOnShelf, eventIds, eventSide, leaveShop, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster,
+  posterSeries, resumeOnShelf, shelfIds, shopFresh, shopSeries, type EventSide,
 } from "./photo/shop";
-import { currentPoster, leavePosters, pickPoster, POSTER_POOL, posterBusy, pullOnBoard } from "./poster/shop";
+import { leavePosters, POSTER_POOL, posterBusy, pullOnBoard } from "./poster/shop";
+import { getPoster } from "../posters";
+
 import type { Plate } from "../pet/plates";
 
 // The photocards' page and what opens over it, with their art: only where a server sells them.
@@ -41,6 +43,7 @@ const PhotoStage = defineAsyncComponent(loadPhotoStage);
 const PhotoConsole = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoConsole.vue")));
 const PhotoOverlays = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoOverlays.vue")));
 const PhotoBackdrop = defineAsyncComponent(loadPhotoBackdrop);
+const EventRack = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/EventRack.vue")));
 // The posters' page and its dialog: only where a server has posters.
 const loadPosterStage = () => (__STANDALONE__ ? never() : import("./poster/PosterStage.vue"));
 const PosterStage = defineAsyncComponent(loadPosterStage);
@@ -75,22 +78,41 @@ const banners = computed(() => runningBanners(now.value));
 /** The posters open now. */
 const posterIds = computed(() => posterShelf(now.value).map((c) => c.id));
 const postersOn = computed(() => posterIds.value.length > 0);
+/** The series a poster is the signed poster of: that of its signatures. */
+const seriesOfPoster = (id: string) => getPoster(id)?.signs[0]?.series ?? id;
+watch(posterIds, (ids) => { posterSeries.value = ids.map(seriesOfPoster); }, { immediate: true });
+/** The official photocards' page (官周): an event's box of photocards, or its signed poster. */
+const eventsOn = computed(() => photoOn.value || postersOn.value);
+// The posters had a pool of their own once: picking it is picking the events' posters.
+watch(() => ui.pool, (id) => {
+  if (id !== POSTER_POOL) return;
+  eventSide.value = "poster";
+  ui.pool = PHOTO_POOL;
+}, { immediate: true });
 /** The pool on show: the one picked, else a running limited pool, else the standing pool. */
-const poolId = computed(() => ((ui.pool === PHOTO_POOL && !photoOn.value) || (ui.pool === POSTER_POOL && !postersOn.value) ? null : ui.pool)
-  ?? banners.value[0]?.id ?? "");
+const poolId = computed(() => (ui.pool === PHOTO_POOL && !eventsOn.value ? null : ui.pool) ?? banners.value[0]?.id ?? "");
+const official = computed(() => eventsOn.value && poolId.value === PHOTO_POOL);
+/** The event on show, and its poster ("" without one). */
+const event = computed(() => shopSeries.value);
+const posterId = computed(() => posterIds.value.find((id) => seriesOfPoster(id) === event.value) ?? "");
+const hasBox = computed(() => photoOn.value && shelfIds.value.includes(event.value));
+/** The side on show: the one picked where the event has both. */
+const side = computed<EventSide>(() => (!hasBox.value ? "poster" : !posterId.value ? "box" : eventSide.value));
 /** The photocards' page is on show. */
-const photos = computed(() => photoOn.value && poolId.value === PHOTO_POOL);
-/** The posters' page is on show, and the poster on it ("" for the list). */
-const posters = computed(() => postersOn.value && poolId.value === POSTER_POOL);
-const posterId = computed(() => currentPoster(posterIds.value));
+const photos = computed(() => official.value && side.value === "box");
+/** The event's poster is on show. */
+const posters = computed(() => official.value && side.value === "poster" && !!posterId.value);
+
+function pickSide(to: EventSide) {
+  if (!photoBusy.value && !posterBusy.value) eventSide.value = to;
+}
 const posterRules = ref(false);
 const photosSeen = ref(false);
-watch(photos, (on) => { if (on) photosSeen.value = true; }, { immediate: true });
+watch(official, (on) => { if (on) photosSeen.value = true; }, { immediate: true });
 const banner = computed(() => banners.value.find((b) => b.id === poolId.value) ?? null);
 const pools = computed(() => [
   { id: "", name: "常驻共鸣" },
-  ...(photoOn.value ? [{ id: PHOTO_POOL, name: "官周小卡", fresh: shopFresh.value }] : []),
-  ...(postersOn.value ? [{ id: POSTER_POOL, name: "海报拼图" }] : []),
+  ...(eventsOn.value ? [{ id: PHOTO_POOL, name: "官周", fresh: shopFresh.value }] : []),
   ...banners.value.map((b) => ({ id: b.id, name: b.name, left: bannerLeft(b, now.value), signal: signalPool(b) })),
 ]);
 /** A pool of a series with a stage video (Aulos'): its key is haunted by the series' signal (PoolTabs.vue). */
@@ -99,10 +121,10 @@ function signalPool(b: Banner): boolean {
 }
 // A picked pool that ended while it was on show hands the page back to the default.
 watch(banner, (b) => {
-  if (!b && ui.pool && ui.pool !== PHOTO_POOL && ui.pool !== POSTER_POOL && economy.value) ui.pool = null;
+  if (!b && ui.pool && ui.pool !== PHOTO_POOL && economy.value) ui.pool = null;
 });
 // Their page is fetched while another pool is on show, so switching to it waits for nothing.
-watch(() => photoOn.value && pageActive.value, (on) => {
+watch(() => eventsOn.value && pageActive.value, (on) => {
   if (!on) return;
   void loadPhotoStage();
   void loadPhotoBackdrop();
@@ -110,12 +132,12 @@ watch(() => photoOn.value && pageActive.value, (on) => {
 function near(id: string) {
   if (id === PHOTO_POOL) void loadWarm().then((m) => m.warmShelf());
 }
-watch(() => photos.value && pageActive.value && online.value, (on) => {
+watch(() => official.value && pageActive.value && online.value, (on) => {
   if (on) void loadPhotocards();
 }, { immediate: true });
 watch(() => photos.value && pageActive.value && shelfIds.value.join(), (ids) => { if (ids) markShopSeen(); }, { immediate: true });
 watch(photos, (on) => { if (!on) leaveShop(); });
-watch(() => posters.value && pageActive.value && online.value, (on) => {
+watch(() => official.value && postersOn.value && pageActive.value && online.value, (on) => {
   if (on) void loadPosters();
 }, { immediate: true });
 watch(posters, (on) => {
@@ -253,23 +275,30 @@ async function nextBatch() {
 </script>
 
 <template>
-  <div class="resonance-page ui-scroll" :class="{ calm: reducedMotion, poster: (photos && poster) || panelGround.whole, inactive: !pageActive }">
-    <PhotoBackdrop v-if="photosSeen" :on="photos" />
+  <div class="resonance-page ui-scroll" :class="{ calm: reducedMotion, poster: (official && poster) || panelGround.whole, inactive: !pageActive }">
+    <PhotoBackdrop v-if="photosSeen" :on="official" :opens="photos" />
     <p v-if="photos ? photoError && !photoOver : posters ? posterError : error" class="ui-error" role="alert">
       {{ photos ? photoError : posters ? posterError : error }}
     </p>
+    <div class="pools">
+    <EventRack
+      v-if="official && eventIds.length > 1" :events="eventIds" :current="event" :disabled="photoBusy || posterBusy"
+      :inert="!!poster || panelGround.whole" :class="{ away: !!poster || panelGround.whole }" @pick="pickSeries"
+    />
     <Transition name="pool" mode="out-in" :css="!reducedMotion">
       <PhotoStage
-        v-if="photos" key="photocards" :series="shopSeries" :shelf="shelfIds" :busy="photoBusy" :paused="!!photoOver"
-        @inspect="photoOver = { ...$event, kind: 'card' }" @album="openAlbum" @pick="pickSeries"
+        v-if="photos" key="photocards" :series="shopSeries" :shelf="eventIds" :busy="photoBusy" :paused="!!photoOver" :poster-id="posterId"
+        @inspect="photoOver = { ...$event, kind: 'card' }" @album="openAlbum" @side="pickSide"
       >
         <template #switch="{ ground }">
           <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="photoBusy" @update:model-value="ui.pool = $event" />
         </template>
       </PhotoStage>
-      <PosterStage v-else-if="posters" key="posters" :shelf="posterIds" :poster-id="posterId" @pick="pickPoster">
-        <template #switch>
-          <PoolTabs :model-value="poolId" :pools="pools" :disabled="posterBusy" @update:model-value="ui.pool = $event" @near="near" />
+      <PosterStage
+        v-else-if="posters" key="posters" :series="event" :poster-id="posterId" :both="hasBox" @side="pickSide"
+      >
+        <template #switch="{ ground }">
+          <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="posterBusy" @update:model-value="ui.pool = $event" @near="near" />
         </template>
       </PosterStage>
       <BannerStage
@@ -284,13 +313,14 @@ async function nextBatch() {
         <template v-if="pools.length > 1" #switch><PoolTabs :model-value="poolId" :pools="pools" :disabled="revealing" @update:model-value="ui.pool = $event" @near="near" /></template>
       </PoolStage>
     </Transition>
+    </div>
     <footer
       class="console"
       :class="{
         'state-empty': !complete && draws < 1, 'state-once': !complete && draws >= 1 && draws < 10, 'state-ten': !complete && draws >= 10,
         night: panelGround.aulos && !photos && !posters,
       }"
-      :inert="(photos && !!poster) || panelGround.whole"
+      :inert="(official && !!poster) || panelGround.whole"
     >
       <PhotoConsole
         v-if="photos" :series="shopSeries" :busy="photoBusy" :now="now" @buy="buyOnShelf" @resume="resumeOnShelf"
@@ -419,6 +449,20 @@ async function nextBatch() {
 }
 .resonance-page > .ui-error {
   margin: 10px 20px 0 16px;
+}
+/* The pages of the pools, with the official page's tickets along their left edge (EventRack.vue). */
+.pools {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.pools > .event-rack {
+  transition: opacity var(--dur-base), translate var(--dur-base) var(--ease-out);
+}
+.pools > .event-rack.away {
+  opacity: 0;
+  translate: -12px -54%;
 }
 .console {
   position: sticky;

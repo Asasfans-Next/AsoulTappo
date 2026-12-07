@@ -14,8 +14,10 @@ import { ground } from "../../stores/ui";
 import { groundFoot, groundKind, groundRose, groundTitle, groundUp, openPage, photoOver, photoRun, poster, shopSeries } from "./shop";
 
 const props = defineProps<{
-  /** The photocards' page is the one on show. */
+  /** The official photocards' page is the one on show: an event's box or its poster. */
   on: boolean;
+  /** Its box is on show: the page may open on the key visual alone (PhotoStage.vue plays that). */
+  opens?: boolean;
 }>();
 
 const pageActive = usePageActive();
@@ -79,7 +81,7 @@ function stop(): void {
   up.value = groundUp.value = false;
 }
 // Before anything of the page is drawn.
-watch(here, (on) => { if (on && pageActive.value && !reducedMotion.value) openPage(shopSeries.value); }, { immediate: true, flush: "sync" });
+watch(() => here.value && props.opens, (on) => { if (on && pageActive.value && !reducedMotion.value) openPage(shopSeries.value); }, { immediate: true, flush: "sync" });
 watch(here, (on) => { if (on) void start(); else stop(); }, { immediate: true, flush: "post" });
 watch(reducedMotion, () => {
   if (!here.value) return;
@@ -155,7 +157,7 @@ onBeforeUnmount(() => clearTimeout(tableTimer));
 // Under a dialog it stands still.
 const seen = computed(() => pageActive.value && !photoOver.value && !tabled.value);
 watch(seen, (on) => stage.value?.seen(on));
-watch(groundKind, (kind) => stage.value?.light(kind ? memberLight(kind) : null));
+watch(groundKind, (kind) => stage.value?.light(kind ? memberLight(kind, art.value?.look) : null));
 
 const colour = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
 /** What the key visual stands on, as CSS has it. */

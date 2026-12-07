@@ -1,17 +1,26 @@
 <script setup lang="ts">
-// The posters' page: with several posters open, a list of them with how far each is; with one, or one picked, its board
-// (PosterBoard.vue) under its name and how many pieces are in. The keys that pull are on the bar (PosterConsole.vue).
+// An event's signed poster on the official photocards' page (官周): its board (PosterBoard.vue) under the event's title,
+// how many pieces are in, and the key back to the event's box where it has one (EventSides.vue). An event with a key
+// visual stands on it (PhotoBackdrop.vue) and has its title for a name. The keys that pull are on the bar
+// (PosterConsole.vue); another event is picked by its ticket along the page's edge (EventRack.vue).
 import { computed, watch } from "vue";
-import { assetUrl } from "../../asset";
-import { decodeBits, getPoster, pieceCount } from "../../posters";
-import { posterDone, posterState } from "../../stores/posters";
+import { getPoster, pieceCount } from "../../posters";
+import { seriesArt } from "../../photo/art";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
+import EventSides from "../photo/EventSides.vue";
+import type { EventSide } from "../photo/shop";
 import PosterBoard from "./PosterBoard.vue";
 import { boardStage, playing, posterBusy, showPoster, shown } from "./shop";
 
-const props = defineProps<{ shelf: readonly string[]; posterId: string }>();
-const emit = defineEmits<{ pick: [id: string] }>();
+const props = defineProps<{
+  /** The event, a series of photocards. */
+  series: string;
+  posterId: string;
+  /** The event has a box of photocards as well. */
+  both?: boolean;
+}>();
+const emit = defineEmits<{ side: [side: EventSide] }>();
 
 const poster = computed(() => getPoster(props.posterId));
 const n = computed(() => (poster.value ? pieceCount(poster.value) : 0));
@@ -20,26 +29,27 @@ const have = computed(() => (here.value ? shown.have : 0));
 const whole = computed(() => !!poster.value && n.value > 0 && have.value >= n.value);
 watch(() => props.posterId, (id) => { if (id && shown.id !== id && !posterBusy.value) showPoster(id); }, { immediate: true });
 
-/** The list: each poster with the pieces the save holds of it. */
-const list = computed(() => props.shelf.flatMap((id) => {
-  const p = getPoster(id);
-  if (!p) return [];
-  const total = pieceCount(p);
-  const save = posterState.value?.[id];
-  const got = save ? save.have ?? decodeBits(save.bits, total).reduce((a, b) => a + b, 0) : 0;
-  return [{ id, name: p.name, thumb: assetUrl(p.thumb), got, total, done: posterDone(id) }];
-}));
+const stage = computed(() => seriesArt(props.series)?.stage ?? null);
+const rgb = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
+/** What the keys stand on, and the key visual's own dark and mist for them (`.on-poster`). */
+const ground = computed<"paper" | "poster">(() => (stage.value ? "poster" : "paper"));
+const tint = computed(() => (stage.value
+  ? { "--poster-dark": rgb(stage.value.look.dark), "--poster-mist": rgb(stage.value.look.mist) }
+  : undefined));
 </script>
 
 <template>
-  <section class="poster-stage" :class="{ calm: reducedMotion }">
+  <section class="poster-stage" :class="{ calm: reducedMotion, staged: stage }" :style="tint">
     <header class="title">
-      <slot name="switch"><span class="ui-eyebrow">POSTER</span></slot>
+      <div class="keys">
+        <EventSides
+          v-if="both" :series="series" :poster="posterId" side="poster" :disabled="posterBusy" :staged="!!stage" @pick="emit('side', $event)"
+        />
+        <div class="switch"><slot name="switch" :ground="ground"><span class="ui-eyebrow">POSTER</span></slot></div>
+      </div>
       <div class="headline">
-        <button v-if="poster && shelf.length > 1" type="button" class="ui-btn small back" :disabled="posterBusy" @click="emit('pick', '')">
-          <Icon name="back" :size="13" />全部海报
-        </button>
-        <h3>{{ poster?.name ?? "海报拼图" }}</h3>
+        <img v-if="stage" class="event-title" :src="stage.title" :alt="poster?.name" draggable="false" />
+        <h3 v-else>{{ poster?.name ?? "海报拼图" }}</h3>
         <p v-if="poster" class="total" :class="{ whole }"><b>{{ have }}</b><i>/ {{ n }}</i></p>
       </div>
       <span v-if="poster" class="bar" aria-hidden="true"><i :style="{ width: `${n ? (have / n) * 100 : 0}%` }"></i></span>
@@ -55,20 +65,6 @@ const list = computed(() => props.shelf.flatMap((id) => {
         <span v-else-if="whole" class="whole-tag"><Icon name="check" :size="13" />已拼满</span>
       </PosterBoard>
     </div>
-
-    <ul v-else class="list">
-      <li v-for="p in list" :key="p.id">
-        <button type="button" class="pick" :disabled="posterBusy" @click="emit('pick', p.id)">
-          <span class="thumb"><img :src="p.thumb" alt="" draggable="false" /></span>
-          <span class="name">{{ p.name }}</span>
-          <span class="count" :class="{ done: p.done }">
-            <template v-if="p.done"><Icon name="check" :size="12" />已拼满</template>
-            <template v-else><b>{{ p.got }}</b>/ {{ p.total }}</template>
-          </span>
-          <span class="bar" aria-hidden="true"><i :style="{ width: `${(p.got / p.total) * 100}%` }"></i></span>
-        </button>
-      </li>
-    </ul>
   </section>
 </template>
 
@@ -95,8 +91,30 @@ const list = computed(() => props.shelf.flatMap((id) => {
   gap: 12px;
   min-width: 0;
 }
-.headline .back {
-  align-self: center;
+.headline {
+  align-items: center;
+}
+.event-title {
+  display: block;
+  height: clamp(52px, 7.4cqw, 76px);
+  margin: -4px 0 -6px -4px;
+  filter: drop-shadow(0 0 1px rgba(20, 6, 46, 0.85)) drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-mist, #b08aff) 70%, transparent));
+}
+/* The keys to the event's box at the left, where they are on its page; the pools' keys at the right, as there. */
+.keys {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.keys > .switch {
+  margin-left: auto;
+}
+.staged .total {
+  color: #fff;
+  text-shadow: 0 1px 8px var(--poster-dark, rgba(16, 6, 46, 0.8));
+}
+.staged .total b {
+  color: #fff;
 }
 h3 {
   margin: 0;
@@ -165,80 +183,5 @@ h3 {
   color: var(--coral-ink);
   font: 800 var(--fs-label)/1 var(--font);
   box-shadow: var(--shadow-key);
-}
-.list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.pick {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 8px 10px;
-  padding: 10px 10px 12px;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  --paper: 1;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: var(--shadow-paper);
-  transition: translate var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
-}
-.pick:hover:not(:disabled) {
-  translate: 0 -2px;
-}
-.pick:disabled {
-  cursor: default;
-}
-.pick:focus-visible {
-  outline: 2px solid var(--focus, var(--c-500));
-  outline-offset: 2px;
-}
-.thumb {
-  grid-column: 1 / 3;
-  display: block;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius-m);
-  overflow: hidden;
-  background: var(--c-100);
-}
-.thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 800 var(--fs-section)/1.2 var(--font);
-}
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font: 800 var(--fs-label)/1 var(--font-latin);
-  color: var(--ink-3);
-}
-.count b {
-  font-size: var(--fs-number);
-  color: var(--coral-ink);
-}
-.count.done {
-  font-family: var(--font);
-  color: var(--coral-ink);
-}
-.pick .bar {
-  grid-column: 1 / 3;
 }
 </style>

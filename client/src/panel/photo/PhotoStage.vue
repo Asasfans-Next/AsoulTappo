@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// The photocards' page in the resonance page (官周小卡): the box and what comes in it on the left (PhotoShelf.vue), the
-// series on a sheet of paper beside it: how much of it the save holds, then a row a kind with its odds and one pip a
-// card. Every card of the series goes by underneath. A limited pool's tabs, the page's bar and its dialogs are the
-// resonance page's.
+// An event's box of photocards on the official page of the resonance page (官周): the box and what comes in it on the
+// left (PhotoShelf.vue), the series on a sheet of paper beside it: how much of it the save holds, then a row a kind with
+// its odds and one pip a card. Every card of the series goes by underneath. Over the box, the keys to the event's signed
+// poster (EventSides.vue); along the page's edge, the other events (EventRack.vue). A limited pool's tabs, the page's
+// bar and its dialogs are the resonance page's.
 // A series with a key visual has its page on a stage (PhotoBackdrop.vue), with the event's title as its own. The page
 // opens on the key visual alone, over the whole panel: it comes up out of the paper, the title lights up on it, then the
 // focus goes over to the box, and the title to its place. Pressing the title brings the key visual back.
@@ -20,7 +21,8 @@ import PhotoShelf from "./PhotoShelf.vue";
 import PhotoThumb from "./PhotoThumb.vue";
 import { PHOTO_KINDS, PHOTO_KIND_LABEL, photoName } from "./labels";
 import { oddsText } from "./odds";
-import { groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster } from "./shop";
+import EventSides from "./EventSides.vue";
+import { groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster, type EventSide } from "./shop";
 
 const props = defineProps<{
   /** The series on show. */
@@ -31,11 +33,13 @@ const props = defineProps<{
   busy: boolean;
   /** A dialog lies over the page. */
   paused?: boolean;
+  /** The event's signed poster, "" without one: its key goes beside the page's title (EventSides.vue). */
+  posterId?: string;
 }>();
 const emit = defineEmits<{
   inspect: [card: { item: PhotoItem; list: readonly PhotoItem[]; from?: CardPlace }];
   album: [kind: PhotoItemKind];
-  pick: [series: string];
+  side: [side: EventSide];
 }>();
 
 const pageActive = usePageActive();
@@ -256,10 +260,14 @@ onBeforeUnmount(() => resize?.disconnect());
     ref="rootEl" class="photo-stage" :class="{ calm: reducedMotion, glides, run: gliding, staged: stage, poster: stage && poster }"
     :style="{ '--pace': pace }"
   >
+    <EventSides
+      v-if="posterId" class="sides" :series="series" :poster="posterId" side="box" :disabled="busy" :staged="!!stage" :style="tint"
+      :inert="!!poster" @pick="emit('side', $event)"
+    />
     <PhotoShelf
       class="shelf" :series="series" :shelf="shelf" :busy="busy" :paused="paused" :kind="pointed" :hold="!!poster" :staged="!!stage"
       :inert="!!poster"
-      @inspect="(item, from) => emit('inspect', { item, list: items, from })" @show="front = $event" @pick="emit('pick', $event)"
+      @inspect="(item, from) => emit('inspect', { item, list: items, from })" @show="front = $event"
     />
 
     <div class="info">
@@ -478,9 +486,17 @@ h3.small {
   color: #fff;
   text-shadow: 0 1px 8px rgba(16, 6, 46, 0.8);
 }
+/* The keys to the event's poster: over the box, level with the pools' keys; where they are on the poster's page too. */
+.sides {
+  position: absolute;
+  z-index: 3;
+  left: 34px;
+  top: 18px;
+}
 /* While the key visual is seen by itself what lies on it is out of the way; then it comes back, the box first. */
 .staged .switch,
 .staged .small,
+.staged .sides,
 .staged .sheet,
 .staged .strip {
   transition: opacity 420ms var(--ease-out) 620ms, transform 680ms var(--ease-out) 580ms;
@@ -490,6 +506,7 @@ h3.small {
 }
 .poster .switch,
 .poster .small,
+.poster .sides,
 .poster .sheet,
 .poster .strip {
   opacity: 0;

@@ -162,3 +162,17 @@ describe.each(all)("the art of $series.id", ({ series, art }) => {
     }
   });
 });
+
+describe("the stage's lamps", () => {
+  it("take the colours of a series' members as they stand, and light two of two members together", async () => {
+    const { memberLight } = await import("./art");
+    const three = memberLight("solo");
+    expect(three.tones).toHaveLength(3);
+    expect(three.turns).toBe(1);
+    const look = { members: ["gladys", "fiona"] } as unknown as Parameters<typeof memberLight>[1];
+    expect(memberLight("solo", look).tones).toHaveLength(2);
+    expect(memberLight("duo", look).turns).toBe(3);
+    expect(memberLight("duo").turns).toBe(2);
+    expect(memberLight("sign", look).tones).toHaveLength(1);
+  });
+});

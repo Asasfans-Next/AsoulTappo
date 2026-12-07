@@ -86,6 +86,22 @@ describe("the series on show", () => {
     fake.views.z = { box: null, opened: 0 };
     expect(m.shelfIds.value).toEqual(["a"]);
   });
+  it("is one of the events: the series on the shelf, then those with a signed poster alone", async () => {
+    fake.shelf.value = ["a", "b"];
+    const m = await shop();
+    m.posterSeries.value = ["b", "c"];
+    expect(m.eventIds.value).toEqual(["a", "b", "c"]);
+    expect(m.shopSeries.value).toBe("a");
+    // An event with its poster alone can be picked too, and is gone with its poster.
+    m.pickSeries("c");
+    expect(m.shopSeries.value).toBe("c");
+    m.posterSeries.value = ["b"];
+    expect(m.shopSeries.value).toBe("a");
+    // Without boxes on sale the posters' events are all there is.
+    fake.shelf.value = [];
+    m.posterSeries.value = ["c"];
+    expect(m.shopSeries.value).toBe("c");
+  });
   it("stays while a box is bought or opened", async () => {
     fake.shelf.value = ["a", "b"];
     const m = await shop();
