@@ -3,8 +3,10 @@
 // first, as the stub of a concert ticket in the colours of its members, its number counting from the first. The
 // broadcasts it missed of late lie among them as empty places, to make up for with shards (补票). At the top, how many of
 // each member's broadcasts it stayed with this year. Nobody else sees any of it.
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
+import { liveCalendar } from "../../stores/liveCalendar";
+import { liveServerNowMs } from "../../stores/liveCalendarClock";
 import { status } from "../../stores/player";
 import {
   buyTicketMakeup, loadTicketFolder, ticketBuyError, ticketBuying, ticketDate, ticketFolder, ticketMemberColor, ticketMemberName, ticketMembers, ticketSave,
@@ -64,6 +66,27 @@ watch([ticketSave, ticketsEnabled], () => { selected.value = null; });
 watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.eventId).join(",")], () => {
   void loadTicketFolder();
 }, { immediate: true });
+
+/** A broadcast that ends while the folder is open becomes a missed one to make up for two minutes later (the server's
+ *  MAKEUP_DELAY_SECONDS), with no ticket or save changing to reload the folder: it is read again then. */
+const MAKEUP_OPENS_MS = 125_000;
+const REREAD_AT_MOST_MS = 6 * 3600_000;
+let reread: ReturnType<typeof setTimeout> | undefined;
+function planReread(): void {
+  clearTimeout(reread);
+  const now = liveServerNowMs();
+  const next = Math.min(...(liveCalendar.value.snapshot?.events ?? [])
+    .filter((ev) => ev.kind === "live" && ev.status !== "cancelled" && !ev.allDay && ev.endAt != null)
+    .map((ev) => ev.endAt! * 1000 + MAKEUP_OPENS_MS)
+    .filter((at) => at > now));
+  if (!Number.isFinite(next)) return;
+  reread = setTimeout(() => {
+    void loadTicketFolder();
+    planReread();
+  }, Math.min(next - now, REREAD_AT_MOST_MS));
+}
+watch(() => liveCalendar.value.snapshot, planReread, { immediate: true });
+onBeforeUnmount(() => clearTimeout(reread));
 </script>
 
 <template>
