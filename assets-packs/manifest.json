@@ -6722,6 +6722,89 @@
      ]
     }
    ]
+  },
+  {
+   "id": "dreamy2025-kv",
+   "name": "梦幻奇妙夜",
+   "members": [
+    "嘉然",
+    "贝拉",
+    "乃琳"
+   ],
+   "image": "pack:posters/dreamy2025-kv/poster.webp",
+   "thumb": "pack:posters/dreamy2025-kv/thumb.webp",
+   "width": 3360,
+   "height": 1890,
+   "cols": 21,
+   "rows": 12,
+   "signs": [
+    {
+     "series": "dreamy2025",
+     "member": "bella",
+     "box": [
+      580,
+      1060,
+      640,
+      345
+     ]
+    },
+    {
+     "series": "dreamy2025",
+     "member": "diana",
+     "box": [
+      1340,
+      1110,
+      570,
+      476
+     ]
+    },
+    {
+     "series": "dreamy2025",
+     "member": "eileen",
+     "box": [
+      2200,
+      950,
+      540,
+      460
+     ]
+    }
+   ]
+  },
+  {
+   "id": "shining2025-kv",
+   "name": "闪耀舞台",
+   "members": [
+    "心宜",
+    "思诺"
+   ],
+   "image": "pack:posters/shining2025-kv/poster.webp",
+   "thumb": "pack:posters/shining2025-kv/thumb.webp",
+   "width": 3360,
+   "height": 1890,
+   "cols": 21,
+   "rows": 12,
+   "signs": [
+    {
+     "series": "shining2025",
+     "member": "gladys",
+     "box": [
+      790,
+      1390,
+      600,
+      448
+     ]
+    },
+    {
+     "series": "shining2025",
+     "member": "fiona",
+     "box": [
+      2000,
+      1490,
+      640,
+      359
+     ]
+    }
+   ]
   }
  ]
 }

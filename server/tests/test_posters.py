@@ -46,9 +46,13 @@ def small(cols=4, rows=3, **cfg):
     return with_posters([{**CFG, "id": "small", **cfg}], [entry])
 
 
+#: The example's first poster alone on the shelf; the example opens the others as well (test_every_poster_of_the_example_opens).
+ONE = with_posters([CFG])
+
+
 def setup(manifest=None, rng=None, shards=SHARDS):
     clock = Clock()
-    g = Game(Store(":memory:"), manifest or M, rng=rng or random.Random(7), now=clock)
+    g = Game(Store(":memory:"), manifest or ONE, rng=rng or random.Random(7), now=clock)
     pid = g.status(TOKEN)["player"]
     g.store.update_player(pid, shards=shards)
     return g, Posters(lambda: g), clock, pid
@@ -437,7 +441,7 @@ def test_the_manifest_refuses_a_poster_listed_twice_and_reads_the_rest():
         poster_deal.load([ENTRY, ENTRY])
     assert poster_deal.load(None) == {}
     assert M.posters[PID] == poster_deal.Poster(PID, 21, 12) and N == 252 and POSTER.item == f"poster:{PID}"
-    assert M.poster_shelf == {PID: CFG}
+    assert M.poster_shelf == {c["id"]: c for c in M.economy["posters"]} and M.poster_shelf[PID] == CFG
 
 
 # ------------------------------------------------------------------ HTTP
@@ -476,5 +480,15 @@ def test_the_api(monkeypatch):
 
 def test_the_client_gets_the_posters_of_the_economy_as_they_are():
     got = TestClient(main.app).get("/api/economy").json()
-    assert got["posters"] == M.economy["posters"] == [CFG]
+    assert got["posters"] == M.economy["posters"] and got["posters"][0] == CFG
     assert day_of(economy.poster_start(CFG["start"])) == "2026-01-01"
+
+
+def test_every_poster_of_the_example_opens():
+    g, posters, clock, pid = setup(M)
+    state = posters.state(TOKEN)["posters"]
+    assert list(state) == [c["id"] for c in M.economy["posters"]] == ["asoul2026-kv", "dreamy2025-kv", "shining2025-kv"]
+    for poster_id, view in state.items():
+        assert view["have"] == 0 and view["chance"] == 1.0
+        out = posters.pull(TOKEN, poster_id, 1, M.poster_shelf[poster_id]["price"])
+        assert out["poster"]["have"] == 1

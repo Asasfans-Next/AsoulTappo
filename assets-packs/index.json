@@ -820,7 +820,7 @@
   {
    "id": "posters",
    "title": "海报",
-   "size": 761648,
+   "size": 2770204,
    "files": [
     {
      "path": "posters/asoul2026-kv/poster.webp",
@@ -831,6 +831,26 @@
      "path": "posters/asoul2026-kv/thumb.webp",
      "size": 56564,
      "sha256": "d8ab54a5241dcc0cb97fa2758dc5cfd1fffdb72914a42bd515570df99dee22f8"
+    },
+    {
+     "path": "posters/dreamy2025-kv/poster.webp",
+     "size": 938200,
+     "sha256": "146d63adf7ef98e4ef1ca850cae8f61f80d3e97645504dfb9b6d90b49949c8da"
+    },
+    {
+     "path": "posters/dreamy2025-kv/thumb.webp",
+     "size": 77052,
+     "sha256": "75726364b202686c2c5d2b93d7c0673e11444e2f4fada68aad89ae0a13b89b60"
+    },
+    {
+     "path": "posters/shining2025-kv/poster.webp",
+     "size": 918972,
+     "sha256": "ab0460287d10bc39d87adf4f3fe11ccfac470dbadb153164a96441d8d717d1cc"
+    },
+    {
+     "path": "posters/shining2025-kv/thumb.webp",
+     "size": 74332,
+     "sha256": "30ebe7ecacca47e4cced74f0811ce7a1054d079a70f524de6f5463a598378986"
     }
    ]
   },
