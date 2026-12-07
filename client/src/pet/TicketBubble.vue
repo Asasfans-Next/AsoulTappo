@@ -9,7 +9,7 @@ export const TICKET_HEIGHT = 74;
 // schedule page on the save's tickets (panel/tickets/TicketFolder.vue).
 import { computed, watch } from "vue";
 import { resolveMemberStripe } from "../panel/schedule/scheduleView";
-import { dismissTicketNotice, ticketMemberName, ticketNotice, ticketTypeLabels } from "../stores/tickets";
+import { dismissTicketNotice, ticketDate, ticketMemberName, ticketNotice, ticketTypeLabels } from "../stores/tickets";
 import { reducedMotion } from "../stores/theme";
 import { openPanel, ui } from "../stores/ui";
 import PetBubble from "./PetBubble.vue";
@@ -50,7 +50,7 @@ const day = (date: string) => date.slice(5).replace("-", ".");
           <span class="title">{{ ticketNotice.title }}</span>
         </span>
         <i class="perf" aria-hidden="true"></i>
-        <time class="day" :datetime="ticketNotice.date">{{ day(ticketNotice.date) }}</time>
+        <time class="day" :datetime="ticketDate(ticketNotice)">{{ day(ticketDate(ticketNotice)) }}</time>
       </span>
     </button>
   </PetBubble>

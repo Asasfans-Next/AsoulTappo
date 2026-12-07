@@ -163,7 +163,7 @@ class Tickets:
         if (makeup := config.get("makeup")) is not None:
             held = {ticket["eventId"] for ticket in tickets}
             available = self._makeup_events(now, makeup)
-            offers = [{"eventId": event.id, "date": day_of(event.start), "memberIds": event.members,
+            offers = [{"eventId": event.id, "date": day_of(event.start), "startAt": event.start, "memberIds": event.members,
                        "type": event.kind, "title": event.title, "price": makeup["price"]}
                       for event in sorted(available, key=lambda event: (-event.start, event.id))
                       if event.id not in held]

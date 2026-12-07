@@ -7,7 +7,7 @@ import { computed, ref, watch } from "vue";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
 import { status } from "../../stores/player";
 import {
-  buyTicketMakeup, loadTicketFolder, ticketBuyError, ticketBuying, ticketFolder, ticketMemberColor, ticketMemberName, ticketMembers, ticketSave,
+  buyTicketMakeup, loadTicketFolder, ticketBuyError, ticketBuying, ticketDate, ticketFolder, ticketMemberColor, ticketMemberName, ticketMembers, ticketSave,
   ticketsEnabled, ticketsError, ticketsLoading, ticketTypeLabels,
 } from "../../stores/tickets";
 import { reducedMotion } from "../../stores/theme";
@@ -20,15 +20,15 @@ const missed = (t: Entry): t is TicketMakeupOffer => "price" in t;
 
 /** Each earned ticket's number: the first one the save got is 1. */
 const numbers = computed(() => {
-  const earned = [...(ticketFolder.value?.tickets ?? [])].sort((a, b) => a.date.localeCompare(b.date) || a.earnedAt - b.earnedAt);
+  const earned = [...(ticketFolder.value?.tickets ?? [])].sort((a, b) => ticketDate(a).localeCompare(ticketDate(b)) || a.earnedAt - b.earnedAt);
   return new Map(earned.map((t, i) => [t.eventId, i + 1]));
 });
 const months = computed(() => {
   const folder = ticketFolder.value;
   const entries: Entry[] = [...(folder?.tickets ?? []), ...(folder?.makeupOffers ?? [])];
   const groups = new Map<string, Entry[]>();
-  for (const t of entries.sort((a, b) => b.date.localeCompare(a.date))) {
-    const month = t.date.slice(0, 7);
+  for (const t of entries.sort((a, b) => ticketDate(b).localeCompare(ticketDate(a)))) {
+    const month = ticketDate(t).slice(0, 7);
     groups.set(month, [...(groups.get(month) ?? []), t]);
   }
   return groups;
@@ -98,7 +98,7 @@ watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.e
             </span>
             <i class="perf" aria-hidden="true"></i>
             <span class="stub">
-              <b class="day">{{ day(t.date) }}</b>
+              <b class="day">{{ day(ticketDate(t)) }}</b>
               <span class="make"><Icon name="shard" :size="11" />{{ t.price }}</span>
             </span>
           </button>
@@ -113,8 +113,8 @@ watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.e
             </div>
             <i class="perf" aria-hidden="true"></i>
             <div class="stub">
-              <b class="day">{{ day(t.date) }}</b>
-              <span class="weekday">{{ weekday(t.date) }}</span>
+              <b class="day">{{ day(ticketDate(t)) }}</b>
+              <span class="weekday">{{ weekday(ticketDate(t)) }}</span>
               <span class="stay" :title="`陪看 ${stay(t.watchedSeconds)}`"><Icon name="clock" :size="10" />{{ stay(t.watchedSeconds) }}</span>
             </div>
             <span class="no">NO.{{ String(numbers.get(t.eventId) ?? 0).padStart(3, "0") }}</span>
@@ -126,7 +126,7 @@ watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.e
 
     <Modal v-if="selected" title="补票" heading @close="selected = null">
       <div class="confirm">
-        <p class="what"><b>{{ day(selected.date) }}</b>{{ selected.title }}</p>
+        <p class="what"><b>{{ day(ticketDate(selected)) }}</b>{{ selected.title }}</p>
         <div class="actions">
           <button type="button" class="ui-btn" @click="selected = null">取消</button>
           <button type="button" class="ui-btn primary" :disabled="ticketBuying || ticketsLoading" @click="confirmMakeup">

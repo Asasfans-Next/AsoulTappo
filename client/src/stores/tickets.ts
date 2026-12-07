@@ -1,11 +1,12 @@
 import { computed, ref, shallowRef, watch } from "vue";
+import { toScheduleDateKey } from "../calendar/time";
 import { DEFAULT_CALENDAR_MEMBERS, FOLLOWABLE_MEMBER_IDS } from "../calendar/types";
 import { MEMBER_COLORS } from "../characterMeta";
 import { isMirrorWindow } from "../composables/tauri";
 import { requestDesktop } from "../desktop/transport";
 import { STANDALONE } from "../edition";
 import { ApiError, type LiveTicket, type LiveTicketMember, type LiveTicketType, type TicketFolderData,
-  type TicketMakeupOffer } from "../net/api";
+  type TicketFace, type TicketMakeupOffer } from "../net/api";
 import { economy } from "./economy";
 import { attempt, presenceTicketNew, status } from "./player";
 import { settings } from "./settings";
@@ -17,6 +18,9 @@ export const ticketTypeLabels: Record<LiveTicketType, string> = {
   surprise: "突击", regular: "日常", radio: "电台", show: "节目", other: "其他",
 };
 
+/** The broadcast's date as the schedule shows it, in its time zone setting. */
+export const ticketDate = (t: TicketFace): string =>
+  t.startAt == null ? t.date : toScheduleDateKey(t.startAt, settings.scheduleZone);
 export const ticketsEnabled = computed(() => !STANDALONE && economy.value?.tickets?.enabled === true);
 export const ticketSave = computed(() => JSON.stringify([settings.serverUrl, status.value?.player]));
 export const ticketFolder = shallowRef<TicketFolderData | null>(null);

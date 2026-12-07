@@ -59,7 +59,9 @@ export type LiveTicketMember = FollowableMemberId;
 export type LiveTicketType = "surprise" | "regular" | "radio" | "show" | "other";
 export interface TicketFace {
   eventId: string;
+  /** China date of the start; startAt is the start itself (unix seconds), for the schedule's own time zone. */
   date: string;
+  startAt?: number;
   memberIds: LiveTicketMember[];
   type: LiveTicketType;
   title: string;

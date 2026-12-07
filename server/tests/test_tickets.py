@@ -85,7 +85,7 @@ def test_presence_accumulates_awards_and_keeps_counting(setup):
     ticket, = status["ticketNew"]
     assert ticket == {"eventId": "manual_live", "date": "2026-12-07", "memberIds": ["diana"],
                       "type": "regular", "title": "嘉然常规直播", "watchedSeconds": 60, "earnedAt": NOW + 55,
-                      "makeup": False}
+                      "makeup": False, "startAt": NOW - 30}
     assert presence(client)["ticketNew"] == [ticket]
     assert client.post("/api/tickets/seen", json={"eventId": "manual_live"}, headers=headers()).status_code == 200
     clock.t = NOW + 75
@@ -331,7 +331,7 @@ def test_makeup_offers_only_eligible_calendar_events(makeup_setup):
     live(calendar, "manual_hidden", start=NOW - 600, end=ended)
     calendar.put_override("manual_hidden", CalendarOverrideBody(hidden=True))
     offer, = folder(client)["makeupOffers"]
-    assert offer == {"eventId": "manual_recent", "date": "2026-12-07", "memberIds": ["diana"],
+    assert offer == {"eventId": "manual_recent", "date": "2026-12-07", "startAt": NOW - 3600, "memberIds": ["diana"],
                      "type": "regular", "title": "嘉然常规直播", "price": 300}
     for event_id in ("manual_expired", "manual_active", "manual_future", "manual_post", "manual_former",
                      "manual_hidden", "missing"):

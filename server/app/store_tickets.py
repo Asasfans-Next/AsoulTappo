@@ -15,7 +15,7 @@ def _ticket(row: sqlite3.Row) -> dict:
 
     return {"eventId": row["event_id"], "date": day_of(row["event_start"]), "memberIds": json.loads(row["member_ids"]),
             "type": row["kind"], "title": row["title"], "watchedSeconds": row["watched_seconds"],
-            "earnedAt": row["earned_at"], "makeup": bool(row["makeup"])}
+            "earnedAt": row["earned_at"], "makeup": bool(row["makeup"]), "startAt": row["event_start"]}
 
 
 class TicketStore:
