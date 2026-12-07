@@ -4,7 +4,8 @@ import { MEMBER_COLORS } from "../characterMeta";
 import { isMirrorWindow } from "../composables/tauri";
 import { requestDesktop } from "../desktop/transport";
 import { STANDALONE } from "../edition";
-import type { LiveTicket, LiveTicketMember, LiveTicketType, TicketFolderData } from "../net/api";
+import { ApiError, type LiveTicket, type LiveTicketMember, type LiveTicketType, type TicketFolderData,
+  type TicketMakeupOffer } from "../net/api";
 import { economy } from "./economy";
 import { attempt, presenceTicketNew, status } from "./player";
 import { settings } from "./settings";
@@ -21,6 +22,8 @@ export const ticketSave = computed(() => JSON.stringify([settings.serverUrl, sta
 export const ticketFolder = shallowRef<TicketFolderData | null>(null);
 export const ticketsLoading = ref(false);
 export const ticketsError = ref("");
+export const ticketBuying = ref(false);
+export const ticketBuyError = ref("");
 
 const unread = shallowRef<LiveTicket[]>([]);
 export const ticketNotice = computed(() => unread.value[0]);
@@ -44,7 +47,7 @@ export async function readTicketFolder(): Promise<TicketFolderData | null> {
 }
 
 export async function loadTicketFolder(): Promise<void> {
-  if (!ticketsEnabled.value || !status.value || ticketsLoading.value) return;
+  if (!ticketsEnabled.value || !status.value || ticketsLoading.value || ticketBuying.value) return;
   const save = generation;
   ticketsLoading.value = true;
   ticketsError.value = "";
@@ -59,6 +62,48 @@ export async function loadTicketFolder(): Promise<void> {
     if (save === generation) ticketsError.value = "票夹加载失败";
   } finally {
     if (save === generation) ticketsLoading.value = false;
+  }
+}
+
+const BUY_ERROR = "补票失败";
+type PurchaseReply = { ticket: LiveTicket } | { error: string };
+
+/** Runs in the desk window, which owns the save's balance. */
+export async function purchaseTicket(eventId: string, price: number): Promise<PurchaseReply> {
+  if (STANDALONE) return { error: BUY_ERROR };
+  const reply = await attempt((api) => api.makeupTicket(eventId, price));
+  if (!reply?.ok) {
+    return { error: reply?.error instanceof ApiError ? reply.error.message : BUY_ERROR };
+  }
+  if (status.value) status.value = { ...status.value, shards: reply.value.shards };
+  return { ticket: reply.value.ticket };
+}
+
+export async function buyTicketMakeup(offer: TicketMakeupOffer): Promise<void> {
+  const folder = ticketFolder.value;
+  if (!ticketsEnabled.value || ticketBuying.value || ticketsLoading.value || !folder?.makeupOffers) return;
+  const save = generation;
+  ticketBuying.value = true;
+  ticketBuyError.value = "";
+  try {
+    const reply = await (isMirrorWindow
+      ? requestDesktop<PurchaseReply>("purchaseTicket", offer.eventId, offer.price)
+      : purchaseTicket(offer.eventId, offer.price));
+    if (save !== generation) return;
+    if ("ticket" in reply) {
+      ticketFolder.value = {
+        ...folder,
+        tickets: mergeTickets(folder.tickets, [reply.ticket]),
+        makeupOffers: folder.makeupOffers.filter((item) => item.eventId !== offer.eventId),
+      };
+    } else ticketBuyError.value = reply.error;
+  } catch {
+    if (save === generation) ticketBuyError.value = BUY_ERROR;
+  } finally {
+    if (save === generation) {
+      ticketBuying.value = false;
+      void loadTicketFolder();
+    }
   }
 }
 
@@ -88,6 +133,8 @@ watch([ticketSave, ticketsEnabled], () => {
   ticketFolder.value = null;
   ticketsLoading.value = false;
   ticketsError.value = "";
+  ticketBuying.value = false;
+  ticketBuyError.value = "";
 }, { flush: "sync" });
 
 watch([presenceTicketNew, ticketsEnabled], ([pending, enabled]) => {

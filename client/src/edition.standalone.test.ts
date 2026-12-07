@@ -44,6 +44,7 @@ describe("standalone edition", () => {
       const { onInput } = await import("./stores/pet");
       const { counter } = await import("./stores/counter");
       const { economy } = await import("./stores/economy");
+      const tickets = await import("./stores/tickets");
       const ddz = await import("./stores/ddz");
       const { sendFeedback } = await import("./stores/feedback");
       expect(settings.serverUrl).toBe("");
@@ -55,6 +56,9 @@ describe("standalone edition", () => {
       await player.refreshAccount();
       await player.loadEconomy();
       await park.loadPark();
+      await tickets.loadTicketFolder();
+      expect(tickets.ticketsEnabled.value).toBe(false);
+      expect(await tickets.readTicketFolder()).toBeNull();
       room.joinRoom("TAPPO1");
       await room.loadPublicRooms();
       await expect(room.createRoom()).rejects.toThrow();

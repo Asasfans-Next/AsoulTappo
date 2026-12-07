@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
-import type { Api, LiveTicket, PlayerStatus } from "../net/api";
+import { ApiError, type Api, type LiveTicket, type PlayerStatus } from "../net/api";
 import { economy, type Economy } from "./economy";
 import { attempt, presenceTicketNew, status } from "./player";
-import { dismissTicketNotice, mergeTickets, ticketNotice } from "./tickets";
+import { buyTicketMakeup, dismissTicketNotice, mergeTickets, ticketBuyError, ticketFolder, ticketNotice } from "./tickets";
 
 vi.mock("./player", async () => {
   const { ref, shallowRef } = await import("vue");
@@ -18,6 +18,8 @@ function ticket(eventId: string, watchedSeconds = 60): LiveTicket {
 }
 
 const seen = vi.fn();
+const purchase = vi.fn();
+const readFolder = vi.fn();
 const send = async (...offers: LiveTicket[]) => {
   presenceTicketNew.value = offers;
   await nextTick();
@@ -29,14 +31,45 @@ beforeEach(async () => {
   status.value = { player: "first" } as PlayerStatus;
   economy.value = { tickets: { enabled: true, minutes: 15 } } as Economy;
   seen.mockReset();
+  purchase.mockReset();
+  readFolder.mockReset();
   vi.mocked(attempt).mockImplementation(async (run) => {
     try {
-      return { ok: true, value: await run({ seeTicket: seen } as unknown as Api) };
+      return { ok: true, value: await run({ seeTicket: seen, makeupTicket: purchase, tickets: readFolder } as unknown as Api) };
     } catch (error) {
       return { ok: false, error };
     }
   });
   await nextTick();
+});
+
+describe("makeup tickets", () => {
+  const offer = { ...ticket("missed"), price: 300 };
+
+  it("replaces the offer with its stamped ticket and updates the desk balance", async () => {
+    status.value = { player: "first", shards: 350 } as PlayerStatus;
+    ticketFolder.value = { tickets: [], makeupOffers: [offer], yearCounts: { diana: 0 } };
+    const earned = { ...ticket("missed", 20), makeup: true };
+    purchase.mockResolvedValue({ ticket: earned, shards: 50 });
+    readFolder.mockResolvedValue({ tickets: [earned], makeupOffers: [], yearCounts: { diana: 0 } });
+    await Promise.all([buyTicketMakeup(offer), buyTicketMakeup(offer)]);
+    expect(purchase).toHaveBeenCalledExactlyOnceWith("missed", 300);
+    expect(ticketFolder.value).toEqual({ tickets: [earned], makeupOffers: [], yearCounts: { diana: 0 } });
+    expect(status.value?.shards).toBe(50);
+    expect(ticketNotice.value).toBeUndefined();
+  });
+
+  it("keeps the offer and balance when the server refuses the purchase", async () => {
+    status.value = { player: "first", shards: 50 } as PlayerStatus;
+    const folder = { tickets: [], makeupOffers: [offer], yearCounts: {} };
+    ticketFolder.value = folder;
+    purchase.mockRejectedValue(new ApiError(409, "no_shards", "碎片不足"));
+    readFolder.mockResolvedValue(folder);
+    await buyTicketMakeup(offer);
+    expect(ticketBuyError.value).toBe("碎片不足");
+    expect(ticketFolder.value).toEqual(folder);
+    expect(status.value?.shards).toBe(50);
+  });
 });
 
 describe("live tickets", () => {

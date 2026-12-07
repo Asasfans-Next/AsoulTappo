@@ -526,6 +526,7 @@ CREATE TABLE IF NOT EXISTS live_tickets (
   member_ids TEXT,
   kind TEXT,
   title TEXT,
+  makeup INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (player_id, event_id)
 );
 CREATE INDEX IF NOT EXISTS live_tickets_unseen ON live_tickets (player_id, earned_at, event_id)

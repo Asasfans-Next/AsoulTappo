@@ -15,7 +15,7 @@ def _ticket(row: sqlite3.Row) -> dict:
 
     return {"eventId": row["event_id"], "date": day_of(row["event_start"]), "memberIds": json.loads(row["member_ids"]),
             "type": row["kind"], "title": row["title"], "watchedSeconds": row["watched_seconds"],
-            "earnedAt": row["earned_at"]}
+            "earnedAt": row["earned_at"], "makeup": bool(row["makeup"])}
 
 
 class TicketStore:
@@ -68,3 +68,19 @@ class TicketStore:
         with self.transaction():
             self._db.execute("UPDATE live_tickets SET seen_at = ? WHERE player_id = ? AND event_id = ? "
                              "AND earned_at IS NOT NULL AND seen_at IS NULL", (now, pid, event_id))
+
+    def issue_makeup_ticket(self, pid: str, event: TicketEvent, now: int) -> dict | None:
+        """Called inside the purchase transaction. Keep any attendance the save already logged."""
+        result = self._db.execute("""
+            INSERT INTO live_tickets (player_id, event_id, watched_seconds, earned_at, seen_at, event_start,
+                                      member_ids, kind, title, makeup)
+            VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, 1)
+            ON CONFLICT (player_id, event_id) DO UPDATE SET earned_at=excluded.earned_at, seen_at=excluded.seen_at,
+                event_start=excluded.event_start, member_ids=excluded.member_ids, kind=excluded.kind,
+                title=excluded.title, makeup=1
+            WHERE live_tickets.earned_at IS NULL
+            """, (pid, event.id, now, now, event.start, json.dumps(event.members), event.kind, event.title))
+        if not result.rowcount:
+            return None
+        return _ticket(self._db.execute("SELECT * FROM live_tickets WHERE player_id = ? AND event_id = ?",
+                                        (pid, event.id)).fetchone())

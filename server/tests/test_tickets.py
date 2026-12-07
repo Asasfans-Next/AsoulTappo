@@ -1,4 +1,7 @@
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,7 +10,7 @@ from app import main
 from app.calendar import CalendarConfig, CalendarManualBody, CalendarOverrideBody, CalendarService, parse_ics
 from app.economy import check
 from app.game import Game, player_id_for
-from app.store import Store
+from app.store import SCHEMA, Store, day_of
 from app.tickets import live_type
 from fixtures import Clock, tiny_manifest
 
@@ -77,7 +80,8 @@ def test_presence_accumulates_awards_and_keeps_counting(setup):
     assert status["totals"] == first["totals"]
     ticket, = status["ticketNew"]
     assert ticket == {"eventId": "manual_live", "date": "2026-12-07", "memberIds": ["diana"],
-                      "type": "regular", "title": "嘉然常规直播", "watchedSeconds": 60, "earnedAt": NOW + 55}
+                      "type": "regular", "title": "嘉然常规直播", "watchedSeconds": 60, "earnedAt": NOW + 55,
+                      "makeup": False}
     assert presence(client)["ticketNew"] == [ticket]
     assert client.post("/api/tickets/seen", json={"eventId": "manual_live"}, headers=headers()).status_code == 200
     clock.t = NOW + 75
@@ -147,7 +151,7 @@ def test_off_disables_storage_and_public_view(setup, monkeypatch):
     clock.t += 20
     assert "ticketNew" not in presence(client)
     assert progress(game.store) == {"manual_live": 60}
-    assert folder(client) == {"tickets": [], "yearCounts": {}}
+    assert folder(client) == {"tickets": [], "yearCounts": {}, "makeupOffers": []}
     assert client.get("/api/economy").json()["tickets"] == {"enabled": False}
 
 
@@ -211,3 +215,153 @@ def test_config_defaults_to_fifteen_minutes(setup):
     game.manifest.economy["tickets"] = {}
     assert main.tickets.required_seconds == 900
     assert client.get("/api/economy").json()["tickets"] == {"enabled": True, "minutes": 15}
+
+
+def makeup(client, event_id, token=TOKEN, **body):
+    return client.post("/api/tickets/makeup", json={"eventId": event_id, **body}, headers=headers(token))
+
+
+@pytest.fixture
+def makeup_setup(setup):
+    _, game, _, _ = setup
+    game.manifest.economy["tickets"]["makeup"] = {"price": 300, "days": 7}
+    return setup
+
+
+def test_makeup_disabled_by_default(setup):
+    client, game, calendar, _ = setup
+    live(calendar, "manual_ended", start=NOW - 3600, end=NOW - 1)
+    assert folder(client)["makeupOffers"] == []
+    assert makeup(client, "manual_ended").json()["detail"]["code"] == "ticket_unavailable"
+    assert not game.store.has_player(PID)
+
+
+@pytest.mark.parametrize("config", [
+    [], {}, {"price": 0}, {"price": True}, {"price": 300, "days": 0}, {"price": 300, "days": 1.5},
+])
+def test_makeup_config_validation(config):
+    with pytest.raises(ValueError, match=r"tickets.makeup"):
+        check({"tickets": {"makeup": config}})
+
+
+def test_makeup_offers_only_eligible_calendar_events(makeup_setup):
+    client, _, calendar, _ = makeup_setup
+    live(calendar, "manual_recent", start=NOW - 3600, end=NOW)
+    live(calendar, "manual_expired", start=NOW - 8 * 86400, end=NOW - 7 * 86400)
+    live(calendar, "manual_active")
+    live(calendar, "manual_future", start=NOW + 10)
+    live(calendar, "manual_post", start=NOW - 600, end=NOW - 1, kind="other")
+    live(calendar, "manual_former", start=NOW - 600, end=NOW - 1, memberIds=["carol"])
+    offer, = folder(client)["makeupOffers"]
+    assert offer == {"eventId": "manual_recent", "date": "2026-12-07", "memberIds": ["diana"],
+                     "type": "regular", "title": "嘉然常规直播", "price": 300}
+    for event_id in ("manual_expired", "manual_active", "manual_future", "manual_post", "manual_former", "missing"):
+        reply = makeup(client, event_id)
+        assert reply.status_code == 409 and reply.json()["detail"]["code"] == "ticket_unavailable"
+    assert client.post("/api/tickets/makeup", json={"eventId": "manual_recent"}).status_code == 401
+
+
+def test_makeup_preserves_partial_attendance_and_burns_shards(makeup_setup):
+    client, game, calendar, clock = makeup_setup
+    live(calendar, "manual_partial", end=NOW + 30)
+    presence(client)
+    clock.t += 20
+    presence(client)
+    clock.t += 10
+    game.store.update_player(PID, shards=380)
+    assert folder(client)["makeupOffers"][0]["eventId"] == "manual_partial"
+    changed = makeup(client, "manual_partial", price=250)
+    assert changed.status_code == 409 and changed.json()["detail"]["code"] == "price_changed"
+
+    response = makeup(client, "manual_partial")
+    assert response.status_code == 200
+    assert response.json()["shards"] == 80
+    ticket = response.json()["ticket"]
+    assert ticket["makeup"] and ticket["watchedSeconds"] == 25 and ticket["earnedAt"] == clock.t
+    assert game.store.ledger_amount(PID, day_of(clock.t), "ticket") == -300
+    assert "ticketNew" not in presence(client)
+    calendar.put_override("manual_partial", CalendarOverrideBody(patch={"title": "新标题", "memberIds": ["eileen"]}))
+    mine = folder(client)
+    assert mine["tickets"] == [ticket]
+    assert mine["makeupOffers"] == [] and mine["yearCounts"]["diana"] == 0
+    assert folder(client, OTHER)["tickets"] == []
+    assert folder(client, OTHER)["makeupOffers"][0]["eventId"] == "manual_partial"
+    assert makeup(client, "manual_partial").json()["detail"]["code"] == "ticket_held"
+
+
+def test_makeup_refuses_a_ticket_already_earned_live(makeup_setup):
+    client, game, calendar, clock = makeup_setup
+    live(calendar, "manual_live", end=NOW + 60)
+    presence(client)
+    clock.t += 55
+    assert presence(client)["ticketNew"]
+    clock.t += 5
+    assert folder(client)["makeupOffers"] == []
+    assert makeup(client, "manual_live").json()["detail"]["code"] == "ticket_held"
+    assert game.store.ledger_amount(PID, day_of(clock.t), "ticket") == 0
+
+
+def test_makeup_insufficient_shards_rolls_back_ticket_and_keeps_progress(makeup_setup):
+    client, game, calendar, clock = makeup_setup
+    live(calendar, "manual_partial", end=NOW + 10)
+    presence(client)
+    clock.t += 10
+    game.store.update_player(PID, shards=299)
+    reply = makeup(client, "manual_partial")
+    assert reply.status_code == 409 and reply.json()["detail"]["code"] == "no_shards"
+    assert game.store.get_player(PID, clock.t)["shards"] == 299
+    assert folder(client)["tickets"] == []
+    assert progress(game.store) == {"manual_partial": 5}
+    assert game.store.ledger_amount(PID, day_of(clock.t), "ticket") == 0
+
+
+@pytest.mark.parametrize("same_event", [True, False])
+def test_simultaneous_makeup_requests_charge_at_most_once(makeup_setup, same_event):
+    client, game, calendar, clock = makeup_setup
+    presence(client)
+    game.store.update_player(PID, shards=600 if same_event else 300)
+    live(calendar, "manual_one", start=NOW - 600, end=NOW - 1)
+    live(calendar, "manual_two", start=NOW - 600, end=NOW - 1)
+    start = Barrier(2)
+
+    def buy(event_id):
+        start.wait(timeout=5)
+        return makeup(client, event_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(buy, ("manual_one", "manual_one" if same_event else "manual_two")))
+    assert sorted(reply.status_code for reply in replies) == [200, 409]
+    refused = next(reply for reply in replies if reply.status_code == 409)
+    assert refused.json()["detail"]["code"] == ("ticket_held" if same_event else "no_shards")
+    assert game.store.get_player(PID, clock.t)["shards"] == (300 if same_event else 0)
+    assert len(folder(client)["tickets"]) == 1
+    assert game.store.ledger_amount(PID, day_of(clock.t), "ticket") == -300
+
+
+def test_makeup_migration_keeps_existing_tickets(tmp_path):
+    path = str(tmp_path / "tickets.db")
+    db = sqlite3.connect(path)
+    db.executescript(SCHEMA.replace("  makeup INTEGER NOT NULL DEFAULT 0,\n", ""))
+    db.execute("INSERT INTO live_tickets (player_id, event_id, watched_seconds, earned_at, event_start, member_ids, "
+               "kind, title) VALUES (?, 'manual_old', 60, ?, ?, '[\"diana\"]', 'regular', '嘉然直播')", (PID, NOW, NOW))
+    db.commit()
+    db.close()
+    store = Store(path)
+    try:
+        ticket, = store.earned_tickets(PID)
+        assert ticket["eventId"] == "manual_old" and ticket["makeup"] is False
+    finally:
+        store.close()
+
+
+def test_year_counts_follow_the_event_date_in_shanghai(setup):
+    client, _, calendar, clock = setup
+    clock.t = int(datetime.fromisoformat("2027-01-01T00:00:05+08:00").timestamp())
+    live(calendar, "manual_before_midnight", start=int(clock.t) - 30, end=int(clock.t) + 100)
+    live(calendar, "manual_after_midnight", start=int(clock.t) - 5, end=int(clock.t) + 100, memberIds=["eileen"])
+    presence(client)
+    clock.t += 55
+    presence(client)
+    mine = folder(client)
+    assert [ticket["date"] for ticket in mine["tickets"]] == ["2027-01-01", "2026-12-31"]
+    assert mine["yearCounts"]["eileen"] == 1 and mine["yearCounts"]["diana"] == 0

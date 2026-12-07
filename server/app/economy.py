@@ -182,12 +182,19 @@ def _whole(value: Any, name: str, least: int = 1) -> int:
 
 
 DEFAULT_TICKET_MINUTES = 15
+DEFAULT_TICKET_MAKEUP_DAYS = 7
 
 
 def check_tickets(config: Any) -> None:
     if not isinstance(config, dict):
         raise ValueError("tickets must be an object")
     _whole(config.get("minutes", DEFAULT_TICKET_MINUTES), "tickets.minutes")
+    makeup = config.get("makeup")
+    if makeup is not None:
+        if not isinstance(makeup, dict):
+            raise ValueError("tickets.makeup must be an object")
+        _whole(makeup.get("price"), "tickets.makeup.price")
+        _whole(makeup.get("days", DEFAULT_TICKET_MAKEUP_DAYS), "tickets.makeup.days")
 
 
 def _number(value: Any) -> bool:

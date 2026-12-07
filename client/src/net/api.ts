@@ -57,18 +57,24 @@ export interface PlayerStatus {
 
 export type LiveTicketMember = FollowableMemberId;
 export type LiveTicketType = "surprise" | "regular" | "radio" | "show" | "other";
-export interface LiveTicket {
+export interface TicketFace {
   eventId: string;
   date: string;
   memberIds: LiveTicketMember[];
   type: LiveTicketType;
   title: string;
+}
+export interface LiveTicket extends TicketFace {
   watchedSeconds: number;
   earnedAt: number;
+  makeup?: boolean;
 }
+export interface TicketMakeupOffer extends TicketFace { price: number }
+export interface TicketMakeupResult { ticket: LiveTicket; shards: number }
 export interface TicketFolderData {
   tickets: LiveTicket[];
   yearCounts: Partial<Record<LiveTicketMember, number>>;
+  makeupOffers?: TicketMakeupOffer[];
 }
 /** A big win somewhere on the server, told to every running pet once. Fields besides these depend on `kind`. */
 export interface ParkNews {
@@ -327,6 +333,8 @@ export class Api {
   presence = (session: string) => this.call<PlayerStatus>("POST", "/api/presence", { session });
   tickets = () => this.call<TicketFolderData>("GET", "/api/tickets");
   seeTicket = (eventId: string) => this.call<Record<string, never>>("POST", "/api/tickets/seen", { eventId });
+  makeupTicket = (eventId: string, price: number) =>
+    this.call<TicketMakeupResult>("POST", "/api/tickets/makeup", { eventId, price });
   /** [banner]: a limited pool's id; without it the standing pool. */
   resonate = (count = 1, banner?: string) =>
     this.call<ResonanceResult>("POST", "/api/resonance/draw", banner ? { count, banner } : { count }, undefined,

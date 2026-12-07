@@ -202,6 +202,8 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
             # Filled from the drop log once (fill_banner_guarantees), since the game knows the featured items.
             if "guaranteed" not in self._columns("banner_draws"):
                 self._db.execute("ALTER TABLE banner_draws ADD COLUMN guaranteed TEXT NOT NULL DEFAULT ''")
+            if "makeup" not in self._columns("live_tickets"):
+                self._db.execute("ALTER TABLE live_tickets ADD COLUMN makeup INTEGER NOT NULL DEFAULT 0")
 
     def _commit(self) -> None:
         if self._tx is None:

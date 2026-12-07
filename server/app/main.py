@@ -476,6 +476,7 @@ STATUS = {"bad_token": 401, "account_expired": 401, "save_linked": 401, "no_shar
           "no_box": 404, "no_spare": 409,
           # Poster puzzles (posters.py).
           "no_poster": 404, "poster_done": 409,
+          "ticket_unavailable": 409, "ticket_held": 409,
           # Feedback (feedback.py).
           "bad_feedback": 400, "feedback_limit": 429, "feedback_full": 429}
 
@@ -787,13 +788,22 @@ async def api_tickets(who: PlayerId = Depends(player)) -> dict:
     return await _limited(_ticket_slots, tickets.state, who)
 
 
-class TicketSeenBody(BaseModel):
+class TicketEventBody(BaseModel):
     eventId: str = Field(min_length=1, max_length=64)
 
 
 @app.post("/api/tickets/seen")
-def api_ticket_seen(body: TicketSeenBody, who: PlayerId = Depends(player)) -> dict:
+def api_ticket_seen(body: TicketEventBody, who: PlayerId = Depends(player)) -> dict:
     return tickets.acknowledge(who, body.eventId)
+
+
+class TicketMakeupBody(TicketEventBody):
+    price: int | None = Field(default=None, ge=1)
+
+
+@app.post("/api/tickets/makeup")
+def api_ticket_makeup(body: TicketMakeupBody, who: PlayerId = Depends(player)) -> dict:
+    return _guard(tickets.makeup, who, body.eventId, body.price)
 
 
 @app.post("/api/resonance/draw")

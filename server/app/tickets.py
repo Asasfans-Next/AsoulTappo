@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .calendar import DEFAULT_LIVE_DURATION_SECONDS, CalendarService
-from .economy import DEFAULT_TICKET_MINUTES
+from .economy import DEFAULT_TICKET_MAKEUP_DAYS, DEFAULT_TICKET_MINUTES
+from .game import GameError
 from .store import day_of
 
 if TYPE_CHECKING:
@@ -69,13 +70,15 @@ class Tickets:
     def config(self) -> dict | None:
         return self._game().manifest.economy.get("tickets")
 
-    def active(self, now: int) -> list[TicketEvent]:
+    def _scheduled(self, lower: int, upper: int) -> list[TicketEvent]:
         try:
-            events = self._calendar().ticket_events(now, now + 1)
-            return [event for raw in events if (event := ticket_event(raw)) and event.start <= now < event.end]
+            return [event for raw in self._calendar().ticket_events(lower, upper) if (event := ticket_event(raw))]
         except Exception:
             log.exception("could not read the live calendar for tickets")
             return []
+
+    def active(self, now: int) -> list[TicketEvent]:
+        return [event for event in self._scheduled(now, now + 1) if event.start <= now < event.end]
 
     @property
     def required_seconds(self) -> int:
@@ -92,14 +95,52 @@ class Tickets:
         return {}
 
     def state(self, pid: str) -> dict:
-        if self.config is None:
-            return {"tickets": [], "yearCounts": {}}
+        config = self.config
+        if config is None:
+            return {"tickets": [], "yearCounts": {}, "makeupOffers": []}
         game = self._game()
-        year = day_of(game.now())[:4]
+        now = int(game.now())
+        year = day_of(now)[:4]
         tickets = game.store.earned_tickets(pid)
         counts = dict.fromkeys(TICKET_MEMBERS, 0)
         for ticket in tickets:
-            if ticket["date"][:4] == year:
+            if not ticket["makeup"] and ticket["date"][:4] == year:
                 for member in ticket["memberIds"]:
                     counts[member] += 1
-        return {"tickets": tickets, "yearCounts": counts}
+        offers = []
+        if (makeup := config.get("makeup")) is not None:
+            held = {ticket["eventId"] for ticket in tickets}
+            available = self._makeup_events(now, makeup)
+            offers = [{"eventId": event.id, "date": day_of(event.start), "memberIds": event.members,
+                       "type": event.kind, "title": event.title, "price": makeup["price"]}
+                      for event in sorted(available, key=lambda event: (-event.start, event.id))
+                      if event.id not in held]
+        return {"tickets": tickets, "yearCounts": counts, "makeupOffers": offers}
+
+    def _makeup_events(self, now: int, config: dict) -> list[TicketEvent]:
+        lower = now - config.get("days", DEFAULT_TICKET_MAKEUP_DAYS) * 86400
+        return [event for event in self._scheduled(lower, now + 1) if lower < event.end <= now]
+
+    def makeup(self, pid: str, event_id: str, shown_price: int | None) -> dict:
+        config = (self.config or {}).get("makeup")
+        if config is None:
+            raise GameError("ticket_unavailable", "补票未开放")
+        price = config["price"]
+        if shown_price is not None and shown_price != price:
+            raise GameError("price_changed", "价格已更新")
+        game = self._game()
+        with game.store.transaction(immediate=True) as store:
+            now = int(game.now())
+            event = next((event for event in self._makeup_events(now, config) if event.id == event_id), None)
+            if event is None:
+                raise GameError("ticket_unavailable", "这场直播当前无法补票")
+            player = store.get_player(pid, now)
+            ticket = store.issue_makeup_ticket(pid, event, now)
+            if ticket is None:
+                raise GameError("ticket_held", "已拥有这张票根")
+            if player["shards"] < price:
+                raise GameError("no_shards", "碎片不足")
+            shards = player["shards"] - price
+            store.update_player(pid, shards=shards)
+            store.add_ledger(pid, day_of(now), "ticket", -price)
+        return {"ticket": ticket, "shards": shards}
