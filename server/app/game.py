@@ -427,7 +427,8 @@ class Game:
             for event in active:
                 st.count_ticket(pid, event, int(now), threshold)
         out = self.status(token)
-        if tickets and threshold and (pending := tickets.pending(pid)):
+        # Tickets are earned only while a broadcast is on: the save's unread ones are looked for only then.
+        if active and (pending := tickets.pending(pid)):
             out["ticketNew"] = pending
         return out
 

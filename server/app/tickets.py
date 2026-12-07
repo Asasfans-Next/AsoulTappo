@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 TICKET_MEMBERS = ("diana", "eileen", "bella", "fiona", "gladys", "asoul")
 MAX_HEARTBEAT_SECONDS = 60
 RESUME_SECONDS = 5
+#: The live broadcasts on now are read from the calendar once in this many seconds, not on every heartbeat.
+ACTIVE_CACHE_SECONDS = 30
 
 
 def live_type(title: str, categories: list[str]) -> str:
@@ -65,6 +67,8 @@ class Tickets:
     def __init__(self, game: Callable[[], Game], calendar: Callable[[], CalendarService]) -> None:
         self._game = game
         self._calendar = calendar
+        # (the calendar, the first second of the span, the broadcasts that overlap it)
+        self._active: tuple[object, int, list[TicketEvent]] | None = None
 
     @property
     def config(self) -> dict | None:
@@ -78,7 +82,12 @@ class Tickets:
             return []
 
     def active(self, now: int) -> list[TicketEvent]:
-        return [event for event in self._scheduled(now, now + 1) if event.start <= now < event.end]
+        """The broadcasts on at [now]: read for a span of ACTIVE_CACHE_SECONDS at a time, as heartbeats come often."""
+        span, calendar = now - now % ACTIVE_CACHE_SECONDS, self._calendar()
+        cached = self._active
+        if cached is None or cached[0] is not calendar or cached[1] != span:
+            cached = self._active = (calendar, span, self._scheduled(span, span + ACTIVE_CACHE_SECONDS))
+        return [event for event in cached[2] if event.start <= now < event.end]
 
     @property
     def required_seconds(self) -> int:

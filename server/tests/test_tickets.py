@@ -31,6 +31,7 @@ def setup(monkeypatch):
     monkeypatch.setattr(main, "game", game)
     monkeypatch.setattr(main, "manifest", manifest)
     monkeypatch.setattr(main, "calendar_service", calendar)
+    monkeypatch.setattr(main.tickets, "_active", None)
     with TestClient(main.app) as client:
         yield client, game, calendar, clock
     store.close()
@@ -365,3 +366,19 @@ def test_year_counts_follow_the_event_date_in_shanghai(setup):
     mine = folder(client)
     assert [ticket["date"] for ticket in mine["tickets"]] == ["2027-01-01", "2026-12-31"]
     assert mine["yearCounts"]["eileen"] == 1 and mine["yearCounts"]["diana"] == 0
+
+
+def test_the_broadcasts_on_are_read_once_a_span(setup, monkeypatch):
+    client, game, calendar, clock = setup
+    live(calendar, "manual_live")
+    reads = []
+    real = calendar.ticket_events
+    monkeypatch.setattr(calendar, "ticket_events", lambda lower, upper: reads.append(lower) or real(lower, upper))
+    clock.t = NOW - NOW % 30
+    for _ in range(3):
+        presence(client)
+        clock.t += 9
+    assert len(reads) == 1
+    clock.t += 30
+    presence(client)
+    assert len(reads) == 2
