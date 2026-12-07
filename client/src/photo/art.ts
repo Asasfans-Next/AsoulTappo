@@ -14,6 +14,8 @@ interface Template {
   size: Vec2;
   /** The name of its back: several templates share one. */
   back: string;
+  /** Set when the signer and the back have different names. */
+  signer?: string;
   /** The front's deep foil, and the back's lettering. */
   foil: Tint;
   print: Tint;
@@ -46,7 +48,7 @@ interface Sheet {
   /** Who stands where on a card of several, from left to right. */
   stand: Record<string, string[]>;
   /** By member: its place on the card in texels, the milliseconds it takes to write, the pen's path. */
-  signs: Record<string, { box: Vec4; ms: number; tip: Vec2[] }>;
+  signs: Record<string, { box: Vec4; ms: number; tip: (Vec2 | null)[] }>;
 }
 
 /** A side of a card: what is printed on it, and its finishes. */
@@ -60,8 +62,8 @@ export interface SignArt {
   uv: Vec4;
   /** How long it takes to write. */
   ms: number;
-  /** Where the pen is, in texels, at even steps of that time. */
-  tip: readonly Vec2[];
+  /** Where the pen is, in texels, at even steps of that time. A lift is null. */
+  tip: readonly (Vec2 | null)[];
 }
 export interface CardInfo extends Template {
   series: string;
@@ -185,9 +187,9 @@ function stageOf(id: string, look: StageLook | undefined): StageArt | null {
 }
 
 function build(id: string): SeriesArt | null {
-  const list = manifest.photocards.find((s) => s.id === id)?.cards;
+  const series = manifest.photocards.find((s) => s.id === id);
   const sheet = sheets[`../assets/photocards/${id}/cards.json`];
-  if (!list || !sheet) return null;
+  if (!series || !sheet) return null;
   const url = (path: string) => fileOf(id, path)!;
   const signs: Record<string, SignArt> = {};
   for (const [member, s] of Object.entries(sheet.signs)) {
@@ -195,7 +197,7 @@ function build(id: string): SeriesArt | null {
     signs[member] = { member, url: url(`sign/${member}`), box: s.box, uv, ms: s.ms, tip: s.tip };
   }
   const cards: CardInfo[] = [];
-  for (const { id: card, kind, characters } of list) {
+  for (const { id: card, kind, characters } of series.cards) {
     const name = sheet.templates[card] ? card : templateOf(card);
     const t = sheet.templates[name];
     if (!t) continue;
@@ -207,12 +209,18 @@ function build(id: string): SeriesArt | null {
       behind: [url(`back/${t.back}`), url(`mat/back-${t.back}`)],
     });
   }
-  const signedCards = cards.filter((c) => c.kind === "solo" && signs[c.back]).map((c): CardInfo => (
-    { ...c, signed: signs[c.back], tones: [GOLD_TONE, ...c.tones], light: [deep(GOLD_TONE)] }));
-  const plain = new Map(cards.map((c) => [c.id, c])), signed = new Map(signedCards.map((c) => [c.id, c]));
+  const signedCards = new Map<string, CardInfo>();
+  if (series.signed !== false) {
+    for (const c of cards) {
+      const sign = signs[c.signer ?? c.back];
+      if (c.kind === "solo" && sign) signedCards.set(c.id,
+        { ...c, signed: sign, tones: [GOLD_TONE, ...c.tones], light: [deep(GOLD_TONE)] });
+    }
+  }
+  const plain = new Map(cards.map((c) => [c.id, c]));
   return {
     id, look: sheet.look, stage: stageOf(id, sheet.look.stage), boxInk: inks[`../assets/photocards/${id}/box.webp`]!, cards, signs,
-    card: (card) => plain.get(card), signed: (card) => signed.get(card),
+    card: (card) => plain.get(card), signed: (card) => signedCards.get(card),
   };
 }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { manifest } from "../manifest";
+import { photoItemsOf } from "../photocards";
 import { OPEN_ART, seriesArt, type CardInfo } from "./art";
+import { photoInk } from "./thumbs";
 
 const all = manifest.photocards.flatMap((s) => {
   const art = seriesArt(s.id);
@@ -18,6 +20,30 @@ describe("the art of the photocards", () => {
 
   it("has the pictures every series shares", () => {
     for (const url of Object.values(OPEN_ART)) picture(url);
+  });
+
+  it("stores both Shining Stage autographs separately from the issued cards", () => {
+    const series = "shining2025", art = seriesArt(series)!;
+    expect(photoItemsOf(series, "sign")).toEqual([]);
+    expect(Object.keys(art.signs).sort()).toEqual(["fiona", "gladys"]);
+    const inks = new Set<string>();
+    for (const member of ["fiona", "gladys"]) {
+      const sign = art.signs[member];
+      picture(sign.url);
+      expect(sign.tip).toContain(null);
+      const solos = photoItemsOf(series, "solo").filter((item) => art.card(item.card)!.stand[0] === member);
+      for (const solo of solos) {
+        expect(photoInk(solo)).toBeNull();
+        const ink = photoInk({ ...solo, kind: "sign" })!;
+        picture(ink.src);
+        const [w, h] = art.card(solo.card)!.size;
+        expect(parseFloat(ink.style.left)).toBeCloseTo(sign.box[0] / w * 100);
+        expect(parseFloat(ink.style.top)).toBeCloseTo(sign.box[1] / h * 100);
+        inks.add(ink.src);
+      }
+      expect(solos.some((item) => art.card(item.card)!.back === "black-magic")).toBe(true);
+    }
+    expect(inks.size).toBe(2);
   });
 });
 
