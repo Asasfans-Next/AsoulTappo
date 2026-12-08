@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The shelf of the photocards' page: the box of the series on show, its cards coming up behind it and a sealed bag before
-// it (photo/shelf.ts in the shared canvas); another series is picked by its ticket along the page's edge (EventRack.vue).
+// it (photo/shelf.ts in the shared canvas); another series is picked from every event by the title (EventPicker.vue).
 // A box that was bought and not opened to the end waits here, with the bags that are left.
 // Until the canvas draws, and where there is no WebGL 2, the series' poster stands there.
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";

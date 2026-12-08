@@ -1,15 +1,14 @@
 <script setup lang="ts">
-// An event's signed poster on the official photocards' page (官周): its board (PosterBoard.vue) under the event's title,
-// how many pieces are in, and the key back to the event's box where it has one (EventSides.vue). An event with a key
-// visual stands on it (PhotoBackdrop.vue) and has its title for a name. The keys that pull are on the bar
-// (PosterConsole.vue); another event is picked by its ticket along the page's edge (EventRack.vue).
+// An event's signed poster on the official photocards' page (官周): its board (PosterBoard.vue) under the event's title
+// and how many pieces are in. An event with a key visual stands on it (PhotoBackdrop.vue) and has its title for a name.
+// The keys that pull are on the bar (PosterConsole.vue); the tab back to the event's box is along the page's edge
+// (SideRack.vue), and the key by the title shows every event (EventPicker.vue).
 import { computed, watch } from "vue";
 import { getPoster, pieceCount } from "../../posters";
 import { seriesArt } from "../../photo/art";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
-import EventSides from "../photo/EventSides.vue";
-import type { EventSide } from "../photo/shop";
+import { titleVars, useTitleRatio } from "../photo/titleRatio";
 import PosterBoard from "./PosterBoard.vue";
 import { boardStage, playing, posterBusy, showPoster, shown } from "./shop";
 
@@ -17,10 +16,10 @@ const props = defineProps<{
   /** The event, a series of photocards. */
   series: string;
   posterId: string;
-  /** The event has a box of photocards as well. */
-  both?: boolean;
+  /** How many events the page has: past one, a key by the title shows them all (EventPicker.vue). */
+  events?: number;
 }>();
-const emit = defineEmits<{ side: [side: EventSide] }>();
+const emit = defineEmits<{ events: [] }>();
 
 const poster = computed(() => getPoster(props.posterId));
 const n = computed(() => (poster.value ? pieceCount(poster.value) : 0));
@@ -36,21 +35,27 @@ const ground = computed<"paper" | "poster">(() => (stage.value ? "poster" : "pap
 const tint = computed(() => (stage.value
   ? { "--poster-dark": rgb(stage.value.look.dark), "--poster-mist": rgb(stage.value.look.mist) }
   : undefined));
+const titleRatio = useTitleRatio(() => stage.value?.title);
 </script>
 
 <template>
   <section class="poster-stage" :class="{ calm: reducedMotion, staged: stage }" :style="tint">
     <header class="title">
       <div class="keys">
-        <EventSides
-          v-if="both" :series="series" :poster="posterId" side="poster" :disabled="posterBusy" :staged="!!stage" @pick="emit('side', $event)"
-        />
-        <div class="switch"><slot name="switch" :ground="ground"><span class="ui-eyebrow">POSTER</span></slot></div>
-      </div>
-      <div class="headline">
-        <img v-if="stage" class="event-title" :src="stage.title" :alt="poster?.name" draggable="false" />
-        <h3 v-else>{{ poster?.name ?? "海报拼图" }}</h3>
+        <div class="headline">
+          <img v-if="stage" class="event-title" :src="stage.title" :alt="poster?.name" :style="titleVars(titleRatio)" draggable="false" />
+          <h3 v-else>{{ poster?.name ?? "海报拼图" }}</h3>
+        </div>
         <p v-if="poster" class="total" :class="{ whole }"><b>{{ have }}</b><i>/ {{ n }}</i></p>
+        <div class="switch">
+          <slot name="switch" :ground="ground"><span class="ui-eyebrow">POSTER</span></slot>
+          <button
+            v-if="(events ?? 0) > 1" type="button" class="ui-tab small events-key" :class="{ 'on-poster': stage }" :disabled="posterBusy"
+            aria-haspopup="dialog" @click="emit('events')"
+          >
+            <Icon name="ticket" :size="14" />全部演出<i class="n">{{ events }}</i>
+          </button>
+        </div>
       </div>
       <span v-if="poster" class="bar" aria-hidden="true"><i :style="{ width: `${n ? (have / n) * 100 : 0}%` }"></i></span>
     </header>
@@ -96,18 +101,34 @@ const tint = computed(() => (stage.value
 }
 .event-title {
   display: block;
-  height: clamp(52px, 7.4cqw, 76px);
+  /* The first series' height, area for area (titleRatio.ts). */
+  height: calc(clamp(52px, 7.4cqw, 76px) / var(--title-k, 1));
   margin: -4px 0 -6px -4px;
   filter: drop-shadow(0 0 1px rgba(20, 6, 46, 0.85)) drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-mist, #b08aff) 70%, transparent));
 }
-/* The keys to the event's box at the left, where they are on its page; the pools' keys at the right, as there. */
+/* The event's title at the left, how many pieces are in, then the pools' keys and the key to every event at the right,
+ * as on the box's page. */
 .keys {
   display: flex;
   align-items: flex-start;
   gap: 12px;
 }
+.keys > .total {
+  align-self: center;
+}
+.events-key .n {
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  font-style: normal;
+  opacity: 0.72;
+}
 .keys > .switch {
-  margin-left: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-left: 6px;
+}
+.events-key {
+  margin-bottom: 3px;
 }
 .staged .total {
   color: #fff;

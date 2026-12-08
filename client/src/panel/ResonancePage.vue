@@ -43,7 +43,8 @@ const PhotoStage = defineAsyncComponent(loadPhotoStage);
 const PhotoConsole = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoConsole.vue")));
 const PhotoOverlays = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoOverlays.vue")));
 const PhotoBackdrop = defineAsyncComponent(loadPhotoBackdrop);
-const EventRack = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/EventRack.vue")));
+const SideRack = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/SideRack.vue")));
+const EventPicker = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/EventPicker.vue")));
 // The posters' page and its dialog: only where a server has posters.
 const loadPosterStage = () => (__STANDALONE__ ? never() : import("./poster/PosterStage.vue"));
 const PosterStage = defineAsyncComponent(loadPosterStage);
@@ -106,6 +107,10 @@ const posters = computed(() => official.value && side.value === "poster" && !!po
 function pickSide(to: EventSide) {
   if (!photoBusy.value && !posterBusy.value) eventSide.value = to;
 }
+/** Every event, picked from by the title (EventPicker.vue). */
+const eventsOpen = ref(false);
+const posterOf = computed(() => Object.fromEntries(posterIds.value.map((id) => [seriesOfPoster(id), id])));
+watch(official, (on) => { if (!on) eventsOpen.value = false; });
 const posterRules = ref(false);
 const photosSeen = ref(false);
 watch(official, (on) => { if (on) photosSeen.value = true; }, { immediate: true });
@@ -281,21 +286,21 @@ async function nextBatch() {
       {{ photos ? photoError : posters ? posterError : error }}
     </p>
     <div class="pools">
-    <EventRack
-      v-if="official && eventIds.length > 1" :events="eventIds" :current="event" :disabled="photoBusy || posterBusy"
-      :inert="!!poster || panelGround.whole" :class="{ away: !!poster || panelGround.whole }" @pick="pickSeries"
+    <SideRack
+      v-if="official && hasBox && posterId" :series="event" :poster="posterId" :side="side" :disabled="photoBusy || posterBusy"
+      :inert="!!poster || panelGround.whole" :class="{ away: !!poster || panelGround.whole }" @pick="pickSide"
     />
     <Transition name="pool" mode="out-in" :css="!reducedMotion">
       <PhotoStage
-        v-if="photos" key="photocards" :series="shopSeries" :shelf="eventIds" :busy="photoBusy" :paused="!!photoOver" :poster-id="posterId"
-        @inspect="photoOver = { ...$event, kind: 'card' }" @album="openAlbum" @side="pickSide"
+        v-if="photos" key="photocards" :series="shopSeries" :shelf="eventIds" :busy="photoBusy" :paused="!!photoOver || eventsOpen"
+        :events="eventIds.length" @inspect="photoOver = { ...$event, kind: 'card' }" @album="openAlbum" @events="eventsOpen = true"
       >
         <template #switch="{ ground }">
           <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="photoBusy" @update:model-value="ui.pool = $event" />
         </template>
       </PhotoStage>
       <PosterStage
-        v-else-if="posters" key="posters" :series="event" :poster-id="posterId" :both="hasBox" @side="pickSide"
+        v-else-if="posters" key="posters" :series="event" :poster-id="posterId" :events="eventIds.length" @events="eventsOpen = true"
       >
         <template #switch="{ ground }">
           <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="posterBusy" @update:model-value="ui.pool = $event" @near="near" />
@@ -430,6 +435,10 @@ async function nextBatch() {
     </Modal>
     <PhotoOverlays v-if="photos" />
     <PosterRules v-if="posters && posterRules && posterId" :poster-id="posterId" @close="posterRules = false" />
+    <EventPicker
+      v-if="official && eventsOpen" :events="eventIds" :current="event" :boxes="shelfIds" :posters="posterOf"
+      @pick="pickSeries" @close="eventsOpen = false"
+    />
     <HistoryDialog v-if="history" @close="history = false" />
     <CardDetail v-if="detail" :card="detail" preview @close="detail = null" />
     <SkinDetail v-if="skin" :name="skin.ref" @close="skin = null" />
@@ -450,17 +459,17 @@ async function nextBatch() {
 .resonance-page > .ui-error {
   margin: 10px 20px 0 16px;
 }
-/* The pages of the pools, with the official page's tickets along their left edge (EventRack.vue). */
+/* The pages of the pools, with the official page's tabs along their left edge (SideRack.vue). */
 .pools {
   position: relative;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
-.pools > .event-rack {
+.pools > .side-rack {
   transition: opacity var(--dur-base), translate var(--dur-base) var(--ease-out);
 }
-.pools > .event-rack.away {
+.pools > .side-rack.away {
   opacity: 0;
   translate: -12px -54%;
 }

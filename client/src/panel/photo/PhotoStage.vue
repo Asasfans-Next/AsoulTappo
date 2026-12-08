@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // An event's box of photocards on the official page of the resonance page (官周): the box and what comes in it on the
 // left (PhotoShelf.vue), the series on a sheet of paper beside it: how much of it the save holds, then a row a kind with
-// its odds and one pip a card. Every card of the series goes by underneath. Over the box, the keys to the event's signed
-// poster (EventSides.vue); along the page's edge, the other events (EventRack.vue). A limited pool's tabs, the page's
-// bar and its dialogs are the resonance page's.
+// its odds and one pip a card. Every card of the series goes by underneath. Along the page's edge, the tabs between the
+// event's box and its signed poster (SideRack.vue); by the title, the key to every event (EventPicker.vue). A limited
+// pool's tabs, the page's bar and its dialogs are the resonance page's.
 // A series with a key visual has its page on a stage (PhotoBackdrop.vue), with the event's title as its own. The page
 // opens on the key visual alone, over the whole panel: it comes up out of the paper, the title lights up on it, then the
 // focus goes over to the box, and the title to its place. Pressing the title brings the key visual back.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../../composables/usePageActive";
 import { getCharacter } from "../../characters";
 import { manifest } from "../../manifest";
@@ -21,8 +21,9 @@ import PhotoShelf from "./PhotoShelf.vue";
 import PhotoThumb from "./PhotoThumb.vue";
 import { PHOTO_KINDS, PHOTO_KIND_LABEL, photoName } from "./labels";
 import { oddsText } from "./odds";
-import EventSides from "./EventSides.vue";
-import { groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster, type EventSide } from "./shop";
+import { titleVars, useTitleRatio } from "./titleRatio";
+import Icon from "../../ui/Icon.vue";
+import { groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster } from "./shop";
 
 const props = defineProps<{
   /** The series on show. */
@@ -33,13 +34,13 @@ const props = defineProps<{
   busy: boolean;
   /** A dialog lies over the page. */
   paused?: boolean;
-  /** The event's signed poster, "" without one: its key goes beside the page's title (EventSides.vue). */
-  posterId?: string;
+  /** How many events the page has: past one, a key by the title shows them all (EventPicker.vue). */
+  events?: number;
 }>();
 const emit = defineEmits<{
   inspect: [card: { item: PhotoItem; list: readonly PhotoItem[]; from?: CardPlace }];
   album: [kind: PhotoItemKind];
-  side: [side: EventSide];
+  events: [];
 }>();
 
 const pageActive = usePageActive();
@@ -112,6 +113,10 @@ const tint = computed(() => (stage.value
   : undefined));
 const rootEl = ref<HTMLElement>();
 const slotEl = ref<HTMLElement>();
+const titleRatio = useTitleRatio(() => stage.value?.title);
+const titleStyle = computed(() => titleVars(titleRatio.value));
+// The title's own shape comes in after its slot was measured.
+watch(titleRatio, () => { void nextTick(() => { if (!poster.value) measure(); }); });
 /** Where the title goes while the key visual is seen by itself, from its place on the page. */
 const away = ref({ x: 0, y: 0, k: 1 });
 /** The title, its light off: until the page opens. */
@@ -260,10 +265,6 @@ onBeforeUnmount(() => resize?.disconnect());
     ref="rootEl" class="photo-stage" :class="{ calm: reducedMotion, glides, run: gliding, staged: stage, poster: stage && poster }"
     :style="{ '--pace': pace }"
   >
-    <EventSides
-      v-if="posterId" class="sides" :series="series" :poster="posterId" side="box" :disabled="busy" :staged="!!stage" :style="tint"
-      :inert="!!poster" @pick="emit('side', $event)"
-    />
     <PhotoShelf
       class="shelf" :series="series" :shelf="shelf" :busy="busy" :paused="paused" :kind="pointed" :hold="!!poster" :staged="!!stage"
       :inert="!!poster"
@@ -274,10 +275,16 @@ onBeforeUnmount(() => resize?.disconnect());
       <header class="title">
         <div class="switch" :inert="!!poster" :style="tint">
           <slot name="switch" :ground="ground"><span class="ui-eyebrow">PHOTOCARDS</span></slot>
+          <button
+            v-if="(events ?? 0) > 1" type="button" class="ui-tab small events-key" :class="{ 'on-poster': stage }" :disabled="busy"
+            aria-haspopup="dialog" @click="emit('events')"
+          >
+            <Icon name="ticket" :size="14" />全部演出<i class="n">{{ events }}</i>
+          </button>
         </div>
         <Transition name="head" mode="out-in" :css="!reducedMotion" @enter="onTitle">
           <div v-if="stage" :key="stage.id">
-            <div ref="slotEl" class="slot">
+            <div ref="slotEl" class="slot" :style="titleStyle">
               <button
                 type="button" class="event-title" :class="{ unlit, lighting }" :disabled="busy" :aria-label="`${info?.name} 主视觉`"
                 :style="{ '--x': `${away.x}px`, '--y': `${away.y}px`, '--k': away.k, '--art': `url(${stage.title})` }"
@@ -401,8 +408,9 @@ h3 {
   position: relative;
 }
 .slot {
-  width: clamp(220px, 33.7cqw, 330px);
-  aspect-ratio: 1500 / 438;
+  /* As wide as the first series' title at its size, area for area (titleRatio.ts). */
+  width: calc(clamp(220px, 33.7cqw, 330px) * var(--title-k, 1));
+  aspect-ratio: var(--title-r, 1500 / 438);
   margin: -8px 0 -4px;
 }
 .event-title {
@@ -486,17 +494,23 @@ h3.small {
   color: #fff;
   text-shadow: 0 1px 8px rgba(16, 6, 46, 0.8);
 }
-/* The keys to the event's poster: over the box, level with the pools' keys; where they are on the poster's page too. */
-.sides {
-  position: absolute;
-  z-index: 3;
-  left: 34px;
-  top: 18px;
+/* The pools' keys, then the key to every event of this one: the pool, then which of its events. */
+.switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.events-key {
+  margin-bottom: 3px;
+}
+.events-key .n {
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  font-style: normal;
+  opacity: 0.72;
 }
 /* While the key visual is seen by itself what lies on it is out of the way; then it comes back, the box first. */
 .staged .switch,
 .staged .small,
-.staged .sides,
 .staged .sheet,
 .staged .strip {
   transition: opacity 420ms var(--ease-out) 620ms, transform 680ms var(--ease-out) 580ms;
@@ -506,7 +520,6 @@ h3.small {
 }
 .poster .switch,
 .poster .small,
-.poster .sides,
 .poster .sheet,
 .poster .strip {
   opacity: 0;
