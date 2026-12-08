@@ -47,6 +47,11 @@ const many = computed(() => eventIds.value.length > 1);
   gap: 8px;
   min-width: 0;
 }
+/* The title gives way to the keys beside it. */
+.event-step :slotted(*) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .step {
   flex: none;
   width: 28px;

@@ -406,10 +406,9 @@ h3 {
   position: relative;
 }
 .slot {
-  flex-shrink: 1;
-  min-width: 0;
-  /* As wide as the first series' title at its size, area for area (titleRatio.ts). */
+  /* As wide as the first series' title at its size, area for area (titleRatio.ts), within the keys beside it. */
   width: calc(clamp(220px, 33.7cqw, 330px) * var(--title-k, 1));
+  max-width: 100%;
   aspect-ratio: var(--title-r, 1500 / 438);
   margin: -8px 0 -4px;
 }
