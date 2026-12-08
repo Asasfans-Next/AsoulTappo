@@ -119,6 +119,8 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
   display: block;
   /* The first series' height, area for area (titleRatio.ts). */
   height: calc(clamp(52px, 7.4cqw, 76px) / var(--title-k, 1));
+  /* Narrowed by the keys beside it (EventStep.vue), it keeps its shape. */
+  object-fit: contain;
   margin: -4px 0 -6px -4px;
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark, #14062e) 85%, transparent)) drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-mist, #b08aff) 70%, transparent));
 }
