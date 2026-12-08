@@ -574,6 +574,8 @@ function badgeOf(id: Page): number {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* Never scrolled, not even by focus brought into view: else the page slides up over a strip of nothing. */
+  overflow: clip;
   background: var(--surface);
   --paper: 1;
   color: var(--ground-ink, currentColor);
