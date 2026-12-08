@@ -3,8 +3,6 @@
 // card; pressing it checks in and turns it over to 阿草's face for the prize and the shards it paid, 阿草 in the
 // head pulls the same face, and the sidebar alpaca says something. Every day checked in keeps that face.
 // Days come from the server in China time (see checkin.ts).
-// In the calendar page (SchedulePage.vue) it is the calendar at its full size, while today's check-in waits: it says when
-// today's card has turned over, and has a key back to the schedule.
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import * as sfx from "../audio/sfx";
 import { checkin, checkins, error, loadCheckins, online, status } from "../stores/player";
@@ -13,9 +11,6 @@ import { reducedMotion } from "../stores/theme";
 import { ACHAO } from "../ui/achao";
 import Icon from "../ui/Icon.vue";
 import { monthCells, padRuns, pickLine, prizeTone, reactionOf, type DayCell } from "./checkin";
-
-const props = defineProps<{ embedded?: boolean }>();
-const emit = defineEmits<{ signed: []; collapse: [] }>();
 
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 /** Day tags in the tone of the prize: gold, wine, coral. */
@@ -101,7 +96,6 @@ async function sign() {
   later(calm.value ? 0 : TURN_MS, () => {
     turning.value = "";
     jolt.value = false;
-    if (props.embedded) emit("signed");
   });
 }
 
@@ -141,9 +135,6 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
           <span class="eyebrow" aria-hidden="true">CHECK-IN</span>
           <h2 class="month"><b>{{ monthNo || "–" }}</b>月<small>{{ year }}</small></h2>
         </div>
-        <button v-if="embedded" type="button" class="ui-btn small to-agenda" @click="emit('collapse')">
-          日程<Icon name="forward" :size="13" />
-        </button>
         <p class="tally">
           <span>已签<b>{{ signedDays }}</b>天</span>
           <span><Icon name="shard" :size="16" /><b>{{ monthShards.toLocaleString("en-US") }}</b></span>
@@ -280,15 +271,8 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
 }
 .title,
 .tally,
-.host,
-.to-agenda {
+.host {
   z-index: 1;
-}
-/* Back to the schedule, in the head's top corner by 阿草. */
-.to-agenda {
-  position: absolute;
-  top: 14px;
-  right: calc(var(--host-room) - 8px);
 }
 .title,
 .tally {

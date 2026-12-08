@@ -1,5 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { CHECKIN_LINES, STANDING_STICKERS, WHOLE_STICKERS, monthCells, padRuns, pickLine, prizeTone, reactionOf } from "./checkin";
+import {
+  CHECKIN_LINES, STANDING_STICKERS, WHOLE_STICKERS, monthCells, padRuns, pickLine, prizeTone, reactionOf, weekCells, weekdayName,
+} from "./checkin";
+
+describe("weekCells", () => {
+  it("lays out today's week from Monday and keeps what each day won", () => {
+    // 2026-12-09 is a Wednesday.
+    const week = weekCells({
+      today: "2026-12-09", available: true,
+      days: [{ day: "2026-12-07", prize: 1, shards: 212 }],
+    });
+    expect(week.map((c) => c.date)).toEqual([
+      "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13",
+    ]);
+    expect(week.map((c) => c.when)).toEqual(["past", "past", "today", "future", "future", "future", "future"]);
+    expect(week[0]).toMatchObject({ day: 7, won: { prize: 1, shards: 212 }, out: false, weekend: false });
+    expect(week[1]!.won).toBeUndefined();
+    expect(week.map((c) => c.weekend)).toEqual([false, false, false, false, false, true, true]);
+  });
+
+  it("marks the days of the week that fall in another month", () => {
+    // 2027-01-01 is a Friday: the week starts in December.
+    const week = weekCells({ today: "2027-01-01", available: true, days: [] });
+    expect(week.map((c) => c.day)).toEqual([28, 29, 30, 31, 1, 2, 3]);
+    expect(week.map((c) => c.out)).toEqual([true, true, true, true, false, false, false]);
+    // A Sunday is the last day of its week.
+    expect(weekCells({ today: "2026-11-01", available: true, days: [] }).map((c) => c.when).at(-1)).toBe("today");
+  });
+
+  it("names the weekday of a server day", () => {
+    expect(weekdayName("2026-12-09")).toBe("周三");
+    expect(weekdayName("2026-11-01")).toBe("周日");
+  });
+});
 
 describe("monthCells", () => {
   it("starts on Monday and pads a month that begins on Sunday", () => {

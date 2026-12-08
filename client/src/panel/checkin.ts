@@ -26,6 +26,34 @@ export function monthCells(month: CheckinMonth): (DayCell | null)[] {
   return cells;
 }
 
+/** A day of today's week on the check-in stage. `out` when it falls in the month before or after, whose check-ins the
+ *  month's record does not carry. */
+export interface WeekCell extends DayCell {
+  out: boolean;
+  weekend: boolean;
+}
+
+const WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
+/** Today's week, Monday to Sunday, in the server's days. */
+export function weekCells(month: CheckinMonth): WeekCell[] {
+  const [y, m, today] = month.today.split("-").map(Number) as [number, number, number];
+  const at = (new Date(Date.UTC(y, m - 1, today)).getUTCDay() + 6) % 7;
+  const won = new Map(month.days.map((d) => [d.day, { prize: d.prize, shards: d.shards }]));
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1, today - at + i));
+    const date = d.toISOString().slice(0, 10);
+    const when = i < at ? "past" : i === at ? "today" : "future";
+    return { day: d.getUTCDate(), date, when, won: won.get(date), out: d.getUTCMonth() !== m - 1, weekend: i >= 5 };
+  });
+}
+
+/** 周一 to 周日 for a server day. */
+export function weekdayName(date: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return WEEKDAY_NAMES[(new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7]!;
+}
+
 /** A run of blank squares before the 1st or after the last day, with the stickers pasted over it. */
 export interface PadRun {
   /** Index of the run's first square in monthCells. */

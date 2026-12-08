@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // The calendar (日历): this month at the left, the day, the week or the save's live tickets at the right. The check-in
-// is the calendar's too: while today's waits, the calendar opens at its full size over the page (CheckinPage.vue), and
-// once today's card has turned it goes down into its place at the left. In the small calendar each day is washed in
-// its check-in's colour and carries a ticket for each broadcast the save stayed with (one to make up for, dashed).
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+// is the calendar's too: while today's waits, each visit opens on it, the calendar card at full size over the page
+// (schedule/CheckinStage.vue), and once today's card has turned the stage folds down into the small calendar. In the
+// small calendar each day checked in has its corner folded in its prize's colour, and carries a ticket for each
+// broadcast the save stayed with (one to make up for, dashed).
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   FOLLOWABLE_MEMBER_IDS,
@@ -15,13 +16,14 @@ import { copyText } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
 import { isEventFollowed, liveCalendar, loadLiveCalendar } from "../stores/liveCalendar";
 import { checkins, loadCheckins, online, status } from "../stores/player";
-import { ACHAO } from "../ui/achao";
-import CheckinPage from "./CheckinPage.vue";
-import { prizeTone, reactionOf } from "./checkin";
+import { prizeTone } from "./checkin";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
+import { squash } from "../ui/motion";
 import SegTabs from "../ui/SegTabs.vue";
+import CheckinStage from "./schedule/CheckinStage.vue";
+import { CLEAR_AT, FOLD_MS, UNFOLD_MS, type FoldTarget } from "./schedule/checkinFold";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
 import {
@@ -319,46 +321,97 @@ function refresh() {
   }
 }
 
-// ---------------------------------------------------------------- the check-in, at the calendar's full size
-const pageEl = ref<HTMLElement>();
-const calCardEl = ref<HTMLElement>();
+// ---------------------------------------------------------------- the check-in, the calendar's first view of the day
+// The stage covers the page while the page stays laid out under it, unseen, for the stage to fold into.
+const calHeadEl = ref<HTMLElement>();
+const calSheetEl = ref<HTMLElement>();
+const stage = ref<InstanceType<typeof CheckinStage>>();
 const checkinWaits = computed(() => online.value && !!(status.value?.checkin?.available ?? checkins.value?.available));
-/** The check-in calendar is over the page. */
-const big = ref(false);
-/** It grows out of the small calendar or goes down into it, rather than just being there on arrival. */
-const growing = ref(false);
-/** Where the small calendar is in the page: what the big one grows from and goes down to. */
-const toCard = ref<Record<string, string>>({});
-function measureCard(): void {
-  const page = pageEl.value?.getBoundingClientRect(), card = calCardEl.value?.getBoundingClientRect();
-  if (!page?.width || !card?.width) return;
-  toCard.value = {
-    "--to-x": `${card.left - page.left}px`, "--to-y": `${card.top - page.top}px`,
-    "--to-sx": String(card.width / page.width), "--to-sy": String(card.height / page.height),
-  };
-}
-/** The schedule comes in from the right as the calendar goes down. */
+/** The day whose check-in waits (a China day, as the check-in counts), its square in the small calendar a sealed card. */
+const dueDate = computed(() => (checkinWaits.value ? checkins.value?.today ?? todayKey.value : ""));
+/** The check-in stage is over the page. */
+const staged = ref(false);
+/** The stage opens out of the small calendar (today's square pressed) rather than arriving with the page. */
+const unfoldFrom = ref<FoldTarget | null>(null);
+/** The page comes back as the stage folds: the small calendar as the stage clears off it, the rest after it. */
 const landing = ref(false);
+/** The page shows through the stage fading off: today's card was not turned here (offline, or done elsewhere). */
+const surfacing = ref(false);
+/** Today's card is pressed or turning, or the stage is folding: the check-in going done meanwhile is the stage's own. */
+let stageBusy = false;
+let folding = false;
+let foldTimer: ReturnType<typeof setTimeout> | undefined;
 let landTimer: ReturnType<typeof setTimeout> | undefined;
-function expand(): void {
-  measureCard();
-  growing.value = !reducedMotion.value;
-  big.value = true;
+let unfoldTimer: ReturnType<typeof setTimeout> | undefined;
+const onStageBusy = (on: boolean) => (stageBusy = on);
+
+/** The small calendar to fold into; none in a narrow panel, which hides it. */
+function foldTarget(): FoldTarget | null {
+  const head = calHeadEl.value, sheet = calSheetEl.value;
+  if (!head || !sheet || !head.getClientRects().length) return null;
+  const cells = new Map<string, Element>();
+  for (const cell of sheet.querySelectorAll<HTMLElement>(".day-cell[data-date]")) cells.set(cell.dataset.date!, cell);
+  return { head, sheet, cells };
 }
-function collapse(): void {
-  measureCard();
-  growing.value = !reducedMotion.value;
-  big.value = false;
-  landing.value = !reducedMotion.value;
-  clearTimeout(landTimer);
-  landTimer = setTimeout(() => (landing.value = false), 900);
+/** Puts the stage over the page: dealt in with the page on arrival, or opening out of the small calendar `from`. */
+function openStage(from: FoldTarget | null): void {
+  if (staged.value) return;
+  unfoldFrom.value = reducedMotion.value ? null : from;
+  staged.value = true;
+  clearTimeout(unfoldTimer);
+  if (unfoldFrom.value) unfoldTimer = setTimeout(() => (unfoldFrom.value = null), UNFOLD_MS);
+  else void nextTick(() => stage.value?.deal());
 }
-/** Today's card has turned: a moment to see it, then down it goes. */
-const LINGER_MS = 900;
-let signedTimer: ReturnType<typeof setTimeout> | undefined;
+/** A day of the small calendar pressed: the one whose check-in waits opens the stage, any other shows its day. */
+async function pressDay(date: string): Promise<void> {
+  if (date !== dueDate.value || staged.value) return selectDay(date);
+  // The month may never have come (the page opened offline): the stage needs it for the day and the week.
+  if (!checkins.value) await loadCheckins();
+  if (checkinWaits.value && pageActive.value) openStage(foldTarget());
+}
+/** Today's card has turned: a moment to see what it paid, then the stage folds into the small calendar. */
+const LINGER_MS = 700;
+/** Long enough for the last of the page to come back after the fold. */
+const LAND_MS = 760;
 function onSigned(): void {
-  clearTimeout(signedTimer);
-  signedTimer = setTimeout(collapse, reducedMotion.value ? 0 : LINGER_MS);
+  clearTimeout(foldTimer);
+  foldTimer = setTimeout(() => void closeStage(), reducedMotion.value || !pageActive.value ? 0 : LINGER_MS);
+}
+/** Takes the stage off: folded into the small calendar once today's card has turned here, else faded off where it is. */
+async function closeStage(how: "fold" | "fade" = "fold"): Promise<void> {
+  if (!staged.value || folding) return;
+  folding = true;
+  const at = stage.value;
+  if (at && pageActive.value && !reducedMotion.value && how === "fade") {
+    surfacing.value = true;
+    await at.fade();
+  } else if (at && pageActive.value && !reducedMotion.value) {
+    // The day just checked in has to be in the small calendar to land in.
+    const day = checkins.value?.today ?? todayKey.value;
+    const p = parseDateKey(day);
+    if (p && (p.year !== viewYear.value || p.month !== viewMonth.value)) {
+      viewYear.value = p.year;
+      viewMonth.value = p.month;
+      await nextTick();
+    }
+    const to = foldTarget();
+    landing.value = true;
+    if (to) {
+      const square = to.cells.get(day);
+      setTimeout(() => squash(square), FOLD_MS - 40);
+      await at.fold(to);
+    } else {
+      await at.fade();
+    }
+  }
+  at?.finish();
+  staged.value = false;
+  surfacing.value = false;
+  unfoldFrom.value = null;
+  stageBusy = false;
+  folding = false;
+  clearTimeout(landTimer);
+  landTimer = setTimeout(() => (landing.value = false), LAND_MS);
 }
 // The desk's ticket bubble opens the page on the tickets, over the check-in.
 /** The page was opened for the tickets (the desk's bubble): the check-in waits for another visit. */
@@ -369,26 +422,40 @@ watch(() => ui.scheduleView, (view) => {
   if (!ticketsEnabled.value) return;
   agendaMode.value = "tickets";
   cameForTickets = true;
-  big.value = false;
+  if (!staged.value || stageBusy || folding) return;
+  if (pageActive.value) void closeStage("fade");
+  else staged.value = false;
 }, { immediate: true });
 /** Each visit while today's check-in waits opens on it. */
 let arrivedAt = 0;
 function arrive(): void {
   arrivedAt = Date.now();
   void loadCheckins();
-  growing.value = false;
-  big.value = checkinWaits.value && !cameForTickets;
+  if (checkinWaits.value && !cameForTickets) {
+    if (staged.value) void nextTick(() => stage.value?.deal());
+    else openStage(null);
+  } else if (staged.value && !stageBusy && !folding) {
+    staged.value = false;
+  }
   cameForTickets = false;
 }
-/** The check-in found to wait this soon after arriving (the save came in late) is opened on; later (midnight while the
- *  page is read) it only shows in the calendar's corner. */
+/** A check-in found to wait this soon after arriving (the save came in late) opens out of the small calendar; later
+ *  (midnight while the page is read) today's square waits as a sealed card. */
 const LATE_ARRIVAL_MS = 3000;
 watch(checkinWaits, (waits, was) => {
-  if (waits && was === false && pageActive.value && Date.now() - arrivedAt < LATE_ARRIVAL_MS) big.value = true;
+  if (waits && was === false && pageActive.value && Date.now() - arrivedAt < LATE_ARRIVAL_MS) openStage(foldTarget());
+  // Offline, or checked in on another device: the stage has nothing to wait for, and the calendar shows through it.
+  else if (!waits && staged.value && !stageBusy && !folding) {
+    if (pageActive.value) void closeStage("fade");
+    else staged.value = false;
+  }
 });
-/** Today's face in the small calendar's corner: the prize's, or 阿草 refusing while it waits. */
-const todayWon = computed(() => checkins.value?.days.find((d) => d.day === checkins.value?.today));
-const sealFace = computed(() => ACHAO[todayWon.value ? reactionOf(todayWon.value.prize) : "拒绝"]);
+// A new day (midnight, or a check-in on another device), another save, or the connection back with no month yet: the
+// month is fetched again.
+watch(() => [status.value?.player, status.value?.checkin?.available, online.value] as const, ([player, open, on], [was, wasOpen]) => {
+  if (!pageActive.value || !player || !on) return;
+  if (player !== was || (open && wasOpen === false) || !checkins.value) void loadCheckins();
+});
 /** Each day checked in this month, by date: the tone of its prize. */
 const checked = computed(() => new Map((checkins.value?.days ?? []).map((d) => [d.day, prizeTone(d.prize)])));
 
@@ -430,34 +497,39 @@ onActivated(() => {
 });
 onDeactivated(() => {
   stopClock();
-  clearTimeout(signedTimer);
+  // Whatever was moving is put at its end; a stage whose check-in is done does not wait for the next visit.
+  stage.value?.finish();
+  clearTimeout(landTimer);
+  clearTimeout(unfoldTimer);
   landing.value = false;
+  unfoldFrom.value = null;
+  if (staged.value && !checkinWaits.value && !stageBusy && !folding) {
+    staged.value = false;
+    surfacing.value = false;
+  }
 });
 onBeforeUnmount(() => {
   stopClock();
   clearTimeout(copyTimer);
-  clearTimeout(signedTimer);
+  clearTimeout(foldTimer);
   clearTimeout(landTimer);
+  clearTimeout(unfoldTimer);
 });
 </script>
 
 <template>
-  <div ref="pageEl" class="schedule-page" :class="{ calm: reducedMotion, big, landing }">
+  <div
+    class="schedule-page" :class="{ calm: reducedMotion, staged, landing, surfacing, leaving: !!unfoldFrom }"
+    :style="{ '--fold-ms': `${FOLD_MS}ms`, '--clear-at': `${CLEAR_AT}ms` }"
+  >
     <!-- Wide panel (>= 761px): left compact calendar + filters -->
-    <aside class="side-col ui-scroll" aria-label="日历与筛选" :inert="big">
-      <section ref="calCardEl" class="cal-card" data-rise>
-        <header class="cal-head">
+    <aside class="side-col ui-scroll" aria-label="日历与筛选" :inert="staged">
+      <section class="cal-card" data-rise>
+        <header ref="calHeadEl" class="cal-head">
           <div class="cal-title">
             <span class="cal-eyebrow" aria-hidden="true">CALENDAR</span>
             <h2 class="cal-month"><b>{{ viewMonth }}</b>月<small>{{ viewYear }}</small></h2>
           </div>
-          <button
-            v-if="checkins" type="button" class="seal" :class="{ due: checkinWaits }" :aria-label="checkinWaits ? '签到' : '本月签到'"
-            :title="checkinWaits ? '签到' : '本月签到'" @click="expand"
-          >
-            <img :src="sealFace" alt="" draggable="false" />
-            <b v-if="checkinWaits">签到</b>
-          </button>
           <div class="cal-nav">
             <button type="button" class="ui-btn small cal-key" aria-label="上个月" title="上个月" @click="stepMonth(-1)">
               <Icon name="back" :size="14" />
@@ -469,7 +541,7 @@ onBeforeUnmount(() => {
           </div>
         </header>
 
-        <div class="cal-sheet">
+        <div ref="calSheetEl" class="cal-sheet">
           <ol class="weekdays" aria-hidden="true">
             <li v-for="(w, i) in WEEKDAY_SHORT" :key="w" :class="{ weekend: i >= 5 }">{{ w }}</li>
           </ol>
@@ -486,11 +558,12 @@ onBeforeUnmount(() => {
                 weekend: cell.isWeekend,
                 'has-live': cell.hasLive,
                 [`checked ${checked.get(cell.date)}`]: checked.has(cell.date),
-                due: cell.isToday && checkinWaits,
+                due: cell.date === dueDate && !staged,
               }"
+              :data-date="cell.date"
               :aria-pressed="cell.isSelected"
-              :aria-label="`${cell.month}月${cell.day}日${cell.count ? `，${cell.count} 场日程` : ''}`"
-              @click="selectDay(cell.date)"
+              :aria-label="`${cell.date === dueDate ? '签到，' : ''}${cell.month}月${cell.day}日${cell.count ? `，${cell.count} 场日程` : ''}`"
+              @click="pressDay(cell.date)"
             >
               <span class="day-num">{{ cell.day }}</span>
               <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
@@ -541,7 +614,7 @@ onBeforeUnmount(() => {
     </aside>
 
     <!-- Narrow panel (<= 760px): compact week strip + inline filters -->
-    <section class="narrow-top" aria-label="周历与筛选" :inert="big">
+    <section class="narrow-top" aria-label="周历与筛选" :inert="staged">
       <div class="week-strip-card">
         <div class="week-strip-head">
           <b class="week-month">{{ viewYear }}年{{ viewMonth }}月</b>
@@ -613,7 +686,7 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- Agenda column -->
-    <section class="agenda-col" aria-label="日程列表" :inert="big">
+    <section class="agenda-col" aria-label="日程列表" :inert="staged">
       <header class="agenda-head">
         <div class="agenda-heading">
           <h3 class="agenda-title">{{ agendaTitle }}</h3>
@@ -815,12 +888,8 @@ onBeforeUnmount(() => {
       </div>
     </Modal>
 
-    <!-- While today's check-in waits: the calendar at its full size, grown out of the small one and gone down into it. -->
-    <Transition name="grow" :css="growing">
-      <div v-if="big" class="checkin-over" :style="toCard">
-        <CheckinPage embedded @signed="onSigned" @collapse="collapse" />
-      </div>
-    </Transition>
+    <!-- While today's check-in waits: the calendar card at full size, folded into the small one once it is done. -->
+    <CheckinStage v-if="staged" ref="stage" :from="unfoldFrom" @busy="onStageBusy" @signed="onSigned" />
   </div>
 </template>
 
@@ -888,53 +957,9 @@ onBeforeUnmount(() => {
   mask-composite: intersect;
 }
 .cal-title,
-.cal-nav,
-.seal {
+.cal-nav {
   position: relative;
   z-index: 1;
-}
-/* Today's check-in in the head's corner: 阿草 with today's face, refusing while it waits under a coral 签到. Pressing it
- * opens the calendar at its full size. */
-.seal {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  margin: -4px 2px -4px auto;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.9);
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.08), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.4);
-  cursor: pointer;
-  transition: transform var(--dur-base) var(--ease-spring);
-}
-.seal:hover {
-  transform: translateY(-1px) rotate(-6deg);
-}
-.seal img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-}
-.seal b {
-  position: absolute;
-  bottom: -3px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: var(--c-600);
-  color: #fff;
-  font: 800 10px/1 var(--font);
-  letter-spacing: 0.08em;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-}
-.seal.due {
-  animation: seal-wait 2.4s var(--ease-in-out) infinite;
-}
-@keyframes seal-wait {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.4); }
-  50% { box-shadow: 0 0 0 5px rgb(255 255 255 / 0), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.4); }
 }
 .cal-title {
   display: flex;
@@ -1022,7 +1047,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: background var(--dur-fast), transform var(--dur-fast);
 }
-.day-cell:hover:not(.selected) {
+.day-cell:hover:not(.selected, .due) {
   background: var(--c-100);
   --paper: 1;
 }
@@ -1083,36 +1108,83 @@ onBeforeUnmount(() => {
 .week-cell.selected .dots > i {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
 }
-/* A day checked in: its corner folded over in the prize's colour, the two biggest washing the square too. */
+/* A day checked in: its corner folded over in the tone of its prize's tag (coral, wine, gold), the two biggest washing
+ * the square too. */
 .day-cell.checked::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
   border-radius: var(--radius-key-s) 0 0 0;
-  background: linear-gradient(135deg, var(--fold, var(--c-400)) 50%, transparent 50%);
+  background: linear-gradient(135deg, var(--fold, var(--c-500)) 50%, transparent 50%);
   --paper: 0;
 }
-.day-cell.checked.tone-epic {
-  --fold: #d9577a;
-  background: color-mix(in srgb, #f3a4b8 22%, transparent);
+.day-cell.checked.tone-epic:not(.selected) {
+  --fold: var(--c-800);
+  background: var(--c-100);
+  --paper: 1;
 }
-.day-cell.checked.tone-legendary {
-  --fold: #e2a93a;
-  background: color-mix(in srgb, #f6d27a 30%, transparent);
+.day-cell.checked.tone-legendary:not(.selected) {
+  --fold: var(--gold);
+  background: color-mix(in srgb, var(--gold-soft) 55%, transparent);
+  --paper: 1;
 }
 .day-cell.selected.checked::before {
   --fold: #fff;
 }
-/* Today, its check-in waiting: a dashed ring that breathes. */
-.day-cell.due:not(.selected) {
-  box-shadow: inset 0 0 0 1.5px var(--c-400);
-  animation: due 2.4s var(--ease-in-out) infinite;
+/*
+ * The day whose check-in waits, while the stage is not up (the page opened for the tickets, or the day turned while it
+ * was read): a small sealed card, the stage's card in little, that opens the stage out of the calendar. Like the card
+ * it is a coral key with an inner rule that breathes and catches a band of light; selected or not, it stays sealed.
+ */
+.day-cell.due {
+  --lip: 2px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --paper: 0;
+  color: var(--ground-ink, currentColor);
+  box-shadow: 0 var(--lip) 0 var(--c-600), 0 0 0 0 rgba(var(--c-500-rgb), 0);
+  animation: due-breathe 2.8s var(--ease-in-out) infinite;
 }
-@keyframes due {
-  50% { box-shadow: inset 0 0 0 1.5px var(--c-200); }
+/* Its inner rule (a day still waiting is never checked in, so the fold's corner is free). */
+.day-cell.due::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+  pointer-events: none;
+}
+.day-cell.due .day-num {
+  color: #fff;
+}
+.day-cell.due::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.55) 50%, transparent 62%) 160% 0 / 260% 100% no-repeat;
+  animation: due-sheen 3.2s var(--ease-in-out) infinite;
+  pointer-events: none;
+}
+.day-cell.due:hover {
+  --lip: 3px;
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c-400) 70%, #fff), var(--c-400));
+  --paper: 0;
+}
+.day-cell.due:active {
+  --lip: 0px;
+  transform: translateY(2px);
+  transition-duration: var(--dur-press);
+}
+@keyframes due-breathe {
+  50% { box-shadow: 0 var(--lip) 0 var(--c-600), 0 0 10px 1px rgba(var(--c-500-rgb), 0.55); }
+}
+@keyframes due-sheen {
+  0%, 55% { background-position: 160% 0; }
+  100% { background-position: -60% 0; }
 }
 /* The broadcasts of the day the save stayed with, as tickets in their members' colours; one to make up for, dashed. */
 .day-tickets {
@@ -1139,8 +1211,8 @@ onBeforeUnmount(() => {
   outline: 1px dashed var(--c-500);
   outline-offset: -1px;
 }
-.calm .seal.due,
-.calm .day-cell.due {
+.calm .day-cell.due,
+.calm .day-cell.due::after {
   animation: none;
 }
 .day-cell.selected .day-tickets > i:not(.makeup) {
@@ -1150,39 +1222,35 @@ onBeforeUnmount(() => {
   outline-color: #fff;
 }
 
-/* ---- The check-in at the calendar's full size, over the page; it grows out of the small calendar and goes down
- * into it (measureCard). */
-.checkin-over {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  background: var(--c-50);
-  --paper: 1;
-  transform-origin: 0 0;
-}
-.grow-enter-active {
-  transition: transform 560ms var(--ease-in-out), opacity 200ms var(--ease-out);
-}
-.grow-leave-active {
-  transition: transform 640ms var(--ease-in-out), opacity 280ms var(--ease-in) 340ms;
-}
-.grow-enter-from,
-.grow-leave-to {
-  transform: translate(var(--to-x, 0), var(--to-y, 0)) scale(var(--to-sx, 1), var(--to-sy, 1));
+/*
+ * ---- Under the check-in stage (schedule/CheckinStage.vue) the page stays laid out but unseen, for the stage to fold
+ * into. Opening the stage out of the small calendar fades the page under it; folding it brings the page back: the small
+ * calendar as the stage clears off it (--clear-at), the filters and the schedule as it lands (--fold-ms), the schedule
+ * from the right.
+ */
+.staged:not(.landing, .surfacing) > :is(.side-col, .narrow-top, .agenda-col) {
   opacity: 0;
 }
-/* As it goes down the schedule comes in from the right, and the small calendar takes it in with a little bump. */
-.landing .agenda-col {
-  animation: agenda-in 560ms var(--ease-out) 240ms backwards;
+.leaving > :is(.side-col, .narrow-top, .agenda-col) {
+  transition: opacity 200ms var(--ease-in);
 }
 .landing .cal-card {
-  animation: card-take 520ms var(--ease-spring) 420ms backwards;
+  animation: land-show 120ms linear calc(var(--clear-at) - 60ms) backwards;
 }
-@keyframes agenda-in {
-  from { opacity: 0; transform: translateX(28px); }
+.landing .filter-card {
+  animation: land-rise 420ms var(--ease-out) calc(var(--fold-ms) - 40ms) backwards;
 }
-@keyframes card-take {
-  from { transform: scale(0.97); }
+.landing :is(.agenda-col, .narrow-top) {
+  animation: land-in 520ms var(--ease-out) calc(var(--fold-ms) - 200ms) backwards;
+}
+@keyframes land-show {
+  from { opacity: 0; }
+}
+@keyframes land-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes land-in {
+  from { opacity: 0; transform: translateX(32px); }
 }
 
 .makeup-sheet {
