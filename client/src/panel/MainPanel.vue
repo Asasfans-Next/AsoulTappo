@@ -394,8 +394,10 @@ watch(() => ground.aulos, () => {
 });
 onBeforeUnmount(() => window.clearTimeout(markSwapTimer));
 
-/** A key's badge: those of its pages together. */
-const keyBadge = (key: NavKey) => key.pages.reduce((n, p) => n + badgeOf(p), 0);
+/** A key's badge: those of its pages together. The calendar's shows today's check-in alone while it waits, as the
+ *  check-in's own key did, and the live count after. */
+const keyBadge = (key: NavKey) =>
+  (key.pages.includes("checkin") && badgeOf("checkin")) || key.pages.reduce((n, p) => n + badgeOf(p), 0);
 function badgeOf(id: Page): number {
   if (id === "resonance") return draws.value;
   if (id === "checkin") return status.value?.checkin?.available ? 1 : 0;
