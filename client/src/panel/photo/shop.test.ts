@@ -371,6 +371,21 @@ describe("going between events", () => {
     expect(s.shopSeries.value).toBe("a");
   });
 
+  it("goes the way it was stepped, round the end too, and by order when picked", async () => {
+    fake.shelf.value = ["a", "b", "c"];
+    const s = await shop();
+    s.stepEvent(-1);
+    expect(s.shopSeries.value).toBe("c");
+    expect(s.eventDir.value).toBe(-1);
+    s.stepEvent(1);
+    expect(s.shopSeries.value).toBe("a");
+    expect(s.eventDir.value).toBe(1);
+    s.pickSeries("b");
+    expect(s.eventDir.value).toBe(1);
+    s.pickSeries("a");
+    expect(s.eventDir.value).toBe(-1);
+  });
+
   it("marks the key while an event was never on show, and keeps what was seen", async () => {
     fake.shelf.value = ["a", "b"];
     let s = await shop();

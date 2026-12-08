@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // An event's signed poster on the official photocards' page (官周): its board (PosterBoard.vue) under the event's title
 // and how many pieces are in. An event with a key visual stands on it (PhotoBackdrop.vue) and has its title for a name.
-// The keys that pull are on the bar (PosterConsole.vue); the tab back to the event's box is along the page's edge
-// (SideRack.vue), and the key by the title shows every event (EventPicker.vue).
+// The keys that pull are on the bar (PosterConsole.vue); the words back to the event's box are under the title
+// (SideSwitch.vue), and the key by the title shows every event (EventPicker.vue). Another event's title and board go out
+// the way the event went and come in from the other side, as on the box's page (PhotoStage.vue).
 import { computed, watch } from "vue";
 import { getPoster, pieceCount } from "../../posters";
 import { seriesArt } from "../../photo/art";
@@ -11,6 +12,7 @@ import Icon from "../../ui/Icon.vue";
 import { titleVars, useTitleRatio } from "../photo/titleRatio";
 import EventsKey from "../photo/EventsKey.vue";
 import EventStep from "../photo/EventStep.vue";
+import { eventDir } from "../photo/shop";
 import PosterBoard from "./PosterBoard.vue";
 import { boardStage, playing, posterBusy, showPoster, shown } from "./shop";
 
@@ -41,14 +43,24 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
 </script>
 
 <template>
-  <section class="poster-stage" :class="{ calm: reducedMotion, staged: stage }" :style="tint">
-    <header class="title">
+  <section class="poster-stage" :class="{ calm: reducedMotion, staged: stage }" :style="{ ...tint, '--dir': eventDir }">
+    <header class="title" :class="{ sides: $slots.side }">
       <div class="keys">
-        <EventStep class="headline" :on-poster="!!stage" :disabled="posterBusy">
-          <img v-if="stage" class="event-title" :src="stage.title" :alt="poster?.name" :style="titleVars(titleRatio)" draggable="false" />
-          <h3 v-else>{{ poster?.name ?? "海报拼图" }}</h3>
-        </EventStep>
-        <p v-if="poster" class="total" :class="{ whole }"><b>{{ have }}</b><i>/ {{ n }}</i></p>
+        <div class="head">
+          <EventStep class="headline" :on-poster="!!stage" :disabled="posterBusy">
+            <Transition name="head" mode="out-in" :css="!reducedMotion">
+              <img
+                v-if="stage" :key="series" class="event-title" :src="stage.title" :alt="poster?.name" :style="titleVars(titleRatio)"
+                draggable="false"
+              />
+              <h3 v-else :key="series">{{ poster?.name ?? "海报拼图" }}</h3>
+            </Transition>
+          </EventStep>
+          <div v-if="$slots.side" class="side"><slot name="side" :ground="ground" /></div>
+        </div>
+        <Transition name="head" mode="out-in" :css="!reducedMotion">
+          <p v-if="poster" :key="poster.id" class="total" :class="{ whole }"><b>{{ have }}</b><i>/ {{ n }}</i></p>
+        </Transition>
         <div class="switch">
           <slot name="switch" :ground="ground"><span class="ui-eyebrow">POSTER</span></slot>
           <EventsKey v-if="(events ?? 0) > 1" :on-poster="!!stage" :disabled="posterBusy" :cue="!posterBusy" @open="emit('events')" />
@@ -58,14 +70,16 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
     </header>
 
     <div v-if="poster" class="slot">
-      <PosterBoard :key="poster.id" :poster-id="poster.id">
-        <button
-          v-if="playing" type="button" class="ui-btn small ghost skip" @click="boardStage?.skip()"
-        >
-          <Icon name="skip" :size="13" />跳过
-        </button>
-        <span v-else-if="whole" class="whole-tag"><Icon name="check" :size="13" />已拼满</span>
-      </PosterBoard>
+      <Transition name="board" mode="out-in" :css="!reducedMotion">
+        <PosterBoard :key="poster.id" :poster-id="poster.id">
+          <button
+            v-if="playing" type="button" class="ui-btn small ghost skip" @click="boardStage?.skip()"
+          >
+            <Icon name="skip" :size="13" />跳过
+          </button>
+          <span v-else-if="whole" class="whole-tag"><Icon name="check" :size="13" />已拼满</span>
+        </PosterBoard>
+      </Transition>
     </div>
   </section>
 </template>
@@ -87,8 +101,19 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
   font-size: 13px;
   letter-spacing: 0.22em;
 }
-.headline {
+.head {
+  position: relative;
   min-width: 0;
+}
+/* The switch to the event's box, under the title's right, by the key to the next event. */
+.side {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  white-space: nowrap;
+}
+.title.sides > .bar {
+  margin-top: 28px;
 }
 .event-title {
   display: block;
@@ -168,6 +193,29 @@ h3 {
   position: relative;
   flex: 1 1 0;
   min-height: 240px;
+}
+/* Another event: its title, count and board go out the way it went and come in from the other side (SWAP in
+ * PhotoStage.vue). */
+.head-enter-active,
+.board-enter-active {
+  transition: opacity 320ms var(--ease-out), transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.board-enter-active {
+  transition-delay: 50ms;
+}
+.head-leave-active,
+.board-leave-active {
+  transition: opacity 170ms cubic-bezier(0.4, 0, 1, 1), transform 170ms cubic-bezier(0.4, 0, 1, 1);
+}
+.head-enter-from,
+.board-enter-from {
+  opacity: 0;
+  transform: translateX(calc(var(--dir, 1) * 22px));
+}
+.head-leave-to,
+.board-leave-to {
+  opacity: 0;
+  transform: translateX(calc(var(--dir, 1) * -22px));
 }
 .skip,
 .whole-tag {

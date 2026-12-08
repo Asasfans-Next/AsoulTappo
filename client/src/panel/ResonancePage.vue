@@ -26,7 +26,7 @@ import SkinDetail from "./SkinDetail.vue";
 import HistoryDialog from "./HistoryDialog.vue";
 import PlateDetail from "./PlateDetail.vue";
 import {
-  albumSeries, breakOff, buyOnShelf, eventIds, eventSide, leaveShop, markEventVisited, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster,
+  albumSeries, breakOff, buyOnShelf, eventDir, eventIds, eventSide, leaveShop, markEventVisited, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster,
   posterSeries, resumeOnShelf, shelfIds, shopFresh, shopSeries, type EventSide,
 } from "./photo/shop";
 import { leavePosters, POSTER_POOL, posterBusy, pullOnBoard } from "./poster/shop";
@@ -43,7 +43,7 @@ const PhotoStage = defineAsyncComponent(loadPhotoStage);
 const PhotoConsole = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoConsole.vue")));
 const PhotoOverlays = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/PhotoOverlays.vue")));
 const PhotoBackdrop = defineAsyncComponent(loadPhotoBackdrop);
-const SideRack = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/SideRack.vue")));
+const SideSwitch = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/SideSwitch.vue")));
 const EventPicker = defineAsyncComponent(() => (__STANDALONE__ ? never() : import("./photo/EventPicker.vue")));
 // The posters' page and its dialog: only where a server has posters.
 const loadPosterStage = () => (__STANDALONE__ ? never() : import("./poster/PosterStage.vue"));
@@ -104,9 +104,16 @@ const photos = computed(() => official.value && side.value === "box");
 /** The event's poster is on show. */
 const posters = computed(() => official.value && side.value === "poster" && !!posterId.value);
 
+/** Which way the pages go when they switch: across, to the poster after the box (1) or back (-1), or up for another pool
+ *  (0). */
+const slide = ref<-1 | 0 | 1>(0);
 function pickSide(to: EventSide) {
-  if (!photoBusy.value && !posterBusy.value) eventSide.value = to;
+  if (photoBusy.value || posterBusy.value) return;
+  slide.value = to === "poster" ? 1 : -1;
+  eventSide.value = to;
 }
+watch(() => ui.pool, () => { slide.value = 0; });
+watch(event, () => { slide.value = eventDir.value; });
 /** Every event, picked from by the title (EventPicker.vue). */
 const eventsOpen = ref(false);
 const posterOf = computed(() => Object.fromEntries(posterIds.value.map((id) => [seriesOfPoster(id), id])));
@@ -287,18 +294,17 @@ async function nextBatch() {
     <p v-if="photos ? photoError && !photoOver : posters ? posterError : error" class="ui-error" role="alert">
       {{ photos ? photoError : posters ? posterError : error }}
     </p>
-    <div class="pools">
-    <SideRack
-      v-if="official && hasBox && posterId" :series="event" :poster="posterId" :side="side" :disabled="photoBusy || posterBusy"
-      :inert="!!poster || panelGround.whole" :class="{ away: !!poster || panelGround.whole }" @pick="pickSide"
-    />
+    <div class="pools" :style="{ '--slide-x': `${slide * 24}px`, '--slide-y': slide ? '0px' : '8px' }">
     <Transition name="pool" mode="out-in" :css="!reducedMotion">
       <PhotoStage
-        v-if="photos" key="photocards" :series="shopSeries" :shelf="eventIds" :busy="photoBusy" :paused="!!photoOver || eventsOpen"
+        v-if="photos" key="photocards" :series="shopSeries" :busy="photoBusy" :paused="!!photoOver || eventsOpen"
         :events="eventIds.length" @inspect="photoOver = { ...$event, kind: 'card' }" @album="openAlbum" @events="eventsOpen = true"
       >
         <template #switch="{ ground }">
           <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="photoBusy" @update:model-value="ui.pool = $event" />
+        </template>
+        <template v-if="hasBox && posterId" #side="{ ground }">
+          <SideSwitch :side="side" :on-poster="ground === 'poster'" :disabled="photoBusy || posterBusy" @pick="pickSide" />
         </template>
       </PhotoStage>
       <PosterStage
@@ -306,6 +312,9 @@ async function nextBatch() {
       >
         <template #switch="{ ground }">
           <PoolTabs :model-value="poolId" :pools="pools" :ground="ground" :disabled="posterBusy" @update:model-value="ui.pool = $event" @near="near" />
+        </template>
+        <template v-if="hasBox && posterId" #side="{ ground }">
+          <SideSwitch :side="side" :on-poster="ground === 'poster'" :disabled="photoBusy || posterBusy" @pick="pickSide" />
         </template>
       </PosterStage>
       <BannerStage
@@ -461,19 +470,12 @@ async function nextBatch() {
 .resonance-page > .ui-error {
   margin: 10px 20px 0 16px;
 }
-/* The pages of the pools, with the official page's tabs along their left edge (SideRack.vue). */
+/* The pages of the pools. */
 .pools {
   position: relative;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-}
-.pools > .side-rack {
-  transition: opacity var(--dur-base), translate var(--dur-base) var(--ease-out);
-}
-.pools > .side-rack.away {
-  opacity: 0;
-  translate: -12px -54%;
 }
 .console {
   position: sticky;
@@ -624,19 +626,21 @@ async function nextBatch() {
   --paper: 0;
   color: var(--ground-ink, currentColor);
 }
-/* Switching pools: the stage crosses over, the bar under it stays. */
+/* Switching pools: the stage crosses over, the bar under it stays. Between an event's box and its poster the pages go
+ * across, the way the words under the title read (`slide`). */
 .pool-enter-active {
-  transition: opacity 240ms, transform 320ms var(--ease-out);
+  transition: opacity 300ms var(--ease-out), transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .pool-leave-active {
-  transition: opacity 120ms var(--ease-in);
+  transition: opacity 170ms cubic-bezier(0.4, 0, 1, 1), transform 170ms cubic-bezier(0.4, 0, 1, 1);
 }
 .pool-enter-from {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translate(var(--slide-x, 0px), var(--slide-y, 8px));
 }
 .pool-leave-to {
   opacity: 0;
+  transform: translateX(calc(var(--slide-x, 0px) * -1));
 }
 .pity.legendary .ui-bar > i {
   background: var(--grad-gold);

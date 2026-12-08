@@ -13,12 +13,10 @@ import { createShelf, SHELF_FOOT, SHELF_ROOM, type Face, type Shelf } from "../.
 import * as photoSound from "../../photo/sound";
 import { photoView } from "../../stores/photocards";
 import { reducedMotion } from "../../stores/theme";
-import { groundFoot, resumeOnShelf, shelfStage } from "./shop";
+import { eventDir, groundFoot, resumeOnShelf, shelfStage } from "./shop";
 
 const props = defineProps<{
   series: string;
-  /** Every series on sale, in shelf order. */
-  shelf: string[];
   busy: boolean;
   /** A dialog lies over the page: what is here stands still. */
   paused?: boolean;
@@ -146,13 +144,14 @@ watch(() => props.hold, (on) => {
   if (on) up.value = late.value = false;
   else heldTimer = window.setTimeout(() => { if (scene.value && mount && !up.value) comeIn(scene.value); }, reducedMotion.value ? 0 : HELD_MS);
 });
-function stop(): void {
+/** Lets the canvas go; with [keep] the box stays as a picture, for the page that fades out around it. */
+function stop(keep = false): void {
   clearTimeout(cycle);
   clearTimeout(warmTimer);
   clearTimeout(lateTimer);
   clearTimeout(heldTimer);
   shelfStage.value = null;
-  mount?.release();
+  mount?.release(keep);
   mount = null;
   scene.value?.dispose();
   scene.value = null;
@@ -192,7 +191,7 @@ watch([() => props.series, waiting, size] as const, ([id, n, of], [was]) => {
   if (!s) return;
   if (id === was) s.waiting(n, of);
   else if (art) {
-    s.change(art, facesOf(photoItems(id)), props.shelf.indexOf(id) < props.shelf.indexOf(was) ? -1 : 1, n, of);
+    s.change(art, facesOf(photoItems(id)), eventDir.value, n, of);
     arm();
   }
   wake();
@@ -229,7 +228,8 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   scroller?.removeEventListener("scroll", onScroll);
   groundFoot.value = null;
-  stop();
+  // A page that goes away fades out after this (Transition): what was on the shelf goes with it.
+  stop(true);
 });
 
 // ---------------------------------------------------------------- pointer

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // An event's box of photocards on the official page of the resonance page (官周): the box and what comes in it on the
 // left (PhotoShelf.vue), the series on a sheet of paper beside it: how much of it the save holds, then a row a kind with
-// its odds and one pip a card. Every card of the series goes by underneath. Along the page's edge, the tabs between the
-// event's box and its signed poster (SideRack.vue); by the title, the key to every event (EventPicker.vue). A limited
-// pool's tabs, the page's bar and its dialogs are the resonance page's.
+// its odds and one pip a card. Every card of the series goes by underneath. Under the title, the words between the
+// event's box and its signed poster (SideSwitch.vue); by it, the key to every event (EventPicker.vue). A limited pool's
+// tabs, the page's bar and its dialogs are the resonance page's.
 // A series with a key visual has its page on a stage (PhotoBackdrop.vue), with the event's title as its own. The page
 // opens on the key visual alone, over the whole panel: it comes up out of the paper, the title lights up on it, then the
 // focus goes over to the box, and the title to its place. Pressing the title brings the key visual back.
@@ -24,13 +24,11 @@ import { oddsText } from "./odds";
 import { titleVars, useTitleRatio } from "./titleRatio";
 import EventsKey from "./EventsKey.vue";
 import EventStep from "./EventStep.vue";
-import { groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster } from "./shop";
+import { eventDir, groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster } from "./shop";
 
 const props = defineProps<{
   /** The series on show. */
   series: string;
-  /** Every series on sale, in shelf order. */
-  shelf: string[];
   /** A box is being bought or opened over the page. */
   busy: boolean;
   /** A dialog lies over the page. */
@@ -46,9 +44,11 @@ const emit = defineEmits<{
 
 const pageActive = usePageActive();
 const still = computed(() => !pageActive.value || props.busy || props.paused || !!poster.value);
-const view = computed(() => photoView(props.series));
-const info = computed(() => manifest.photocards.find((s) => s.id === props.series));
-const items = computed(() => photoItems(props.series));
+/** The series the sheet and the strip show: another one comes in once they have gone out of the way. */
+const shown = ref(props.series);
+const view = computed(() => photoView(shown.value));
+const info = computed(() => manifest.photocards.find((s) => s.id === shown.value));
+const items = computed(() => photoItems(shown.value));
 const size = computed(() => view.value.cfg?.size ?? 0);
 
 /** What the pips show. It follows the save's cards, but not while the page is covered: they light up one by one once it
@@ -60,7 +60,7 @@ const STEP_MS = 90;
 let known = !!view.value.save;
 let timers: number[] = [];
 const clearTimers = () => { for (const t of timers) window.clearTimeout(t); timers = []; };
-watch([() => props.series, () => view.value.owned, () => props.busy], ([series, owned, busy], before) => {
+watch([shown, () => view.value.owned, () => props.busy], ([series, owned, busy], before) => {
   if (busy) return;
   clearTimers();
   const fresh = items.value.filter((i) => owned.has(i.id) && !lit.value.has(i.id));
@@ -106,6 +106,7 @@ watch(pointed, (kind) => { groundKind.value = kind; });
 
 // ---------------------------------------------------------------- the stage
 const stage = computed(() => seriesArt(props.series)?.stage ?? null);
+const name = computed(() => manifest.photocards.find((s) => s.id === props.series)?.name);
 const rgb = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
 /** What the pool keys stand on, and the key visual's own dark and mist for them (`.on-poster`). */
 const ground = computed<"paper" | "poster">(() => (stage.value ? "poster" : "paper"));
@@ -129,12 +130,27 @@ const OPENING = { title: 1150, over: 2750, patience: 1400 };
 /** The title on the key visual: how wide, in what part of the panel at least, how far from the page's left edge, where it
  *  would be cut off, and how far up from the panel's bottom. */
 const TITLE = { wide: 580, part: 0.42, clear: 22, below: 44 / 700 };
+/** How far the switches under way have moved [el] from its place, up to [top]. */
+function moved(el: Element, top: Element): [number, number] {
+  let x = 0, y = 0;
+  for (let e: Element | null = el; e && e !== top; e = e.parentElement) {
+    const t = getComputedStyle(e).transform;
+    if (t && t !== "none") {
+      const m = new DOMMatrixReadOnly(t);
+      x += m.m41;
+      y += m.m42;
+    }
+  }
+  return [x, y];
+}
 function measure(): void {
   const slot = slotEl.value, main = rootEl.value?.closest(".main"), ground = main?.querySelector(".page-ground")?.getBoundingClientRect();
-  const r = slot?.getBoundingClientRect(), page = rootEl.value?.getBoundingClientRect();
-  if (!r?.width || !page || !ground?.width) return;
+  const box = slot?.getBoundingClientRect();
+  if (!slot || !main || !box?.width || !rootEl.value || !ground?.width) return;
+  const [dx, dy] = moved(slot, main), r = { left: box.left - dx, top: box.top - dy, width: box.width, height: box.height };
+  const page = rootEl.value.getBoundingClientRect(), [px] = moved(rootEl.value, main);
   groundTitle.value = { x: r.left, y: r.top, w: r.width, h: r.height };
-  const room = ground.width - 2 * (page.left - ground.left + TITLE.clear);
+  const room = ground.width - 2 * (page.left - px - ground.left + TITLE.clear);
   const w = Math.min(Math.max(TITLE.wide, ground.width * TITLE.part), room), k = w / r.width;
   away.value = {
     x: ground.left + (ground.width - w) / 2 - r.left, y: ground.bottom - ground.height * TITLE.below - r.height * k - r.top, k,
@@ -246,6 +262,39 @@ const strip = computed(() => {
 function look(item: PhotoItem, e: Event) {
   emit("inspect", { item, list: items.value, from: placeOf(e.currentTarget as HTMLElement) });
 }
+// Another series: the sheet and the strip go out the way the event went, then come in with it from the other side, in
+// step with the title (`.head-*`).
+const SWAP = { out: 170, in: 420, shift: 18, lag: 50 };
+let swaps = 0;
+let motions: Animation[] = [];
+async function swapTo(to: string): Promise<void> {
+  const mine = ++swaps, els = [sheetEl.value, stripEl.value].filter((el): el is HTMLElement => !!el?.animate);
+  if (reducedMotion.value || !pageActive.value || !els.length) {
+    for (const a of motions.splice(0)) a.cancel();
+    shown.value = to;
+    return;
+  }
+  const dir = eventDir.value, x = (by: number) => `translateX(${by * SWAP.shift}px)`;
+  // From wherever a switch before this one has them.
+  const from = els.map((el) => { const c = getComputedStyle(el); return { opacity: c.opacity, transform: c.transform }; });
+  for (const a of motions.splice(0)) a.cancel();
+  const out = els.map((el, i) => el.animate([from[i]!, { opacity: 0, transform: x(-dir) }], {
+    duration: SWAP.out, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards",
+  }));
+  motions = out;
+  await Promise.all(out.map((a) => a.finished.catch(() => undefined)));
+  if (mine !== swaps) return;
+  shown.value = to;
+  await nextTick();
+  if (mine !== swaps) return;
+  for (const a of motions.splice(0)) a.cancel();
+  motions = els.map((el, i) => el.animate([{ opacity: 0, transform: x(dir) }, { opacity: 1, transform: "none" }], {
+    duration: SWAP.in, delay: i * SWAP.lag, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards",
+  }));
+}
+watch(() => props.series, (to) => { if (to !== shown.value) void swapTo(to); });
+onBeforeUnmount(() => { swaps++; for (const a of motions.splice(0)) a.cancel(); });
+
 let resize: ResizeObserver | undefined;
 onMounted(() => {
   resize = new ResizeObserver(() => {
@@ -264,10 +313,10 @@ onBeforeUnmount(() => resize?.disconnect());
 <template>
   <section
     ref="rootEl" class="photo-stage" :class="{ calm: reducedMotion, glides, run: gliding, staged: stage, poster: stage && poster }"
-    :style="{ '--pace': pace }"
+    :style="{ '--pace': pace, '--dir': eventDir }"
   >
     <PhotoShelf
-      class="shelf" :series="series" :shelf="shelf" :busy="busy" :paused="paused" :kind="pointed" :hold="!!poster" :staged="!!stage"
+      class="shelf" :series="series" :busy="busy" :paused="paused" :kind="pointed" :hold="!!poster" :staged="!!stage"
       :inert="!!poster"
       @inspect="(item, from) => emit('inspect', { item, list: items, from })" @show="front = $event"
     />
@@ -283,19 +332,20 @@ onBeforeUnmount(() => resize?.disconnect());
           <div v-if="stage" :key="stage.id">
             <div ref="slotEl" class="slot" :style="titleStyle">
               <button
-                type="button" class="event-title" :class="{ unlit, lighting }" :disabled="busy" :aria-label="`${info?.name} 主视觉`"
+                type="button" class="event-title" :class="{ unlit, lighting }" :disabled="busy" :aria-label="`${name} 主视觉`"
                 :style="{ '--x': `${away.x}px`, '--y': `${away.y}px`, '--k': away.k, '--art': `url(${stage.title})` }"
                 @click="poster ? toPage() : showPoster()"
               >
-                <img :src="stage.title" :alt="info?.name" draggable="false" />
+                <img :src="stage.title" :alt="name" draggable="false" />
                 <i class="gleam" aria-hidden="true"></i>
               </button>
             </div>
-            <h3 class="small">官周小卡</h3>
+            <h3 v-if="!$slots.side" class="small">官周小卡</h3>
           </div>
           <h3 v-else ref="titleEl">官周小卡</h3>
         </Transition>
         </EventStep>
+        <div v-if="$slots.side" class="side" :inert="!!poster"><slot name="side" :ground="ground" /></div>
       </header>
 
       <div ref="sheetEl" class="sheet" :inert="!!poster">
@@ -307,15 +357,13 @@ onBeforeUnmount(() => resize?.disconnect());
           </Transition>
         </div>
 
-        <Transition name="series" mode="out-in" :css="!reducedMotion">
-          <header :key="series" class="series" :class="{ staged: stage }">
-            <p class="event">{{ info?.event }}</p>
-            <h4 v-if="!stage">{{ info?.name }}</h4>
-            <p class="facts"><span v-if="size">每盒 {{ size }} 张</span><span v-if="view.cfg && view.cfg.sure !== false">必有稀有</span></p>
-            <p class="total"><b>{{ got }}</b><i>/ {{ items.length }}</i></p>
-            <span class="bar" aria-hidden="true"><i :style="{ width: fill }"></i></span>
-          </header>
-        </Transition>
+        <header class="series" :class="{ staged: stage }">
+          <p class="event">{{ info?.event }}</p>
+          <h4 v-if="!stage">{{ info?.name }}</h4>
+          <p class="facts"><span v-if="size">每盒 {{ size }} 张</span><span v-if="view.cfg && view.cfg.sure !== false">必有稀有</span></p>
+          <p class="total"><b>{{ got }}</b><i>/ {{ items.length }}</i></p>
+          <span class="bar" aria-hidden="true"><i :style="{ width: fill }"></i></span>
+        </header>
 
         <ul class="kinds" @pointerleave="pointed = null">
           <li v-for="r in rows" :key="r.kind">
@@ -487,10 +535,20 @@ h3 {
   from { background-position: 130% 0; }
   to { background-position: -30% 0; }
 }
-h3.small {
+/* The pool's name, or the switch to the event's poster, by the title's foot. */
+h3.small,
+.staged .side {
   position: absolute;
   right: 0;
   bottom: 9px;
+}
+.staged .side {
+  bottom: 5px;
+}
+.side {
+  margin-top: 2px;
+}
+h3.small {
   font: 800 var(--fs-strong)/1 var(--font);
   letter-spacing: 0.1em;
   color: #fff;
@@ -505,6 +563,7 @@ h3.small {
 /* While the key visual is seen by itself what lies on it is out of the way; then it comes back, the box first. */
 .staged .switch,
 .staged .small,
+.staged .side,
 .staged .sheet,
 .staged .strip {
   transition: opacity 420ms var(--ease-out) 620ms, transform 680ms var(--ease-out) 580ms;
@@ -514,6 +573,7 @@ h3.small {
 }
 .poster .switch,
 .poster .small,
+.poster .side,
 .poster .sheet,
 .poster .strip {
   opacity: 0;
@@ -692,28 +752,20 @@ h3.small {
   grid-area: 1 / 2 / 3 / 3;
   align-self: end;
 }
+/* Another event's title goes out the way the event went and comes in from the other side, as the sheet does (SWAP). */
 .head-enter-active {
-  transition: opacity 300ms;
+  transition: opacity 320ms var(--ease-out), transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .head-leave-active {
-  transition: opacity 140ms var(--ease-in);
+  transition: opacity 170ms cubic-bezier(0.4, 0, 1, 1), transform 170ms cubic-bezier(0.4, 0, 1, 1);
 }
-.head-enter-from,
+.head-enter-from {
+  opacity: 0;
+  transform: translateX(calc(var(--dir, 1) * 22px));
+}
 .head-leave-to {
   opacity: 0;
-}
-.series-enter-active {
-  transition: opacity 260ms, transform 360ms var(--ease-out);
-}
-.series-leave-active {
-  transition: opacity 140ms var(--ease-in);
-}
-.series-enter-from {
-  opacity: 0;
-  transform: translateX(14px);
-}
-.series-leave-to {
-  opacity: 0;
+  transform: translateX(calc(var(--dir, 1) * -22px));
 }
 
 /* A row a kind, a hairline between them: one of its cards a little askew, its name and count, what it is at a bag, and

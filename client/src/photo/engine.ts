@@ -28,8 +28,9 @@ export interface Mount {
   show(on: boolean): void;
   /** Another scene in the same place. */
   swap(scene: Scene): void;
-  /** Gives the canvas back to the view under it. */
-  release(): void;
+  /** Gives the canvas back to the view under it; with [keep], a still picture of the view stays in its place, for a page
+   *  that fades out after it let go. */
+  release(keep?: boolean): void;
 }
 
 /** The longest step of time a frame takes: a window that was away does not jump. */
@@ -298,10 +299,11 @@ export function mountScene(host: HTMLElement, scene: Scene, { bare = false, laye
       e.scene = next;
       fit(e);
     },
-    release() {
+    release(keep = false) {
       const at = stack.indexOf(e);
       e.observer.disconnect();
-      e.still?.remove();
+      if (keep && at >= 0 && e === top() && e.shown) keepStill(e);
+      else if (!keep) e.still?.remove();
       if (at < 0) return;
       const was = e === top();
       stack.splice(at, 1);

@@ -29,13 +29,19 @@ export const shopSeries = computed(() => {
   const ids = eventIds.value;
   return ids.includes(picked.value) ? picked.value : shelfIds.value.find((id) => photoView(id).opening) ?? ids[0] ?? "";
 });
-export function pickSeries(id: string): void {
-  if (!photoBusy.value) picked.value = id;
+/** Which way the event on show last went: 1 on to a later one, -1 back to an earlier one. */
+export const eventDir = ref<1 | -1>(1);
+export function pickSeries(id: string, dir?: 1 | -1): void {
+  if (photoBusy.value) return;
+  const ids = eventIds.value, from = ids.indexOf(shopSeries.value), to = ids.indexOf(id);
+  if (dir) eventDir.value = dir;
+  else if (from >= 0 && to >= 0 && to !== from) eventDir.value = to > from ? 1 : -1;
+  picked.value = id;
 }
 /** Shows the event before or after the one on show, round. */
 export function stepEvent(by: 1 | -1): void {
   const ids = eventIds.value, at = ids.indexOf(shopSeries.value);
-  if (ids.length > 1) pickSeries(ids[(at + by + ids.length) % ids.length]!);
+  if (ids.length > 1) pickSeries(ids[(at + by + ids.length) % ids.length]!, by);
 }
 /** What of an event is on show: its box of photocards, or its signed poster to piece together. */
 export type EventSide = "box" | "poster";
