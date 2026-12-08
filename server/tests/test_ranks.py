@@ -193,8 +193,11 @@ def test_the_hall_of_fame_lists_who_finished_each_poster_in_order():
     finish(g, a, NOW - 2000)
     g.store.set_poster_save(c, POSTER, b"\x01", 1, 0, 1, 0)  # not whole
     out = ranks(g, t, "posters")
-    assert [(p["id"], p["count"]) for p in out["posters"]] == [(POSTER, 2)]
-    assert [(r["rank"], r["nick"], r["at"]) for r in out["posters"][0]["rows"]] == [
+    hall = {p["id"]: p for p in out["posters"]}
+    assert hall[POSTER]["count"] == 2
+    # Every other open poster of the example economy has nobody yet.
+    assert all(p["count"] == 0 and not p["rows"] for k, p in hall.items() if k != POSTER)
+    assert [(r["rank"], r["nick"], r["at"]) for r in hall[POSTER]["rows"]] == [
         (1, "乙", NOW - 3000), (2, "甲", NOW - 2000)]
     assert out["me"] == {"off": None, "done": {POSTER: {"rank": 2, "at": NOW - 2000}}}
     assert ranks(g, tok(3), "posters")["me"] == {"off": None, "done": {}}
