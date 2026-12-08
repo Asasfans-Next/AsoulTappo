@@ -1,7 +1,7 @@
 // Draws the things of a photocard scene: the desk, the box, silver bags, cards, light. A view sets the frame and asks
 // for its things from back to front; each is drawn from its model alone, so several views share one painter.
 // Bags, boxes and cards come after solid() and a cleared depth. Flat things turn the depth test off by themselves.
-import { seriesArt, type CardInfo } from "./art";
+import { seriesArt, TABLE, type CardInfo } from "./art";
 import * as G from "./gl";
 import { P, type GL, type Mat4, type Pose, type Program, type Uniforms, type Vec2, type Vec3, type Vec4 } from "./gl";
 import type { Kit } from "./kit";
@@ -117,7 +117,7 @@ export interface Bit {
 }
 
 /** Light nobody has coloured yet. */
-export const PALE: readonly Vec3[] = [[0.86, 0.84, 0.94]];
+export const PALE: readonly Vec3[] = [TABLE.pale];
 /** How strong a bag's light is, how far up it reaches, and how far down it sits: the nearer the mouth, the wider it
  * fans. `warm` and `dusk`: how far the desk takes its colours and goes dark. */
 export interface Glow { power: number; reach: number; deep: number; warm: number; dusk: number }
@@ -467,13 +467,15 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     desk(w, h, dark, tone, lights, lift = 0, cover = 1, at = [0, 0], series) {
       gl.disable(gl.DEPTH_TEST);
       blend("over");
-      const far = series ? kit.floor(series) : null, ground = far && seriesArt(series!)!.stage!.look.ground;
+      const far = series ? kit.floor(series) : null, look = far ? seriesArt(series!)!.stage!.look : null;
+      const ground = look?.ground, table = look?.table ?? TABLE;
       progs.desk.use();
       progs.desk.tex("u_noise", 1, tex.noise);
       progs.desk.tex("u_far", 2, far ?? tex.noise);
       flat(progs.desk, G.ident(), [w + 60, h + 60], {
         u_view: [w, h], u_spot: dark, u_toneAmt: tone, u_lampAt: [lamp[0], lamp[1]], u_lift: lift, u_cover: cover,
         u_coverAt: at, u_floor: far ? 1 : 0, u_top: ground?.[0] ?? [0, 0, 0], u_bottom: ground?.[1] ?? [0, 0, 0], ...lightU(lights),
+        u_tint: table.tint, u_ray: table.ray,
       });
     },
     disc(x, y, w, h, color, alpha, soft) {

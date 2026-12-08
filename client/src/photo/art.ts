@@ -33,7 +33,13 @@ export interface StageLook {
   lamps: readonly Vec2[];
   /** The members from left to right as they stand in it; Bella, Eileen and Diana where it does not say. */
   members?: readonly string[];
+  /** The table a box of the series is opened on, where it is not the first series' violet (TABLE): the hue of its glow
+   *  and shade (largest channel 1), its lamps' beams, and the light a card is looked at under. */
+  table?: TableLook;
 }
+export interface TableLook { tint: Vec3; ray: Vec3; pale: Vec3 }
+/** The first series' table, and what one says nothing of has. */
+export const TABLE: TableLook = { tint: [0.74, 0.62, 1], ray: [0.6, 0.54, 1], pale: [0.86, 0.84, 0.94] };
 /** What a series looks like as a whole. */
 export interface SeriesLook {
   /** The colour of its box's board, and of the same board where it is rubbed. */

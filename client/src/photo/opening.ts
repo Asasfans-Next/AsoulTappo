@@ -1,4 +1,4 @@
-// Opening a box: the purple box lands and opens, its silver bags come out, each is torn along its top and gives up one
+// Opening a box: the box lands and opens, its silver bags come out, each is torn along its top and gives up one
 // card, face down; a card turns over on its own, a sideways one (two members, or the group) stops the table and turns
 // over in the dark. A signed one is held up while its signature is written.
 // The light in a bag tells what is in it as it is torn: one colour for each member on the card, gold for a signed one.
@@ -214,6 +214,8 @@ type Live = () => boolean;
 
 export function createOpening(gl: GL, kit: Kit, painter: Painter, options: OpeningOptions): Opening {
   const { art, skipIntro = false, calm = false, rest: rests = REST } = options;
+  /** Light nobody has coloured yet, on this series' table. */
+  const pale: readonly Vec3[] = art.stage?.look.table ? [art.stage.look.table.pale] : PALE;
   const snd: PhotoSound = options.sound ?? photoSound;
   const time = createTimeline();
   const { tween, wait } = time;
@@ -256,7 +258,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
   const bags = options.deal.map(infoOf).map((info, i) => makeBag(i, makeCard(info)));
   const cards = bags.map((b) => b.card);
   const scene: Scene = {
-    spot: 0, dusk: 0, warm: 0, lights: PALE, toneAmt: 0, rays: 0, rayAt: P(), flash: 0, flashTone: [1, 1, 1],
+    spot: 0, dusk: 0, warm: 0, lights: pale, toneAmt: 0, rays: 0, rayAt: P(), flash: 0, flashTone: [1, 1, 1],
     cover: 1, coverAt: [0, 0], lensX: 0, lensY: 0, lift: 0,
   };
   const RANK = (c: Card) => (c.info.signed ? 3 : c.info.kind === "group" ? 2 : c.info.kind === "duo" ? 1 : 0);
@@ -1206,7 +1208,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
     c.state = "inspect";
     shown = c;
     snd.slide(0.5, 1.1);
-    scene.lights = PALE;
+    scene.lights = pale;
     void tween(scene, { spot: 0.82 }, 560, E.flow);
     await tween(c.p, { x: 0, y: -8, z: 120, s: c.info.land ? 1.6 : 1.28, rz: 0 }, 620, E.flow);
     setPhase("end");

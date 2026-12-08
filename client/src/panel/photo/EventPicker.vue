@@ -207,7 +207,7 @@ function pick(id: string): void {
   padding: 4px 8px;
   border-radius: 999px;
   background: #fff;
-  color: color-mix(in oklab, rgb(var(--board)) 40%, #1b1030);
+  color: color-mix(in oklab, rgb(var(--board)) 40%, #000);
   font: 800 11px/1 var(--font);
   letter-spacing: 0.08em;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);

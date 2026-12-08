@@ -85,7 +85,7 @@ function onKey(e: KeyboardEvent): void {
   pointer-events: none;
 }
 .side-rack.light {
-  --ink: color-mix(in oklab, rgb(var(--board)) 22%, #1b1030);
+  --ink: color-mix(in oklab, rgb(var(--board)) 34%, #000);
 }
 /* A tab stands out of the page's edge by this much while tucked in, and by all of it when pulled out. */
 .tab {

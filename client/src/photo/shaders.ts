@@ -786,6 +786,8 @@ uniform sampler2D u_far;   // the key visual, far out of focus
 uniform float u_floor;     // 1: it is the stage's floor
 uniform vec3 u_top;        // the colours the key visual lies on
 uniform vec3 u_bottom;
+uniform vec3 u_tint;       // the hue of the table's glow and shade, as the first series' violet is (TINT)
+uniform vec3 u_ray;        // the lamps' beams
 uniform float u_spot;      // 1: everything but the middle falls dark
 uniform float u_toneAmt;
 uniform vec2 u_lampAt;
@@ -794,6 +796,9 @@ uniform float u_cover;     // 1: it lies there; on the way there it closes in on
 uniform vec2 u_coverAt;
 out vec4 o_c;
 ${LIGHT}
+const vec3 TINT = vec3(0.74, 0.62, 1.0);
+// A violet of the first series in the table's own hue.
+vec3 tinted(vec3 c) { return c * u_tint / TINT; }
 vec3 deskAt(vec2 p) {
   float d = length((p - vec2(0.0, -30.0)) / vec2(560.0, 400.0));
   vec3 col = mix(vec3(0.245, 0.205, 0.300), vec3(0.088, 0.072, 0.115), smoothstep(0.0, 1.25, d));
@@ -827,21 +832,21 @@ vec3 floorAt(vec2 p) {
   col += far * mix(0.03, 0.60, rim) * mix(1.0, 0.14, smoothstep(-0.5, 0.30, at.y));
   vec2 q = (p - vec2(0.0, -8.0)) / vec2(430.0, 300.0), top = vec2(0.5, -0.56) * u_view;
   float lamps = ray(p, vec2(-top.x * 0.78, top.y), vec2(-40.0, 190.0), 130.0) + ray(p, vec2(top.x * 0.82, top.y), vec2(60.0, 200.0), 140.0);
-  col += vec3(0.60, 0.54, 1.0) * 0.15 * lamps;
-  return col + vec3(0.100, 0.084, 0.138) * exp(-dot(q, q) * 1.5) + vec3(0.030, 0.026, 0.042) * (1.0 - smoothstep(0.62, 1.12, length(q)));
+  col += u_ray * 0.15 * lamps;
+  return col + tinted(vec3(0.100, 0.084, 0.138)) * exp(-dot(q, q) * 1.5) + tinted(vec3(0.030, 0.026, 0.042)) * (1.0 - smoothstep(0.62, 1.12, length(q)));
 }
 void main() {
   vec2 p = (v_uv - 0.5) * u_view;
   vec3 tone = lightBand(p.x / 240.0, 0.75);
   vec3 col = u_floor > 0.5 ? floorAt(p) : deskAt(p);
-  col += vec3(0.030, 0.026, 0.036) * exp(-dot(p - u_lampAt, p - u_lampAt) / 60000.0);
+  col += tinted(vec3(0.030, 0.026, 0.036)) * exp(-dot(p - u_lampAt, p - u_lampAt) / 60000.0);
   float g = texture(u_noise, p / 3.1).r + texture(u_noise, p / 7.7 + 0.3).g - 1.0;
   col *= 1.0 + g * 0.07 * (1.0 - 0.5 * u_floor);
-  vec3 spot = vec3(0.040, 0.033, 0.054) + (tone * 0.16 + vec3(0.05)) * exp(-dot(p, p) / 90000.0);
+  vec3 spot = tinted(vec3(0.040, 0.033, 0.054)) + (tone * 0.16 + vec3(0.05)) * exp(-dot(p, p) / 90000.0);
   col = mix(col, spot, u_spot * 0.92);
   col += tone * u_toneAmt * (0.10 + 0.22 * exp(-dot(p, p) / 120000.0));
   col += (texture(u_noise, v_uv * u_view / 1.7).b - 0.5) / 160.0;
-  col += u_lift * vec3(0.09, 0.07, 0.11);
+  col += u_lift * tinted(vec3(0.09, 0.07, 0.11));
   float far = length((p - u_coverAt) / vec2(1.0, 0.86)) / length(u_view);
   o_c = vec4(col, smoothstep(0.0, 1.0, clamp(u_cover * 2.1 - 1.1 + far * 1.1 / 0.72, 0.0, 1.0)));
 }`;
