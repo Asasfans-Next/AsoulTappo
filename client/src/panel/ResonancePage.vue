@@ -26,7 +26,7 @@ import SkinDetail from "./SkinDetail.vue";
 import HistoryDialog from "./HistoryDialog.vue";
 import PlateDetail from "./PlateDetail.vue";
 import {
-  albumSeries, breakOff, buyOnShelf, eventIds, eventSide, leaveShop, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster,
+  albumSeries, breakOff, buyOnShelf, eventIds, eventSide, leaveShop, markEventVisited, markShopSeen, photoBusy, photoOver, pickSeries, PHOTO_POOL, poster,
   posterSeries, resumeOnShelf, shelfIds, shopFresh, shopSeries, type EventSide,
 } from "./photo/shop";
 import { leavePosters, POSTER_POOL, posterBusy, pullOnBoard } from "./poster/shop";
@@ -142,6 +142,8 @@ watch(() => official.value && pageActive.value && online.value, (on) => {
 }, { immediate: true });
 watch(() => photos.value && pageActive.value && shelfIds.value.join(), (ids) => { if (ids) markShopSeen(); }, { immediate: true });
 watch(photos, (on) => { if (!on) leaveShop(); });
+// An event on show was seen: the key to every event marks those never on show (EventsKey.vue).
+watch(() => official.value && pageActive.value && event.value, (id) => { if (id) markEventVisited(id); }, { immediate: true });
 watch(() => official.value && postersOn.value && pageActive.value && online.value, (on) => {
   if (on) void loadPosters();
 }, { immediate: true });

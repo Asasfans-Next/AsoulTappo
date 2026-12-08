@@ -9,6 +9,8 @@ import { seriesArt } from "../../photo/art";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
 import { titleVars, useTitleRatio } from "../photo/titleRatio";
+import EventsKey from "../photo/EventsKey.vue";
+import EventStep from "../photo/EventStep.vue";
 import PosterBoard from "./PosterBoard.vue";
 import { boardStage, playing, posterBusy, showPoster, shown } from "./shop";
 
@@ -42,19 +44,14 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
   <section class="poster-stage" :class="{ calm: reducedMotion, staged: stage }" :style="tint">
     <header class="title">
       <div class="keys">
-        <div class="headline">
+        <EventStep class="headline" :on-poster="!!stage" :disabled="posterBusy">
           <img v-if="stage" class="event-title" :src="stage.title" :alt="poster?.name" :style="titleVars(titleRatio)" draggable="false" />
           <h3 v-else>{{ poster?.name ?? "海报拼图" }}</h3>
-        </div>
+        </EventStep>
         <p v-if="poster" class="total" :class="{ whole }"><b>{{ have }}</b><i>/ {{ n }}</i></p>
         <div class="switch">
           <slot name="switch" :ground="ground"><span class="ui-eyebrow">POSTER</span></slot>
-          <button
-            v-if="(events ?? 0) > 1" type="button" class="ui-tab small events-key" :class="{ 'on-poster': stage }" :disabled="posterBusy"
-            aria-haspopup="dialog" @click="emit('events')"
-          >
-            <Icon name="ticket" :size="14" />全部演出<i class="n">{{ events }}</i>
-          </button>
+          <EventsKey v-if="(events ?? 0) > 1" :on-poster="!!stage" :disabled="posterBusy" :cue="!posterBusy" @open="emit('events')" />
         </div>
       </div>
       <span v-if="poster" class="bar" aria-hidden="true"><i :style="{ width: `${n ? (have / n) * 100 : 0}%` }"></i></span>
@@ -91,20 +88,14 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
   letter-spacing: 0.22em;
 }
 .headline {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
   min-width: 0;
-}
-.headline {
-  align-items: center;
 }
 .event-title {
   display: block;
   /* The first series' height, area for area (titleRatio.ts). */
   height: calc(clamp(52px, 7.4cqw, 76px) / var(--title-k, 1));
   margin: -4px 0 -6px -4px;
-  filter: drop-shadow(0 0 1px rgba(20, 6, 46, 0.85)) drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-mist, #b08aff) 70%, transparent));
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark, #14062e) 85%, transparent)) drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-mist, #b08aff) 70%, transparent));
 }
 /* The event's title at the left, how many pieces are in, then the pools' keys and the key to every event at the right,
  * as on the box's page. */
@@ -116,19 +107,11 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
 .keys > .total {
   align-self: center;
 }
-.events-key .n {
-  font: 800 var(--fs-label)/1 var(--font-latin);
-  font-style: normal;
-  opacity: 0.72;
-}
 .keys > .switch {
   display: flex;
   align-items: flex-start;
   gap: 14px;
   margin-left: 6px;
-}
-.events-key {
-  margin-bottom: 3px;
 }
 .staged .total {
   color: #fff;

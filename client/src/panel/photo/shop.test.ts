@@ -356,3 +356,40 @@ it("keeps the box resumed from the shelf when an earlier buy-another finishes af
   await purchase;
   expect(m.photoRun.value).toEqual({ series: "b", box: other, start: "on" });
 });
+
+describe("going between events", () => {
+  it("steps round the events from the one on show", async () => {
+    fake.shelf.value = ["a", "b", "c"];
+    const s = await shop();
+    expect(s.shopSeries.value).toBe("a");
+    s.stepEvent(1);
+    expect(s.shopSeries.value).toBe("b");
+    s.stepEvent(-1);
+    s.stepEvent(-1);
+    expect(s.shopSeries.value).toBe("c");
+    s.stepEvent(1);
+    expect(s.shopSeries.value).toBe("a");
+  });
+
+  it("marks the key while an event was never on show, and keeps what was seen", async () => {
+    fake.shelf.value = ["a", "b"];
+    let s = await shop();
+    expect(s.eventsFresh.value).toBe(true);
+    s.markEventVisited("a");
+    expect(s.eventsFresh.value).toBe(true);
+    s.markEventVisited("b");
+    expect(s.eventsFresh.value).toBe(false);
+    s = await shop();
+    expect(s.eventVisited("a") && s.eventVisited("b")).toBe(true);
+    fake.shelf.value = ["a", "b", "c"];
+    expect(s.eventsFresh.value).toBe(true);
+  });
+
+  it("fans the tickets out once", async () => {
+    let s = await shop();
+    expect(s.eventsFanned.value).toBe(false);
+    s.markEventsFanned();
+    s = await shop();
+    expect(s.eventsFanned.value).toBe(true);
+  });
+});

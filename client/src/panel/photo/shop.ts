@@ -32,6 +32,11 @@ export const shopSeries = computed(() => {
 export function pickSeries(id: string): void {
   if (!photoBusy.value) picked.value = id;
 }
+/** Shows the event before or after the one on show, round. */
+export function stepEvent(by: 1 | -1): void {
+  const ids = eventIds.value, at = ids.indexOf(shopSeries.value);
+  if (ids.length > 1) pickSeries(ids[(at + by + ids.length) % ids.length]!);
+}
 /** What of an event is on show: its box of photocards, or its signed poster to piece together. */
 export type EventSide = "box" | "poster";
 export const eventSide = ref<EventSide>("box");
@@ -172,6 +177,29 @@ export function clearTable(stands = false): void {
   photoRun.value = null;
   shelfStage.value?.back(stands);
 }
+
+/** A list kept in storage, comma by comma; for this window only where there is no storage. */
+function kept(key: string) {
+  const list = ref((() => { try { return localStorage.getItem(key) ?? ""; } catch { return ""; } })());
+  return {
+    list,
+    has: (id: string) => list.value.split(",").includes(id),
+    add(id: string): void {
+      if (!id || list.value.split(",").includes(id)) return;
+      list.value = [...list.value.split(",").filter(Boolean), id].join();
+      try { localStorage.setItem(key, list.value); } catch { /* storage unavailable: for this window only */ }
+    },
+  };
+}
+/** The events that were on show at least once: one that never was is marked on the key to every event. */
+const visited = kept("asoultappo.photocards.visited.v1");
+export const eventVisited = (id: string): boolean => visited.has(id);
+export const eventsFresh = computed(() => eventIds.value.some((id) => !visited.has(id)));
+export const markEventVisited = (id: string): void => visited.add(id);
+/** Once the tickets have fanned out of the key to every event (EventsKey.vue), they never do again. */
+const cues = kept("asoultappo.photocards.cues.v1");
+export const eventsFanned = computed(() => cues.has("fan"));
+export const markEventsFanned = (): void => cues.add("fan");
 
 const SEEN_KEY = "asoultappo.photocards.seen.v1";
 const read = () => { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return SEEN_KEY; } };

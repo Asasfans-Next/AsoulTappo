@@ -22,7 +22,8 @@ import PhotoThumb from "./PhotoThumb.vue";
 import { PHOTO_KINDS, PHOTO_KIND_LABEL, photoName } from "./labels";
 import { oddsText } from "./odds";
 import { titleVars, useTitleRatio } from "./titleRatio";
-import Icon from "../../ui/Icon.vue";
+import EventsKey from "./EventsKey.vue";
+import EventStep from "./EventStep.vue";
 import { groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster } from "./shop";
 
 const props = defineProps<{
@@ -272,16 +273,12 @@ onBeforeUnmount(() => resize?.disconnect());
     />
 
     <div class="info">
-      <header class="title">
-        <div class="switch" :inert="!!poster" :style="tint">
+      <header class="title" :style="tint">
+        <div class="switch" :inert="!!poster">
           <slot name="switch" :ground="ground"><span class="ui-eyebrow">PHOTOCARDS</span></slot>
-          <button
-            v-if="(events ?? 0) > 1" type="button" class="ui-tab small events-key" :class="{ 'on-poster': stage }" :disabled="busy"
-            aria-haspopup="dialog" @click="emit('events')"
-          >
-            <Icon name="ticket" :size="14" />全部演出<i class="n">{{ events }}</i>
-          </button>
+          <EventsKey v-if="(events ?? 0) > 1" :on-poster="!!stage" :disabled="busy" :cue="!still" @open="emit('events')" />
         </div>
+        <EventStep :on-poster="!!stage" :disabled="busy" :away="!!poster">
         <Transition name="head" mode="out-in" :css="!reducedMotion" @enter="onTitle">
           <div v-if="stage" :key="stage.id">
             <div ref="slotEl" class="slot" :style="titleStyle">
@@ -298,6 +295,7 @@ onBeforeUnmount(() => resize?.disconnect());
           </div>
           <h3 v-else ref="titleEl">官周小卡</h3>
         </Transition>
+        </EventStep>
       </header>
 
       <div ref="sheetEl" class="sheet" :inert="!!poster">
@@ -408,6 +406,8 @@ h3 {
   position: relative;
 }
 .slot {
+  flex-shrink: 1;
+  min-width: 0;
   /* As wide as the first series' title at its size, area for area (titleRatio.ts). */
   width: calc(clamp(220px, 33.7cqw, 330px) * var(--title-k, 1));
   aspect-ratio: var(--title-r, 1500 / 438);
@@ -424,7 +424,9 @@ h3 {
   background: none;
   cursor: pointer;
   transform-origin: 0 0;
-  filter: drop-shadow(0 0 1px rgba(20, 6, 60, 0.9)) drop-shadow(0 2px 14px rgba(176, 138, 255, 0.8));
+  /* Lit in its own key visual's dark and mist. */
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark, #14063c) 90%, transparent))
+    drop-shadow(0 2px 14px color-mix(in srgb, var(--poster-mist, #b08aff) 80%, transparent));
   transition: transform 920ms cubic-bezier(0.58, 0.02, 0.16, 1), filter var(--dur-base);
 }
 .event-title:disabled {
@@ -437,7 +439,8 @@ h3 {
   transition: translate var(--dur-base) var(--ease-out);
 }
 .event-title:hover:not(:disabled) {
-  filter: brightness(1.08) drop-shadow(0 0 1px rgba(20, 6, 60, 0.9)) drop-shadow(0 2px 16px rgba(190, 156, 255, 0.95));
+  filter: brightness(1.08) drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark, #14063c) 90%, transparent))
+    drop-shadow(0 2px 16px color-mix(in srgb, var(--poster-mist, #b08aff) 95%, transparent));
 }
 .event-title:hover:not(:disabled) img {
   translate: 0 -1px;
@@ -492,21 +495,13 @@ h3.small {
   font: 800 var(--fs-strong)/1 var(--font);
   letter-spacing: 0.1em;
   color: #fff;
-  text-shadow: 0 1px 8px rgba(16, 6, 46, 0.8);
+  text-shadow: 0 1px 8px color-mix(in srgb, var(--poster-dark, #10062e) 80%, transparent);
 }
 /* The pools' keys, then the key to every event of this one: the pool, then which of its events. */
 .switch {
   display: flex;
   align-items: flex-start;
   gap: 14px;
-}
-.events-key {
-  margin-bottom: 3px;
-}
-.events-key .n {
-  font: 800 var(--fs-label)/1 var(--font-latin);
-  font-style: normal;
-  opacity: 0.72;
 }
 /* While the key visual is seen by itself what lies on it is out of the way; then it comes back, the box first. */
 .staged .switch,
