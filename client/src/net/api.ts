@@ -173,10 +173,11 @@ export interface DropHistory { drops: HistoryDrop[]; next: number | null }
 export interface Loadout {
   character: string | null; favorites: string[]; plate: string | null; showcase?: string[]; nick?: string; board?: boolean;
 }
-/** A row of the collection board; `id` names the save for its profile. `cards`, `big` and `skins` count cards, big
- * hidden cards and skins; `score` is the collection score. */
-export interface BoardRow {
-  id: string; rank: number; nick: string; character: string; plate: string | null;
+/** A save as every board shows it; `id` names it for its profile. */
+export interface RankedSave { id: string; rank: number; nick: string; character: string; plate: string | null }
+/** A row of the collection board. `cards`, `big` and `skins` count cards, big hidden cards and skins; `score` is the
+ * collection score. */
+export interface BoardRow extends RankedSave {
   cards: number; big: number; skins: number; score: number;
 }
 /** Why the asking save is off the collection board: its own choice, or no main-site account on a server with them. */
@@ -191,7 +192,33 @@ export interface Board {
   points: BoardPoints;
   cards: BoardRow[];
   me: { rank: number | null; cards: number; big: number; skins: number; score: number; off: BoardOff | null };
+  /** The other boards the server has (GET /api/ranks/{kind}); missing on servers from before them. */
+  ranks?: RankKind[];
 }
+/**
+ * The 排行 page's other boards (server/app/ranks.py): this week's best 连连看 game by its prize, this week's 斗地主 wins
+ * (fewer games first on a tie), the posters' hall of fame, and the check-in runs still going.
+ */
+export type RankKind = "link" | "ddz" | "posters" | "checkin";
+/** `value`: the prize, the wins or the days. `level` (link) is the level of that game, `games` (ddz) those played. */
+export interface RankRow extends RankedSave { value: number; level?: number; games?: number }
+/** A board by number. `since`: when a weekly board's week started (Unix seconds), null for the others. */
+export interface RankBoard {
+  kind: Exclude<RankKind, "posters">;
+  since: number | null;
+  rows: RankRow[];
+  me: { rank: number | null; off: BoardOff | null; value: number; level?: number | null; games?: number };
+}
+/** A save that finished a poster; `at` is when, in Unix seconds. */
+export interface HallRow extends RankedSave { at: number }
+/** The posters' hall of fame: each open poster with its first finishers in order and how many finished it, and the
+ * own finished posters. */
+export interface HallBoard {
+  kind: "posters";
+  posters: { id: string; count: number; rows: HallRow[] }[];
+  me: { off: BoardOff | null; done: Record<string, { rank: number | null; at: number }> };
+}
+export type RankAnswer = RankBoard | HallBoard;
 export type LoadoutPatch = Partial<Loadout>;
 /** Saves holding photocards, by series (GET /api/photocards/holders): `collectors` hold any card of the series, `cards`
  *  and `signed` each card and its signed version. `at` is when it was counted, in Unix seconds. */
@@ -373,6 +400,8 @@ export class Api {
   loadout = () => this.call<Loadout>("GET", "/api/loadout?photos=1");
   setLoadout = (patch: LoadoutPatch) => this.call<Loadout>("POST", "/api/loadout?photos=1", patch);
   board = () => this.call<Board>("GET", "/api/board?order=score");
+  /** A board besides the collection board; 404 on servers from before them or without that board. */
+  ranks = (kind: RankKind) => this.call<RankAnswer>("GET", `/api/ranks/${kind}`);
   boardProfile = (id: string) =>
     this.call<MemberProfile>("GET", `/api/board/profile/${encodeURIComponent(id)}?showcase=${MAX_SHOWCASE}&photos=1`);
   /** How many saves hold each photocard; 404 on servers from before it. */

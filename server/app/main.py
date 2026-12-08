@@ -461,7 +461,7 @@ async def room_open(room_id: str, request: Request) -> dict | RedirectResponse:
 # ------------------------------------------------------------------ HTTP API
 STATUS = {"bad_token": 401, "account_expired": 401, "save_linked": 401, "no_shards": 409, "owned": 409,
           "checked_in": 409, "account_not_linked": 409, "account_unavailable": 503, "accounts_disabled": 404,
-          "sold_out": 409, "no_card": 404, "no_scratch": 404, "no_member": 404,
+          "sold_out": 409, "no_card": 404, "no_scratch": 404, "no_member": 404, "no_board": 404,
           # Admin calls answer these with 409: the main site reads a 404 from this server as "unavailable".
           "no_save": 409, "no_reward": 409, "reward_open": 409,
           # The park (park.py and its games).
@@ -694,7 +694,24 @@ async def api_board(order: Literal["cards", "score"] = "cards", who: PlayerId = 
     """The collection board by cards (clients before the collection score) or by score; on a server with main-site
     accounts only saves linked to one are ranked."""
     out = await _limited(_board_slots, _guard, game.board, who, accounts is not None, order)
-    return {**out, "cards": [{**row, "nick": blocklist.mask(row["nick"])} for row in out["cards"]]}
+    # `ranks`: the other boards this server has (GET /api/ranks/{kind}), which clients before them leave alone.
+    return {**out, "cards": [{**row, "nick": blocklist.mask(row["nick"])} for row in out["cards"]],
+            "ranks": game.ranks.kinds()}
+
+
+def _masked(rows: list[dict]) -> list[dict]:
+    return [{**row, "nick": blocklist.mask(row["nick"])} for row in rows]
+
+
+@app.get("/api/ranks/{kind}")
+async def api_ranks(kind: Literal["link", "ddz", "posters", "checkin"], who: PlayerId = Depends(player)) -> dict:
+    """A board of the 排行 page besides the collection board (app/ranks.py): this week's best 连连看 game, this week's
+    dou dizhu wins, the posters' hall of fame or the check-in runs going on; on a server with main-site accounts only
+    saves linked to one are listed. 404 for a board the server does not have."""
+    out = await _limited(_board_slots, _guard, game.ranks.board, who, accounts is not None, kind)
+    if kind == "posters":
+        return {**out, "posters": [{**p, "rows": _masked(p["rows"])} for p in out["posters"]]}
+    return {**out, "rows": _masked(out["rows"])}
 
 
 @app.get("/api/board/profile/{bid}")

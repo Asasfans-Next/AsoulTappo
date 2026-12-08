@@ -5,7 +5,7 @@ import { sendSettingsNow } from "./settingsSync";
 export type DesktopAction = "sync" | "resonate" | "craftItem" | "checkin" | "claimUpdateRewards" | "loadCheckins" |
   "loadScratch" | "buyScratch" | "revealScratch" | "sendEmote" | "createRoom" | "joinRoom" | "leaveRoom" | "tidyRemotes" |
   "setAccount" | "setRoomPublic" | "setRoomName" | "kickMember" | "loadPublicRooms" | "inviteDuel" | "loadProfile" | "loadBoard" |
-  "loadBoardProfile" | "loadEconomy" | "loadHistory" | "park" | "beginPomodoro" | "endPomodoro" | "tryReminder" | "todo" | "todoSync" | "raceSync" | "ddz" | "feedback" | "loadDdzLobby" |
+  "loadRanks" | "loadBoardProfile" | "loadEconomy" | "loadHistory" | "park" | "beginPomodoro" | "endPomodoro" | "tryReminder" | "todo" | "todoSync" | "raceSync" | "ddz" | "feedback" | "loadDdzLobby" |
   "loadCalendar" | "dismissLiveAlert" | "loadPhotoHolders" | "readTicketFolder" | "purchaseTicket";
 
 /** `from`: the window that asks and hears the reply: the panel, the todos' window, the race's or the dou dizhu table's. */

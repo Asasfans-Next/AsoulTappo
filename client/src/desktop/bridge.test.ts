@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Board } from "../net/api";
+import type { Board, RankBoard } from "../net/api";
 import type { MemberProfile } from "../net/protocol";
 import { exampleEconomy } from "../test/economy";
 
@@ -420,10 +420,14 @@ it("runs profile and board requests in the desk and hands the panel their answer
   const room = vi.spyOn(desk.room, "loadProfile").mockResolvedValue(profile);
   const boards = vi.spyOn(desk.player, "loadBoard").mockResolvedValue(board);
   const row = vi.spyOn(desk.player, "loadBoardProfile").mockResolvedValue(null);
+  const streaks: RankBoard = { kind: "checkin", since: null, rows: [], me: { rank: null, off: null, value: 0 } };
+  const ranks = vi.spyOn(desk.player, "loadRanks").mockResolvedValue(streaks);
   expect(await panel.room.loadProfile("m2")).toEqual(profile);
   expect(room).toHaveBeenCalledWith("m2");
   expect(await panel.player.loadBoard()).toEqual(board);
   expect(boards).toHaveBeenCalledTimes(1);
+  expect(await panel.player.loadRanks("checkin")).toEqual(streaks);
+  expect(ranks).toHaveBeenCalledWith("checkin");
   expect(await panel.player.loadBoardProfile("abc")).toBeNull();
   expect(row).toHaveBeenCalledWith("abc");
   expect(fetch).not.toHaveBeenCalled();

@@ -202,6 +202,9 @@ class Game:
         self._board: dict[bool, dict[str, Any]] | None = None
         self._board_lock = Lock()
         self._board_pending: dict[bool, Future[dict[str, Any]]] = {}
+        # The 排行 page's other boards; ranks.py imports this module, so it is imported here.
+        from .ranks import Ranks
+        self.ranks = Ranks(self)
         self._photo_holders: tuple[float, dict[str, Any]] | None = None
         self._photo_holders_lock = Lock()
         self._photo_holders_pending: Future[dict[str, Any]] | None = None
@@ -1528,15 +1531,20 @@ class Game:
         elif iid.startswith("char:"):
             counts["skins"] += 1
 
-    def _board_row(self, pid: str, counts: dict[str, Any], lo: dict[str, Any],
-                   room_nicks: dict[str, str]) -> dict[str, Any]:
+    def _shown_row(self, pid: str, lo: dict[str, Any], room_nicks: dict[str, str]) -> dict[str, Any]:
+        """How a save shows on a board (this one and ranks.py's): its board id, nick, character, and the name plate
+        it wears while it holds the plate's set."""
         plate = lo.get("plate")
         needs = self.plate_needs(plate) if plate else None
         if needs is None or not set(needs) <= set(self.store.owned(pid)):
             plate = None
         # The nick set for the board (1.2.0 on), else the one last used in a room.
         nick = (lo.get("nick") if isinstance(lo.get("nick"), str) else "") or room_nicks.get(pid) or BOARD_DEFAULT_NICK
-        return {"id": board_id(pid), "nick": nick, "character": lo.get("character") or "", "plate": plate,
+        return {"id": board_id(pid), "nick": nick, "character": lo.get("character") or "", "plate": plate}
+
+    def _board_row(self, pid: str, counts: dict[str, Any], lo: dict[str, Any],
+                   room_nicks: dict[str, str]) -> dict[str, Any]:
+        return {**self._shown_row(pid, lo, room_nicks),
                 "cards": counts["cards"], "big": counts["big"], "skins": counts["skins"], "score": counts["score"]}
 
     def board(self, token: str, require_account: bool, order: str = "cards") -> dict[str, Any]:
@@ -1563,9 +1571,10 @@ class Game:
 
     def board_profile(self, bid: str, require_account: bool, shown: int = OLD_SHOWCASE,
                       photos: bool = False) -> dict[str, Any]:
-        """The profile of a save on the collection board's top rows; raises GameError("no_member") otherwise."""
+        """The profile of a save on the top rows of the collection board or of another board of the 排行 page
+        (ranks.py); raises GameError("no_member") otherwise."""
         data = self._work_out_board(require_account)
-        pid = data["ids"].get(bid)
+        pid = data["ids"].get(bid) or self.ranks.find(bid, require_account)
         if pid is None:
             raise GameError("no_member", "not on the board")
         return self._profile_of(pid, shown, photos)

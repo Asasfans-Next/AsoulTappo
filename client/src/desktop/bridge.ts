@@ -9,6 +9,7 @@ import * as parkStore from "../stores/park";
 import * as pomodoroStore from "../stores/pomodoro";
 import * as nudgeStore from "../stores/nudge";
 import type { Reminder } from "../reminders";
+import type { RankKind } from "../net/api";
 import * as todoStore from "../stores/todo";
 import * as ddzStore from "../stores/ddz";
 import { economy, setEconomy } from "../stores/economy";
@@ -402,6 +403,7 @@ export async function initDesktop(): Promise<() => void> {
         case "inviteDuel": room.inviteDuel(args[0] as string, args[1] as number); break;
         case "loadProfile": result = await room.loadProfile(args[0] as string); break;
         case "loadBoard": result = await player.loadBoard(); break;
+        case "loadRanks": result = await player.loadRanks(args[0] as RankKind); break;
         case "loadDdzLobby": result = await player.loadDdzLobby((args[0] as string | null | undefined) ?? undefined); break;
         case "loadBoardProfile": result = await player.loadBoardProfile(args[0] as string); break;
         case "loadPhotoHolders": result = await player.loadPhotoHolders(); break;

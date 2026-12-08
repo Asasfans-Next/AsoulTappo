@@ -436,6 +436,8 @@ CREATE INDEX IF NOT EXISTS park_link_settled ON park_link (player_id, settled_at
   WHERE settled_at IS NOT NULL;
 -- Old settled games go by settled_at (ParkStore.prune_park_link).
 CREATE INDEX IF NOT EXISTS park_link_settled_at ON park_link (settled_at) WHERE settled_at IS NOT NULL;
+-- The weekly 连连看 board (ranks.py): the games that paid, by when they were settled, read without the large columns.
+CREATE INDEX IF NOT EXISTS park_link_paid ON park_link (settled_at, player_id, prize, level) WHERE prize > 0;
 -- Feedback from the settings page (feedback.py): the text, an optional contact, the client's version and system, and
 -- the latest part of its log when the player ticked it ('' without). [day] is the China day it came on.
 CREATE TABLE IF NOT EXISTS feedback (
@@ -488,6 +490,8 @@ CREATE TABLE IF NOT EXISTS poster_saves (
   done REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (player_id, poster)
 );
+-- The hall of fame of the poster puzzles (ranks.py): who finished each poster, in order.
+CREATE INDEX IF NOT EXISTS poster_saves_done ON poster_saves (poster, done) WHERE done > 0;
 CREATE TABLE IF NOT EXISTS calendar_source (
   source_key TEXT PRIMARY KEY,
   source_url TEXT NOT NULL,

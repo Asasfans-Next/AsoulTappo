@@ -3,7 +3,7 @@
 // The own profile is the 排行 page, which shows the same card editable.
 import { computed, defineAsyncComponent, ref } from "vue";
 import type { ManifestCard } from "../manifest";
-import type { BoardRow } from "../net/api";
+import type { RankedSave } from "../net/api";
 import type { Member, MemberProfile } from "../net/protocol";
 import type { PhotoItem } from "../photocards";
 import type { CardPlace } from "../photo/place";
@@ -18,8 +18,8 @@ import ProfileCard from "./ProfileCard.vue";
 
 const PhotoViewer = defineAsyncComponent(() => import("./photo/PhotoViewer.vue"));
 
-/** `id` is a room partner's member id; `row` a save on the collection board. */
-const props = defineProps<{ id?: string; row?: BoardRow }>();
+/** `id` is a room partner's member id; `row` a save on one of the 排行 page's boards. */
+const props = defineProps<{ id?: string; row?: Omit<RankedSave, "rank"> }>();
 const emit = defineEmits<{ close: [] }>();
 
 // A partner who leaves stays on screen as last seen until the profile closes.

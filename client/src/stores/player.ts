@@ -2,7 +2,8 @@ import { computed, reactive, ref, shallowRef, watch } from "vue";
 import {
   Api, ActivityReporter, ApiError, newToken,
   type Board, type CheckinMonth, type CheckinResult, type Collection, type Credential, type Drop, type DropHistory, type HistoryDrop, type Loadout, type LoadoutPatch, type MainUser,
-  type LiveTicket, type PhotoHolders, type PlayerStatus, type ResonanceResult, type ScratchCard, type ScratchRevealResult,
+  type LiveTicket, type PhotoHolders, type PlayerStatus, type RankAnswer, type RankKind, type ResonanceResult, type ScratchCard,
+  type ScratchRevealResult,
 } from "../net/api";
 import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberProfile } from "../net/protocol";
 import { trustedOrigin } from "../net/trust";
@@ -859,6 +860,15 @@ export async function loadBoard(): Promise<Board | null> {
   if (isMirrorWindow) return requestDesktop<Board | null>("loadBoard").catch(() => null);
   const session = current;
   return serial(session, () => session.api.board()).catch(() => null);
+}
+
+/** A board of the 排行 page besides the collection board; null when the server has none or does not answer. */
+export async function loadRanks(kind: RankKind): Promise<RankAnswer | null> {
+  if (isMirrorWindow) return requestDesktop<RankAnswer | null>("loadRanks", kind).catch(() => null);
+  const session = current;
+  return serial(session, () => session.api.ranks(kind))
+    .then((r) => (r && r.kind === kind ? r : null))
+    .catch(() => null);
 }
 
 /**

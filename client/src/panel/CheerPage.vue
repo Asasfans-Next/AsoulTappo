@@ -1,18 +1,19 @@
 <script setup lang="ts">
-// 排行: the own namecard as others see it, editable in place, then the server-wide collection board once it loads:
-// the top three as their pets standing on a podium, the rest as rows, ranked by collection score.
-import { computed, defineAsyncComponent, onActivated, ref, watch } from "vue";
+// 排行: the own namecard as others see it, editable in place, then the server-wide boards once the collection board
+// loads: the collection board and those the server has besides it (this week's 连连看 and 斗地主, the check-in runs),
+// each with the top three as their pets standing on a podium and the rest as rows, and the posters' hall of fame.
+import { computed, defineAsyncComponent, onActivated, reactive, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import type { AlbumFilter } from "../cards";
 import { characters } from "../characters";
 import { characterColor, manifest, memberOf, type ManifestCard } from "../manifest";
 import { collectionProgress } from "../items";
-import type { Board, BoardPointKind, BoardRow } from "../net/api";
+import type { Board, BoardOff, BoardPointKind, HallBoard, RankAnswer, RankBoard, RankKind, RankedSave } from "../net/api";
 import { MAX_SHOWCASE } from "../net/protocol";
 import type { PhotoItem } from "../photocards";
 import type { CardPlace } from "../photo/place";
 import { showcaseEntries, type ShowcaseEntry } from "../showcase";
-import { activeAccount, collection, loadBoard } from "../stores/player";
+import { activeAccount, collection, loadBoard, loadRanks } from "../stores/player";
 import { shownNick } from "../stores/room";
 import { settings } from "../stores/settings";
 import NamePill from "../pet/NamePill.vue";
@@ -24,6 +25,7 @@ import Modal from "../ui/Modal.vue";
 import SegTabs from "../ui/SegTabs.vue";
 import CardAlbum from "./CardAlbum.vue";
 import CardDetail from "./CardDetail.vue";
+import HallOfFame from "./HallOfFame.vue";
 import ProfileCard from "./ProfileCard.vue";
 import PetBust from "./PetBust.vue";
 import ProfileDialog from "./ProfileDialog.vue";
@@ -99,27 +101,94 @@ async function refresh(force = false) {
   board.value = b?.points ? b : null;
   loadedAt = Date.now();
 }
-onActivated(() => void refresh());
-watch(() => activeAccount()?.token, () => void refresh(true));
-
-const me = computed(() => board.value?.me ?? null);
-const isMine = (r: BoardRow) => me.value?.rank != null && r.rank === me.value.rank;
-const mineListed = computed(() => (board.value?.cards ?? []).some(isMine));
-/** Others' nicks and plates follow the room settings; the own row shows as on the profile. */
-const rowNick = (r: BoardRow) => (isMine(r) ? name.value : shownNick(r));
-const rowPlate = (r: BoardRow) => (isMine(r) ? settings.plate || null : settings.showPlates ? r.plate : null);
-const rankFrame = (rank: number | null) => (rank === 1 ? "frame-gold" : rank && rank <= 3 ? "frame-rose" : "");
-/** Why the own save has no rank: off the board by choice, no account, or not counted yet. */
-const offText = computed(() => {
-  const off = me.value?.off;
-  return off === "hidden" ? "已在设置里关闭上榜" : off === "account" ? "登录 Asasfans 后上榜" : "稍后上榜";
+/** The board on show: the collection board ("cards") or one of the others the server has. */
+type Shown = "cards" | RankKind;
+const LABELS: Record<Shown, string> = { cards: "收藏", link: "连连看", ddz: "斗地主", posters: "拼图", checkin: "签到" };
+/** What a board's figure counts. */
+const UNITS: Record<Exclude<Shown, "posters">, string> = { cards: "分", link: "分", ddz: "胜", checkin: "天" };
+const WEEKLY: ReadonlySet<Shown> = new Set(["link", "ddz"]);
+const shownKind = ref<Shown>("cards");
+const kindTabs = computed(() => [
+  { id: "cards" as Shown, label: LABELS.cards },
+  ...(board.value?.ranks ?? []).filter((k) => k in LABELS).map((k) => ({ id: k as Shown, label: LABELS[k] })),
+]);
+watch(kindTabs, (tabs) => {
+  if (!tabs.some((t) => t.id === shownKind.value)) shownKind.value = "cards";
 });
-const opened = ref<BoardRow | null>(null);
-function openRow(r: BoardRow) {
+
+// The other boards: undefined until asked, null when the server did not answer.
+const others = reactive<Partial<Record<RankKind, RankAnswer | null>>>({});
+const otherAt: Partial<Record<RankKind, number>> = {};
+const otherAsked: Partial<Record<RankKind, number>> = {};
+async function refreshOther(kind: RankKind, force = false) {
+  if (!force && Date.now() - (otherAt[kind] ?? 0) < REFRESH_MS) return;
+  const n = (otherAsked[kind] = (otherAsked[kind] ?? 0) + 1);
+  const b = await loadRanks(kind);
+  if (n !== otherAsked[kind]) return;
+  others[kind] = b;
+  otherAt[kind] = Date.now();
+}
+function refreshShown(force = false) {
+  void refresh(force);
+  if (shownKind.value !== "cards") void refreshOther(shownKind.value, force);
+}
+onActivated(() => refreshShown());
+watch(shownKind, (kind) => {
+  if (kind !== "cards") void refreshOther(kind);
+});
+watch(() => activeAccount()?.token, () => {
+  for (const kind of Object.keys(others) as RankKind[]) {
+    delete others[kind];
+    delete otherAt[kind];
+  }
+  refreshShown(true);
+});
+
+/** A board by number, when one is on show and loaded. */
+const ranked = computed<RankBoard | null>(() => {
+  const kind = shownKind.value;
+  const b = kind === "cards" || kind === "posters" ? null : others[kind];
+  return b && b.kind !== "posters" ? b : null;
+});
+/** The other board on show did not load: the server did not answer. */
+const shownFailed = computed(() => shownKind.value !== "cards" && others[shownKind.value] === null);
+const hall = computed<HallBoard | null>(() => {
+  const b = others.posters;
+  return shownKind.value === "posters" && b?.kind === "posters" ? b : null;
+});
+/** What a row shows besides the save, on any board but the hall of fame: `value` is its figure, the rest are the
+ *  capsules before it. */
+interface Figures { value: number; big?: number; skins?: number; level?: number | null; games?: number }
+type ShownRow = RankedSave & Figures;
+const shownRows = computed<ShownRow[]>(() =>
+  shownKind.value === "cards" ? (board.value?.cards ?? []).map((r) => ({ ...r, value: r.score })) : ranked.value?.rows ?? []);
+/** Where the own save stands on the board on show. */
+const me = computed<(Figures & { rank: number | null; off: BoardOff | null }) | null>(() => {
+  if (shownKind.value === "cards") return board.value ? { ...board.value.me, value: board.value.me.score } : null;
+  return ranked.value?.me ?? null;
+});
+const unit = computed(() => (shownKind.value === "posters" ? "" : UNITS[shownKind.value]));
+const isMine = (r: RankedSave) => me.value?.rank != null && r.rank === me.value.rank;
+const mineListed = computed(() => shownRows.value.some(isMine));
+/** Others' nicks and plates follow the room settings; the own row shows as on the profile. */
+const rowNick = (r: RankedSave) => (isMine(r) ? name.value : shownNick(r));
+const rowPlate = (r: RankedSave) => (isMine(r) ? settings.plate || null : settings.showPlates ? r.plate : null);
+const rankFrame = (rank: number | null) => (rank === 1 ? "frame-gold" : rank && rank <= 3 ? "frame-rose" : "");
+/** Why the own save has no rank: off the boards by choice, no account, nothing on this board yet, or not counted yet. */
+function offFor(off: BoardOff | null | undefined, value: number | null) {
+  if (off === "hidden") return "已在设置里关闭上榜";
+  if (off === "account") return "登录 Asasfans 后上榜";
+  return value === 0 ? "暂无" : "稍后上榜";
+}
+const offText = computed(() =>
+  offFor(me.value?.off, shownKind.value === "cards" ? null : me.value?.value ?? 0));
+const hallOffText = computed(() => offFor(hall.value?.me.off, null));
+const opened = ref<RankedSave | null>(null);
+function openRow(r: RankedSave) {
   if (!isMine(r)) opened.value = r;
 }
-const podium = computed(() => (board.value?.cards ?? []).slice(0, 3));
-const rest = computed(() => (board.value?.cards ?? []).slice(3));
+const podium = computed(() => shownRows.value.slice(0, 3));
+const rest = computed(() => shownRows.value.slice(3));
 const bustOf = (character: string) => (characters[character] ?? characters[memberOf(character)])?.bg ?? "";
 /** The points table behind the info button, in reading order; kinds the server does not send are left out. */
 const POINT_ROWS: [BoardPointKind, string][] = [
@@ -144,85 +213,108 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
     />
 
     <section v-if="board" data-rise>
-      <h4 class="ui-label">
+      <h4 v-if="kindTabs.length < 2" class="ui-label">
         <span>全服收藏榜</span>
         <button type="button" class="ui-btn ghost small points-btn" title="收藏分" aria-label="收藏分" @click="showingPoints = true">
           <Icon name="info" :size="15" />
         </button>
       </h4>
-      <ol v-if="podium.length" class="podium">
-        <li v-for="r in podium" :key="r.id" :class="`at${r.rank}`">
-          <component
-            :is="isMine(r) ? 'div' : 'button'" class="stand" :class="{ mine: isMine(r) }"
-            v-bind="isMine(r) ? {} : { type: 'button', title: `${rowNick(r)}的主页` }" @click="openRow(r)"
-          >
-            <span class="figure">
-              <Icon v-if="r.rank === 1" class="crown" name="crown" :size="24" />
-              <PetBust v-if="bustOf(r.character)" class="figure-bust" :src="bustOf(r.character)" detail />
-            </span>
-            <span class="block">
-              <span class="lid" :class="rankFrame(r.rank)" aria-hidden="true"></span>
-              <b class="no">{{ r.rank }}</b>
-              <span class="tag">
+      <div v-else class="board-head">
+        <SegTabs v-model="shownKind" :tabs="kindTabs" label="排行榜" />
+        <button
+          v-if="shownKind === 'cards'" type="button" class="ui-btn ghost small points-btn" title="收藏分" aria-label="收藏分"
+          @click="showingPoints = true"
+        >
+          <Icon name="info" :size="15" />
+        </button>
+        <span v-else-if="WEEKLY.has(shownKind)" class="scope">本周</span>
+      </div>
+
+      <template v-if="shownKind === 'posters'">
+        <HallOfFame v-if="hall" :hall="hall" :off-text="hallOffText" @open="openRow" />
+        <p v-else-if="shownFailed" class="ui-empty">暂无</p>
+      </template>
+      <template v-else-if="shownKind === 'cards' || ranked">
+        <ol v-if="podium.length" class="podium">
+          <li v-for="r in podium" :key="r.id" :class="`at${r.rank}`">
+            <component
+              :is="isMine(r) ? 'div' : 'button'" class="stand" :class="{ mine: isMine(r) }"
+              v-bind="isMine(r) ? {} : { type: 'button', title: `${rowNick(r)}的主页` }" @click="openRow(r)"
+            >
+              <span class="figure">
+                <Icon v-if="r.rank === 1" class="crown" name="crown" :size="24" />
+                <PetBust v-if="bustOf(r.character)" class="figure-bust" :src="bustOf(r.character)" detail />
+              </span>
+              <span class="block">
+                <span class="lid" :class="rankFrame(r.rank)" aria-hidden="true"></span>
+                <b class="no">{{ r.rank }}</b>
+                <span class="tag">
+                  <NamePlate
+                    v-if="rowPlate(r)" :card="rowPlate(r)!" :nick="rowNick(r)" :color="characterColor(r.character)"
+                    :width="PLATE.width" :height="PLATE.height" still
+                  />
+                  <NamePill v-else :nick="rowNick(r)" :color="characterColor(r.character)" :width="PLATE.width" />
+                </span>
+                <span class="score">
+                  <span v-if="r.big" class="big" title="大隐藏"><Icon name="crown" :size="13" />{{ r.big }}</span>
+                  <span v-if="r.skins" class="skins" title="皮肤"><Icon name="shirt" :size="13" />{{ r.skins }}</span>
+                  <span v-if="r.level" class="soft">第 {{ r.level }} 关</span>
+                  <span v-if="r.games" class="soft">{{ r.games }} 局</span>
+                  <b>{{ scoreText(r.value) }}</b><small>{{ unit }}</small>
+                  <em v-if="isMine(r)" class="ui-tag">我</em>
+                </span>
+              </span>
+            </component>
+          </li>
+        </ol>
+        <p v-else class="ui-empty">暂无</p>
+
+        <div v-if="me && !mineListed" class="row mine own">
+          <span class="rank">{{ me.rank ?? "—" }}</span>
+          <CharacterAvatar class="avatar" :character="settings.character" :size="32" />
+          <span class="who">
+            <NamePlate v-if="plate" :card="plate.id" :nick="name" :color="color" :width="PLATE.width" :height="PLATE.height" still />
+            <NamePill v-else :nick="name" :color="color" :width="PLATE.width" />
+            <em class="ui-tag">我</em>
+          </span>
+          <span v-if="me.rank" class="score">
+            <span v-if="me.big" class="big" title="大隐藏"><Icon name="crown" :size="13" />{{ me.big }}</span>
+            <span v-if="me.skins" class="skins" title="皮肤"><Icon name="shirt" :size="13" />{{ me.skins }}</span>
+            <span v-if="me.level" class="soft">第 {{ me.level }} 关</span>
+            <span v-if="me.games" class="soft">{{ me.games }} 局</span>
+            <b>{{ scoreText(me.value) }}</b><small>{{ unit }}</small>
+          </span>
+          <span v-else class="off">{{ offText }}</span>
+        </div>
+
+        <ol v-if="rest.length" class="rows ui-group ui-frame">
+          <li v-for="r in rest" :key="r.id">
+            <component
+              :is="isMine(r) ? 'div' : 'button'" class="row" :class="{ mine: isMine(r) }"
+              v-bind="isMine(r) ? {} : { type: 'button', title: `${rowNick(r)}的主页` }" @click="openRow(r)"
+            >
+              <span class="rank">{{ r.rank }}</span>
+              <CharacterAvatar class="avatar" :character="r.character" :size="32" />
+              <span class="who">
                 <NamePlate
                   v-if="rowPlate(r)" :card="rowPlate(r)!" :nick="rowNick(r)" :color="characterColor(r.character)"
                   :width="PLATE.width" :height="PLATE.height" still
                 />
                 <NamePill v-else :nick="rowNick(r)" :color="characterColor(r.character)" :width="PLATE.width" />
+                <em v-if="isMine(r)" class="ui-tag">我</em>
               </span>
               <span class="score">
                 <span v-if="r.big" class="big" title="大隐藏"><Icon name="crown" :size="13" />{{ r.big }}</span>
                 <span v-if="r.skins" class="skins" title="皮肤"><Icon name="shirt" :size="13" />{{ r.skins }}</span>
-                <b>{{ scoreText(r.score) }}</b><small>分</small>
-                <em v-if="isMine(r)" class="ui-tag">我</em>
+                <span v-if="r.level" class="soft">第 {{ r.level }} 关</span>
+                <span v-if="r.games" class="soft">{{ r.games }} 局</span>
+                <b>{{ scoreText(r.value) }}</b><small>{{ unit }}</small>
               </span>
-            </span>
-          </component>
-        </li>
-      </ol>
-      <p v-else class="ui-empty">暂无</p>
-
-      <div v-if="me && !mineListed" class="row mine own">
-        <span class="rank">{{ me.rank ?? "—" }}</span>
-        <CharacterAvatar class="avatar" :character="settings.character" :size="32" />
-        <span class="who">
-          <NamePlate v-if="plate" :card="plate.id" :nick="name" :color="color" :width="PLATE.width" :height="PLATE.height" still />
-          <NamePill v-else :nick="name" :color="color" :width="PLATE.width" />
-          <em class="ui-tag">我</em>
-        </span>
-        <span v-if="me.rank" class="score">
-          <span v-if="me.big" class="big" title="大隐藏"><Icon name="crown" :size="13" />{{ me.big }}</span>
-          <span v-if="me.skins" class="skins" title="皮肤"><Icon name="shirt" :size="13" />{{ me.skins }}</span>
-          <b>{{ scoreText(me.score) }}</b><small>分</small>
-        </span>
-        <span v-else class="off">{{ offText }}</span>
-      </div>
-
-      <ol v-if="rest.length" class="rows ui-group ui-frame">
-        <li v-for="r in rest" :key="r.id">
-          <component
-            :is="isMine(r) ? 'div' : 'button'" class="row" :class="{ mine: isMine(r) }"
-            v-bind="isMine(r) ? {} : { type: 'button', title: `${rowNick(r)}的主页` }" @click="openRow(r)"
-          >
-            <span class="rank">{{ r.rank }}</span>
-            <CharacterAvatar class="avatar" :character="r.character" :size="32" />
-            <span class="who">
-              <NamePlate
-                v-if="rowPlate(r)" :card="rowPlate(r)!" :nick="rowNick(r)" :color="characterColor(r.character)"
-                :width="PLATE.width" :height="PLATE.height" still
-              />
-              <NamePill v-else :nick="rowNick(r)" :color="characterColor(r.character)" :width="PLATE.width" />
-              <em v-if="isMine(r)" class="ui-tag">我</em>
-            </span>
-            <span class="score">
-              <span v-if="r.big" class="big" title="大隐藏"><Icon name="crown" :size="13" />{{ r.big }}</span>
-              <span v-if="r.skins" class="skins" title="皮肤"><Icon name="shirt" :size="13" />{{ r.skins }}</span>
-              <b>{{ scoreText(r.score) }}</b><small>分</small>
-            </span>
-          </component>
-        </li>
-      </ol>
-
+            </component>
+          </li>
+        </ol>
+      </template>
+      <p v-else-if="shownFailed" class="ui-empty">暂无</p>
     </section>
 
     <CardDetail v-if="viewing" :card="viewing" @close="viewing = null" />
@@ -443,9 +535,10 @@ button.row:hover {
 .score .ui-tag {
   margin-left: 6px;
 }
-/* Big hidden cards and skins: small tinted capsules ahead of the score. */
+/* Big hidden cards and skins, a link game's level, dou dizhu games: small tinted capsules ahead of the figure. */
 .big,
-.skins {
+.skins,
+.soft {
   align-self: center;
   display: inline-flex;
   align-items: center;
@@ -469,6 +562,11 @@ button.row:hover {
   --paper: 1;
   color: var(--coral-ink);
 }
+.soft {
+  background: var(--c-100);
+  --paper: 1;
+  color: var(--ink-2);
+}
 .score > b {
   margin-left: 6px;
 }
@@ -491,6 +589,21 @@ button.row:hover {
   width: 28px;
   margin: -6px 0;
   padding: 0;
+}
+/* The boards to switch between, and what the one on show counts over. */
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.board-head .points-btn {
+  margin: 0;
+}
+.scope {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  color: var(--ink-3);
 }
 .points {
   width: 100%;

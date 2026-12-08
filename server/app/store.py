@@ -15,6 +15,7 @@ from .store_feedback import FeedbackStore
 from .store_park import ParkStore
 from .store_photo import PhotoStore
 from .store_poster import PosterStore
+from .store_ranks import RanksStore
 
 from .store_schema import SCHEMA  # noqa: F401 (tests import it from here)
 from .store_tickets import TicketStore
@@ -37,7 +38,7 @@ def day_of(ts: float) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(ts + DAY_OFFSET))
 
 
-class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterStore, CalendarStore, TicketStore):
+class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterStore, RanksStore, CalendarStore, TicketStore):
     """Thread-safe wrapper around one sqlite3 connection (":memory:" for tests)."""
 
     def __init__(self, path: str = ":memory:") -> None:
