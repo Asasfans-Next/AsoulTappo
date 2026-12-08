@@ -33,7 +33,7 @@ const TILTS = [-3, 2.2, -1.4];
 
 const pool = computed(() => (spotlight?.signal ? spotlight.skins.map((n) => poolFor(`char:${n}`)).find(Boolean) ?? "" : ""));
 const due = computed(() => !!spotlight?.signal && spotlightUnread.value && !updateDialogOpen.value && !noticeBoardShown.value
-  && rewardKnown.value && !panelQueue.reward && !panelQueue.reveal && !!pool.value);
+  && rewardKnown.value && !panelQueue.reward && !panelQueue.reveal && !panelQueue.firstMonth && !!pool.value);
 
 /** ask: the ordinary dialog; take: the signal breaking in; allow: asking to be let in; off, black: the panel dark. */
 const phase = ref<"" | "ask" | "take" | "allow" | "off" | "black">("");

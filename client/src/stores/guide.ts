@@ -82,7 +82,7 @@ export function quietFirstRun(): void {
 
 // ---- the panel's opening queue
 /** Parts of the queue held by the components that show them. */
-export const panelQueue = reactive({ reward: false, reveal: false });
+export const panelQueue = reactive({ reward: false, reveal: false, firstMonth: false });
 /**
  * The save's status has come, or the wait for it is over (offline): the update reward is known. Longer than a
  * request's own timeout (net/api.ts), so a slow answer still comes first.
@@ -98,12 +98,12 @@ watch(agreed, (ok) => {
 export const rewardKnown = computed(() => !!status.value || statusWaited.value);
 /**
  * The panel is still on what it opens with: the terms or the statement, the update check and what it brings (the
- * update, announcements, new skins, the update reward), or a reveal.
+ * update, announcements, new skins, the update reward, the first month's gift), or a reveal.
  */
 export const panelQueueBusy = computed(() =>
   !agreed.value || !releaseChecked.value || !rewardKnown.value
   || (updateDialogOpen.value && !!updateOffer.value) || noticeBoardShown.value || spotlightAhead.value || signalUp.value
-  || panelQueue.reward || panelQueue.reveal);
+  || panelQueue.reward || panelQueue.reveal || panelQueue.firstMonth);
 
 /** How long the queue stays empty before the desk hears of it: one dialog closing as the next opens is no gap. */
 const IDLE_MS = 500;

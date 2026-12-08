@@ -23,6 +23,7 @@ import UpdateDialog from "./UpdateDialog.vue";
 import AlpacaEasterEgg from "./AlpacaEasterEgg.vue";
 import NoticeBoard from "./NoticeBoard.vue";
 import UpdateRewardDialog from "./UpdateRewardDialog.vue";
+import FirstMonthGift from "./FirstMonthGift.vue";
 import SkinSpotlight from "./SkinSpotlight.vue";
 import SignalSpotlight from "./SignalSpotlight.vue";
 import TermsDialog from "./TermsDialog.vue";
@@ -496,6 +497,7 @@ function badgeOf(id: Page): number {
         <SkinSpotlight v-if="agreed" />
         <SignalSpotlight v-if="agreed" />
         <UpdateRewardDialog v-if="agreed" />
+        <FirstMonthGift v-if="agreed" />
       </template>
       <TermsDialog v-if="!agreed" />
       <div class="panel-overlay"></div>
