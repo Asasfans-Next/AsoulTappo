@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// The calendar (日历): this month at the left, the day, the week or the save's live tickets at the right. The check-in
+// is the calendar's too: while today's waits, the calendar opens at its full size over the page (CheckinPage.vue), and
+// once today's card has turned it goes down into its place at the left. In the small calendar each day is washed in
+// its check-in's colour and carries a ticket for each broadcast the save stayed with (one to make up for, dashed).
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import {
   DEFAULT_CALENDAR_MEMBERS,
@@ -10,13 +14,21 @@ import {
 import { copyText } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
 import { isEventFollowed, liveCalendar, loadLiveCalendar } from "../stores/liveCalendar";
+import { checkins, loadCheckins, online, status } from "../stores/player";
+import { ACHAO } from "../ui/achao";
+import CheckinPage from "./CheckinPage.vue";
+import { prizeTone, reactionOf } from "./checkin";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
 import SegTabs from "../ui/SegTabs.vue";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
-import { ticketFolder, ticketsEnabled } from "../stores/tickets";
+import {
+  buyTicketMakeup, loadTicketFolder, ticketBuying, ticketDate, ticketFolder, ticketSave, ticketsEnabled, ticketsLoading,
+} from "../stores/tickets";
+import type { TicketMakeupOffer } from "../net/api";
+import Modal from "../ui/Modal.vue";
 import { ui } from "../stores/ui";
 import ScheduleDetailModal from "./schedule/ScheduleDetailModal.vue";
 import ScheduleReminderDialog from "./schedule/ScheduleReminderDialog.vue";
@@ -33,6 +45,7 @@ import {
   formatShortDate,
   memberColorForId,
   parseDateKey,
+  resolveMemberStripe,
   shiftDateKey,
   shiftMonth,
   toScheduleDateKey,
@@ -73,12 +86,7 @@ const MODE_TABS = computed<{ id: AgendaMode; label: string }[]>(() => [
   { id: "week", label: "周议程" },
   ...(ticketsEnabled.value ? [{ id: "tickets" as const, label: "票夹" }] : []),
 ]);
-// The desk's ticket bubble opens the page on the tickets; they go when the server stops giving them.
-watch(() => ui.scheduleView, (view) => {
-  if (view !== "tickets") return;
-  ui.scheduleView = "";
-  if (ticketsEnabled.value) agendaMode.value = "tickets";
-}, { immediate: true });
+// The desk's ticket bubble opens the page on the tickets (below, with the check-in).
 watch(ticketsEnabled, (on) => { if (!on && agendaMode.value === "tickets") agendaMode.value = "day"; });
 
 const category = ref<ScheduleCategoryFilter>("all");
@@ -311,6 +319,106 @@ function refresh() {
   }
 }
 
+// ---------------------------------------------------------------- the check-in, at the calendar's full size
+const pageEl = ref<HTMLElement>();
+const calCardEl = ref<HTMLElement>();
+const checkinWaits = computed(() => online.value && !!(status.value?.checkin?.available ?? checkins.value?.available));
+/** The check-in calendar is over the page. */
+const big = ref(false);
+/** It grows out of the small calendar or goes down into it, rather than just being there on arrival. */
+const growing = ref(false);
+/** Where the small calendar is in the page: what the big one grows from and goes down to. */
+const toCard = ref<Record<string, string>>({});
+function measureCard(): void {
+  const page = pageEl.value?.getBoundingClientRect(), card = calCardEl.value?.getBoundingClientRect();
+  if (!page?.width || !card?.width) return;
+  toCard.value = {
+    "--to-x": `${card.left - page.left}px`, "--to-y": `${card.top - page.top}px`,
+    "--to-sx": String(card.width / page.width), "--to-sy": String(card.height / page.height),
+  };
+}
+/** The schedule comes in from the right as the calendar goes down. */
+const landing = ref(false);
+let landTimer: ReturnType<typeof setTimeout> | undefined;
+function expand(): void {
+  measureCard();
+  growing.value = !reducedMotion.value;
+  big.value = true;
+}
+function collapse(): void {
+  measureCard();
+  growing.value = !reducedMotion.value;
+  big.value = false;
+  landing.value = !reducedMotion.value;
+  clearTimeout(landTimer);
+  landTimer = setTimeout(() => (landing.value = false), 900);
+}
+/** Today's card has turned: a moment to see it, then down it goes. */
+const LINGER_MS = 900;
+let signedTimer: ReturnType<typeof setTimeout> | undefined;
+function onSigned(): void {
+  clearTimeout(signedTimer);
+  signedTimer = setTimeout(collapse, reducedMotion.value ? 0 : LINGER_MS);
+}
+// The desk's ticket bubble opens the page on the tickets, over the check-in.
+/** The page was opened for the tickets (the desk's bubble): the check-in waits for another visit. */
+let cameForTickets = false;
+watch(() => ui.scheduleView, (view) => {
+  if (view !== "tickets") return;
+  ui.scheduleView = "";
+  if (!ticketsEnabled.value) return;
+  agendaMode.value = "tickets";
+  cameForTickets = true;
+  big.value = false;
+}, { immediate: true });
+/** Each visit while today's check-in waits opens on it. */
+let arrivedAt = 0;
+function arrive(): void {
+  arrivedAt = Date.now();
+  void loadCheckins();
+  growing.value = false;
+  big.value = checkinWaits.value && !cameForTickets;
+  cameForTickets = false;
+}
+/** The check-in found to wait this soon after arriving (the save came in late) is opened on; later (midnight while the
+ *  page is read) it only shows in the calendar's corner. */
+const LATE_ARRIVAL_MS = 3000;
+watch(checkinWaits, (waits, was) => {
+  if (waits && was === false && pageActive.value && Date.now() - arrivedAt < LATE_ARRIVAL_MS) big.value = true;
+});
+/** Today's face in the small calendar's corner: the prize's, or 阿草 refusing while it waits. */
+const todayWon = computed(() => checkins.value?.days.find((d) => d.day === checkins.value?.today));
+const sealFace = computed(() => ACHAO[todayWon.value ? reactionOf(todayWon.value.prize) : "拒绝"]);
+/** Each day checked in this month, by date: the tone of its prize. */
+const checked = computed(() => new Map((checkins.value?.days ?? []).map((d) => [d.day, prizeTone(d.prize)])));
+
+// ---------------------------------------------------------------- the live tickets, on the days and on the broadcasts
+const stubOf = computed(() => new Map((ticketFolder.value?.tickets ?? []).map((t) => [t.eventId, t])));
+const offerOf = computed(() => new Map((ticketFolder.value?.makeupOffers ?? []).map((t) => [t.eventId, t])));
+/** Each day's tickets as the small calendar marks them: one a broadcast stayed with, or one to make up for. */
+const dayTickets = computed(() => {
+  const by = new Map<string, { id: string; band: string; makeup: boolean }[]>();
+  const add = (date: string, mark: { id: string; band: string; makeup: boolean }) => by.set(date, [...(by.get(date) ?? []), mark]);
+  for (const t of ticketFolder.value?.tickets ?? []) add(ticketDate(t), { id: t.eventId, band: resolveMemberStripe(t.memberIds, false), makeup: false });
+  for (const t of ticketFolder.value?.makeupOffers ?? []) add(ticketDate(t), { id: t.eventId, band: "", makeup: true });
+  return by;
+});
+const numbers = computed(() => {
+  const earned = [...(ticketFolder.value?.tickets ?? [])].sort((a, b) => ticketDate(a).localeCompare(ticketDate(b)) || a.earnedAt - b.earnedAt);
+  return new Map(earned.map((t, i) => [t.eventId, i + 1]));
+});
+/** A broadcast missed of late, picked to be made up for. */
+const makeupFor = ref<TicketMakeupOffer | null>(null);
+function confirmMakeup(): void {
+  const offer = makeupFor.value;
+  makeupFor.value = null;
+  if (offer) void buyTicketMakeup(offer);
+}
+watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.eventId).join(",")], () => {
+  makeupFor.value = null;
+  void loadTicketFolder();
+}, { immediate: true });
+
 onMounted(() => {
   void loadLiveCalendar();
   startClock();
@@ -318,26 +426,38 @@ onMounted(() => {
 onActivated(() => {
   void loadLiveCalendar();
   startClock();
+  arrive();
 });
 onDeactivated(() => {
   stopClock();
+  clearTimeout(signedTimer);
+  landing.value = false;
 });
 onBeforeUnmount(() => {
   stopClock();
   clearTimeout(copyTimer);
+  clearTimeout(signedTimer);
+  clearTimeout(landTimer);
 });
 </script>
 
 <template>
-  <div class="schedule-page" :class="{ calm: reducedMotion }">
+  <div ref="pageEl" class="schedule-page" :class="{ calm: reducedMotion, big, landing }">
     <!-- Wide panel (>= 761px): left compact calendar + filters -->
-    <aside class="side-col ui-scroll" aria-label="日历与筛选">
-      <section class="cal-card" data-rise>
+    <aside class="side-col ui-scroll" aria-label="日历与筛选" :inert="big">
+      <section ref="calCardEl" class="cal-card" data-rise>
         <header class="cal-head">
           <div class="cal-title">
-            <span class="cal-eyebrow" aria-hidden="true">SCHEDULE</span>
+            <span class="cal-eyebrow" aria-hidden="true">CALENDAR</span>
             <h2 class="cal-month"><b>{{ viewMonth }}</b>月<small>{{ viewYear }}</small></h2>
           </div>
+          <button
+            v-if="checkins" type="button" class="seal" :class="{ due: checkinWaits }" :aria-label="checkinWaits ? '签到' : '本月签到'"
+            :title="checkinWaits ? '签到' : '本月签到'" @click="expand"
+          >
+            <img :src="sealFace" alt="" draggable="false" />
+            <b v-if="checkinWaits">签到</b>
+          </button>
           <div class="cal-nav">
             <button type="button" class="ui-btn small cal-key" aria-label="上个月" title="上个月" @click="stepMonth(-1)">
               <Icon name="back" :size="14" />
@@ -365,6 +485,8 @@ onBeforeUnmount(() => {
                 selected: cell.isSelected,
                 weekend: cell.isWeekend,
                 'has-live': cell.hasLive,
+                [`checked ${checked.get(cell.date)}`]: checked.has(cell.date),
+                due: cell.isToday && checkinWaits,
               }"
               :aria-pressed="cell.isSelected"
               :aria-label="`${cell.month}月${cell.day}日${cell.count ? `，${cell.count} 场日程` : ''}`"
@@ -374,6 +496,12 @@ onBeforeUnmount(() => {
               <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
               <span class="dots" aria-hidden="true">
                 <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
+              </span>
+              <span v-if="dayTickets.get(cell.date)" class="day-tickets" aria-hidden="true">
+                <i
+                  v-for="t in dayTickets.get(cell.date)!.slice(0, 3)" :key="t.id" :class="{ makeup: t.makeup }"
+                  :style="t.band ? { '--band': t.band } : undefined"
+                ></i>
               </span>
             </button>
           </div>
@@ -413,7 +541,7 @@ onBeforeUnmount(() => {
     </aside>
 
     <!-- Narrow panel (<= 760px): compact week strip + inline filters -->
-    <section class="narrow-top" aria-label="周历与筛选">
+    <section class="narrow-top" aria-label="周历与筛选" :inert="big">
       <div class="week-strip-card">
         <div class="week-strip-head">
           <b class="week-month">{{ viewYear }}年{{ viewMonth }}月</b>
@@ -485,7 +613,7 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- Agenda column -->
-    <section class="agenda-col" aria-label="日程列表">
+    <section class="agenda-col" aria-label="日程列表" :inert="big">
       <header class="agenda-head">
         <div class="agenda-heading">
           <h3 class="agenda-title">{{ agendaTitle }}</h3>
@@ -545,7 +673,10 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <TicketFolder v-if="agendaMode === 'tickets'" />
+        <TicketFolder
+          v-if="agendaMode === 'tickets'" :year="viewYear" :month="viewMonth" :events="allEvents" :now-sec="nowSec"
+          @makeup="makeupFor = $event" @day="selectDay($event)"
+        />
         <p v-else-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
 
         <!-- Single-day mode -->
@@ -558,6 +689,11 @@ onBeforeUnmount(() => {
               :members="membersMap"
               :now-sec="nowSec"
               :page-active="pageActive"
+              :stub="stubOf.get(ev.id)"
+              :stub-no="numbers.get(ev.id)"
+              :offer="offerOf.get(ev.id)"
+              :buying="ticketBuying || ticketsLoading"
+              @makeup="makeupFor = $event"
               @select="openDetail"
               @link-error="onLinkError"
               @manage-follow="reminderOpen = true"
@@ -615,6 +751,11 @@ onBeforeUnmount(() => {
                   :members="membersMap"
                   :now-sec="nowSec"
                   :page-active="pageActive"
+                  :stub="stubOf.get(ev.id)"
+                  :stub-no="numbers.get(ev.id)"
+                  :offer="offerOf.get(ev.id)"
+                  :buying="ticketBuying || ticketsLoading"
+                  @makeup="makeupFor = $event"
                   @select="openDetail"
                   @link-error="onLinkError"
                   @manage-follow="reminderOpen = true"
@@ -661,11 +802,31 @@ onBeforeUnmount(() => {
       @manage-follow="openReminderFromDetail"
     />
     <ScheduleReminderDialog v-if="reminderOpen" :now-sec="nowSec" @close="reminderOpen = false" />
+
+    <Modal v-if="makeupFor" title="补票" heading @close="makeupFor = null">
+      <div class="makeup-sheet">
+        <p class="makeup-what"><b>{{ formatShortDate(ticketDate(makeupFor)) }}</b>{{ makeupFor.title }}</p>
+        <div class="makeup-actions">
+          <button type="button" class="ui-btn" @click="makeupFor = null">取消</button>
+          <button type="button" class="ui-btn primary" :disabled="ticketBuying || ticketsLoading" @click="confirmMakeup">
+            补票<small><Icon name="shard" :size="11" />{{ makeupFor.price }}</small>
+          </button>
+        </div>
+      </div>
+    </Modal>
+
+    <!-- While today's check-in waits: the calendar at its full size, grown out of the small one and gone down into it. -->
+    <Transition name="grow" :css="growing">
+      <div v-if="big" class="checkin-over" :style="toCard">
+        <CheckinPage embedded @signed="onSigned" @collapse="collapse" />
+      </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .schedule-page {
+  position: relative;
   height: 100%;
   box-sizing: border-box;
   display: flex;
@@ -727,9 +888,53 @@ onBeforeUnmount(() => {
   mask-composite: intersect;
 }
 .cal-title,
-.cal-nav {
+.cal-nav,
+.seal {
   position: relative;
   z-index: 1;
+}
+/* Today's check-in in the head's corner: 阿草 with today's face, refusing while it waits under a coral 签到. Pressing it
+ * opens the calendar at its full size. */
+.seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin: -4px 2px -4px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.08), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.4);
+  cursor: pointer;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+.seal:hover {
+  transform: translateY(-1px) rotate(-6deg);
+}
+.seal img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.seal b {
+  position: absolute;
+  bottom: -3px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--c-600);
+  color: #fff;
+  font: 800 10px/1 var(--font);
+  letter-spacing: 0.08em;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.seal.due {
+  animation: seal-wait 2.4s var(--ease-in-out) infinite;
+}
+@keyframes seal-wait {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.4); }
+  50% { box-shadow: 0 0 0 5px rgb(255 255 255 / 0), 0 4px 10px -4px rgba(var(--c-900-rgb), 0.4); }
 }
 .cal-title {
   display: flex;
@@ -803,7 +1008,7 @@ onBeforeUnmount(() => {
 }
 .day-cell {
   position: relative;
-  height: 36px;
+  height: 44px;
   padding: 3px 2px 4px;
   box-sizing: border-box;
   border: 0;
@@ -877,6 +1082,137 @@ onBeforeUnmount(() => {
 .day-cell.selected .dots > i,
 .week-cell.selected .dots > i {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
+}
+/* A day checked in: its corner folded over in the prize's colour, the two biggest washing the square too. */
+.day-cell.checked::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-key-s) 0 0 0;
+  background: linear-gradient(135deg, var(--fold, var(--c-400)) 50%, transparent 50%);
+  --paper: 0;
+}
+.day-cell.checked.tone-epic {
+  --fold: #d9577a;
+  background: color-mix(in srgb, #f3a4b8 22%, transparent);
+}
+.day-cell.checked.tone-legendary {
+  --fold: #e2a93a;
+  background: color-mix(in srgb, #f6d27a 30%, transparent);
+}
+.day-cell.selected.checked::before {
+  --fold: #fff;
+}
+/* Today, its check-in waiting: a dashed ring that breathes. */
+.day-cell.due:not(.selected) {
+  box-shadow: inset 0 0 0 1.5px var(--c-400);
+  animation: due 2.4s var(--ease-in-out) infinite;
+}
+@keyframes due {
+  50% { box-shadow: inset 0 0 0 1.5px var(--c-200); }
+}
+/* The broadcasts of the day the save stayed with, as tickets in their members' colours; one to make up for, dashed. */
+.day-tickets {
+  display: inline-flex;
+  gap: 2px;
+  min-height: 6px;
+}
+.day-tickets > i {
+  display: block;
+  width: 10px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--band, var(--c-400));
+  --paper: 0;
+  -webkit-mask: radial-gradient(circle 1.8px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.8px at 100% 50%, transparent 95%, #000);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle 1.8px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.8px at 100% 50%, transparent 95%, #000);
+  mask-composite: intersect;
+}
+.day-tickets > i.makeup {
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  outline: 1px dashed var(--c-500);
+  outline-offset: -1px;
+}
+.calm .seal.due,
+.calm .day-cell.due {
+  animation: none;
+}
+.day-cell.selected .day-tickets > i:not(.makeup) {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.8);
+}
+.day-cell.selected .day-tickets > i.makeup {
+  outline-color: #fff;
+}
+
+/* ---- The check-in at the calendar's full size, over the page; it grows out of the small calendar and goes down
+ * into it (measureCard). */
+.checkin-over {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: var(--c-50);
+  --paper: 1;
+  transform-origin: 0 0;
+}
+.grow-enter-active {
+  transition: transform 560ms var(--ease-in-out), opacity 200ms var(--ease-out);
+}
+.grow-leave-active {
+  transition: transform 640ms var(--ease-in-out), opacity 280ms var(--ease-in) 340ms;
+}
+.grow-enter-from,
+.grow-leave-to {
+  transform: translate(var(--to-x, 0), var(--to-y, 0)) scale(var(--to-sx, 1), var(--to-sy, 1));
+  opacity: 0;
+}
+/* As it goes down the schedule comes in from the right, and the small calendar takes it in with a little bump. */
+.landing .agenda-col {
+  animation: agenda-in 560ms var(--ease-out) 240ms backwards;
+}
+.landing .cal-card {
+  animation: card-take 520ms var(--ease-spring) 420ms backwards;
+}
+@keyframes agenda-in {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes card-take {
+  from { transform: scale(0.97); }
+}
+
+.makeup-sheet {
+  display: grid;
+  gap: 14px;
+  min-width: 260px;
+}
+.makeup-what {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font: 800 var(--fs-strong)/1.3 var(--font);
+}
+.makeup-what b {
+  font: 800 20px/1 var(--font-latin);
+  color: var(--coral-ink);
+}
+.makeup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.makeup-actions small {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  opacity: 0.9;
 }
 
 .filter-card {

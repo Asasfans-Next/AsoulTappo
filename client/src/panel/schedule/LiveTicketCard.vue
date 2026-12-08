@@ -1,5 +1,8 @@
 <script setup lang="ts">
+// A broadcast of the schedule as a ticket: when, who, what, and the keys for it. Where the save has the live ticket of it
+// (票夹) the ticket it kept shows by the keys; where it missed it of late, the key to make up for it (补票) is there.
 import { computed, onBeforeUnmount, ref } from "vue";
+import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   type CalendarEventItem,
@@ -36,6 +39,13 @@ const props = withDefaults(
     nowSec: number;
     pageActive?: boolean;
     showDate?: boolean;
+    /** The save's live ticket of the broadcast, and its number in the folder. */
+    stub?: LiveTicket;
+    stubNo?: number;
+    /** The broadcast missed of late, to make up for. */
+    offer?: TicketMakeupOffer;
+    /** A ticket is being made up for or the folder read: the key waits. */
+    buying?: boolean;
   }>(),
   {
     members: () => DEFAULT_CALENDAR_MEMBERS,
@@ -48,11 +58,19 @@ const emit = defineEmits<{
   select: [event: CalendarEventItem];
   "link-error": [url: string];
   "manage-follow": [];
+  makeup: [offer: TicketMakeupOffer];
 }>();
+/** How long it stayed, as the stub has it: 1:05 for an hour and five minutes, 42' under an hour. */
+function stay(seconds: number): string {
+  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60);
+  return h ? `${h}:${String(m).padStart(2, "0")}` : `${m}'`;
+}
 
 const state = computed(() => getTicketState(props.event, props.nowSec, settings.scheduleZone));
 const preLive = computed(() => isPreLive(props.event, props.nowSec, settings.scheduleZone));
 const statusText = computed(() => formatTicketStatus(props.event, props.nowSec, settings.scheduleZone));
+/** The kept ticket is in its members' colours even after the broadcast. */
+const stripeBgKept = computed(() => resolveMemberStripe(props.event.memberIds, false, props.members));
 const stripeBg = computed(() =>
   resolveMemberStripe(props.event.memberIds, state.value === "ended" || state.value === "cancelled", props.members),
 );
@@ -205,6 +223,17 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="state !== 'cancelled'" class="actions" @click.stop>
+          <span
+            v-if="stub" class="kept" :class="{ made: stub.makeup }" :style="{ '--band': stripeBgKept }"
+            :title="`陪看 ${stay(stub.watchedSeconds)}`"
+          >
+            <Icon name="ticket" :size="13" /><b>NO.{{ String(stubNo ?? 0).padStart(3, "0") }}</b><i>{{ stay(stub.watchedSeconds) }}</i>
+          </span>
+          <button
+            v-else-if="offer" type="button" class="ui-btn small primary makeup-key" :disabled="buying" @click="emit('makeup', offer)"
+          >
+            <Icon name="ticket" :size="13" />补票<small><Icon name="shard" :size="10" />{{ offer.price }}</small>
+          </button>
           <template v-if="state === 'live'">
             <button
               v-if="liveActionUrl"
@@ -525,6 +554,49 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+/* The live ticket the save kept of it: a little stub in its members' colours, its number and how long it stayed. */
+.kept {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 12px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c-300) 70%, transparent);
+  color: var(--ink);
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.kept::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--band);
+}
+.kept b {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.kept i {
+  font-style: normal;
+  color: var(--ink-3);
+}
+.kept.made b {
+  color: #c43c3c;
+}
+.makeup-key small {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 4px;
+  font: 800 var(--fs-label)/1 var(--font-latin);
+  opacity: 0.9;
 }
 .follow-key.on :deep(path) {
   fill: var(--c-600);

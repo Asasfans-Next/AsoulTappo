@@ -139,39 +139,25 @@ const ALL_NAV: { id: Page; label: string; en: string; icon: string }[] = [
   { id: "cheer", label: "排行", en: "RANKING", icon: "crown" },
   { id: "settings", label: "设置", en: "SETTINGS", icon: "gear" },
 ];
-/** A key of the nav: a page, or pages that share it (`pages`, the first where it leads at first). The pages of a key
- *  are picked at the top of the page (`.siblings`). */
+/** A key of the nav: the page it leads to (`id`), and every page it stands for (`pages`, its badge theirs together). */
 interface NavKey { id: Page; label: string; en: string; icon: string; pages: readonly Page[] }
 const navOf = (id: Page) => ALL_NAV.find((n) => n.id === id)!;
-/** The check-in calendar and the live schedule are one key; so are the dex and the collection board. */
+/** The check-in lives in the live schedule's calendar (SchedulePage.vue): one key, 日历. Without a schedule from the
+ *  server the check-in is a page of its own again. */
 const NAV = computed<NavKey[]>(() => {
   const one = (id: Page): NavKey => ({ ...navOf(id), pages: [id] });
   if (STANDALONE) return ALL_NAV.filter((n) => STANDALONE_PAGES.includes(n.id)).map((n) => one(n.id));
   const calendar: NavKey = noCalendar.value ? one("checkin")
-    : { id: "checkin", label: "日历", en: "CALENDAR", icon: "calendar", pages: ["checkin", "schedule"] };
+    : { id: "schedule", label: "日历", en: "CALENDAR", icon: "calendar", pages: ["schedule", "checkin"] };
   return [
-    one("emotes"), one("resonance"), { ...navOf("dex"), pages: ["dex", "cheer"] }, calendar,
-    ...(!noPark.value || ui.page === "park" ? [one("park")] : []), one("room"), one("settings"),
+    one("emotes"), one("resonance"), one("dex"), calendar,
+    ...(!noPark.value || ui.page === "park" ? [one("park")] : []), one("room"), one("cheer"), one("settings"),
   ];
 });
-/** The key a page is under. */
-const keyOf = (page: Page) => NAV.value.find((n) => n.pages.includes(page));
-/** The page of each key last on show, so a key leads back to it. */
-const lastOf = new Map<Page, Page>();
-watch(() => ui.page, (page) => { const key = keyOf(page); if (key) lastOf.set(key.id, page); }, { immediate: true });
-/** Where a key leads: the check-in while today's is there to take, else the page of it last on show. */
-function pageOf(key: NavKey): Page {
-  if (key.pages.includes("checkin") && badgeOf("checkin") > 0) return "checkin";
-  const last = lastOf.get(key.id);
-  return last && key.pages.includes(last) ? last : key.pages[key.pages.length > 1 && key.id === "checkin" ? 1 : 0]!;
-}
-/** The pages under the key of the page on show, where there are several: picked at the top of the page. */
-const siblings = computed(() => {
-  const key = keyOf(ui.page);
-  return key && key.pages.length > 1 ? key.pages.map(navOf) : [];
-});
-watch(noCalendar, (off) => {
-  if (off && ui.page === "schedule") ui.page = "emotes";
+// The check-in asked for by itself is the calendar's, where there is one; and without one, the schedule is gone.
+watch([noCalendar, () => ui.page], ([off, page]) => {
+  if (off && page === "schedule") ui.page = "emotes";
+  else if (!off && !STANDALONE && page === "checkin") ui.page = "schedule";
 }, { immediate: true });
 /**
  * `dwell` keeps the covered shutter up so its title can be read; a slow mount eats into it.
@@ -232,14 +218,14 @@ function onKey(e: KeyboardEvent) {
   const n = Number(e.key);
   if (!Number.isInteger(n) || n < 1 || n > NAV.value.length) return;
   if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
-  ui.page = pageOf(NAV.value[n - 1]!);
+  ui.page = NAV.value[n - 1]!.id;
 }
 
 // ---- page turns
 // ui.page moves at once (the nav highlight follows it); the shown page swaps behind the
 // shutter. Clicks that outrun the animation only ever leave the latest page pending.
 const shown = ref<Page>(ui.page);
-const nextNav = computed(() => ALL_NAV.find((n) => n.id === ui.page) ?? ALL_NAV[0]!);
+const nextNav = computed(() => NAV.value.find((n) => n.pages.includes(ui.page)) ?? ALL_NAV.find((n) => n.id === ui.page) ?? ALL_NAV[0]!);
 const shutter = ref<InstanceType<typeof PageShutter>>();
 const body = ref<HTMLElement>();
 let turning = false;
@@ -439,14 +425,6 @@ function badgeOf(id: Page): number {
         <!-- A page that lies on something else than paper puts it here; the sidebar lies over it. -->
         <div class="page-ground" aria-hidden="true"></div>
         <div class="topbar" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
-          <div v-if="siblings.length && agreed" class="siblings" role="tablist" :aria-label="keyOf(ui.page)?.label" :inert="ground.whole">
-            <button
-              v-for="p in siblings" :key="p.id" type="button" role="tab" class="ui-tab small" :class="{ on: ui.page === p.id }"
-              :aria-selected="ui.page === p.id" @pointerenter="prefetchPage(p.id)" @click="ui.page = p.id"
-            >
-              {{ p.label }}<i v-if="badgeOf(p.id) > 0" class="sibling-pip" aria-hidden="true"></i>
-            </button>
-          </div>
           <span v-if="!online && !STANDALONE" class="offline" role="status"><i aria-hidden="true"></i>未连接</span>
           <ParkChips v-if="!STANDALONE && agreed && shown === 'park' && status && !noPark" />
           <button
@@ -516,9 +494,9 @@ function badgeOf(id: Page): number {
             v-for="(n, i) in NAV" :key="n.id" type="button"
             :class="{ on: n.pages.includes(ui.page) }" :title="`${n.label}（${i + 1}）`"
             :aria-current="n.pages.includes(ui.page) ? 'page' : undefined"
-            @pointerenter="prefetchPage(pageOf(n))"
-            @focus="prefetchPage(pageOf(n))"
-            @click="ui.page = pageOf(n)"
+            @pointerenter="prefetchPage(n.id)"
+            @focus="prefetchPage(n.id)"
+            @click="ui.page = n.id"
           >
             <span class="nav-face" aria-hidden="true"></span>
             <Icon class="nav-icon" :name="n.icon" :size="20" />
@@ -635,32 +613,6 @@ function badgeOf(id: Page): number {
 }
 .topbar:active {
   cursor: grabbing;
-}
-/* The pages that share a key of the nav, at the left of the bar over the page. */
-.siblings {
-  display: flex;
-  gap: 8px;
-  margin-right: auto;
-  padding-left: 18px;
-  cursor: default;
-}
-.siblings .ui-tab {
-  cursor: pointer;
-}
-.siblings .ui-tab.on {
-  cursor: default;
-}
-.sibling-pip {
-  width: 7px;
-  height: 7px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--c-600);
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.siblings .ui-tab.on .sibling-pip {
-  background: #fff;
-  box-shadow: none;
 }
 .offline {
   display: inline-flex;
