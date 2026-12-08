@@ -63,6 +63,8 @@ async function start(): Promise<void> {
   flat.value = false;
   stage.value = s;
   s.show(now);
+  // Another series put on show while this one loaded fades over it.
+  if (art.value && art.value !== now) void fadeTo(art.value);
   place();
   s.set(poster.value === "opening" ? BLANK : lookOf());
   s.mount(host.value);
@@ -89,11 +91,12 @@ watch(reducedMotion, () => {
   void start();
 }, { flush: "post" });
 // Another series fades over on the running canvas.
-watch(art, async (now) => {
+async function fadeTo(now: NonNullable<typeof art.value>): Promise<void> {
   const s = stage.value;
-  if (!s || !now) return;
+  if (!s) return;
   if (await s.load(now) && stage.value === s && art.value === now) s.show(now);
-});
+}
+watch(art, (now) => { if (now) void fadeTo(now); });
 const offLost = onStageLost(() => {
   stop();
   if (alive && here.value) void start();
