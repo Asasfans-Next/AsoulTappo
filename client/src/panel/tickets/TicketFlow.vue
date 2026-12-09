@@ -23,26 +23,23 @@ defineProps<{
     </ol>
     <p v-if="price != null" class="makeup">
       <Icon name="repeat" :size="15" />
-      <span>错过<template v-if="days != null"> <b>{{ days }}</b> 天内</template>可补</span>
+      <span v-if="days != null">错过 <b>{{ days }}</b> 天内可补</span>
+      <span v-else>错过可补</span>
       <span class="price"><Icon name="shard" :size="12" /><b>{{ price }}</b></span>
     </p>
   </div>
 </template>
 
 <style scoped>
+/* One strip of paper: the steps, and after a wider gap the make-up terms. */
 .flow {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.steps,
-.makeup {
-  display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0;
+  justify-content: space-between;
+  gap: 4px 16px;
+  flex-wrap: wrap;
   padding: 0 12px;
-  height: 36px;
+  min-height: 36px;
   box-sizing: border-box;
   border-radius: var(--radius-m);
   background: var(--surface);
@@ -52,8 +49,16 @@ defineProps<{
   font: 800 var(--fs-label)/1 var(--font);
   white-space: nowrap;
 }
+.steps,
+.makeup {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  min-height: 36px;
+}
 .steps {
-  flex: 1 1 auto;
   list-style: none;
 }
 .steps li {
