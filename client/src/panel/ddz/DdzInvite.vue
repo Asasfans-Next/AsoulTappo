@@ -10,7 +10,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { DdzLobby } from "../../net/protocol";
 import { hallOn, hallPreview, hallSeated, hallTables, withHeldTables } from "../../ddz/hall";
 import { ddzHallOn, loadDdzLobby, status } from "../../stores/player";
-import { duelDnd, members, shownNick, youId } from "../../stores/room";
+import { dndRefusal, duelDnd, members, shownNick, youId } from "../../stores/room";
 import { settings } from "../../stores/settings";
 import {
   callDdz, ddz, ddzCanCall, ddzCanHallSit, ddzCanInvite, ddzCanOpen, ddzCanQueue, ddzCanStart, ddzConfig, ddzDeposit,
@@ -137,9 +137,9 @@ const blocked = computed(() => {
   }
   if (s.ddz.net >= cfg.dailyWinCap) return "今天赢到上限了，明天再来";
   if (!cfg.stakes.some(affords)) return "碎片不够押金";
-  if (props.mode === "match" && hall.value) return duelDnd() ? "免打扰时不能入座" : "";
-  if (props.mode === "match") return duelDnd() ? "免打扰时不能匹配" : ddzRetry.value ? "稍后再匹配" : "";
-  if (props.mode === "open") return duelDnd() ? "免打扰时不能开桌" : "";
+  if (props.mode === "match" && hall.value) return duelDnd() ? dndRefusal("入座") : "";
+  if (props.mode === "match") return duelDnd() ? dndRefusal("匹配") : ddzRetry.value ? "稍后再匹配" : "";
+  if (props.mode === "open") return duelDnd() ? dndRefusal("开桌") : "";
   if (others.value.filter(ddzCanInvite).length < 2) return "房间里要有两位能上桌的伙伴";
   return "";
 });

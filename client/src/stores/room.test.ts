@@ -420,6 +420,19 @@ it("names the side without an account when a server takes bets only from saves l
   expect(r.inRoom.value).toBe(true);
 });
 
+it("names click-through as what keeps the save out of dou dizhu when it is on", async () => {
+  const { socket, settings, r } = await setup();
+  settings.duelDnd = true;
+  socket.recv({ type: "error", code: "ddz_dnd", message: "" });
+  expect(r.lastError.value).toBe("免打扰时不能匹配");
+  expect(r.dndRefusal("入座")).toBe("免打扰时不能入座");
+  settings.duelDnd = false;
+  settings.clickThrough = true;
+  socket.recv({ type: "error", code: "ddz_dnd", message: "" });
+  expect(r.lastError.value).toBe("点击穿透时不能匹配");
+  expect(r.dndRefusal("开桌")).toBe("点击穿透时不能开桌");
+});
+
 it("tells before any invite that bets need an account, only on a server with accounts", async () => {
   const { settings, r } = await setup();
   expect(r.betsNeedAccount(true)).toBe(true);

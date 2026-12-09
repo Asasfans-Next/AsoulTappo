@@ -383,7 +383,7 @@ function errorText(code: string, message: string): string {
     case "ddz_target_cap":
       return "有人今天赢到上限了";
     case "ddz_dnd":
-      return "免打扰时不能匹配";
+      return dndRefusal("匹配");
     case "ddz_match_cooldown":
     case "ddz_full":
       return "稍后再匹配";
@@ -592,6 +592,13 @@ export const duelBusy = computed(() => duel.value?.phase === "invite" || duel.va
  * server then turns dou dizhu invites down too, and keeps the save out of its queue.
  */
 export const duelDnd = () => settings.duelDnd || settings.clickThrough;
+/**
+ * The words for [action] refused while invites are turned down (duelDnd). Click-through is named when it is on: the
+ * player did not turn on anything called do-not-disturb, and could not tell what to turn off.
+ */
+export function dndRefusal(action: string): string {
+  return `${settings.clickThrough ? "点击穿透" : "免打扰"}时不能${action}`;
+}
 
 /**
  * A server with main-site accounts takes bets (rock-paper-scissors, dou dizhu) only from saves linked to one, on every
