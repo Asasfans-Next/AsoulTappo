@@ -120,7 +120,8 @@ function pick(id: string): void {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
-/* A ticket: the still above the tear, the stub below, notched at the tear on both sides. */
+/* A ticket: the still above the tear, the stub below, notched at the tear on both sides. The stub is edged in a pale
+   step of the event's colour, round the notches too, as its tear is. */
 .ticket {
   position: relative;
   display: flex;
@@ -128,18 +129,24 @@ function pick(id: string): void {
   padding: 0;
   border: 0;
   border-radius: 12px;
-  background: var(--surface);
+  --tear-y: 132px;
+  --notch: 8px;
+  --edge: color-mix(in oklab, rgb(var(--board)) 38%, var(--surface));
+  background:
+    radial-gradient(circle calc(var(--notch) + 1.5px) at 0 var(--tear-y), var(--edge) 97%, transparent),
+    radial-gradient(circle calc(var(--notch) + 1.5px) at 100% var(--tear-y), var(--edge) 97%, transparent),
+    var(--surface);
   --paper: 1;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  --tear-y: 132px;
-  -webkit-mask: radial-gradient(circle 6px at 0 var(--tear-y), transparent 98%, #000),
-    radial-gradient(circle 6px at 100% var(--tear-y), transparent 98%, #000);
+  -webkit-mask: radial-gradient(circle var(--notch) at 0 var(--tear-y), transparent 98%, #000),
+    radial-gradient(circle var(--notch) at 100% var(--tear-y), transparent 98%, #000);
   -webkit-mask-composite: source-in;
-  mask: radial-gradient(circle 6px at 0 var(--tear-y), transparent 98%, #000),
-    radial-gradient(circle 6px at 100% var(--tear-y), transparent 98%, #000);
+  mask: radial-gradient(circle var(--notch) at 0 var(--tear-y), transparent 98%, #000),
+    radial-gradient(circle var(--notch) at 100% var(--tear-y), transparent 98%, #000);
   mask-composite: intersect;
   filter: drop-shadow(0 1px 1px rgb(var(--shadow-rgb) / 0.12)) drop-shadow(0 6px 10px rgb(var(--shadow-rgb) / 0.14));
   transition: transform var(--dur-base) var(--ease-spring), filter var(--dur-base);
@@ -225,8 +232,8 @@ function pick(id: string): void {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 10px 12px 12px;
-  border-top: 1.5px dashed var(--c-200);
+  padding: 10px 14px 13px;
+  border-top: 1.5px dashed var(--edge);
 }
 .head {
   display: flex;
