@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A broadcast of the schedule as a ticket: when, who, what, and the keys for it. Where the save has the live ticket of it
-// (票夹) the ticket it kept shows by the keys; where it missed it of late, the key to make up for it (补票) is there; while
-// it is on, how far the save is to its ticket (陪看).
+// (票夹) the ticket it kept shows by the keys; where it missed it of late, a dashed 可补票 tag, which takes the page to
+// that ticket in the folder, where it is made up for; while it is on, how far the save is to its ticket (陪看).
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
+import type { TicketProgress } from "../../stores/tickets";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   type CalendarEventItem,
@@ -15,10 +16,10 @@ import { openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
 import { settings } from "../../stores/settings";
 import { reducedMotion } from "../../stores/theme";
-import { watchedBy } from "../../stores/tickets";
 import { EASE_IN_OUT, EASE_OUT } from "../../ui/motion";
 import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
+import { useWatchedSeconds } from "../tickets/useWatchedSeconds";
 import {
   GROUP_DOT_BG,
   WEEKDAY_NAMES,
@@ -46,12 +47,10 @@ const props = withDefaults(
     /** The save's live ticket of the broadcast, and its number in the folder. */
     stub?: LiveTicket;
     stubNo?: number;
-    /** The broadcast missed of late, to make up for. */
+    /** The broadcast missed of late, which can still be made up for in the folder. */
     offer?: TicketMakeupOffer;
-    /** A ticket is being made up for or the folder read: the key waits. */
-    buying?: boolean;
     /** The broadcast is on and the desk online: its ticket's seconds as the folder read at [readAt] (ms) had them. */
-    progress?: { watched: number; readAt: number; required: number };
+    progress?: TicketProgress;
     /** The folder's key, which an earned stub flies to. */
     ticketKey?: () => HTMLElement | null | undefined;
   }>(),
@@ -66,7 +65,8 @@ const emit = defineEmits<{
   select: [event: CalendarEventItem];
   "link-error": [url: string];
   "manage-follow": [];
-  makeup: [offer: TicketMakeupOffer];
+  /** The 可补票 tag: the ticket of this broadcast in the folder. */
+  find: [eventId: string];
   /** The stub earned in sight has torn off and is on its way to the folder's key; then it is there. */
   tear: [eventId: string];
   landed: [eventId: string];
@@ -181,41 +181,21 @@ function onFollowClick() {
 }
 
 // ---------------------------------------------------------------- the ticket being earned, and its stub tearing off
-type Progress = NonNullable<typeof props.progress>;
+type Progress = TicketProgress;
 const wrapEl = ref<HTMLElement>();
-const nowMs = ref(Date.now());
-let tick: ReturnType<typeof setInterval> | undefined;
 /** From the moment the ticket comes until its stub is at the folder's key, the progress stays up, full. */
 const tearing = ref(false);
 const held = ref<Progress | null>(null);
 /** Only while the broadcast is on: a folder read before it ended keeps its entry until the next read. */
 const liveProgress = computed(() => (state.value === "live" && !preLive.value ? props.progress : undefined));
 const shownProgress = computed(() => (tearing.value ? held.value : liveProgress.value) ?? null);
-/** Once full it stays full until the ticket comes, even if a read in between has the server a few seconds behind. */
-const reachedFull = ref(false);
-const watchedSec = computed(() => {
-  const p = shownProgress.value;
-  if (!p) return 0;
-  if (tearing.value || reachedFull.value) return p.required;
-  return watchedBy(p.watched, p.readAt, nowMs.value, p.required, props.event.endAt);
-});
-watch(() => [!!liveProgress.value, watchedSec.value >= (liveProgress.value?.required ?? Infinity)] as const, ([on, full]) => {
-  if (!on) reachedFull.value = false;
-  else if (full) reachedFull.value = true;
-});
+const liveSec = useWatchedSeconds(() => liveProgress.value, () => props.event.endAt, () => props.pageActive);
+const watchedSec = computed(() => (tearing.value ? held.value?.required ?? 0 : liveSec.value));
 const watchedMin = computed(() => Math.floor(watchedSec.value / 60));
 const requiredMin = computed(() => Math.ceil((shownProgress.value?.required ?? 0) / 60));
 const fill = computed(() => (shownProgress.value ? watchedSec.value / shownProgress.value.required : 0));
 /** The members' colours along the fill, left to right. */
 const fillBg = computed(() => stripeBgKept.value.replace("linear-gradient(180deg", "linear-gradient(90deg"));
-
-watch(() => !!liveProgress.value && props.pageActive && !tearing.value && fill.value < 1, (on) => {
-  clearInterval(tick);
-  tick = undefined;
-  if (!on) return;
-  nowMs.value = Date.now();
-  tick = setInterval(() => { nowMs.value = Date.now(); }, 1000);
-}, { immediate: true });
 
 // The ticket came for a broadcast whose progress was up: its stub tears off along the perforation and flies to the folder.
 watch(() => [props.stub, liveProgress.value] as const, ([stub, progress], [hadStub, had]) => {
@@ -308,7 +288,6 @@ async function flyStub(wrap: HTMLElement, key: HTMLElement, overlay: Element): P
 onBeforeUnmount(() => {
   clearTimeout(lockTimer);
   clearTimeout(openTimer);
-  clearInterval(tick);
 });
 </script>
 
@@ -372,10 +351,8 @@ onBeforeUnmount(() => {
           >
             <Icon name="ticket" :size="13" /><b>陪看 {{ watchedMin }}/{{ requiredMin }} 分</b><i class="fill" aria-hidden="true"></i>
           </span>
-          <button
-            v-else-if="offer" type="button" class="ui-btn small primary makeup-key" :disabled="buying" @click="emit('makeup', offer)"
-          >
-            <Icon name="ticket" :size="13" />补票<small><Icon name="shard" :size="10" />{{ offer.price }}</small>
+          <button v-else-if="offer" type="button" class="owed" @click="emit('find', offer.eventId)">
+            <Icon name="ticket" :size="13" />可补票
           </button>
           <template v-if="state === 'live'">
             <button
@@ -763,13 +740,34 @@ onBeforeUnmount(() => {
   opacity: 0;
   transition: none;
 }
-.makeup-key small {
+/* Missed of late and still to be made up for, in the folder: a quiet dashed tag that leads there. */
+.owed {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
-  margin-left: 4px;
-  font: 800 var(--fs-label)/1 var(--font-latin);
-  opacity: 0.9;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--c-400);
+  border-radius: 6px;
+  background: none;
+  color: var(--coral-ink);
+  font: 800 var(--fs-label)/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.owed:hover,
+.owed:focus-visible {
+  border-color: var(--c-500);
+  background: color-mix(in srgb, var(--c-100) 60%, transparent);
+}
+.owed:focus-visible {
+  outline: 2px solid var(--c-400);
+  outline-offset: 2px;
+}
+.ticket-wrap.calm .owed {
+  transition: none;
 }
 .follow-key.on :deep(path) {
   fill: var(--c-600);

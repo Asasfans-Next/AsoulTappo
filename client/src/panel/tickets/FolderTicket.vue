@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // One ticket of the folder, as a concert ticket's stub: the members' colours down its left edge, its face, a row of
 // holes, and the date on the part that is kept. Held, it is solid paper with its number; missed but still to be made
-// up for, a dashed outline with the 补票 key on the stub; missed for good, a faint outline. The first-open demo
-// (TicketDemo.vue) also shows one being watched, its stub filling, and one torn off as it is earned.
+// up for, a dashed outline with the 补票 key on the stub; missed for good, a faint outline. Being watched (a broadcast
+// on now), it is solid paper with a bar along its face filling in the members' colours, and how many minutes are left
+// on the stub.
 import { computed } from "vue";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
@@ -10,7 +11,7 @@ import { resolveMemberStripe, WEEKDAY_NAMES, weekdayOfDateKey } from "../schedul
 import type { FolderState } from "./folder";
 
 const props = withDefaults(defineProps<{
-  /** watching: only in the demo, the broadcast going on with the pet beside it. */
+  /** watching: the broadcast is on and its ticket being earned (WatchingTicket.vue). */
   state: FolderState | "watching";
   kind: string;
   names: string;
@@ -20,6 +21,8 @@ const props = withDefaults(defineProps<{
   date: string;
   /** Seconds stayed with it, on a held or watched ticket. */
   watched?: number;
+  /** The seconds that earn the ticket, on one being watched. */
+  required?: number;
   /** The held ticket's number. */
   no?: number;
   /** Made up for with shards: the round stamp. */
@@ -29,18 +32,16 @@ const props = withDefaults(defineProps<{
   price?: number;
   /** The make-up key waits (a purchase or a load under way). */
   busy?: boolean;
-  /** Demo only: the stub is torn along the holes. */
-  tear?: boolean;
-  /** Demo only: shown, not pressable. */
-  inert?: boolean;
-  /** A smaller stub, for three side by side. */
-  compact?: boolean;
-}>(), { watched: 0, no: 0, stamped: false, landing: false, price: undefined, busy: false, tear: false, inert: false, compact: false });
+}>(), { watched: 0, required: 0, no: 0, stamped: false, landing: false, price: undefined, busy: false });
 const emit = defineEmits<{ makeup: [] }>();
 
 const band = computed(() => resolveMemberStripe(props.members, props.state === "missed"));
+/** The members' colours along the progress bar, left to right. */
+const bar = computed(() => band.value.replace("linear-gradient(180deg", "linear-gradient(90deg"));
 const day = computed(() => props.date.slice(5).replace("-", "."));
 const weekday = computed(() => WEEKDAY_NAMES[weekdayOfDateKey(props.date)]);
+const fill = computed(() => (props.required > 0 ? Math.min(1, props.watched / props.required) : 0));
+const left = computed(() => Math.ceil(Math.max(0, props.required - props.watched) / 60));
 /** How long it stayed, as the stub has it: 1:05 for an hour and five minutes, 42' under an hour. */
 function stay(seconds: number): string {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60);
@@ -50,28 +51,41 @@ function stay(seconds: number): string {
 
 <template>
   <article
-    class="stub-card" :class="[state, { landing, tear, compact, calm: reducedMotion }]" :style="{ '--band': band }"
+    class="stub-card" :class="[state, { landing, calm: reducedMotion }]" :style="{ '--band': band }"
   >
     <i class="band" aria-hidden="true"></i>
     <div class="face">
       <p class="meta"><span v-if="kind" class="kind">{{ kind }}</span><span class="who">{{ names }}</span></p>
       <h5 class="title" :title="title">{{ title }}</h5>
+      <i
+        v-if="state === 'watching'" class="bar" role="progressbar" :aria-valuenow="Math.floor(watched / 60)"
+        aria-valuemin="0" :aria-valuemax="Math.ceil(required / 60)" :style="{ '--bar': bar, '--fill': fill }"
+      ></i>
     </div>
     <i class="perf" aria-hidden="true"></i>
     <div class="stub">
-      <i v-if="state === 'watching'" class="fill" aria-hidden="true"></i>
-      <b class="day">{{ day }}</b>
-      <template v-if="state === 'held' || state === 'watching'">
-        <span v-if="!compact" class="weekday">{{ weekday }}</span>
-        <span class="stay" :title="`陪看 ${stay(watched)}`"><Icon name="clock" :size="10" />{{ stay(watched) }}</span>
+      <template v-if="state === 'watching'">
+        <template v-if="left > 0">
+          <span class="weekday">还差</span>
+          <b class="day left">{{ left }}</b>
+          <span class="weekday">分钟</span>
+        </template>
+        <Icon v-else name="ticket" :size="24" class="earned" />
       </template>
-      <button
-        v-else-if="state === 'makeup'" type="button" class="ui-btn small primary make" :disabled="busy && !inert"
-        :tabindex="inert ? -1 : undefined" :aria-label="`补票：${title}`" @click="!inert && emit('makeup')"
-      >
-        补票<small v-if="price != null"><Icon name="shard" :size="10" />{{ price }}</small>
-      </button>
-      <span v-else class="gone">已错过</span>
+      <template v-else>
+        <b class="day">{{ day }}</b>
+        <template v-if="state === 'held'">
+          <span class="weekday">{{ weekday }}</span>
+          <span class="stay" :title="`陪看 ${stay(watched)}`"><Icon name="clock" :size="10" />{{ stay(watched) }}</span>
+        </template>
+        <button
+          v-else-if="state === 'makeup'" type="button" class="ui-btn small primary make" :disabled="busy"
+          :aria-label="`补票：${title}`" @click="emit('makeup')"
+        >
+          补票<small v-if="price != null"><Icon name="shard" :size="10" />{{ price }}</small>
+        </button>
+        <span v-else class="gone">已错过</span>
+      </template>
     </div>
     <span v-if="state === 'held' && no" class="no">NO.{{ String(no).padStart(3, "0") }}</span>
     <span v-if="stamped" class="stamp" aria-label="补票">补票</span>
@@ -79,11 +93,6 @@ function stay(seconds: number): string {
 </template>
 
 <style scoped>
-@property --tear {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
 .stub-card {
   --x: 88px;
   --bite: 6px;
@@ -109,10 +118,6 @@ function stay(seconds: number): string {
     radial-gradient(circle at calc(100% - var(--x)) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
   mask-composite: intersect;
 }
-.stub-card.compact {
-  --x: 62px;
-  min-height: 62px;
-}
 .band {
   flex: none;
   width: 7px;
@@ -128,9 +133,6 @@ function stay(seconds: number): string {
   justify-content: center;
   gap: 5px;
   padding: 10px 14px 12px 11px;
-}
-.compact .face {
-  padding: 8px 10px 10px 9px;
 }
 .meta {
   display: flex;
@@ -163,9 +165,6 @@ function stay(seconds: number): string {
   white-space: nowrap;
   font: 800 var(--fs-strong)/1.25 var(--font);
 }
-.compact .title {
-  font-size: var(--fs-body);
-}
 .perf {
   position: absolute;
   top: 9px;
@@ -188,17 +187,11 @@ function stay(seconds: number): string {
   gap: 3px;
   padding: 8px 6px 16px;
 }
-.compact .stub {
-  padding: 6px 4px 12px;
-}
 .day {
   position: relative;
   font: 800 24px/1 var(--font-latin);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-}
-.compact .day {
-  font-size: 20px;
 }
 .weekday {
   position: relative;
@@ -263,15 +256,15 @@ function stay(seconds: number): string {
 }
 
 /* Not held: the outline of the ticket, dashed. Still to make up for, its stub carries the coral 补票 key; missed for
- * good, it is faint. The ticket being watched in the demo is dashed too, until it is earned. */
-.stub-card:is(.makeup, .missed, .watching) {
+ * good, it is faint. */
+.stub-card:is(.makeup, .missed) {
   background: transparent;
   filter: none;
   outline: 1.5px dashed var(--c-400);
   outline-offset: -1.5px;
   color: var(--ink-2);
 }
-.stub-card:is(.makeup, .missed, .watching) .kind {
+.stub-card:is(.makeup, .missed) .kind {
   background: none;
   padding: 0;
   color: inherit;
@@ -303,63 +296,37 @@ function stay(seconds: number): string {
   gap: 1px;
   font: 800 var(--fs-caption)/1 var(--font-latin);
 }
-.compact .make {
-  padding: 0 6px;
-}
-.compact .make small {
-  display: none;
-}
 
-/* Demo: the stub of the ticket being watched fills from the bottom. */
-.fill {
-  position: absolute;
-  inset: 0;
+/* Being watched: the bar under the title fills in the members' colours, over a coral tint; the stub counts down. */
+.bar {
+  position: relative;
+  display: block;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 3px;
   background: var(--c-100);
   --paper: 1;
-  transform-origin: 50% 100%;
-  animation: fill 1000ms var(--ease-in-out) both;
+  overflow: hidden;
 }
-@keyframes fill {
-  from { transform: scaleY(0); }
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bar);
+  clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
+  transition: clip-path 1s linear;
 }
-/* Demo: earned, the stub is torn along the holes; its number comes up. */
-.stub-card.tear {
-  -webkit-mask:
-    radial-gradient(circle at calc(100% - var(--x)) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
-    radial-gradient(circle at calc(100% - var(--x)) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
-    linear-gradient(90deg, #000 calc(100% - var(--x) - var(--tear)), transparent 0 calc(100% - var(--x) + var(--tear)), #000 0);
-  -webkit-mask-composite: source-in;
-  mask:
-    radial-gradient(circle at calc(100% - var(--x)) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
-    radial-gradient(circle at calc(100% - var(--x)) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
-    linear-gradient(90deg, #000 calc(100% - var(--x) - var(--tear)), transparent 0 calc(100% - var(--x) + var(--tear)), #000 0);
-  mask-composite: intersect;
-  animation: tear 520ms var(--ease-out) 120ms both;
+.watching .stub {
+  padding-bottom: 8px;
 }
-.tear .stub,
-.tear .no {
-  translate: calc(var(--tear) * 2) 0;
+.day.left,
+.earned {
+  color: var(--coral-ink);
 }
-.tear .perf {
-  opacity: 0;
+.calm .bar::after {
+  transition: none;
 }
-.tear .no {
-  animation: no-in var(--dur-slow) var(--ease-out) 420ms both;
-}
-@keyframes tear {
-  from { --tear: 0px; }
-  to { --tear: 2px; }
-}
-@keyframes no-in {
-  from { opacity: 0; }
-}
-.calm .fill,
-.calm.tear,
-.calm .no,
 .calm.landing .stamp {
   animation: none;
-}
-.calm.tear {
-  --tear: 2px;
 }
 </style>

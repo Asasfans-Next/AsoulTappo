@@ -31,8 +31,8 @@ import { CLEAR_AT, FOLD_MS, UNFOLD_MS, type FoldTarget } from "./schedule/checki
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
 import {
-  buyTicketMakeup, loadTicketFolder, markTicketsSeen, refreshTicketFolder, ticketBuying, ticketDate, ticketFolder, ticketSave,
-  ticketsEnabled, ticketsLoading, ticketsReadAt, unseenTicketCount,
+  buyTicketMakeup, loadTicketFolder, markTicketsSeen, refreshTicketFolder, ticketBuying, ticketDate, ticketFolder,
+  ticketProgress, ticketSave, ticketsEnabled, ticketsLoading, unseenTicketCount,
 } from "../stores/tickets";
 import type { TicketMakeupOffer } from "../net/api";
 import Modal from "../ui/Modal.vue";
@@ -372,9 +372,16 @@ function openStage(from: FoldTarget | null): void {
   if (unfoldFrom.value) unfoldTimer = setTimeout(() => (unfoldFrom.value = null), UNFOLD_MS);
   else void nextTick(() => stage.value?.deal());
 }
-/** A day of the small calendar pressed: the one whose check-in waits opens the stage, any other shows its day. */
+/** A day of the small calendar pressed: the one whose check-in waits opens the stage; with the folder showing, a day
+ *  with tickets in it has its first one brought into view; any other shows its day. */
 async function pressDay(date: string): Promise<void> {
-  if (date !== dueDate.value || staged.value) return selectDay(date);
+  if (date !== dueDate.value || staged.value) {
+    if (agendaMode.value === "tickets" && seekFolderDay(date)) {
+      selectedDate.value = date;
+      return;
+    }
+    return selectDay(date);
+  }
   // The month may never have come (the page opened offline): the stage needs it for the day and the week.
   if (!checkins.value) await loadCheckins();
   if (checkinWaits.value && pageActive.value) openStage(foldTarget());
@@ -595,15 +602,35 @@ watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.e
   void loadTicketFolder();
 }, { immediate: true });
 
-/** Each broadcast on now whose ticket is being earned, while the desk is online: its seconds as the folder last read them. */
-const progressOf = computed(() => {
-  const by = new Map<string, { watched: number; readAt: number; required: number }>();
-  const folder = ticketFolder.value;
-  const required = folder?.requiredSeconds ?? 0;
-  if (!online.value || !required) return by;
-  for (const w of folder?.watching ?? []) by.set(w.eventId, { watched: w.watchedSeconds, readAt: ticketsReadAt.value, required });
-  return by;
+/** The folder, which a card's 可补票 tag and a day pressed in the small calendar bring a ticket of into view. */
+const folderEl = ref<InstanceType<typeof TicketFolder>>();
+const folderSeek = ref<{ id?: string; date?: string; n: number } | null>(null);
+// A seek is for the folder on screen: one shown again later starts at its top.
+watch(agendaMode, (mode) => {
+  if (mode !== "tickets") folderSeek.value = null;
 });
+/** A day pressed on the small calendar with the folder showing: its first ticket, turning the folder to its month when
+ *  the day is outside it. False when the folder has no ticket of that day. */
+function seekFolderDay(date: string): boolean {
+  if (folderEl.value?.seekDay(date)) return true;
+  const p = parseDateKey(date);
+  if (!p || !dayStubs.value.has(date) || (p.year === viewYear.value && p.month === viewMonth.value)) return false;
+  viewYear.value = p.year;
+  viewMonth.value = p.month;
+  folderSeek.value = { date, n: (folderSeek.value?.n ?? 0) + 1 };
+  return true;
+}
+/** A card's 可补票 tag: the folder on the month of that broadcast, its ticket brought into view there. */
+function seekTicket(eventId: string): void {
+  const offer = offerOf.value.get(eventId);
+  const p = offer ? parseDateKey(ticketDate(offer)) : null;
+  if (p) {
+    viewYear.value = p.year;
+    viewMonth.value = p.month;
+  }
+  agendaMode.value = "tickets";
+  folderSeek.value = { id: eventId, n: (folderSeek.value?.n ?? 0) + 1 };
+}
 /** A broadcast is on now, past its lead-in. */
 const liveNow = computed(() => allEvents.value.some((e) => e.kind === "live"
   && getTicketState(e, nowSec.value, settings.scheduleZone) === "live" && !isPreLive(e, nowSec.value, settings.scheduleZone)));
@@ -917,8 +944,8 @@ onBeforeUnmount(() => {
         >
           <div :key="agendaMode" class="agenda-view">
             <TicketFolder
-              v-if="agendaMode === 'tickets'" :year="viewYear" :month="viewMonth" :events="allEvents" :now-sec="nowSec"
-              @makeup="makeupFor = $event" @day="selectDay($event)"
+              v-if="agendaMode === 'tickets'" ref="folderEl" :year="viewYear" :month="viewMonth" :events="allEvents"
+              :now-sec="nowSec" :page-active="pageActive" :seek="folderSeek" @makeup="makeupFor = $event" @day="selectDay($event)"
             />
             <p v-else-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
 
@@ -935,10 +962,9 @@ onBeforeUnmount(() => {
                   :stub="stubOf.get(ev.id)"
                   :stub-no="numbers.get(ev.id)"
                   :offer="offerOf.get(ev.id)"
-                  :buying="ticketBuying || ticketsLoading"
-                  :progress="progressOf.get(ev.id)"
+                  :progress="ticketProgress.get(ev.id)"
                   :ticket-key="ticketKey"
-                  @makeup="makeupFor = $event"
+                  @find="seekTicket"
                   @tear="onStubTear"
                   @landed="onStubLanded"
                   @select="openDetail"
@@ -1001,10 +1027,9 @@ onBeforeUnmount(() => {
                       :stub="stubOf.get(ev.id)"
                       :stub-no="numbers.get(ev.id)"
                       :offer="offerOf.get(ev.id)"
-                      :buying="ticketBuying || ticketsLoading"
-                      :progress="progressOf.get(ev.id)"
+                      :progress="ticketProgress.get(ev.id)"
                       :ticket-key="ticketKey"
-                      @makeup="makeupFor = $event"
+                      @find="seekTicket"
                       @tear="onStubTear"
                       @landed="onStubLanded"
                       @select="openDetail"

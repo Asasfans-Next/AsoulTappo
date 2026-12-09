@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.calendar import CalendarConfig, CalendarManualBody, CalendarOverrideBody, CalendarService, parse_ics
-from app.economy import check
+from app.economy import DEFAULT_TICKET_MAKEUP_DAYS, check
 from app.game import Game, player_id_for
 from app.store import SCHEMA, Store, day_of
 from app.tickets import ACTIVE_CACHE_SECONDS, MAKEUP_DELAY_SECONDS, Tickets, live_type
@@ -352,9 +352,20 @@ def makeup_setup(setup):
 def test_makeup_disabled_by_default(setup):
     client, game, calendar, _ = setup
     live(calendar, "manual_ended", start=NOW - 3600, end=NOW - 1)
-    assert folder(client)["makeupOffers"] == []
+    mine = folder(client)
+    assert mine["makeupOffers"] == []
+    assert "makeupPrice" not in mine and "makeupDays" not in mine
     assert makeup(client, "manual_ended").json()["detail"]["code"] == "ticket_unavailable"
     assert not game.store.has_player(PID)
+
+
+def test_folder_states_the_makeup_terms_with_nothing_owed(makeup_setup):
+    client, game, _, _ = makeup_setup
+    mine = folder(client)
+    assert mine["makeupOffers"] == []
+    assert (mine["makeupPrice"], mine["makeupDays"]) == (300, 7)
+    game.manifest.economy["tickets"]["makeup"] = {"price": 120}
+    assert (folder(client)["makeupPrice"], folder(client)["makeupDays"]) == (120, DEFAULT_TICKET_MAKEUP_DAYS)
 
 
 @pytest.mark.parametrize("config", [

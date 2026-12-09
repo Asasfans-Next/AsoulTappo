@@ -3,11 +3,12 @@
 // a ticket here, the newest first (folder.ts): held, a solid ticket with its number; missed but still to make up for,
 // a dashed one with the 补票 key; missed for good, a faint one. At the top the month as a record, a groove for each of
 // those tickets in the same order, from twelve o'clock clockwise: pointing at a groove lights its ticket, pointing at
-// a ticket lights its groove. Beside it how many of them the save holds, and once it holds them all, a 全勤 tag. The
-// first time the folder is shown, a short demo plays over the top (TicketDemo.vue). Nobody else sees any of it.
+// a ticket lights its groove. Beside it how many of them the save holds, and once it holds them all, a 全勤 tag. Above
+// the record, how a ticket is had (TicketFlow.vue), and over that each broadcast on now whose ticket is being earned
+// (WatchingTicket.vue). Make-up happens here only: the schedule's cards and the small calendar bring a ticket of the
+// list into view (`seek`, `seekDay`). Nobody else sees any of it.
 import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
 import type { CalendarEventItem } from "../../calendar/types";
-import { toScheduleDateKey } from "../../calendar/time";
 import type { TicketMakeupOffer } from "../../net/api";
 import { economy } from "../../stores/economy";
 import { liveCalendar } from "../../stores/liveCalendar";
@@ -15,14 +16,15 @@ import { liveServerNowMs } from "../../stores/liveCalendarClock";
 import { settings } from "../../stores/settings";
 import {
   loadTicketFolder, ticketBuyError, ticketBuying, ticketFolder, ticketMemberColor, ticketMemberName, ticketMembers,
-  ticketsEnabled, ticketsError, ticketsLoading, ticketTypeLabels,
+  ticketProgress, ticketsEnabled, ticketsError, ticketsLoading, ticketTypeLabels,
 } from "../../stores/tickets";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
-import { GROUP_COLORS, isGroupStream, shiftDateKey } from "../schedule/scheduleView";
-import { folderEntries, folderSince, grooveArcs, ticketNumbers, type FolderEntry } from "./folder";
+import { GROUP_COLORS, isGroupStream } from "../schedule/scheduleView";
+import { folderEntries, folderSince, grooveArcs, ticketNumbers, watchingEntries, type FolderEntry } from "./folder";
 import FolderTicket from "./FolderTicket.vue";
-import TicketDemo from "./TicketDemo.vue";
+import TicketFlow from "./TicketFlow.vue";
+import WatchingTicket from "./WatchingTicket.vue";
 
 const props = defineProps<{
   /** The month the calendar is on. */
@@ -31,6 +33,11 @@ const props = defineProps<{
   /** The schedule's broadcasts the calendar has, the month among them. */
   events: readonly CalendarEventItem[];
   nowSec: number;
+  /** The page is in sight: the progress of a ticket being earned counts on only then. */
+  pageActive: boolean;
+  /** A ticket to bring into view and light once it is in the list, by its id or as the first of a day; a new `n` asks
+   *  again. */
+  seek?: { id?: string; date?: string; n: number } | null;
 }>();
 const emit = defineEmits<{ makeup: [offer: TicketMakeupOffer]; day: [date: string] }>();
 
@@ -51,7 +58,27 @@ const full = computed(() => list.value.length > 0 && have.value === list.value.l
 const watched = computed(() => list.value.reduce((n, e) => n + (e.ticket?.watchedSeconds ?? 0), 0));
 
 const kindOf = (e: FolderEntry) => e.ticket ? ticketTypeLabels[e.ticket.type] : e.offer ? ticketTypeLabels[e.offer.type] : e.label;
-const names = (e: FolderEntry) => e.members.map(ticketMemberName).join(" · ");
+const names = (e: Pick<FolderEntry, "members">) => e.members.map(ticketMemberName).join(" · ");
+
+/** The broadcasts on now whose tickets are being earned, while the desk is online. */
+const watching = computed(() => watchingEntries({
+  watching: ticketFolder.value?.watching ?? [], events: props.events, tickets: tickets.value, nowSec: props.nowSec,
+  zone: settings.scheduleZone,
+}).flatMap((entry) => {
+  const progress = ticketProgress.value.get(entry.id);
+  return progress ? [{ entry, progress }] : [];
+}));
+
+/** How a ticket is had: the minutes from the server, the make-up terms when it sends them. An older server without the
+ *  terms has the price on its offers. */
+const minutes = computed(() => {
+  const required = ticketFolder.value?.requiredSeconds;
+  if (required) return Math.ceil(required / 60);
+  const t = economy.value?.tickets;
+  return t?.enabled ? t.minutes : null;
+});
+const makeupPrice = computed(() => ticketFolder.value?.makeupPrice ?? offers.value[0]?.price);
+const makeupDays = computed(() => ticketFolder.value?.makeupDays);
 
 // ---------------------------------------------------------------- the record
 const R = 47;
@@ -77,9 +104,41 @@ function rowRef(id: string, el: Element | ComponentPublicInstance | null): void 
 }
 /** From the record: the ticket is brought into view under it. */
 function pointGroove(id: string): void {
+  clearTimeout(litTimer);
   lit.value = id;
   rows.get(id)?.scrollIntoView({ block: "nearest", behavior: reducedMotion.value ? "auto" : "smooth" });
 }
+
+/** A ticket asked for from outside the folder is lit a moment once it is in view; without motion it jumps there and
+ *  the mark stays a little longer, with no slide. */
+const SEEK_LIT_MS = 1600;
+const SEEK_LIT_CALM_MS = 3000;
+let litTimer: ReturnType<typeof setTimeout> | undefined;
+function bring(id: string): void {
+  pointGroove(id);
+  litTimer = setTimeout(() => {
+    if (lit.value === id) lit.value = "";
+  }, reducedMotion.value ? SEEK_LIT_CALM_MS : SEEK_LIT_MS);
+}
+// The ticket of a schedule card's 可补票 tag, or of a day pressed on the small calendar in another month: the folder may
+// come in, or its list be read or turn to that month, after it is asked for.
+let sought = 0;
+watch([() => props.seek, list], ([seek, entries]) => {
+  if (!seek || seek.n === sought) return;
+  const id = seek.id ?? entries.find((e) => e.date === seek.date)?.id;
+  if (!id || !rows.has(id)) return;
+  sought = seek.n;
+  bring(id);
+}, { immediate: true, flush: "post" });
+/** A day of the small calendar pressed while the folder is showing: its first ticket in the list is brought into view.
+ *  False when the folder has no ticket of that day. */
+function seekDay(date: string): boolean {
+  const first = list.value.find((e) => e.date === date);
+  if (!first) return false;
+  bring(first.id);
+  return true;
+}
+defineExpose({ seekDay });
 
 const year = computed(() => ticketMembers.map((id) => ({
   id, name: ticketMemberName(id), color: ticketMemberColor(id), n: ticketFolder.value?.yearCounts[id] ?? 0,
@@ -99,36 +158,17 @@ watch(() => ticketFolder.value?.tickets, (now, before) => {
   stamped.value = before && fresh ? fresh.eventId : "";
 });
 
-// ---------------------------------------------------------------- the first-open demo
+// ---------------------------------------------------------------- the record's place
 /** The record stays put above the list (sticky); its height keeps a ticket brought into view clear of it. */
 const top = ref<HTMLElement | null>(null);
-const demo = ref(false);
 const topHeight = ref(0);
 let sizer: ResizeObserver | undefined;
 watch(top, (el) => {
   sizer?.disconnect();
-  // The demo plays where it is seen.
-  if (el && demo.value) el.scrollIntoView({ block: "nearest" });
   if (!el || typeof ResizeObserver === "undefined") return;
   sizer = new ResizeObserver(() => (topHeight.value = el.offsetHeight));
   sizer.observe(el);
 });
-
-const today = computed(() => toScheduleDateKey(props.nowSec, settings.scheduleZone));
-const minutes = computed(() => {
-  const t = economy.value?.tickets;
-  return t?.enabled ? t.minutes : 15;
-});
-watch(ticketsEnabled, (on) => {
-  if (on && !settings.ticketsDemoSeen) demo.value = true;
-}, { immediate: true });
-function endDemo(): void {
-  demo.value = false;
-  settings.ticketsDemoSeen = true;
-}
-function makeup(offer: TicketMakeupOffer): void {
-  if (!demo.value) emit("makeup", offer);
-}
 
 /** A broadcast that ends while the folder is open becomes a missed one to make up for two minutes later (the server's
  *  MAKEUP_DELAY_SECONDS), with no ticket or save changing to reload the folder: it is read again then. */
@@ -151,16 +191,24 @@ function planReread(): void {
 watch(() => liveCalendar.value.snapshot, planReread, { immediate: true });
 onBeforeUnmount(() => {
   clearTimeout(reread);
+  clearTimeout(litTimer);
   sizer?.disconnect();
-  // Left before it was over: it still counts as seen.
-  if (demo.value) endDemo();
 });
 </script>
 
 <template>
   <section v-if="ticketsEnabled" class="folder" :class="{ calm: reducedMotion }" :style="{ '--top-h': `${topHeight}px` }">
-    <div ref="top" class="top" :class="{ playing: demo }">
-      <header class="record" :class="{ full, hush: demo }">
+    <ul v-if="watching.length" class="on-now">
+      <li v-for="w in watching" :key="w.entry.id">
+        <WatchingTicket
+          :entry="w.entry" :kind="w.entry.label" :names="names(w.entry)" :progress="w.progress" :active="pageActive"
+        />
+      </li>
+    </ul>
+    <TicketFlow v-if="minutes" :minutes="minutes" :days="makeupDays" :price="makeupPrice" />
+
+    <div ref="top" class="top">
+      <header class="record" :class="{ full }">
         <svg class="disc" viewBox="0 0 120 120" role="img" :aria-label="`${month}月 ${have}/${list.length} 场`">
           <circle class="vinyl" :cx="C" :cy="C" r="58" />
           <circle v-for="r in [54, 40, 36]" :key="r" class="groove-line" :cx="C" :cy="C" :r="r" />
@@ -186,12 +234,6 @@ onBeforeUnmount(() => {
           </ul>
         </div>
       </header>
-      <Transition name="demo">
-        <TicketDemo
-          v-if="demo" :today="today" :earlier="shiftDateKey(today, -2)" :minutes="minutes" :calm="reducedMotion"
-          @done="endDemo"
-        />
-      </Transition>
     </div>
 
     <p v-if="ticketsError" class="state" role="status">
@@ -200,7 +242,7 @@ onBeforeUnmount(() => {
     </p>
     <p v-else-if="!ticketFolder && ticketsLoading" class="ui-empty">加载中…</p>
     <p v-else-if="ticketFolder && !list.length" class="state empty">
-      <Icon name="tv" :size="16" />{{ since ? "这个月还没有票根" : "直播时开着桌宠，就能拿到票根" }}
+      <Icon name="tv" :size="16" />{{ since ? "这个月还没有票根" : "还没有票根" }}
     </p>
     <p v-if="ticketBuyError" class="ui-error" role="alert">{{ ticketBuyError }}</p>
 
@@ -213,7 +255,7 @@ onBeforeUnmount(() => {
           :state="e.state" :kind="kindOf(e)" :names="names(e)" :title="e.title" :members="e.members" :date="e.date"
           :watched="e.ticket?.watchedSeconds" :no="numbers.get(e.id)" :stamped="!!e.ticket?.makeup"
           :landing="stamped === e.id" :price="e.offer?.price" :busy="ticketBuying || ticketsLoading"
-          @makeup="e.offer && makeup(e.offer)"
+          @makeup="e.offer && emit('makeup', e.offer)"
         />
       </li>
     </ul>
@@ -232,7 +274,7 @@ ul {
   list-style: none;
 }
 /* The record stays at the top of the scrolling view while the tickets go by under it, so the groove pointed at stays
- * under the pointer as its ticket is brought into view. The demo plays in its place. */
+ * under the pointer as its ticket is brought into view. The tickets being watched and the steps above it scroll away. */
 .top {
   position: sticky;
   top: 0;
@@ -240,16 +282,12 @@ ul {
 }
 /* The page's ground behind the record, over the scroll view's top padding and round its corners: tickets scrolled
  * under it do not show above it or at its corners. */
-.top:not(.playing)::before {
+.top::before {
   content: "";
   position: absolute;
   inset: -6px 0 0;
   z-index: -1;
   background: var(--c-50);
-}
-/* The demo has no ground of its own: while it plays the top scrolls with the list, so no ticket goes under it. */
-.top.playing {
-  position: relative;
 }
 /* ---- The month as a record: grooves for its tickets round a label with the month on it, what it has beside. */
 .record {
@@ -264,17 +302,6 @@ ul {
     var(--surface);
   --paper: 1;
   box-shadow: var(--shadow-paper);
-  transition: opacity var(--dur-slow) var(--ease-out), visibility var(--dur-slow);
-}
-.record.hush {
-  opacity: 0;
-  visibility: hidden;
-}
-.demo-leave-active {
-  transition: opacity var(--dur-base) var(--ease-out);
-}
-.demo-leave-to {
-  opacity: 0;
 }
 .disc {
   flex: none;
@@ -410,10 +437,8 @@ ul {
 .calm .all-in {
   animation: none;
 }
-.calm .record {
-  transition: none;
-}
-.stubs {
+.stubs,
+.on-now {
   display: grid;
   gap: 10px;
 }
@@ -431,6 +456,10 @@ ul {
 }
 .stubs > li.lit :deep(.band) {
   width: 11px;
+}
+.calm .stubs > li,
+.calm .stubs > li :deep(.band) {
+  transition: none;
 }
 .state {
   display: flex;

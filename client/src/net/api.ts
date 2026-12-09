@@ -79,6 +79,10 @@ export interface TicketFolderData {
   tickets: LiveTicket[];
   yearCounts: Partial<Record<LiveTicketMember, number>>;
   makeupOffers?: TicketMakeupOffer[];
+  /** The make-up terms while make-up is open: the price in shards and how many days after a broadcast it can be made
+   *  up for. Older servers leave them out. */
+  makeupPrice?: number;
+  makeupDays?: number;
   /** Seconds online during a broadcast that earn its ticket; older servers leave it and `watching` out. */
   requiredSeconds?: number;
   watching?: TicketWatching[];

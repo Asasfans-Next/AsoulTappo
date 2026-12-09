@@ -160,14 +160,18 @@ class Tickets:
                 for member in ticket["memberIds"]:
                     counts[member] += 1
         offers = []
+        terms = {}
         if (makeup := config.get("makeup")) is not None:
+            terms = {"makeupPrice": makeup["price"], "makeupDays": makeup.get("days", DEFAULT_TICKET_MAKEUP_DAYS)}
             held = {ticket["eventId"] for ticket in tickets}
             available = self._makeup_events(now, makeup)
             offers = [{"eventId": event.id, "date": day_of(event.start), "startAt": event.start, "memberIds": event.members,
                        "type": event.kind, "title": event.title, "price": makeup["price"]}
                       for event in sorted(available, key=lambda event: (-event.start, event.id))
                       if event.id not in held]
-        return {"tickets": tickets, "yearCounts": counts, "makeupOffers": offers,
+        # makeupPrice and makeupDays are there only while make-up is open: the folder states the terms even with
+        # nothing owed.
+        return {"tickets": tickets, "yearCounts": counts, "makeupOffers": offers, **terms,
                 "requiredSeconds": self.required_seconds, "watching": self._watching(pid, now, tickets)}
 
     def _watching(self, pid: str, now: int, tickets: list[dict]) -> list[dict]:

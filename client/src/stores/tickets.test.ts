@@ -10,7 +10,7 @@ import {
 
 vi.mock("./player", async () => {
   const { ref, shallowRef } = await import("vue");
-  return { status: ref(null), presenceTicketNew: shallowRef([]), attempt: vi.fn() };
+  return { status: ref(null), online: ref(true), presenceTicketNew: shallowRef([]), attempt: vi.fn() };
 });
 
 function ticket(eventId: string, watchedSeconds = 60): LiveTicket {

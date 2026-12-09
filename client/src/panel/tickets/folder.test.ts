@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { liveTitle } from "../../calendar/title";
 import type { CalendarEventItem } from "../../calendar/types";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
-import { folderEntries, grooveArcs, MAKEUP_OPENS_SEC, ticketNumbers, type FolderEntry, type FolderInput } from "./folder";
+import {
+  folderEntries, grooveArcs, MAKEUP_OPENS_SEC, ticketNumbers, watchingEntries, type FolderEntry, type FolderInput,
+} from "./folder";
 
 /** 2026-12-01 00:00 China time. */
 const DEC1 = Date.UTC(2026, 10, 30, 16) / 1000;
@@ -138,5 +141,34 @@ describe("grooveArcs", () => {
     expect(one[0]).toMatchObject({ whole: true, from: 0, to: 360 });
     const split = grooveArcs([list.find((e) => e.id === "duo")!], colours);
     expect(split.map((g) => g.whole)).toEqual([false, false]);
+  });
+});
+
+describe("watchingEntries", () => {
+  const now = at(20) + 600;
+  const on = (id: string, extra: Partial<CalendarEventItem> = {}) => live(id, 20, extra);
+  const watching = (...ids: string[]) => ids.map((eventId) => ({ eventId, watchedSeconds: 120 }));
+
+  it("shows the broadcasts on now from the schedule, in the server's order", () => {
+    const a = on("a");
+    const list = watchingEntries({
+      watching: watching("b", "a"), events: [a, on("b", { memberIds: ["asoul"] })], tickets: [], nowSec: now,
+      zone: "beijing",
+    });
+    expect(list.map((e) => e.id)).toEqual(["b", "a"]);
+    expect(list[0]).toMatchObject({ date: "2026-12-20", members: ["asoul"], label: "日常", end: at(20) + 3600 });
+    expect(list[1]!.title).toBe(liveTitle(a.title, a.label));
+  });
+
+  it("leaves out a broadcast held, not in the schedule, not on now, or of no member", () => {
+    const list = watchingEntries({
+      watching: watching("held", "gone", "ended", "later", "other"),
+      events: [
+        on("held"), live("ended", 19), on("later", { startAt: now + 600, endAt: now + 4200 }),
+        on("other", { memberIds: ["carol"] }),
+      ],
+      tickets: [ticket("held", 20)], nowSec: now, zone: "beijing",
+    });
+    expect(list).toEqual([]);
   });
 });

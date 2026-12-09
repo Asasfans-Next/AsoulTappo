@@ -3,7 +3,8 @@
 import { liveTitle } from "../../calendar/title";
 import { toScheduleDateKey, type ScheduleZone } from "../../calendar/time";
 import { FOLLOWABLE_MEMBER_IDS, type CalendarEventItem } from "../../calendar/types";
-import type { LiveTicket, LiveTicketMember, TicketFace, TicketMakeupOffer } from "../../net/api";
+import type { LiveTicket, LiveTicketMember, TicketFace, TicketMakeupOffer, TicketWatching } from "../../net/api";
+import { getTicketState, isPreLive } from "../schedule/scheduleView";
 
 /** held: the save has its ticket. makeup: missed, and the server still offers it for shards. missed: missed for good. */
 export type FolderState = "held" | "makeup" | "missed";
@@ -129,4 +130,44 @@ export function grooveArcs(entries: readonly FolderEntry[], colours: (e: FolderE
       from: a0 + k * part, to: a0 + (k + 1) * part, whole: n === 1 && parts.length === 1,
     }));
   });
+}
+
+export interface WatchingEntry {
+  id: string;
+  /** Schedule date key of the start. */
+  date: string;
+  title: string;
+  members: LiveTicketMember[];
+  label: string;
+  end: number | null;
+}
+
+/**
+ * The broadcasts whose tickets are being earned, as the folder shows them over its record: those the server has the
+ * save watching that are on now past their lead-in, are in the schedule, and whose ticket the save does not hold yet.
+ * In the server's order (by start).
+ */
+export function watchingEntries(input: {
+  watching: readonly TicketWatching[];
+  events: readonly CalendarEventItem[];
+  tickets: readonly LiveTicket[];
+  nowSec: number;
+  zone: ScheduleZone;
+}): WatchingEntry[] {
+  const { watching, events, tickets, nowSec, zone } = input;
+  const held = new Set(tickets.map((t) => t.eventId));
+  const byId = new Map(events.map((ev) => [ev.id, ev]));
+  const out: WatchingEntry[] = [];
+  for (const w of watching) {
+    const ev = byId.get(w.eventId);
+    if (!ev || held.has(w.eventId) || ev.startAt == null) continue;
+    if (getTicketState(ev, nowSec, zone) !== "live" || isPreLive(ev, nowSec, zone)) continue;
+    const members = ev.memberIds.filter(isMember);
+    if (!members.length) continue;
+    out.push({
+      id: ev.id, date: toScheduleDateKey(ev.startAt, zone), title: liveTitle(ev.title, ev.label), members,
+      label: ev.label ?? "", end: ev.endAt,
+    });
+  }
+  return out;
 }

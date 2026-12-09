@@ -8,7 +8,7 @@ import { STANDALONE } from "../edition";
 import { ApiError, type LiveTicket, type LiveTicketMember, type LiveTicketType, type TicketFolderData,
   type TicketFace, type TicketMakeupOffer } from "../net/api";
 import { economy } from "./economy";
-import { attempt, presenceTicketNew, status } from "./player";
+import { attempt, online, presenceTicketNew, status } from "./player";
 import { settings } from "./settings";
 
 export const ticketMembers = FOLLOWABLE_MEMBER_IDS;
@@ -126,6 +126,19 @@ export function watchedBy(watched: number, readAtMs: number, nowMs: number, requ
   const ahead = Math.min(PROGRESS_AHEAD_MS, Math.max(0, until - readAtMs));
   return Math.min(required, watched + Math.floor(ahead / 1000));
 }
+
+/** A broadcast on now whose ticket is being earned: its seconds as the folder read at [readAt] (ms) had them, and the
+ *  seconds that earn it. */
+export interface TicketProgress { watched: number; readAt: number; required: number }
+/** Each broadcast on now whose ticket is being earned, while the desk is online, by event id. */
+export const ticketProgress = computed(() => {
+  const by = new Map<string, TicketProgress>();
+  const folder = ticketFolder.value;
+  const required = folder?.requiredSeconds ?? 0;
+  if (!online.value || !required) return by;
+  for (const w of folder?.watching ?? []) by.set(w.eventId, { watched: w.watchedSeconds, readAt: ticketsReadAt.value, required });
+  return by;
+});
 
 /** Tickets earned live after [seenAt]. A ticket made up for was bought in sight, so it does not count. */
 export function countUnseenTickets(tickets: readonly LiveTicket[], seenAt: number | null): number {
