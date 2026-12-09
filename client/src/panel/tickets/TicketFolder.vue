@@ -102,16 +102,18 @@ watch(() => ticketFolder.value?.tickets, (now, before) => {
 // ---------------------------------------------------------------- the first-open demo
 /** The record stays put above the list (sticky); its height keeps a ticket brought into view clear of it. */
 const top = ref<HTMLElement | null>(null);
+const demo = ref(false);
 const topHeight = ref(0);
 let sizer: ResizeObserver | undefined;
 watch(top, (el) => {
   sizer?.disconnect();
+  // The demo plays where it is seen.
+  if (el && demo.value) el.scrollIntoView({ block: "nearest" });
   if (!el || typeof ResizeObserver === "undefined") return;
   sizer = new ResizeObserver(() => (topHeight.value = el.offsetHeight));
   sizer.observe(el);
 });
 
-const demo = ref(false);
 const today = computed(() => toScheduleDateKey(props.nowSec, settings.scheduleZone));
 const minutes = computed(() => {
   const t = economy.value?.tickets;
@@ -157,7 +159,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section v-if="ticketsEnabled" class="folder" :class="{ calm: reducedMotion }" :style="{ '--top-h': `${topHeight}px` }">
-    <div ref="top" class="top">
+    <div ref="top" class="top" :class="{ playing: demo }">
       <header class="record" :class="{ full, hush: demo }">
         <svg class="disc" viewBox="0 0 120 120" role="img" :aria-label="`${month}月 ${have}/${list.length} 场`">
           <circle class="vinyl" :cx="C" :cy="C" r="58" />
@@ -235,6 +237,10 @@ ul {
   position: sticky;
   top: 0;
   z-index: 2;
+}
+/* The demo has no ground of its own: while it plays the top scrolls with the list, so no ticket goes under it. */
+.top.playing {
+  position: relative;
 }
 /* ---- The month as a record: grooves for its tickets round a label with the month on it, what it has beside. */
 .record {
