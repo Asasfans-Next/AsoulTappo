@@ -140,9 +140,10 @@ onBeforeUnmount(() => {
 /** The health reminders' own dialog; the row's key says how many are on. */
 const tipsOpen = ref(false);
 /** The looks, each a swatch of its sidebar; the one drawn is ringed. A locked look shows the skins that unlock it, the
- *  ones owned lit (Aulos: all three Aulos skins). */
+ *  ones owned lit (Aulos: all three Aulos skins). The dark look is open to everyone. */
 const themes = computed<{ id: UiTheme; label: string; open: boolean; keys: { name: string; src?: string; own: boolean }[] }[]>(() => [
   { id: "default", label: "默认", open: true, keys: [] },
+  { id: "dark", label: "暗色", open: true, keys: [] },
   {
     id: "aulos", label: "Aulos", open: themeUnlocked.value,
     keys: themeUnlocked.value ? [] : AULOS_THEME_SKINS.map((name) => ({ name, src: getCharacter(name)?.bg, own: ownsCharacter(name, collection.owned) })),
@@ -752,7 +753,7 @@ async function exportLogFile() {
   gap: 12px 16px;
 }
 .theme {
-  width: 184px;
+  width: 168px;
 }
 .look {
   --well-ratio: 2.2;
@@ -765,6 +766,7 @@ async function exportLogFile() {
   background: var(--grad-sky);
   --paper: 0;
 }
+.look.dark,
 .look.aulos {
   background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
   --paper: 0;

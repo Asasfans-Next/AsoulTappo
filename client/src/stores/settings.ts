@@ -214,7 +214,8 @@ export interface Settings {
   /** A photocard looked at (panel/photo/PhotoViewer.vue) has a light that follows the pointer and leans after it; off,
    *  it has no highlight and is only turned by hand. */
   photoLamp: boolean;
-  /** The look of every window (src/uiTheme.ts); "aulos" is drawn only once the three Aulos skins are owned. */
+  /** The look of every window (src/uiTheme.ts); "dark" is open to everyone, "aulos" is drawn only once the three Aulos
+   *  skins are owned. */
   theme: UiTheme;
 }
 

@@ -6,6 +6,7 @@ import { EmotePlayer, type EmoteFrame } from "../pet/EmotePlayer";
 import { alpacaLine } from "../stores/alpaca";
 import { reducedMotion } from "../stores/theme";
 import { ground } from "../stores/ui";
+import { currentTheme } from "../stores/uiTheme";
 import { ACHAO } from "../ui/achao";
 
 const emotes = Object.entries(ACHAO).map(([name, src]) => ({ src, name }));
@@ -13,12 +14,14 @@ const shown = ref<(typeof emotes)[number] | null>(null);
 const frame = ref<EmoteFrame | null>(null);
 const player = new EmotePlayer((value) => (frame.value = value), () => 2500);
 
-/** On the Aulos pool it is the black alpaca, and says only this. */
+/** On the Aulos pool and under the Aulos look it is the black alpaca, and says only this. */
 const AULOS_LINE = "AULOS不灭!";
+const emit = defineEmits<{ aulos: [] }>();
 
 function surprise() {
-  if (ground.aulos) {
+  if (ground.aulos || currentTheme() === "aulos") {
     say(AULOS_LINE);
+    emit("aulos");
     return;
   }
   silly();

@@ -19,13 +19,17 @@ function fakeRoot(): ThemeRoot & { attrs: Map<string, string> } {
 const ownedAll = Object.fromEntries(AULOS_THEME_SKINS.map((n) => [`char:${n}`, 1]));
 
 describe("theme setting", () => {
-  it("defaults to the default look and keeps an Aulos pick", () => {
+  it("defaults to the default look and keeps a dark or an Aulos pick", () => {
     expect(DEFAULT_SETTINGS.theme).toBe("default");
     expect(loadSettings(store({})).theme).toBe("default");
     expect(loadSettings(store({ theme: "aulos" })).theme).toBe("aulos");
+    expect(loadSettings(store({ theme: "dark" })).theme).toBe("dark");
+    for (const theme of ["default", "dark", "aulos"]) expect(cleanTheme(theme)).toBe(theme);
   });
   it("takes anything else for the default", () => {
-    for (const theme of ["dark", "AULOS", "", 1, null, ["aulos"]]) expect(loadSettings(store({ theme })).theme).toBe("default");
+    for (const theme of ["DARK", "AULOS", "night", "", 1, null, ["aulos"], { theme: "dark" }]) {
+      expect(loadSettings(store({ theme })).theme).toBe("default");
+    }
     expect(cleanTheme(undefined)).toBe("default");
   });
 });
@@ -50,6 +54,11 @@ describe("Aulos unlock", () => {
     expect(shownTheme("aulos", true)).toBe("aulos");
     expect(shownTheme("aulos", false)).toBe("default");
     expect(shownTheme("default", true)).toBe("default");
+    expect(shownTheme("default", false)).toBe("default");
+  });
+  it("draws the dark look whatever the unlock", () => {
+    expect(shownTheme("dark", false)).toBe("dark");
+    expect(shownTheme("dark", true)).toBe("dark");
   });
 });
 
@@ -63,12 +72,41 @@ describe("root attribute", () => {
     setThemeUnlocked(false);
   });
 
-  it("writes data-theme for the Aulos look only", () => {
+  it("writes the night palette for the dark and the Aulos look, and the brand for the Aulos look only", () => {
     const root = fakeRoot();
     paintTheme(root, "aulos");
     expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.get("data-brand")).toBe("aulos");
+    paintTheme(root, "dark");
+    expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.has("data-brand")).toBe(false);
+    paintTheme(root, "aulos");
     paintTheme(root, "default");
     expect(root.attrs.has("data-theme")).toBe(false);
+    expect(root.attrs.has("data-brand")).toBe(false);
+    paintTheme(root, "dark");
+    expect([...root.attrs]).toEqual([["data-theme", "aulos"]]);
+  });
+
+  it("draws a dark pick at once, locked or not", async () => {
+    const root = fakeRoot();
+    stops.push(startUiTheme(root));
+    settings.theme = "dark";
+    await nextTick();
+    expect(themeUnlocked.value).toBe(false);
+    expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.has("data-brand")).toBe(false);
+    setThemeUnlocked(true);
+    await nextTick();
+    expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.has("data-brand")).toBe(false);
+    settings.theme = "aulos";
+    await nextTick();
+    expect(root.attrs.get("data-brand")).toBe("aulos");
+    settings.theme = "dark";
+    await nextTick();
+    expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.has("data-brand")).toBe(false);
   });
 
   it("follows the setting and the unlock as they change, without changing the setting", async () => {
@@ -79,13 +117,16 @@ describe("root attribute", () => {
     await nextTick();
     // Picked but not unlocked: the default is drawn and the pick stays.
     expect(root.attrs.has("data-theme")).toBe(false);
+    expect(root.attrs.has("data-brand")).toBe(false);
     expect(settings.theme).toBe("aulos");
     setThemeUnlocked(true);
     await nextTick();
     expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.get("data-brand")).toBe("aulos");
     settings.theme = "default";
     await nextTick();
     expect(root.attrs.has("data-theme")).toBe(false);
+    expect(root.attrs.has("data-brand")).toBe(false);
   });
 
   it("works the unlock out from the collection once the save's status is in", async () => {
@@ -102,10 +143,12 @@ describe("root attribute", () => {
     await nextTick();
     expect(themeUnlocked.value).toBe(false);
     expect(root.attrs.has("data-theme")).toBe(false);
+    expect(root.attrs.has("data-brand")).toBe(false);
     collection.owned = { ...ownedAll };
     await nextTick();
     await nextTick();
     expect(root.attrs.get("data-theme")).toBe("aulos");
+    expect(root.attrs.get("data-brand")).toBe("aulos");
     expect(settings.theme).toBe("aulos");
   });
 });

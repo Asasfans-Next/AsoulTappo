@@ -379,8 +379,8 @@ const QUAKE_BARS = ([
 const MARK_SWAP_MS = 460;
 const markSwap = ref(false);
 let markSwapTimer = 0;
-// The Aulos look keeps AULOS on the sidebar all along: nothing flickers going in or out of the pool, nor when the look
-// itself changes.
+// The Aulos look (not the dark look, which keeps A-SOUL) keeps AULOS on the sidebar all along: nothing flickers going
+// in or out of the pool, nor when the look itself changes.
 const themeAulos = computed(() => currentTheme() === "aulos");
 const aulosMark = computed(() => ground.aulos || themeAulos.value);
 watch(() => ground.aulos, () => {
@@ -392,7 +392,19 @@ watch(() => ground.aulos, () => {
     markSwapTimer = window.setTimeout(() => (markSwap.value = false), MARK_SWAP_MS);
   });
 });
-onBeforeUnmount(() => window.clearTimeout(markSwapTimer));
+// Under the Aulos look, the black alpaca's AULOS不灭 jolts the AULOS mark once, as the pool's swap does.
+const markJolt = ref(false);
+let markJoltTimer = 0;
+function joltMark() {
+  window.clearTimeout(markJoltTimer);
+  if (reducedMotion.value || !themeAulos.value) return;
+  markJolt.value = false;
+  void nextTick(() => {
+    markJolt.value = true;
+    markJoltTimer = window.setTimeout(() => (markJolt.value = false), MARK_SWAP_MS);
+  });
+}
+onBeforeUnmount(() => { window.clearTimeout(markSwapTimer); window.clearTimeout(markJoltTimer); });
 
 /** A key's badge: those of its pages together. The calendar's shows today's check-in alone while it waits, as the
  *  check-in's own key did, and the live count after. */
@@ -480,7 +492,7 @@ function badgeOf(id: Page): number {
 
       <aside class="side" :inert="ground.whole">
         <div
-          class="logo" :class="{ swap: markSwap }"
+          class="logo" :class="{ swap: markSwap, jolt: markJolt }"
           @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up"
         >
           <span class="marks">
@@ -507,7 +519,7 @@ function badgeOf(id: Page): number {
           </button>
         </nav>
 
-        <AlpacaEasterEgg ref="deco" class="side-deco" />
+        <AlpacaEasterEgg ref="deco" class="side-deco" @aulos="joltMark" />
       </aside>
 
       <template v-if="!STANDALONE">
@@ -1072,6 +1084,17 @@ nav button.on .pip {
 .face.aulos .logo.swap .marks {
   animation: mark-jolt var(--mark-swap, 460ms) steps(1, end) both;
 }
+/* The Aulos look keeps the pool's glitch on its AULOS mark alone, and the alpaca's line jolts it once; the dark look
+ * keeps A-SOUL still. */
+:root[data-brand="aulos"] .face .marks {
+  animation: mark-glitch 7.4s steps(1, end) 1.2s infinite;
+}
+:root[data-brand="aulos"] .face .logo.jolt .marks {
+  animation: mark-jolt var(--mark-swap, 460ms) steps(1, end) both;
+}
+:root[data-brand="aulos"] .face.calm .marks {
+  animation: none;
+}
 .face.aulos .side::after {
   content: "";
   position: absolute;
@@ -1106,9 +1129,10 @@ nav button.on .pip {
   90% { opacity: 1; translate: 0 0; }
   91% { opacity: 1; translate: 0 -9%; }
 }
-/* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black. */
+/* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black: on the pool and
+ * under the Aulos look, not the dark look. */
 .face.aulos .side-deco :deep(.alpaca-button),
-:root[data-theme="aulos"] .face .side-deco :deep(.alpaca-button) {
+:root[data-brand="aulos"] .face .side-deco :deep(.alpaca-button) {
   background-image: url("../assets/brand/side-alpaca-black.webp");
   filter: drop-shadow(1.5px 0 0 #000) drop-shadow(-1.5px 0 0 #000) drop-shadow(0 1.5px 0 #000) drop-shadow(0 -1.5px 0 #000)
     drop-shadow(0 4px 7px rgb(0 0 0 / 0.5));

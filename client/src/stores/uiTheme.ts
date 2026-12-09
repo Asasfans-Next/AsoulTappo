@@ -1,4 +1,5 @@
-// The look drawn in this window (src/uiTheme.ts): the `theme` setting, shown only while the Aulos look is unlocked.
+// The look drawn in this window (src/uiTheme.ts): the `theme` setting, an Aulos pick shown only while the Aulos look is
+// unlocked.
 // The desk and the windows mirroring its state (the panel, the dou dizhu table's) work the unlock out from the save's
 // collection (stores/uiThemeUnlock.ts); the todos' and the race's windows hold no collection and are told it by the
 // desk (desktop/bridge.ts). Until a collection is in, the last unlock worked out on this device stands, so an unlocked
