@@ -73,10 +73,15 @@ export interface LiveTicket extends TicketFace {
 }
 export interface TicketMakeupOffer extends TicketFace { price: number }
 export interface TicketMakeupResult { ticket: LiveTicket; shards: number }
+/** A broadcast on now whose ticket the save has not earned yet, and the seconds it has watched of it so far. */
+export interface TicketWatching { eventId: string; watchedSeconds: number }
 export interface TicketFolderData {
   tickets: LiveTicket[];
   yearCounts: Partial<Record<LiveTicketMember, number>>;
   makeupOffers?: TicketMakeupOffer[];
+  /** Seconds online during a broadcast that earn its ticket; older servers leave it and `watching` out. */
+  requiredSeconds?: number;
+  watching?: TicketWatching[];
 }
 /** A big win somewhere on the server, told to every running pet once. Fields besides these depend on `kind`. */
 export interface ParkNews {

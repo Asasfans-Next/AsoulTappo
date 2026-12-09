@@ -4,7 +4,9 @@
 // (schedule/CheckinStage.vue), and once today's card has turned the stage folds down into the small calendar. In the
 // small calendar each day checked in has its corner folded in its prize's colour, and carries a ticket for each
 // broadcast the save stayed with (one to make up for, dashed).
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
+import {
+  computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch, type ComponentPublicInstance,
+} from "vue";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   FOLLOWABLE_MEMBER_IDS,
@@ -22,14 +24,15 @@ import { prizeTone } from "./checkin";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
-import { squash } from "../ui/motion";
+import { bump, squash } from "../ui/motion";
 import SegTabs from "../ui/SegTabs.vue";
 import CheckinStage from "./schedule/CheckinStage.vue";
 import { CLEAR_AT, FOLD_MS, UNFOLD_MS, type FoldTarget } from "./schedule/checkinFold";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
 import {
-  buyTicketMakeup, loadTicketFolder, ticketBuying, ticketDate, ticketFolder, ticketSave, ticketsEnabled, ticketsLoading,
+  buyTicketMakeup, loadTicketFolder, markTicketsSeen, refreshTicketFolder, ticketBuying, ticketDate, ticketFolder, ticketSave,
+  ticketsEnabled, ticketsLoading, ticketsReadAt, unseenTicketCount,
 } from "../stores/tickets";
 import type { TicketMakeupOffer } from "../net/api";
 import Modal from "../ui/Modal.vue";
@@ -47,6 +50,8 @@ import {
   calendarRequestWindow,
   filterScheduleEvents,
   formatShortDate,
+  getTicketState,
+  isPreLive,
   memberColorForId,
   parseDateKey,
   shiftDateKey,
@@ -83,11 +88,14 @@ const viewMonth = ref(initialParsed.month);
 
 type AgendaMode = "day" | "week" | "tickets";
 const agendaMode = ref<AgendaMode>("day");
+/** Stubs torn off a card and still on their way to the 票夹 key: the key's count takes them in as they land. */
+const stubsInFlight = ref(new Set<string>());
+const ticketBadge = computed(() => Math.max(0, unseenTicketCount.value - stubsInFlight.value.size));
 /** The day, the week, and the save's live tickets where the server gives them (panel/tickets/TicketFolder.vue). */
 const MODE_TABS = computed<{ id: AgendaMode; label: string }[]>(() => [
   { id: "day", label: "当天" },
   { id: "week", label: "周议程" },
-  ...(ticketsEnabled.value ? [{ id: "tickets" as const, label: "票夹" }] : []),
+  ...(ticketsEnabled.value ? [{ id: "tickets" as const, label: "票夹", count: ticketBadge.value || undefined }] : []),
 ]);
 // The desk's ticket bubble opens the page on the tickets (below, with the check-in).
 watch(ticketsEnabled, (on) => { if (!on && agendaMode.value === "tickets") agendaMode.value = "day"; });
@@ -587,6 +595,52 @@ watch([ticketSave, ticketsEnabled, () => status.value?.ticketNew?.map((t) => t.e
   void loadTicketFolder();
 }, { immediate: true });
 
+/** Each broadcast on now whose ticket is being earned, while the desk is online: its seconds as the folder last read them. */
+const progressOf = computed(() => {
+  const by = new Map<string, { watched: number; readAt: number; required: number }>();
+  const folder = ticketFolder.value;
+  const required = folder?.requiredSeconds ?? 0;
+  if (!online.value || !required) return by;
+  for (const w of folder?.watching ?? []) by.set(w.eventId, { watched: w.watchedSeconds, readAt: ticketsReadAt.value, required });
+  return by;
+});
+/** A broadcast is on now, past its lead-in. */
+const liveNow = computed(() => allEvents.value.some((e) => e.kind === "live"
+  && getTicketState(e, nowSec.value, settings.scheduleZone) === "live" && !isPreLive(e, nowSec.value, settings.scheduleZone)));
+// While one is on and the page is in sight, the folder is read again now and then, so its progress keeps to the server's.
+const PROGRESS_READ_MS = 60_000;
+let progressTimer: ReturnType<typeof setInterval> | undefined;
+watch(() => ticketsEnabled.value && online.value && pageActive.value && liveNow.value, (on) => {
+  clearInterval(progressTimer);
+  progressTimer = undefined;
+  if (!on) return;
+  void refreshTicketFolder();
+  progressTimer = setInterval(() => void refreshTicketFolder(), PROGRESS_READ_MS);
+}, { immediate: true });
+
+// The folder open in sight has its tickets looked at.
+watch([agendaMode, pageActive, ticketFolder], ([mode, active]) => {
+  if (mode === "tickets" && active) markTicketsSeen();
+}, { immediate: true });
+
+const modeTabs = ref<ComponentPublicInstance>();
+/** The 票夹 key, which stubs torn off the cards fly to. */
+function ticketKey(): HTMLElement | null {
+  const at = MODE_TABS.value.findIndex((t) => t.id === "tickets");
+  const el = modeTabs.value?.$el as HTMLElement | undefined;
+  return at < 0 ? null : el?.querySelectorAll<HTMLElement>("button[role=tab]")[at] ?? null;
+}
+function onStubTear(id: string): void {
+  stubsInFlight.value = new Set(stubsInFlight.value).add(id);
+}
+function onStubLanded(id: string): void {
+  if (!stubsInFlight.value.has(id)) return;
+  const left = new Set(stubsInFlight.value);
+  left.delete(id);
+  stubsInFlight.value = left;
+  void nextTick(() => bump(ticketKey()?.querySelector("small")));
+}
+
 onMounted(() => {
   void loadLiveCalendar();
   startClock();
@@ -611,6 +665,7 @@ onDeactivated(() => {
 });
 onBeforeUnmount(() => {
   stopClock();
+  clearInterval(progressTimer);
   clearTimeout(copyTimer);
   clearTimeout(foldTimer);
   clearTimeout(landTimer);
@@ -795,7 +850,7 @@ onBeforeUnmount(() => {
           <small class="agenda-count">{{ agendaCount }} {{ agendaMode === "tickets" ? "张" : "场" }}</small>
         </div>
         <div class="agenda-tools">
-          <SegTabs v-model="agendaMode" :tabs="MODE_TABS" label="视图模式" class="mode-tabs" />
+          <SegTabs ref="modeTabs" v-model="agendaMode" :tabs="MODE_TABS" label="视图模式" class="mode-tabs" />
           <button
             type="button"
             class="ui-btn small"
@@ -875,7 +930,11 @@ onBeforeUnmount(() => {
                   :stub-no="numbers.get(ev.id)"
                   :offer="offerOf.get(ev.id)"
                   :buying="ticketBuying || ticketsLoading"
+                  :progress="progressOf.get(ev.id)"
+                  :ticket-key="ticketKey"
                   @makeup="makeupFor = $event"
+                  @tear="onStubTear"
+                  @landed="onStubLanded"
                   @select="openDetail"
                   @link-error="onLinkError"
                   @manage-follow="reminderOpen = true"
@@ -937,7 +996,11 @@ onBeforeUnmount(() => {
                       :stub-no="numbers.get(ev.id)"
                       :offer="offerOf.get(ev.id)"
                       :buying="ticketBuying || ticketsLoading"
+                      :progress="progressOf.get(ev.id)"
+                      :ticket-key="ticketKey"
                       @makeup="makeupFor = $event"
+                      @tear="onStubTear"
+                      @landed="onStubLanded"
                       @select="openDetail"
                       @link-error="onLinkError"
                       @manage-follow="reminderOpen = true"
@@ -1510,6 +1573,20 @@ onBeforeUnmount(() => {
   height: 30px;
   padding: 0 11px;
   font-size: var(--fs-label);
+}
+/* On the 票夹 key: tickets earned and not yet looked at in the folder, as the badge by 提醒设置. */
+.agenda-tools .mode-tabs :deep(small) {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--c-500);
+  --paper: 0;
+  color: var(--ink);
+  font: 800 11px/16px var(--font-latin);
+  text-align: center;
+  opacity: 1;
 }
 .tool-badge {
   min-width: 16px;

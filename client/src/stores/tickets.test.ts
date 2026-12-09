@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { nextTick } from "vue";
 import { ApiError, type Api, type LiveTicket, type PlayerStatus } from "../net/api";
 import { economy, type Economy } from "./economy";
 import { attempt, presenceTicketNew, status } from "./player";
-import { buyTicketMakeup, dismissTicketNotice, mergeTickets, ticketBuyError, ticketFolder, ticketNotice } from "./tickets";
+import {
+  buyTicketMakeup, countUnseenTickets, dismissTicketNotice, markTicketsSeen, mergeTickets, refreshTicketFolder, ticketBuyError,
+  ticketFolder, ticketNotice, ticketsReadAt, ticketsSeenAt, unseenTicketCount, watchedBy,
+} from "./tickets";
 
 vi.mock("./player", async () => {
   const { ref, shallowRef } = await import("vue");
@@ -114,5 +117,68 @@ describe("live tickets", () => {
     await nextTick();
     expect(ticketNotice.value).toBeUndefined();
     expect(seen).not.toHaveBeenCalled();
+  });
+});
+
+describe("ticket progress", () => {
+  it("counts on from the last read, stops at the broadcast's end and holds full at the requirement", () => {
+    const readAt = 1_000_000;
+    expect(watchedBy(120, readAt, readAt + 30_500, 900)).toBe(150);
+    expect(watchedBy(120, readAt, readAt - 5_000, 900)).toBe(120);
+    expect(watchedBy(120, readAt, readAt + 600_000, 900, readAt / 1000 + 60)).toBe(180);
+    expect(watchedBy(880, readAt, readAt + 60_000, 900)).toBe(900);
+  });
+
+  it("drops a quiet read that another read overtook, and takes one that came back alone", async () => {
+    const old = { tickets: [], yearCounts: {}, requiredSeconds: 900, watching: [{ eventId: "on", watchedSeconds: 60 }] };
+    const fresh = { ...old, watching: [{ eventId: "on", watchedSeconds: 120 }] };
+    let answer!: (folder: typeof old) => void;
+    readFolder.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const quiet = refreshTicketFolder();
+    ticketFolder.value = fresh;
+    answer(old);
+    await quiet;
+    expect(ticketFolder.value).toBe(fresh);
+
+    readFolder.mockResolvedValueOnce(old);
+    await refreshTicketFolder();
+    expect(ticketFolder.value).toBe(old);
+    expect(ticketsReadAt.value).toBeGreaterThan(0);
+  });
+});
+
+describe("tickets not yet looked at in the folder", () => {
+  const at = (eventId: string, earnedAt: number, makeup = false): LiveTicket => ({ ...ticket(eventId), earnedAt, makeup });
+
+  it("counts tickets earned live after the mark, none before the folder was first read", () => {
+    const tickets = [at("old", 100), at("new", 300), at("bought", 400, true)];
+    expect(countUnseenTickets(tickets, null)).toBe(0);
+    expect(countUnseenTickets(tickets, 200)).toBe(1);
+    expect(countUnseenTickets(tickets, 300)).toBe(0);
+  });
+
+  it("starts from the folder first read for a save and clears when marked", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+    });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    status.value = { player: "badge" } as PlayerStatus;
+    await nextTick();
+    expect(ticketsSeenAt.value).toBeNull();
+    ticketFolder.value = { tickets: [at("old", 100)], yearCounts: {} };
+    await nextTick();
+    expect(ticketsSeenAt.value).toBe(100);
+    ticketFolder.value = { tickets: [at("old", 100), at("new", 300)], yearCounts: {} };
+    expect(unseenTicketCount.value).toBe(1);
+    markTicketsSeen();
+    expect(unseenTicketCount.value).toBe(0);
+    status.value = { player: "other" } as PlayerStatus;
+    await nextTick();
+    expect(ticketsSeenAt.value).toBeNull();
+    status.value = { player: "badge" } as PlayerStatus;
+    await nextTick();
+    expect(ticketsSeenAt.value).toBe(300);
   });
 });

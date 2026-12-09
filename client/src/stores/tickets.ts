@@ -28,6 +28,22 @@ export const ticketsLoading = ref(false);
 export const ticketsError = ref("");
 export const ticketBuying = ref(false);
 export const ticketBuyError = ref("");
+/** When the folder was last read, on this window's clock (ms). The progress of a broadcast on now counts on from it. */
+export const ticketsReadAt = ref(0);
+
+// Which tickets were looked at in the folder is kept on this device, per save: the newest earnedAt the folder was open
+// for. The server's seen mark belongs to the desk's bubble, which stays until it is closed there.
+const FOLDER_SEEN_KEY = "asoultappo.tickets.folderSeen.v1";
+function folderSeenMarks(): Record<string, number> {
+  try {
+    const marks: unknown = JSON.parse(localStorage.getItem(FOLDER_SEEN_KEY) ?? "{}");
+    return marks && typeof marks === "object" && !Array.isArray(marks) ? marks as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
+/** The newest earnedAt looked at in the folder for this save; null before its folder was first read on this device. */
+export const ticketsSeenAt = ref<number | null>(folderSeenMarks()[ticketSave.value] ?? null);
 
 const unread = shallowRef<LiveTicket[]>([]);
 export const ticketNotice = computed(() => unread.value[0]);
@@ -50,22 +66,82 @@ export async function readTicketFolder(): Promise<TicketFolderData | null> {
   return answer?.ok ? answer.value : null;
 }
 
+function requestTicketFolder(): Promise<TicketFolderData | null> {
+  return isMirrorWindow ? requestDesktop<TicketFolderData | null>("readTicketFolder") : readTicketFolder();
+}
+
+function takeFolder(folder: TicketFolderData): void {
+  ticketFolder.value = folder;
+  ticketsReadAt.value = Date.now();
+}
+
 export async function loadTicketFolder(): Promise<void> {
   if (!ticketsEnabled.value || !status.value || ticketsLoading.value || ticketBuying.value) return;
   const save = generation;
   ticketsLoading.value = true;
   ticketsError.value = "";
   try {
-    const answer = await (isMirrorWindow
-      ? requestDesktop<TicketFolderData | null>("readTicketFolder")
-      : readTicketFolder());
+    const answer = await requestTicketFolder();
     if (save !== generation) return;
-    if (answer) ticketFolder.value = answer;
+    if (answer) takeFolder(answer);
     else ticketsError.value = "票夹加载失败";
   } catch {
     if (save === generation) ticketsError.value = "票夹加载失败";
   } finally {
     if (save === generation) ticketsLoading.value = false;
+  }
+}
+
+let refreshing = false;
+/**
+ * Reads the folder again while a broadcast is on, for its progress. Nothing waits on it and a failure shows nothing. The
+ * answer is dropped if the folder changed while it was on the way (a full read or a makeup came first).
+ */
+export async function refreshTicketFolder(): Promise<void> {
+  if (!ticketsEnabled.value || !status.value || ticketsLoading.value || ticketBuying.value || refreshing) return;
+  const save = generation;
+  const before = ticketFolder.value;
+  refreshing = true;
+  try {
+    const answer = await requestTicketFolder();
+    if (answer && save === generation && ticketFolder.value === before && !ticketsLoading.value && !ticketBuying.value) {
+      takeFolder(answer);
+    }
+  } catch {
+    // The next read tries again.
+  } finally {
+    refreshing = false;
+  }
+}
+
+/**
+ * The seconds a broadcast's ticket has by [nowMs]: those the folder read at [readAtMs] gave, and those since then up to
+ * the broadcast's end, no more than the ticket needs.
+ */
+export function watchedBy(watched: number, readAtMs: number, nowMs: number, required: number, endSec?: number | null): number {
+  const until = endSec == null ? nowMs : Math.min(nowMs, endSec * 1000);
+  return Math.min(required, watched + Math.max(0, Math.floor((until - readAtMs) / 1000)));
+}
+
+/** Tickets earned live after [seenAt]. A ticket made up for was bought in sight, so it does not count. */
+export function countUnseenTickets(tickets: readonly LiveTicket[], seenAt: number | null): number {
+  return seenAt == null ? 0 : tickets.filter((t) => !t.makeup && t.earnedAt > seenAt).length;
+}
+export const unseenTicketCount = computed(() => countUnseenTickets(ticketFolder.value?.tickets ?? [], ticketsSeenAt.value));
+
+/** Everything in the folder now counts as looked at. */
+export function markTicketsSeen(): void {
+  const folder = ticketFolder.value;
+  if (!folder) return;
+  const marks = folderSeenMarks();
+  const at = Math.max(ticketsSeenAt.value ?? 0, marks[ticketSave.value] ?? 0, ...folder.tickets.map((t) => t.earnedAt));
+  ticketsSeenAt.value = at;
+  if (marks[ticketSave.value] === at) return;
+  marks[ticketSave.value] = at;
+  try {
+    localStorage.setItem(FOLDER_SEEN_KEY, JSON.stringify(marks));
+  } catch {
+    // Storage is full or off: the count holds for this run.
   }
 }
 
@@ -139,7 +215,14 @@ watch([ticketSave, ticketsEnabled], () => {
   ticketsError.value = "";
   ticketBuying.value = false;
   ticketBuyError.value = "";
+  ticketsReadAt.value = 0;
+  ticketsSeenAt.value = folderSeenMarks()[ticketSave.value] ?? null;
 }, { flush: "sync" });
+
+// The tickets a save already has when its folder is first read on this device are not new.
+watch(ticketFolder, (folder) => {
+  if (folder && ticketsSeenAt.value == null) markTicketsSeen();
+});
 
 watch([presenceTicketNew, ticketsEnabled], ([pending, enabled]) => {
   if (!enabled || isMirrorWindow) return;

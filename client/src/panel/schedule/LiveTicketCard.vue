@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A broadcast of the schedule as a ticket: when, who, what, and the keys for it. Where the save has the live ticket of it
-// (票夹) the ticket it kept shows by the keys; where it missed it of late, the key to make up for it (补票) is there.
-import { computed, onBeforeUnmount, ref } from "vue";
+// (票夹) the ticket it kept shows by the keys; where it missed it of late, the key to make up for it (补票) is there; while
+// it is on, how far the save is to its ticket (陪看).
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
 import {
   DEFAULT_CALENDAR_MEMBERS,
@@ -14,6 +15,8 @@ import { openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
 import { settings } from "../../stores/settings";
 import { reducedMotion } from "../../stores/theme";
+import { watchedBy } from "../../stores/tickets";
+import { EASE_IN_OUT, EASE_OUT } from "../../ui/motion";
 import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
 import {
@@ -47,6 +50,10 @@ const props = withDefaults(
     offer?: TicketMakeupOffer;
     /** A ticket is being made up for or the folder read: the key waits. */
     buying?: boolean;
+    /** The broadcast is on and the desk online: its ticket's seconds as the folder read at [readAt] (ms) had them. */
+    progress?: { watched: number; readAt: number; required: number };
+    /** The folder's key, which an earned stub flies to. */
+    ticketKey?: () => HTMLElement | null | undefined;
   }>(),
   {
     members: () => DEFAULT_CALENDAR_MEMBERS,
@@ -60,6 +67,9 @@ const emit = defineEmits<{
   "link-error": [url: string];
   "manage-follow": [];
   makeup: [offer: TicketMakeupOffer];
+  /** The stub earned in sight has torn off and is on its way to the folder's key; then it is there. */
+  tear: [eventId: string];
+  landed: [eventId: string];
 }>();
 /** How long it stayed, as the stub has it: 1:05 for an hour and five minutes, 42' under an hour. */
 function stay(seconds: number): string {
@@ -170,16 +180,134 @@ function onFollowClick() {
   toggleEventStar(props.event);
 }
 
+// ---------------------------------------------------------------- the ticket being earned, and its stub tearing off
+type Progress = NonNullable<typeof props.progress>;
+const wrapEl = ref<HTMLElement>();
+const nowMs = ref(Date.now());
+let tick: ReturnType<typeof setInterval> | undefined;
+/** From the moment the ticket comes until its stub is at the folder's key, the progress stays up, full. */
+const tearing = ref(false);
+const held = ref<Progress | null>(null);
+const shownProgress = computed(() => (tearing.value ? held.value : props.progress) ?? null);
+const watchedSec = computed(() => {
+  const p = shownProgress.value;
+  if (!p) return 0;
+  return tearing.value ? p.required : watchedBy(p.watched, p.readAt, nowMs.value, p.required, props.event.endAt);
+});
+const watchedMin = computed(() => Math.floor(watchedSec.value / 60));
+const requiredMin = computed(() => Math.ceil((shownProgress.value?.required ?? 0) / 60));
+const fill = computed(() => (shownProgress.value ? watchedSec.value / shownProgress.value.required : 0));
+/** The members' colours along the fill, left to right. */
+const fillBg = computed(() => stripeBgKept.value.replace("linear-gradient(180deg", "linear-gradient(90deg"));
+
+watch(() => !!props.progress && props.pageActive && !tearing.value && fill.value < 1, (on) => {
+  clearInterval(tick);
+  tick = undefined;
+  if (!on) return;
+  nowMs.value = Date.now();
+  tick = setInterval(() => { nowMs.value = Date.now(); }, 1000);
+}, { immediate: true });
+
+// The ticket came for a broadcast whose progress was up: its stub tears off along the perforation and flies to the folder.
+watch(() => [props.stub, props.progress] as const, ([stub, progress], [hadStub, had]) => {
+  if (stub && !hadStub && had && !progress && !stub.makeup) void tearOff(had);
+});
+
+function inSight(el: HTMLElement): boolean {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const view = el.closest(".ui-scroll")?.getBoundingClientRect();
+  return !view || (r.bottom > view.top && r.top < view.bottom);
+}
+
+async function tearOff(from: Progress): Promise<void> {
+  const wrap = wrapEl.value;
+  const key = props.ticketKey?.();
+  const overlay = wrap?.closest(".panel")?.querySelector(".panel-overlay");
+  if (!wrap || !key || !overlay || reducedMotion.value || !props.pageActive || !inSight(wrap) || !inSight(key)) return;
+  const id = props.event.id;
+  held.value = from;
+  tearing.value = true;
+  emit("tear", id);
+  try {
+    await flyStub(wrap, key, overlay);
+  } finally {
+    tearing.value = false;
+    held.value = null;
+    emit("landed", id);
+  }
+}
+
+const TEAR_MS = 180;
+const FLY_MS = 520;
+const FLY_STEPS = 8;
+/**
+ * A copy of the card cut at its perforation, so the half notches are its torn edge, laid over it in the panel overlay
+ * (scrolling sheets would clip it). It pulls away from the perforation, then arcs to the key, shrinking, and fades
+ * as it lands. It never turns: the stub carries text.
+ */
+async function flyStub(wrap: HTMLElement, key: HTMLElement, overlay: Element): Promise<void> {
+  const paper = wrap.querySelector<HTMLElement>(".ticket-paper");
+  if (!paper) return;
+  const box = wrap.getBoundingClientRect();
+  const base = overlay.getBoundingClientRect();
+  const x = parseFloat(getComputedStyle(paper).getPropertyValue("--x")) || 94;
+  const ghost = wrap.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("tabindex");
+  ghost.removeAttribute("role");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  Object.assign(ghost.style, {
+    position: "absolute",
+    left: `${box.left - base.left}px`,
+    top: `${box.top - base.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    margin: "0",
+    clipPath: `inset(0 ${box.width - x}px 0 0)`,
+    transformOrigin: `${x / 2}px 50%`,
+    transition: "none",
+    pointerEvents: "none",
+    zIndex: "45",
+  });
+  overlay.append(ghost);
+  try {
+    const pull = { x: -8, y: 4 };
+    await ghost.animate([{ transform: "none" }, { transform: `translate(${pull.x}px, ${pull.y}px)` }],
+      { duration: TEAR_MS, easing: EASE_OUT, fill: "forwards" }).finished;
+    const to = key.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (box.left + x / 2);
+    const dy = to.top + to.height / 2 - (box.top + box.height / 2);
+    const scale = Math.min(1, 24 / box.height);
+    const lift = Math.min(80, 20 + Math.hypot(dx, dy) * 0.15);
+    // Sampled from a quadratic curve whose control point sits above the midpoint.
+    const frames: Keyframe[] = Array.from({ length: FLY_STEPS + 1 }, (_, i) => {
+      const t = i / FLY_STEPS;
+      const px = pull.x + (dx - pull.x) * t;
+      const py = pull.y + (dy - pull.y) * t - 4 * lift * t * (1 - t);
+      const s = 1 + (scale - 1) * t;
+      return { transform: `translate(${px}px, ${py}px) scale(${s})`, opacity: t < 0.75 ? 1 : 1 - (t - 0.75) * 4 };
+    });
+    await ghost.animate(frames, { duration: FLY_MS, easing: EASE_IN_OUT, fill: "forwards" }).finished;
+  } catch {
+    // Cancelled: the stub is at the folder anyway.
+  } finally {
+    ghost.remove();
+  }
+}
+
 onBeforeUnmount(() => {
   clearTimeout(lockTimer);
   clearTimeout(openTimer);
+  clearInterval(tick);
 });
 </script>
 
 <template>
   <article
+    ref="wrapEl"
     class="ticket-wrap"
-    :class="[state, { calm: reducedMotion, inactive: !pageActive }]"
+    :class="[state, { calm: reducedMotion, inactive: !pageActive, torn: tearing }]"
     role="button"
     tabindex="0"
     :aria-label="liveTitle(event.title, event.label)"
@@ -225,10 +353,15 @@ onBeforeUnmount(() => {
 
         <div v-if="state !== 'cancelled'" class="actions" @click.stop>
           <span
-            v-if="stub" class="kept" :class="{ made: stub.makeup }" :style="{ '--band': stripeBgKept }"
+            v-if="stub && !tearing" class="kept" :class="{ made: stub.makeup }" :style="{ '--band': stripeBgKept }"
             :title="`陪看 ${stay(stub.watchedSeconds)}`"
           >
             <Icon name="ticket" :size="13" /><b>NO.{{ String(stubNo ?? 0).padStart(3, "0") }}</b><i>{{ stay(stub.watchedSeconds) }}</i>
+          </span>
+          <span
+            v-else-if="shownProgress" class="kept watching" :style="{ '--band': stripeBgKept, '--fill-bg': fillBg, '--fill': fill }"
+          >
+            <Icon name="ticket" :size="13" /><b>陪看 {{ watchedMin }}/{{ requiredMin }} 分</b><i class="fill" aria-hidden="true"></i>
           </span>
           <button
             v-else-if="offer" type="button" class="ui-btn small primary makeup-key" :disabled="buying" @click="emit('makeup', offer)"
@@ -590,6 +723,36 @@ onBeforeUnmount(() => {
 }
 .kept.made b {
   color: #c43c3c;
+}
+/* The ticket being earned: a tonal well with the members' band, filling along its foot in their colours. */
+.kept.watching {
+  background: var(--c-100);
+  --paper: 1;
+  box-shadow: none;
+  color: var(--ink);
+}
+.kept.watching .fill {
+  position: absolute;
+  left: 4px;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--fill-bg);
+  clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
+  transition: clip-path 1s linear;
+}
+.ticket-wrap.calm .kept.watching .fill {
+  transition: none;
+}
+/* The stub is torn off and on its way to the folder (flyStub): the card waits without it, and it comes back. */
+.stub,
+.stripe {
+  transition: opacity var(--dur-base);
+}
+.ticket-wrap.torn .stub,
+.ticket-wrap.torn .stripe {
+  opacity: 0;
+  transition: none;
 }
 .makeup-key small {
   display: inline-flex;
