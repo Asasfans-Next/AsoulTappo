@@ -14,6 +14,11 @@ describe("loadSettings", () => {
     expect(loadSettings(store(null))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(store("{oops"))).toEqual(DEFAULT_SETTINGS);
   });
+  it("plays the ticket folder's demo until it has been seen once", () => {
+    expect(loadSettings(store(null)).ticketsDemoSeen).toBe(false);
+    expect(loadSettings(store(JSON.stringify({ ticketsDemoSeen: true }))).ticketsDemoSeen).toBe(true);
+    expect(loadSettings(store(JSON.stringify({ ticketsDemoSeen: "yes" }))).ticketsDemoSeen).toBe(false);
+  });
   it("merges valid stored values, ignores wrong types, clamps ranges", () => {
     const s = loadSettings(store(JSON.stringify({ nick: "bun", scale: 99, batchMs: 5, serverUrl: 42, extra: 1 })));
     expect(s.nick).toBe("bun");

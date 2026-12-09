@@ -178,6 +178,8 @@ export interface Settings {
   standaloneStatementSeen: string;
   /** The mystery key in About has been opened; until then its sparkle twinkles now and then. */
   promoSeen: boolean;
+  /** The ticket folder's first-open demo (panel/tickets/TicketDemo.vue) has played or been skipped. */
+  ticketsDemoSeen: boolean;
   /** What the feedback dialog holds unsent: the text and the contact, kept until a send goes through. */
   feedbackText: string;
   feedbackContact: string;
@@ -320,6 +322,7 @@ export const DEFAULT_SETTINGS: Settings = {
   statementSeen: "",
   standaloneStatementSeen: "",
   promoSeen: false,
+  ticketsDemoSeen: false,
   feedbackText: "",
   feedbackContact: "",
   skinNotes: {},
