@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { characterColor, emoteCover, manifest, memberOf } from "../manifest";
 import { shownSkinName } from "../stores/skinNotes";
-import { characters } from "../characters";
+import { setSkinForm, skinFormPin } from "../stores/skinForms";
+import { characters, getCharacter } from "../characters";
 import { assetUrl } from "../asset";
 import { getItem, ownsCharacter, ownsEmote, starterEmotesOf, type Item } from "../items";
 import { collection, error } from "../stores/player";
@@ -77,6 +78,12 @@ const knownCharacters = new Set([
 const ownedRandomCount = computed(() =>
   new Set(settings.randomSkins.filter((n) => knownCharacters.has(n) && ownsCharacter(n, collection.owned))).size,
 );
+/** The two pictures of the pet on the stage when its skin has two forms: the keys that hold it in one. */
+const stageForms = computed(() => {
+  const c = getCharacter(settings.character);
+  return c?.form ? [c.bg, c.form.bg] : null;
+});
+
 const petSkins = computed(() =>
   Object.values(characters)
     .filter((c) => inMember(c.name) && (!query.value || c.name.includes(query.value)))
@@ -248,6 +255,22 @@ function fireEmote(key: string) {
         <button type="button" class="stage-name ui-btn" title="更换桌宠" @click.stop="mainTab = 'pet'">
           <i aria-hidden="true"></i>{{ shownSkinName(settings.character) }}<Icon name="down" :size="12" />
         </button>
+        <div v-if="stageForms" class="stage-forms" role="group" aria-label="形态" @click.stop>
+          <button
+            v-for="(src, i) in stageForms" :key="i" type="button" class="ui-tab small on-coral stage-form"
+            :class="{ on: skinFormPin(settings.character) === !!i }" :aria-pressed="skinFormPin(settings.character) === !!i"
+            :aria-label="i ? '二形态' : '一形态'" :title="i ? '二形态' : '一形态'" @click="setSkinForm(settings.character, !!i)"
+          >
+            <PetBust :src="src" />
+          </button>
+          <button
+            type="button" class="ui-tab small on-coral stage-form" :class="{ on: skinFormPin(settings.character) === null }"
+            :aria-pressed="skinFormPin(settings.character) === null" aria-label="默认" title="默认"
+            @click="setSkinForm(settings.character, null)"
+          >
+            <Icon name="off" :size="16" />
+          </button>
+        </div>
       </div>
 
       <div
@@ -502,6 +525,24 @@ function fireEmote(key: string) {
 }
 .stage-name .icon {
   color: var(--ink-3);
+}
+/* A two-form skin's forms, one above the other: the pet held in the first or the second, or changed by typing. */
+.stage-forms {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stage-form {
+  width: 36px;
+  padding: 0;
+}
+.stage-form svg {
+  width: 30px;
+  height: 24px;
 }
 
 /* The quick keys: a sheet of paper holding two rows of four keys. */

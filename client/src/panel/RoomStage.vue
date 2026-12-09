@@ -8,6 +8,7 @@ import { MAX_ROOM_SIZE } from "../net/protocol";
 import { pet } from "../stores/pet";
 import { canProfile, localPet, others, shownNick } from "../stores/room";
 import { settings } from "../stores/settings";
+import { skinFormPin } from "../stores/skinForms";
 import NamePill from "../pet/NamePill.vue";
 import PetView from "../pet/PetView.vue";
 
@@ -30,7 +31,7 @@ const vacant = computed(() => {
       <button type="button" class="seat" title="我的主页" aria-label="我的主页" @click="emit('profile', null)">
         <PetView
           :character="settings.character" :scale="SCALE" :min-emote="34"
-          :pose="pet" :emote="localPet.emote" :win="localPet.win"
+          :pose="pet" :form="skinFormPin(settings.character)" :emote="localPet.emote" :win="localPet.win"
         />
         <NamePill :nick="settings.nick.trim() || '我'" :color="characterColor(settings.character)" :width="PILL_WIDTH" />
       </button>

@@ -4,6 +4,7 @@
 import PetView from "../pet/PetView.vue";
 import type { EmoteFrame } from "../pet/EmotePlayer";
 import { pet } from "../stores/pet";
+import { skinFormPin } from "../stores/skinForms";
 
 defineProps<{ character: string; emote: EmoteFrame | null }>();
 
@@ -14,7 +15,7 @@ const BUBBLE = { x: 36, y: 62 };
 
 <template>
   <PetView
-    :character="character" :scale="SCALE" :pose="pet"
+    :character="character" :scale="SCALE" :pose="pet" :form="skinFormPin(character)"
     :emote="emote" :min-emote="38" :max-emote="EMOTE" :bubble-shift="BUBBLE"
   />
 </template>

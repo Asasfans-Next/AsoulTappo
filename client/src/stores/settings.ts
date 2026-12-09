@@ -179,6 +179,9 @@ export interface Settings {
   feedbackContact: string;
   /** Names the player gave their own skins, by skin id (stores/skinNotes.ts). */
   skinNotes: Record<string, string>;
+  /** Two-form skins held in one form, by skin id: true the second, false the first; the others change with typing
+   *  (stores/skinForms.ts). */
+  skinForms: Record<string, boolean>;
   /** Member keys (`memberKey`) of room partners whose desk pet is hidden locally while `showPartners` stays on. */
   hiddenPartners: string[];
   /** Character and skin names in the startup random pool; when non-empty, one owned entry is picked on start. */
@@ -309,6 +312,7 @@ export const DEFAULT_SETTINGS: Settings = {
   feedbackText: "",
   feedbackContact: "",
   skinNotes: {},
+  skinForms: {},
   hiddenPartners: [],
   randomSkins: [],
   openingsSeen: [],
@@ -327,6 +331,15 @@ function cleanSkinNotes(raw: unknown): Record<string, string> {
   for (const [name, text] of Object.entries(raw).slice(0, 64)) {
     const note = typeof text === "string" ? cleanSkinNote(text) : "";
     if (note && name.length <= 32) out[name] = note;
+  }
+  return out;
+}
+
+function cleanSkinForms(raw: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [name, form] of Object.entries(raw).slice(0, 64)) {
+    if (typeof form === "boolean" && name.length <= 32) out[name] = form;
   }
   return out;
 }
@@ -449,6 +462,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.captureW = Math.min(1600, Math.max(160, Math.round(out.captureW)));
   out.captureH = Math.min(1600, Math.max(160, Math.round(out.captureH)));
   out.skinNotes = cleanSkinNotes(out.skinNotes);
+  out.skinForms = cleanSkinForms(out.skinForms);
   out.hiddenPartners = cleanStringList(out.hiddenPartners, Infinity, 64);
   out.randomSkins = cleanStringList(out.randomSkins, RANDOM_SKINS_MAX, 32);
   out.openingsSeen = cleanStringList(out.openingsSeen, 32, 32);

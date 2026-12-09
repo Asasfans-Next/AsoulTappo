@@ -8,6 +8,7 @@ import { cardFrame, poolName } from "../cards";
 import { characterColor, emoteCover, manifest, type ManifestCard, type ManifestEmote } from "../manifest";
 import { collection } from "../stores/player";
 import { settings } from "../stores/settings";
+import { skinFormPin } from "../stores/skinForms";
 import { ui } from "../stores/ui";
 import { reducedMotion } from "../stores/theme";
 import { pet } from "../stores/pet";
@@ -85,7 +86,7 @@ function go(page: "resonance" | "park") { ui.page = page; emit("close"); }
           </li>
         </ul>
         <div class="live-preview">
-          <PetView :character="settings.character" :scale="SCALE" :pose="pet" />
+          <PetView :character="settings.character" :scale="SCALE" :pose="pet" :form="skinFormPin(settings.character)" />
           <NamePlate :card="plate.id" :nick="nick" :color="characterColor(settings.character)" :width="size.width" :height="size.height" :font="font" />
           <small>桌宠预览</small>
         </div>

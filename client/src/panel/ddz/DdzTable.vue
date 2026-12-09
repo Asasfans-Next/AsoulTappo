@@ -22,6 +22,7 @@ import { characterColor } from "../../manifest";
 import { pet } from "../../stores/pet";
 import { localPet, members, shownNick } from "../../stores/room";
 import { settings } from "../../stores/settings";
+import { skinFormPin } from "../../stores/skinForms";
 import { reducedMotion } from "../../stores/theme";
 import {
   autoDdz, againDdz, bidDdz, counterDdz, ddz, ddzCanSit, ddzConfig, ddzEmotes, ddzLast, ddzReason, ddzScreen, ddzTables, ddzWatch,
@@ -745,7 +746,7 @@ onBeforeUnmount(() => {
             </template>
             <PetView
               v-else :character="settings.character" :scale="OWN_PET" :min-emote="52"
-              :pose="pet"
+              :pose="pet" :form="skinFormPin(settings.character)"
               :emote="localPet.emote" :win="localPet.win" :pulse="localPet.pulse"
             />
             <div class="mine">

@@ -11,7 +11,7 @@ import { isTauri, listenInput } from "./composables/tauri";
 import type { CaptureView } from "./desktop/capture";
 
 const view = reactive<CaptureView>({
-  character: defaultCharacter, sensitivity: 0.3, bg: "#00ff00",
+  character: defaultCharacter, form: null, sensitivity: 0.3, bg: "#00ff00",
   bar: { count: 0, view: "today", draws: 0 }, emote: null, combo: null, win: null,
 });
 // In the app the pet waits for the desk to say which one it is.
@@ -57,7 +57,7 @@ onBeforeUnmount(() => {
       :style="{ width: px(stage.w), height: px(stage.h), paddingTop: px(ROOM.top), '--bubble-max-width': px(160) }"
     >
       <PetView
-        :character="view.character" :scale="scale" :pose="pet"
+        :character="view.character" :scale="scale" :pose="pet" :form="view.form"
         :emote="view.emote" :combo="view.combo" combo-icon="shard" :win="view.win" :min-emote="56"
       />
       <!-- Laid out at the canvas's size and enlarged with it, keys and all: a picture of the strip, nothing to press. -->

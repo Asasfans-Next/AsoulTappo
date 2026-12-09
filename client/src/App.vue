@@ -94,6 +94,7 @@ import { PET_BASE, formReach, headAnchor } from "./characters";
 import { starterEmotesOf } from "./items";
 import { getEmote, characterColor } from "./manifest";
 import { PANEL_BASE, isPartnerHidden, settings } from "./stores/settings";
+import { skinFormPin } from "./stores/skinForms";
 import { counter, followServer, watchDay } from "./stores/counter";
 import { onInput, pet, stopPet, tapCooldown } from "./stores/pet";
 import { windowVisible } from "./stores/activity";
@@ -138,6 +139,10 @@ const ownWidth = computed(() => ownDeskWidth(settings.scale));
  */
 const ownBand = computed(() => Math.max(0, Math.floor((ownWidth.value - PET_BASE.width * settings.scale) / 2)));
 const ownSize = ref<Size>({ w: PET_BASE.width * settings.scale, h: PET_BASE.height * settings.scale + 30 });
+/** The own pet's form as its skin is held (stores/skinForms.ts): null while typing changes it. */
+const ownForm = computed(() => skinFormPin(settings.character));
+/** What the own pet's second form draws past its picture on the right, on the base canvas; none while held in the first. */
+const ownFormReach = computed(() => (ownForm.value === false ? 0 : formReach(settings.character)));
 /**
  * Room kept free on the right of a pet for what its second form draws past the picture (an open wing), so the screen
  * edge never cuts it. Kept in both forms, so the pet does not move when it changes. The own pet already has the
@@ -145,10 +150,10 @@ const ownSize = ref<Size>({ w: PET_BASE.width * settings.scale, h: PET_BASE.heig
  */
 const ownReach = computed(() => {
   const s = settings.scale;
-  return Math.max(0, Math.ceil(formReach(settings.character) * s - (ownWidth.value - PET_BASE.width * s) / 2));
+  return Math.max(0, Math.ceil(ownFormReach.value * s - (ownWidth.value - PET_BASE.width * s) / 2));
 });
 /** What the own pet's second form draws past its picture on the right, kept on screen at the right edge. */
-const ownWing = computed(() => Math.ceil(formReach(settings.character) * settings.scale));
+const ownWing = computed(() => Math.ceil(ownFormReach.value * settings.scale));
 /**
  * The own pet at [p] kept on screen, [size] its box with the room kept under it: its picture may touch the side edges,
  * the empty bands beside it standing out past the screen (ownXRange); the top and bottom as for any pet.
@@ -787,7 +792,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       <PetView
         :character="settings.character" :scale="settings.scale" :pose="pet" :emote="localPet.emote" :combo="shardCombo" combo-icon="shard"
         :win="localPet.win" :pulse="localPet.pulse" :sip="localPet.sip"
-        :min-emote="56" :opacity="settings.petOpacity" reach-hit v-bind="ownEmote"
+        :min-emote="56" :opacity="settings.petOpacity" :form="ownForm" reach-hit v-bind="ownEmote"
       />
       <PomodoroChip v-if="!settings.clickThrough" :style="pomodoroAt" @open="openPomodoro" />
       <!-- The standalone edition has no cooldown, no server notes and no room: only the local bubbles. -->

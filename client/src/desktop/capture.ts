@@ -11,10 +11,13 @@ import { counter } from "../stores/counter";
 import { draws } from "../stores/player";
 import { localPet } from "../stores/room";
 import { settings } from "../stores/settings";
+import { skinFormPin } from "../stores/skinForms";
 import { shardCombo } from "../stores/shardPop";
 
 export interface CaptureView {
   character: string;
+  /** PetView's `form`: null while typing changes it (stores/skinForms.ts). */
+  form: boolean | null;
   /** How far the mouse paw follows the cursor; null while it stays put. */
   sensitivity: number | null;
   /** "#rrggbb" */
@@ -31,6 +34,7 @@ export interface CaptureView {
 // Frames are copied field by field so that a frame changed in place is seen as well.
 const view = (): CaptureView => ({
   character: settings.character,
+  form: skinFormPin(settings.character),
   sensitivity: settings.mouseFollow ? settings.mouseSensitivity : null,
   bg: settings.captureBg,
   bar: settings.barFolded ? null : {
