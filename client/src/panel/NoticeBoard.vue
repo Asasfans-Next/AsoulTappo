@@ -6,6 +6,10 @@ import Modal from "../ui/Modal.vue";
 import { closeNoticeBoard, dueNotices, noticeDate, notices, noticeSeen, readNotice } from "../stores/update";
 import { isAllowedLiveUrl } from "../calendar/links";
 import { openLiveLink } from "../composables/tauri";
+import { STANDALONE } from "../edition";
+import { noPark } from "../stores/park";
+import { openRedeem } from "./park/band";
+import { mentionsRedeemCode } from "./park/redeem";
 
 const fresh = ref(new Set(dueNotices.value.map((a) => a.id)));
 const picked = ref(dueNotices.value[0]?.id ?? notices.value[0]?.id ?? "");
@@ -15,6 +19,12 @@ const page = computed(() => notices.value.find((a) => a.id === picked.value) ?? 
 const brokenArt = ref(new Set<string>());
 function artFailed(id: string) {
   brokenArt.value = new Set([...brokenArt.value, id]);
+}
+/** A page that gives out a redeem code leads to the park's redeem field, where the park is in the nav (MainPanel). */
+const redeemable = computed(() => !STANDALONE && !noPark.value && !!page.value && mentionsRedeemCode(page.value));
+function goRedeem() {
+  closeNoticeBoard();
+  openRedeem();
 }
 
 function pick(id: string) {
@@ -64,6 +74,7 @@ function step(e: KeyboardEvent, i: number) {
             {{ page.buttonLabel?.trim() || "查看详情" }}
           </button>
           <button v-if="page.daily && !noticeSeen(page.id)" type="button" class="ui-btn" @click="readNotice(page.id)">不再出现</button>
+          <button v-if="redeemable" type="button" class="ui-btn" @click="goRedeem">去兑换</button>
           <button type="button" class="ui-btn primary" @click="closeNoticeBoard">知道了</button>
         </div>
       </div>

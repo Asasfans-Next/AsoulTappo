@@ -2,7 +2,7 @@
 // Redeem codes (protocol/PROTOCOL.md 兑换码), in the coin page's bottom bar: the field and one key on one line; why
 // not, or the reward in big numbers, shows between them. Coins redeemed also rise from the top bar's coin chip.
 // On a server with account login only a save linked to an account redeems, so a guest gets the sign-in instead.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { Api, type ServerInfo } from "../../net/api";
 import { toHttpBase } from "../../net/protocol";
 import { accountLoginTrusted } from "../../net/trust";
@@ -12,6 +12,7 @@ import { settings } from "../../stores/settings";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
 import AccountDialog from "../AccountDialog.vue";
+import { redeemFocus } from "./band";
 import { COIN_SMALL } from "./coin";
 import { popCoins } from "./pops";
 import { redeemMessage } from "./redeem";
@@ -119,6 +120,22 @@ function clearCode() {
   typed();
   inputEl.value?.focus({ preventScroll: true });
 }
+// A way here from elsewhere (the notice board's 去兑换) asks for the field once it is on show. Kept alive, the form
+// takes it only while active and in the page; with no field (sign-in first) the ask waits until the coin page is left.
+let active = false;
+function takeFocus() {
+  if (!active || !redeemFocus.value) return;
+  void nextTick(() => {
+    const el = inputEl.value;
+    if (!redeemFocus.value || !el?.isConnected) return;
+    redeemFocus.value = false;
+    el.focus();
+  });
+}
+onMounted(() => { active = true; takeFocus(); });
+onActivated(() => { active = true; takeFocus(); });
+onDeactivated(() => { active = false; });
+watch(redeemFocus, takeFocus, { flush: "post" });
 const shownError = computed(() => (locked.value ? `输错太多次，${lockMinutes.value} 分钟后再试` : error.value));
 const fmt = (n: number) => n.toLocaleString("en-US");
 </script>

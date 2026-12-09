@@ -10,3 +10,8 @@ const MESSAGES: Record<string, string> = {
 export function redeemMessage(code: string, message: string): string {
   return MESSAGES[code] ?? (message || "兑换失败");
 }
+
+/** An announcement gives out a redeem code: its title or text says 兑换码 (the notice board then offers 去兑换). */
+export function mentionsRedeemCode(notice: { title?: string | null; body?: string | null }): boolean {
+  return `${notice.title ?? ""}\n${notice.body ?? ""}`.includes("兑换码");
+}

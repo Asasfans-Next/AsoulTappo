@@ -1,12 +1,27 @@
 // What each park page puts in the coral band (ParkBand): the host sticker, the page's timer and a quiet info key.
 // A section registers its entry while it is mounted; ParkPage shows the entry of the page picked. The sections are
 // kept alive, so a page that is not shown keeps its entry and the band swaps at once on a page turn.
-import { computed, onBeforeUnmount, ref, shallowReactive, type ComputedRef } from "vue";
+import { computed, onBeforeUnmount, ref, shallowReactive, watch, type ComputedRef } from "vue";
+import { openPanel, ui } from "../../stores/ui";
 
 export type ParkTab = "coin" | "scratch" | "race" | "lottery" | "link";
 
 /** The park page shown. A section may set it to send the player to another page. */
 export const parkTab = ref<ParkTab>("coin");
+
+/** The redeem field is to take focus once it is on show (RedeemForm). Dropped when the coin page is left first. */
+export const redeemFocus = ref(false);
+
+/** Opens the park on the coins and puts focus in the redeem field; the code is typed by the player. */
+export function openRedeem(): void {
+  openPanel("park");
+  parkTab.value = "coin";
+  redeemFocus.value = true;
+}
+
+watch(() => ui.page !== "park" || parkTab.value !== "coin", (away) => {
+  if (away) redeemFocus.value = false;
+}, { flush: "sync" });
 
 export interface BandEntry {
   /** Image URL of the host standing behind the sheet. */
