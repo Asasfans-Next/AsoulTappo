@@ -176,12 +176,68 @@ def test_equal_runs_go_to_the_one_that_started_first():
     assert table(ranks(g, t, "checkin"), "value") == [(1, "乙", 2), (2, "甲", 2)]
 
 
+def zoned(*days, tz=480):
+    """Check-ins on [days] (newest first) as Store.checkin_history gives them, each at noon of its day in [tz]."""
+    return [(d, calendar.timegm(tuple(map(int, d.split("-"))) + (12, 0, 0)) - tz * 60, tz) for d in days]
+
+
 def test_streaks():
     assert streak([], "2026-12-09") == 0
-    assert streak(["2026-12-09", "2026-12-08", "2026-12-06"], "2026-12-09") == 2
-    assert streak(["2026-12-08", "2026-12-07"], "2026-12-09") == 2
-    assert streak(["2026-12-07"], "2026-12-09") == 0
-    assert streak(["2026-03-01", "2026-02-28", "2026-02-27"], "2026-03-01") == 3
+    assert streak(zoned("2026-12-09", "2026-12-08", "2026-12-06"), "2026-12-09") == 2
+    assert streak(zoned("2026-12-08", "2026-12-07"), "2026-12-09") == 2
+    assert streak(zoned("2026-12-07"), "2026-12-09") == 0
+    assert streak(zoned("2026-03-01", "2026-02-28", "2026-02-27"), "2026-03-01") == 3
+
+
+def zoned_check_ins(g, pid, tz, *days):
+    """Check-ins of [pid] on [days] in the time zone [tz], each at noon there; the save keeps [tz]."""
+    for day, at, zone in zoned(*days, tz=tz):
+        g.store.add_checkin(pid, day, 0, 10, at, zone)
+    g.store.remember_checkin_tz(pid, tz)
+
+
+def test_a_run_goes_on_until_the_end_of_yesterday_in_the_saves_own_zone():
+    # NOW is 12:00 on the 9th in China: 20:00 on the 8th in Los Angeles, 16:00 on the 8th at UTC-12, 13:00 on the 9th
+    # in Tokyo. In China days only 丁 would still be going.
+    g = game()
+    t, a = save(g, 1, "甲")
+    _, b = save(g, 2, "乙")
+    _, c = save(g, 3, "丙")
+    _, d = save(g, 4, "丁")
+    _, e = save(g, 5, "戊")
+    zoned_check_ins(g, a, -480, "2026-12-07", "2026-12-06")  # yesterday in Los Angeles
+    zoned_check_ins(g, b, 540, "2026-12-07", "2026-12-06")  # the day before yesterday in Tokyo
+    zoned_check_ins(g, c, -720, "2026-12-07", "2026-12-06", "2026-12-05")  # yesterday at UTC-12
+    check_in(g, d, 1)  # China's yesterday, before time zones
+    # The 9th taken at UTC+14, ahead of Los Angeles, which the save keeps: that run is the one going on.
+    zoned_check_ins(g, e, 840, "2026-12-09")
+    zoned_check_ins(g, e, -480, "2026-12-07", "2026-12-06")
+    out = ranks(g, t, "checkin")
+    assert table(out, "value") == [(1, "丙", 3), (2, "甲", 2), (3, "丁", 1), (4, "戊", 1)]
+    assert [ranks(g, tok(n), "checkin")["me"]["value"] for n in range(1, 6)] == [2, 0, 3, 1, 1]
+
+
+def test_a_run_goes_on_across_the_switch_from_china_days():
+    g = game()
+    t, a = save(g, 1, "甲")
+    _, b = save(g, 2, "乙")
+    _, c = save(g, 3, "丙")
+    # Los Angeles: China days checked in at 10:00 there, 02:00 of the day after in China; then its own days, the first
+    # on the date of the last China day (checkin_due in game.py).
+    for day in (5, 6, 7):
+        g.store.add_checkin(a, f"2026-12-{day:02d}", 0, 10, calendar.timegm((2026, 12, day - 1, 18, 0, 0)))
+    zoned_check_ins(g, a, -480, "2026-12-08", "2026-12-07")
+    # Tokyo: China days checked in at 23:30 in China, 00:30 of the day after in Tokyo; then its own days, the first two
+    # days after the last China day.
+    for day in (5, 6):
+        g.store.add_checkin(b, f"2026-12-{day:02d}", 0, 10, calendar.timegm((2026, 12, day, 15, 30, 0)))
+    zoned_check_ins(g, b, 540, "2026-12-09", "2026-12-08")
+    # Los Angeles with a day missed across the switch.
+    g.store.add_checkin(c, "2026-12-05", 0, 10, calendar.timegm((2026, 12, 4, 18, 0, 0)))
+    zoned_check_ins(g, c, -480, "2026-12-08", "2026-12-07")
+    out = ranks(g, t, "checkin")
+    assert table(out, "value") == [(1, "甲", 5), (2, "乙", 4), (3, "丙", 2)]
+    assert [ranks(g, tok(n), "checkin")["me"]["value"] for n in (1, 2, 3)] == [5, 4, 2]
 
 
 def test_the_hall_of_fame_lists_who_finished_each_poster_in_order():

@@ -2,7 +2,7 @@
 // Daily check-in: this month's calendar under a coral head where 阿草 keeps watch. Today's square is a sealed
 // card; pressing it checks in and turns it over to 阿草's face for the prize and the shards it paid, 阿草 in the
 // head pulls the same face, and the sidebar alpaca says something. Every day checked in keeps that face.
-// Days come from the server in China time (see checkin.ts).
+// Days come from the server in the calendar's time zone (see checkin.ts).
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import * as sfx from "../audio/sfx";
 import { checkin, checkins, error, loadCheckins, online, status } from "../stores/player";

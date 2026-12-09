@@ -145,10 +145,12 @@ export interface CraftResult extends PlayerStatus {
   item: string;
 }
 export interface CheckinResult extends PlayerStatus {
-  /** The prize drawn (index into economy.checkin.prizes), its shards and the China day it counts for. */
+  /** The prize drawn (index into economy.checkin.prizes), its shards and the day it counts for, a date in the time
+   *  zone the request sent. */
   prize: { index: number; shards: number; day: string };
 }
-/** This month's check-ins; days are China dates (YYYY-MM-DD), prize an index into economy.checkin.prizes. */
+/** This month's check-ins; today and the days are dates (YYYY-MM-DD) in the time zone the request sent, prize an index
+ *  into economy.checkin.prizes. */
 export interface CheckinMonth {
   today: string;
   /** The month the days are of ("YYYY-MM"); missing on servers from before months could be asked for, which only
@@ -390,9 +392,11 @@ export class Api {
   /** A page of the save's own drops; [before] is the `next` of the page before. */
   history = (before?: number) =>
     this.call<DropHistory>("GET", `/api/resonance/history${before ? `?before=${before}` : ""}`);
-  checkinMonth = (month?: string) =>
-    this.call<CheckinMonth>("GET", month ? `/api/checkin?month=${encodeURIComponent(month)}` : "/api/checkin");
-  checkin = () => this.call<CheckinResult>("POST", "/api/checkin");
+  /** [tz]: the time zone the check-in counts days in, minutes east of UTC; the save keeps it for its status. [month]:
+   *  an earlier month ("YYYY-MM") to read instead of today's. */
+  checkinMonth = (tz: number, month?: string) =>
+    this.call<CheckinMonth>("GET", `/api/checkin?tz=${tz}${month ? `&month=${encodeURIComponent(month)}` : ""}`);
+  checkin = (tz: number) => this.call<CheckinResult>("POST", `/api/checkin?tz=${tz}`);
   claimUpdateReward = () => this.call<UpdateRewardResult>("POST", "/api/update-reward");
   scratchState = () => this.call<ScratchState>("GET", "/api/scratch");
   /** Buys a card, or hands back the one still to reveal at no charge. */

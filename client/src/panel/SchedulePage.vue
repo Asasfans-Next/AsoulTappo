@@ -328,7 +328,8 @@ const calHeadEl = ref<HTMLElement>();
 const calSheetEl = ref<HTMLElement>();
 const stage = ref<InstanceType<typeof CheckinStage>>();
 const checkinWaits = computed(() => online.value && !!(status.value?.checkin?.available ?? checkins.value?.available));
-/** The day whose check-in waits (a China day, as the check-in counts), its square in the small calendar a sealed card. */
+/** The day whose check-in waits (the server's today in the calendar's time zone), its square in the small calendar a
+ *  sealed card. */
 const dueDate = computed(() => (checkinWaits.value ? checkins.value?.today ?? todayKey.value : ""));
 /** The check-in stage is over the page. */
 const staged = ref(false);
@@ -456,6 +457,11 @@ watch(checkinWaits, (waits, was) => {
 watch(() => [status.value?.player, status.value?.checkin?.available, online.value] as const, ([player, open, on], [was, wasOpen]) => {
   if (!pageActive.value || !player || !on) return;
   if (player !== was || (open && wasOpen === false) || !checkins.value) void loadCheckins();
+});
+// The check-in counts days in the calendar's time zone: in another zone today may be another date. Away from the page,
+// the next visit fetches the month anyway (arrive).
+watch(() => settings.scheduleZone, () => {
+  if (pageActive.value) void loadCheckins();
 });
 // ---------------------------------------------------------------- earlier months, and looking back over one
 /** The month of today's check-in ("YYYY-MM"). */

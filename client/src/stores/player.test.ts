@@ -756,3 +756,30 @@ it("answers the holders count, and null from a server without it or with no answ
   expect(await p.loadPhotoHolders()).toBeNull();
   expect(p.error.value).toBe("");
 });
+
+it("sends the calendar's time zone with the check-in requests", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.includes("/api/checkin")) {
+      asked.push(`${init?.method} ${url}`);
+      return response(init?.method === "POST"
+        ? { player: "p1", shards: 1680, prize: { index: 0, shards: 80, day: "2026-12-09" } }
+        : { today: "2026-12-09", available: true, days: [] });
+    }
+    return response(url.endsWith("/collection") ? { owned: {}, recent: [] } : { player: "p1", shards: 1600 });
+  });
+  try {
+    const { p, settings } = await setup();
+    await vi.advanceTimersByTimeAsync(0);
+    const pacific = -new Date().getTimezoneOffset();
+    expect([-480, -420]).toContain(pacific);
+    await p.loadCheckins();
+    settings.scheduleZone = "beijing";
+    expect((await p.checkin())?.prize.day).toBe("2026-12-09");
+    expect(asked).toEqual([`GET http://a/api/checkin?tz=${pacific}`, "POST http://a/api/checkin?tz=480"]);
+    expect(p.checkins.value).toEqual({ today: "2026-12-09", available: false, days: [{ day: "2026-12-09", prize: 0, shards: 80 }] });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

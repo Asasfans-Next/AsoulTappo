@@ -41,17 +41,27 @@ class RanksStore(_StoreState):
             cursor.row_factory = None
             return cursor.fetchall()
 
-    def checkin_streaks(self, since_day: str, linked: bool = False) -> list[tuple[str, int, float]]:
-        """(player id, days, when its first day was checked in) of each save's run of check-ins on days one after
-        another that reaches [since_day] or later. A run is the days whose date less their place in the save's
-        check-ins is one number."""
+    def checkin_streaks(self, since_day: str, linked: bool = False) -> list[tuple[str, int, float, str, int]]:
+        """(player id, days, when its first day was checked in, its last day, the save's check-in time zone) of each
+        save's run of check-ins on days one after another that reaches [since_day] or later (Ranks keeps the run that
+        goes on in the save's own zone). As ranks.streak counts, a check-in goes on from the one before when its day is
+        that one's or the next: a date west of China may hold the last China day's check-in and the first in a zone,
+        each a day of its own there, and both count. The first in a zone after the China days also goes on when its
+        day is the one after the date the check-in before fell on in its zone, as checkin_due in game.py compares
+        them."""
         with self._reading() as db:
             cursor = db.execute(
-                "SELECT player_id, COUNT(*), MIN(ts) FROM ("
-                "SELECT player_id, day, ts, julianday(day) - ROW_NUMBER() OVER ("
-                "PARTITION BY player_id ORDER BY day) AS run FROM checkins "
-                f"WHERE player_id IN (SELECT player_id FROM checkins WHERE day >= ?){_only(linked, 'player_id')}) "
-                "GROUP BY player_id, run HAVING MAX(day) >= ?", (since_day, since_day))
+                "SELECT r.player_id, COUNT(*), MIN(r.ts), MAX(r.day), p.checkin_tz FROM ("
+                "SELECT player_id, day, ts, SUM(brk) OVER (PARTITION BY player_id ORDER BY day, ts) AS run FROM ("
+                "SELECT player_id, day, ts, CASE "
+                "WHEN julianday(day) - julianday(LAG(day) OVER w) <= 1 THEN 0 "
+                "WHEN tz IS NOT NULL AND LAG(tz) OVER w IS NULL "
+                "AND julianday(day) - julianday(date(LAG(ts) OVER w, 'unixepoch', tz || ' minutes')) <= 1 THEN 0 "
+                "ELSE 1 END AS brk FROM checkins "
+                f"WHERE player_id IN (SELECT player_id FROM checkins WHERE day >= ?){_only(linked, 'player_id')} "
+                "WINDOW w AS (PARTITION BY player_id ORDER BY day, ts))) r "
+                "JOIN players p ON p.id = r.player_id "
+                "GROUP BY r.player_id, r.run HAVING MAX(r.day) >= ?", (since_day, since_day))
             cursor.row_factory = None
             return cursor.fetchall()
 
@@ -84,8 +94,10 @@ class RanksStore(_StoreState):
                 (pid, since_day, since)).fetchone()
         return row[0], row[1]
 
-    def checkin_days(self, pid: str) -> list[str]:
-        """The save's check-in days, newest first."""
+    def checkin_history(self, pid: str) -> tuple[list[tuple[str, float, int | None]], int]:
+        """The save's check-ins, (day, ts, tz) newest first, and its check-in time zone (480 for no save)."""
         with self._lock:
-            rows = self._db.execute("SELECT day FROM checkins WHERE player_id = ? ORDER BY day DESC", (pid,)).fetchall()
-        return [r[0] for r in rows]
+            rows = self._db.execute("SELECT day, ts, tz FROM checkins WHERE player_id = ? ORDER BY day DESC, ts DESC",
+                                    (pid,)).fetchall()
+            zone = self._db.execute("SELECT checkin_tz FROM players WHERE id = ?", (pid,)).fetchone()
+        return [tuple(r) for r in rows], zone[0] if zone else 480

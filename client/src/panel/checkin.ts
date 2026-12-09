@@ -1,5 +1,5 @@
-// Calendar math for the check-in page. Dates are China days as the server writes them (YYYY-MM-DD), so the
-// grid follows the server's day whatever time zone this machine is in.
+// Calendar math for the check-in page. Dates are the server's (YYYY-MM-DD), counted in the time zone the calendar
+// shows (stores/player.ts checkinZone), so the grid's today is the server's today for the check-in.
 import type { CheckinMonth } from "../net/api";
 import { economy } from "../stores/economy";
 

@@ -842,14 +842,17 @@ def api_craft(body: CraftBody, who: PlayerId = Depends(player)) -> dict:
     return _guard(game.craft, who, body.item)
 
 
+# `tz`: the time zone the check-in counts days in, minutes east of UTC (checkin_zone in app/game.py); older clients
+# send none.
 @app.get("/api/checkin")
-def api_checkin_month(month: str | None = Query(default=None, max_length=7), who: PlayerId = Depends(player)) -> dict:
-    return _guard(game.checkin_month, who, month)
+def api_checkin_month(month: str | None = Query(default=None, max_length=7), tz: int | None = None,
+                      who: PlayerId = Depends(player)) -> dict:
+    return _guard(game.checkin_month, who, month, tz)
 
 
 @app.post("/api/checkin")
-def api_checkin(who: PlayerId = Depends(player)) -> dict:
-    return _guard(game.checkin, who)
+def api_checkin(tz: int | None = None, who: PlayerId = Depends(player)) -> dict:
+    return _guard(game.checkin, who, tz)
 
 
 class FeedbackBody(BaseModel):

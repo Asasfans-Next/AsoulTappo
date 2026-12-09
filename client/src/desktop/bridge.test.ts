@@ -433,6 +433,23 @@ it("runs profile and board requests in the desk and hands the panel their answer
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("runs the check-in in the desk in the time zone the panel's calendar shows", async () => {
+  const desk = await context(false);
+  const panel = await context(true);
+  const load = vi.spyOn(desk.player, "loadCheckins").mockResolvedValue();
+  const sign = vi.spyOn(desk.player, "checkin").mockResolvedValue(null);
+  await panel.player.loadCheckins(-300);
+  expect(load).toHaveBeenCalledWith(-300);
+  expect(await panel.player.checkin(540)).toBeNull();
+  expect(sign).toHaveBeenCalledWith(540);
+  panel.settings.scheduleZone = "beijing";
+  await panel.player.loadCheckins();
+  await panel.player.checkin();
+  expect(load).toHaveBeenLastCalledWith(480);
+  expect(sign).toHaveBeenLastCalledWith(480);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("mirrors the duel into the panel and runs invites in the desk", async () => {
   const desk = await context(false);
   const panel = await context(true);

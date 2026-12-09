@@ -12,6 +12,7 @@ import { setConfiguredPackBase } from "../asset";
 import { plateUnlocked } from "../pet/plates";
 import { getCard, manifest, memberOf, type Rarity } from "../manifest";
 import { pickRandomSkin, settings } from "./settings";
+import { scheduleZoneOffset } from "../calendar/time";
 import { economy, economyDue, setEconomy } from "./economy";
 import { isMirrorWindow } from "../composables/tauri";
 import { agreed } from "../legal/consent";
@@ -662,31 +663,36 @@ export async function craftItem(item: string): Promise<boolean> {
 /** This month's check-ins, loaded by the check-in page. */
 export const checkins = ref<CheckinMonth | null>(null);
 
-export async function loadCheckins(): Promise<void> {
-  if (isMirrorWindow) return requestDesktop("loadCheckins");
-  const month = await call((api) => api.checkinMonth());
+/** The time zone the check-in counts days in, minutes east of UTC: the calendar's (settings.scheduleZone), so the day
+ *  checked in is the calendar's today. Read at each request: another zone or a moved system clock counts from the next. */
+export const checkinZone = (): number => scheduleZoneOffset(settings.scheduleZone);
+
+/** [tz]: the zone to count days in; a mirror window sends its own to the desk. */
+export async function loadCheckins(tz = checkinZone()): Promise<void> {
+  if (isMirrorWindow) return requestDesktop("loadCheckins", tz);
+  const month = await call((api) => api.checkinMonth(tz));
   if (month) checkins.value = month;
 }
 
 /** The check-ins of `month` ("YYYY-MM"), for looking back over the calendar; null when the request failed or the
  *  server only answers this month (from before months could be asked for). Not kept: the calendar keeps what it read. */
-export async function loadCheckinMonth(month: string): Promise<CheckinMonth | null> {
-  if (isMirrorWindow) return requestDesktop<CheckinMonth | null>("loadCheckinMonth", month);
-  const r = await call((api) => api.checkinMonth(month));
+export async function loadCheckinMonth(month: string, tz = checkinZone()): Promise<CheckinMonth | null> {
+  if (isMirrorWindow) return requestDesktop<CheckinMonth | null>("loadCheckinMonth", month, tz);
+  const r = await call((api) => api.checkinMonth(tz, month));
   return r && (r.month ?? r.today.slice(0, 7)) === month ? r : null;
 }
 
 let checkingIn = false;
 
 /** Checks in for today. null when the request failed or today was taken on another device; the month reloads then. */
-export async function checkin(): Promise<CheckinResult | null> {
-  if (isMirrorWindow) return requestDesktop("checkin");
+export async function checkin(tz = checkinZone()): Promise<CheckinResult | null> {
+  if (isMirrorWindow) return requestDesktop("checkin", tz);
   if (checkingIn) return null;
   checkingIn = true;
   try {
-    const r = await call((api) => api.checkin());
+    const r = await call((api) => api.checkin(tz));
     if (!r) {
-      await loadCheckins();
+      await loadCheckins(tz);
       return null;
     }
     status.value = r;
@@ -696,7 +702,7 @@ export async function checkin(): Promise<CheckinResult | null> {
       const days = [...month.days.filter((d) => d.day !== day), { day, prize, shards }].sort((x, y) => x.day.localeCompare(y.day));
       checkins.value = { today: day, available: false, days };
     } else {
-      await loadCheckins();
+      await loadCheckins(tz);
     }
     return r;
   } finally {

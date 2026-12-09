@@ -3,7 +3,8 @@
 - link: the save's best 连连看 game settled this China week (from Monday 00:00 China time), by the prize it paid;
 - ddz: dou dizhu games won among those settled this China week, fewer games first on a tie;
 - posters: the hall of fame, the saves that finished each open poster puzzle, in the order they finished;
-- checkin: the save's run of check-ins on days one after another, while it goes on (its last day today or yesterday).
+- checkin: the save's run of check-ins on days one after another, while it goes on (its last day today or yesterday,
+  in the save's check-in time zone).
 
 They follow the collection board's rules: a save whose loadout has board false is on none of them, and a server with
 main-site accounts lists linked saves only; the caller masks the nicks. All of them are worked out together, from
@@ -12,13 +13,13 @@ on time. Only the asking save's own figures are read on each request."""
 from __future__ import annotations
 
 from concurrent.futures import Future
-from datetime import date, timedelta
+from datetime import date
 from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 from .economy import poster_start
-from .game import BOARD_SECONDS, BOARD_SIZE, GameError, _loadout_json, player_id_for
-from .store import DAY_OFFSET, day_of
+from .game import BOARD_SECONDS, BOARD_SIZE, CHECKIN_TZ_MIN, GameError, _loadout_json, player_id_for
+from .store import DAY_OFFSET, day_of, local_day
 
 if TYPE_CHECKING:
     from .game import Game
@@ -36,20 +37,34 @@ def week_start(now: float) -> float:
     return (days - (days + 3) % 7) * DAY - DAY_OFFSET
 
 
-def streak(days: list[str], today: str) -> int:
-    """The run of days one after another at the start of [days] (newest first), when it reaches today or yesterday."""
-    if not days:
-        return 0
-    last = date.fromisoformat(days[0])
-    if (date.fromisoformat(today) - last).days > 1:
+def streak(checkins: list[tuple[str, float, int | None]], today: str) -> int:
+    """The run of check-ins on days one after another at the start of [checkins] ((day, ts, tz), newest first), when it
+    reaches [today] or yesterday. A check-in goes on from the one before when its day is that one's or the next; the
+    first in a time zone after the China days (tz None) also when its day is next to the date the one before fell on in
+    its zone (as RanksStore.checkin_streaks counts)."""
+    if not checkins or (date.fromisoformat(today) - date.fromisoformat(checkins[0][0])).days > 1:
         return 0
     n = 1
-    for day in days[1:]:
-        last -= timedelta(days=1)
-        if day != last.isoformat():
+    for (day, ts, tz), (after, _, after_tz) in zip(checkins[1:], checkins):
+        gap = (date.fromisoformat(after) - date.fromisoformat(day)).days
+        if gap > 1 and tz is None and after_tz is not None:
+            gap = (date.fromisoformat(after) - date.fromisoformat(local_day(ts, after_tz))).days
+        if gap > 1:
             break
         n += 1
     return n
+
+
+def live_streaks(runs: list[tuple[str, int, float, str, int]], now: float) -> list[tuple[str, int, float]]:
+    """(player id, days, when its first day was checked in) of each save's run among [runs] (RanksStore.checkin_streaks)
+    that goes on at [now]: its last day is the save's own today or yesterday in its check-in time zone, or later (a
+    day taken in a zone ahead of the one it keeps now). The latest, when two of a save's runs reach that far."""
+    latest: dict[str, tuple[str, int, float, str, int]] = {}
+    for run in runs:
+        pid, last, zone = run[0], run[3], run[4]
+        if last >= local_day(now - DAY, zone) and (pid not in latest or last > latest[pid][3]):
+            latest[pid] = run
+    return [run[:3] for run in latest.values()]
 
 
 class Ranks:
@@ -112,9 +127,11 @@ class Ranks:
             # Wins, then fewer games, then who had the last of those wins first.
             "ddz": sorted((r for r in st.ddz_records(since, require_account) if r[0] not in hidden),
                           key=lambda r: (-r[1], r[2], r[3])),
-            # Days, then the run that started first.
-            "checkin": sorted((r for r in st.checkin_streaks(day_of(now - DAY), require_account) if r[0] not in hidden),
-                              key=lambda r: (-r[1], r[2])),
+            # Days, then the run that started first. The read reaches back to the westmost zone's yesterday; each save's
+            # run is then kept when it goes on in its own zone.
+            "checkin": sorted((r for r in live_streaks(st.checkin_streaks(local_day(now - DAY, CHECKIN_TZ_MIN),
+                                                                          require_account), now)
+                               if r[0] not in hidden), key=lambda r: (-r[1], r[2])),
         }
         open_posters = self._posters(now)
         finished: dict[str, list[tuple[str, float]]] = {p: [] for p in open_posters}
@@ -167,7 +184,8 @@ class Ranks:
             wins, games = g.store.ddz_record(pid, data["since"], day_of(data["since"] - DAY))
             me.update(value=wins, games=games)
         else:
-            me.update(value=streak(g.store.checkin_days(pid), data["day"]))
+            history, zone = g.store.checkin_history(pid)
+            me.update(value=streak(history, local_day(g.now(), zone)))
         return {"kind": kind, "since": int(data["since"]) if kind in WEEKLY else None,
                 "rows": data["rows"][kind], "me": me}
 

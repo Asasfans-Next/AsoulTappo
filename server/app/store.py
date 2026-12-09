@@ -17,7 +17,7 @@ from .store_photo import PhotoStore
 from .store_poster import PosterStore
 from .store_ranks import RanksStore
 
-from .store_schema import SCHEMA  # noqa: F401 (tests import it from here)
+from .store_schema import CHECKINS_TABLE, CHECKINS_ZONED_DAY, SCHEMA  # noqa: F401 (tests import SCHEMA from here)
 from .store_tickets import TicketStore
 
 STARTER_SHARDS = 1600
@@ -30,12 +30,17 @@ PLAYER_FIELDS = (
     "id created taps_total active_minutes last_activity minute_bucket minute_taps minute_counted frame badge "
     "shards loadout draw_pity drawn_total presence_last skin_pity last_minute_taps shard_remainder "
     "boost_day boost_used tap_cooldown_until tap_day day_taps day_taps_total scratch_pity "
-    "auto_until auto_strike_day auto_strikes coins gift_day stamps_total ddz_counter"
+    "auto_until auto_strike_day auto_strikes coins gift_day stamps_total ddz_counter checkin_tz"
 ).split()
 
 
 def day_of(ts: float) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(ts + DAY_OFFSET))
+
+
+def local_day(ts: float, tz: int) -> str:
+    """The date at [ts] in the time zone [tz] (minutes east of UTC), as check-ins count days."""
+    return time.strftime("%Y-%m-%d", time.gmtime(ts + tz * 60))
 
 
 class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterStore, RanksStore, CalendarStore, TicketStore):
@@ -173,6 +178,20 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
             # Dou dizhu: games of the card counter the save has left.
             if "ddz_counter" not in players:
                 self._db.execute("ALTER TABLE players ADD COLUMN ddz_counter INTEGER NOT NULL DEFAULT 0")
+            # The time zone the save's client last sent with a check-in request (minutes east of UTC), in which the
+            # status's check-in flag counts days: China Standard Time until one comes.
+            if "checkin_tz" not in players:
+                self._db.execute("ALTER TABLE players ADD COLUMN checkin_tz INTEGER NOT NULL DEFAULT 480")
+            # Check-ins keep the time zone of their day (store_schema.CHECKINS_TABLE); those from before are China
+            # days, tz NULL. The old key, the day alone, cannot hold two check-ins on one date: the table is made anew
+            # and the rows copied.
+            if "tz" not in self._columns("checkins"):
+                self._db.execute("ALTER TABLE checkins RENAME TO checkins_by_day")
+                self._db.execute(CHECKINS_TABLE)
+                self._db.execute("INSERT INTO checkins (player_id, day, prize, shards, ts) "
+                                 "SELECT player_id, day, prize, shards, ts FROM checkins_by_day")
+                self._db.execute("DROP TABLE checkins_by_day")
+            self._db.execute(CHECKINS_ZONED_DAY)
             flags = self._columns("tap_flags")
             for field in ("steady", "auto", "injected"):
                 if field not in flags:
@@ -376,24 +395,35 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
                 (*args, limit, offset)).fetchall()
         return [dict(r) for r in rows], total
 
-    # --- daily check-in (days are China Standard Time dates, YYYY-MM-DD)
-    def checked_in(self, pid: str, day: str) -> bool:
+    # --- daily check-in (days are dates, YYYY-MM-DD, in the time zone of each check-in: store_schema.CHECKINS_TABLE)
+    def last_checkin(self, pid: str) -> dict[str, Any] | None:
+        """{day, ts, tz} of the save's latest check-in, None before its first."""
         with self._lock:
-            return self._db.execute("SELECT 1 FROM checkins WHERE player_id=? AND day=?", (pid, day)).fetchone() is not None
+            row = self._db.execute(
+                "SELECT day, ts, tz FROM checkins WHERE player_id=? ORDER BY day DESC, ts DESC LIMIT 1", (pid,)).fetchone()
+        return dict(row) if row else None
 
-    def add_checkin(self, pid: str, day: str, prize: int, shards: int, ts: float) -> None:
+    def add_checkin(self, pid: str, day: str, prize: int, shards: int, ts: float, tz: int | None = None) -> None:
+        """[tz] None writes the check-in as those from before time zones were (tests)."""
         with self._lock:
-            self._db.execute("INSERT INTO checkins (player_id, day, prize, shards, ts) VALUES (?, ?, ?, ?, ?)",
-                             (pid, day, prize, shards, ts))
+            self._db.execute("INSERT INTO checkins (player_id, day, prize, shards, ts, tz) VALUES (?, ?, ?, ?, ?, ?)",
+                             (pid, day, prize, shards, ts, tz))
             self._commit()
 
     def checkins_between(self, pid: str, first_day: str, end_day: str) -> list[dict[str, Any]]:
-        """The save's check-ins on [first_day, end_day), by day."""
+        """The save's check-ins on [first_day, end_day), by day. A date holding both the save's last China day's
+        check-in and its first one in a zone west of China (checkin_due in game.py) shows the later."""
         with self._lock:
             rows = self._db.execute(
-                "SELECT day, prize, shards FROM checkins WHERE player_id=? AND day >= ? AND day < ? ORDER BY day",
+                "SELECT day, prize, shards FROM checkins WHERE player_id=? AND day >= ? AND day < ? ORDER BY day, ts",
                 (pid, first_day, end_day)).fetchall()
-        return [dict(r) for r in rows]
+        return list({r["day"]: dict(r) for r in rows}.values())
+
+    def remember_checkin_tz(self, pid: str, tz: int) -> None:
+        """Keeps [tz] as the save's check-in time zone (players.checkin_tz). Makes no save."""
+        with self._lock:
+            self._db.execute("UPDATE players SET checkin_tz=? WHERE id=? AND checkin_tz<>?", (tz, pid, tz))
+            self._commit()
 
     # --- update rewards
     def open_update_rewards(self, pid: str) -> list[dict[str, Any]]:

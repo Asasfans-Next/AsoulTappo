@@ -31,6 +31,12 @@ export function formatScheduleTime(unixSec: number, zone: ScheduleZone): string 
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+/** Minutes east of UTC of the schedule's time zone at this timestamp, in which the check-in counts days. */
+export function scheduleZoneOffset(zone: ScheduleZone, unixSec = Date.now() / 1000): number {
+  // 0 - x keeps UTC a plain 0 rather than -0.
+  return zone === "beijing" ? BJ_OFFSET_MIN : 0 - new Date(unixSec * 1000).getTimezoneOffset();
+}
+
 /** Whether the system clock uses UTC+8 at this timestamp. */
 export function hasBeijingOffset(unixSec: number): boolean {
   return new Date(unixSec * 1000).getTimezoneOffset() === -BJ_OFFSET_MIN;

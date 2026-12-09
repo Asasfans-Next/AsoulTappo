@@ -143,6 +143,22 @@ def test_checkin_routes_once_a_day(client):
     assert client.post("/api/checkin").status_code == 401
 
 
+def test_checkin_routes_count_days_in_the_zone_sent(client):
+    # The clock is 08:00 UTC on 2027-01-15: 20:00 on the 14th at UTC-12, 16:00 on the 15th in China.
+    pid = player_id_for(TOKEN)
+    month = client.get("/api/checkin?tz=-720", headers=H).json()
+    assert month["today"] == "2027-01-14" and month["available"]
+    assert main.game.store.get_player(pid, 0)["checkin_tz"] == -720
+    r = client.post("/api/checkin?tz=-99999", headers=H).json()
+    assert r["prize"]["day"] == "2027-01-14" and r["checkin"] == {"available": False}
+    # An older client sends no zone: China is on the 15th already. The save keeps UTC-12.
+    assert client.get("/api/checkin", headers=H).json()["today"] == "2027-01-15"
+    assert client.post("/api/checkin", headers=H).json()["prize"]["day"] == "2027-01-15"
+    assert main.game.store.get_player(pid, 0)["checkin_tz"] == -720
+    assert client.get("/api/checkin?tz=abc", headers=H).status_code == 422
+    assert client.post("/api/checkin?tz=1.5", headers=H).status_code == 422
+
+
 def test_ws_emotes_need_ownership_and_are_rate_limited(client):
     with client.websocket_connect("/ws") as ws:
         ws.send_json({"type": "join", "room": "r", "nick": "a", "token": TOKEN})

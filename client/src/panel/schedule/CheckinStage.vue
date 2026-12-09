@@ -15,7 +15,7 @@ let lastLine = "";
 // the same card, its head the month and what it paid, its sheet the whole month with each day's 阿草 and shards. It
 // turns to another month on its keys (`month`) and folds back on its title, its last key or Escape (`close`).
 // The coral and the white are two flat layers under the type, so folding them only moves their edges (clip-path).
-// Days are the server's China days (checkin.ts).
+// Days are the server's, in the calendar's time zone (checkin.ts).
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import * as sfx from "../../audio/sfx";
 import { alpacaSay } from "../../stores/alpaca";

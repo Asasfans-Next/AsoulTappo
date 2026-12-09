@@ -315,3 +315,43 @@ def test_tap_flags_and_guard_fields_are_added_to_older_databases(tmp_path):
     assert store.activity_session("old", "s") == {"sequence": 3, "last_at": 100.0, "fast_since": 0.0,
                                                   "guard": '{"n":1}'}
     store.close()
+
+
+def test_check_ins_from_before_time_zones_keep_their_china_days(tmp_path):
+    from app.store import SCHEMA
+    path = str(tmp_path / "before-zones.db")
+    db = sqlite3.connect(path)
+    db.executescript(SCHEMA)
+    db.executescript("""
+        DROP TABLE checkins;
+        CREATE TABLE checkins (player_id TEXT NOT NULL, day TEXT NOT NULL, prize INTEGER NOT NULL,
+          shards INTEGER NOT NULL, ts REAL NOT NULL, PRIMARY KEY (player_id, day));
+        INSERT INTO checkins VALUES ('p1', '2026-12-08', 1, 160, 1796000000), ('p1', '2026-12-09', 0, 80, 1796090000);
+        INSERT INTO players (id, created) VALUES ('p1', 0);
+    """)
+    db.close()
+    store = Store(path)
+    rows = store._db.execute("SELECT player_id, day, prize, shards, ts, tz FROM checkins ORDER BY day").fetchall()
+    assert [tuple(r) for r in rows] == [("p1", "2026-12-08", 1, 160, 1796000000.0, None),
+                                        ("p1", "2026-12-09", 0, 80, 1796090000.0, None)]
+    assert store.get_player("p1", 0)["checkin_tz"] == 480
+    assert store.last_checkin("p1") == {"day": "2026-12-09", "ts": 1796090000.0, "tz": None}
+    # The last China day's date takes a check-in in a zone too; check-ins in zones stay one a date.
+    store.add_checkin("p1", "2026-12-09", 2, 320, 1796100000, -480)
+    with pytest.raises(sqlite3.IntegrityError):
+        store.add_checkin("p1", "2026-12-09", 2, 320, 1796100060, 540)
+    store._undo()
+    assert store.last_checkin("p1") == {"day": "2026-12-09", "ts": 1796100000.0, "tz": -480}
+    store.close()
+    # Opened again, nothing changes.
+    store = Store(path)
+    assert store._db.execute("SELECT COUNT(*), COUNT(tz) FROM checkins").fetchone()[:] == (3, 1)
+    store.close()
+
+
+def test_a_new_database_keeps_check_ins_in_zones_to_one_a_date():
+    store = Store(":memory:")
+    store.add_checkin("p1", "2026-12-09", 0, 80, 100.0)
+    store.add_checkin("p1", "2026-12-09", 0, 80, 200.0, 480)
+    with pytest.raises(sqlite3.IntegrityError):
+        store.add_checkin("p1", "2026-12-09", 0, 80, 300.0, -480)

@@ -21,7 +21,7 @@ from .cards import DropConfig, Rng
 from .guard import Batch, Guard, Verdict
 from .manifest import Manifest
 from .notice import version_key
-from .store import DAY_OFFSET, Store, day_of
+from .store import DAY_OFFSET, Store, day_of, local_day
 from .tracking import Tracker
 
 if TYPE_CHECKING:
@@ -49,6 +49,11 @@ FREE_EMOTES = frozenset({"thumbup"})
 # day; only saves with CHEER_MIN_TAPS taps in all put taps into rounds.
 CHEER_DAILY_CAP = 1000
 CHEER_MIN_TAPS = 10000
+# Check-ins count days in the time zone the client sends (minutes east of UTC), kept within the world's zones, UTC-12
+# to UTC+14. Clients from before time zones send none and count China Standard Time. Every other daily figure (the
+# ledger, income caps, photocard boxes) keeps China days.
+CHECKIN_TZ_MIN, CHECKIN_TZ_MAX = -720, 840
+CHINA_TZ = DAY_OFFSET // 60
 # Cards a player may pin to the profile room members open.
 #: Showcase cards on a profile. A client from before 1.2.5 lays out three: a profile is cut to what its asker shows.
 MAX_SHOWCASE = 5
@@ -169,6 +174,33 @@ def player_id_for(token: str) -> str:
     if not (TOKEN_MIN <= len(token) <= TOKEN_MAX):
         raise GameError("bad_token", f"token must be {TOKEN_MIN}-{TOKEN_MAX} chars")
     return hashlib.sha256(token.encode()).hexdigest()[:16]
+
+
+def checkin_zone(tz: int | None) -> int:
+    """The time zone a check-in request counts days in: [tz] kept within the world's zones, China Standard Time for
+    clients that send none."""
+    return CHINA_TZ if tz is None else max(CHECKIN_TZ_MIN, min(CHECKIN_TZ_MAX, tz))
+
+
+def checkin_due(last: dict[str, Any] | None, today: str, tz: int) -> bool:
+    """Whether a save whose latest check-in is [last] (Store.last_checkin) may check in on [today], a date in zone [tz].
+
+    The new day has to come after the last check-in's day, whatever zone either was taken in, so switching zones never
+    gives a date twice; a zone further east only reaches each date sooner. From the same check-in, a save that switches
+    has had at most two check-ins more at any moment than one that keeps a zone and checks in every day (the bound is
+    worked out and checked in tests/test_checkin.py).
+
+    A check-in from before time zones (tz None) holds a China day, while the save now counts dates in [tz]. It is taken
+    at the date it fell on in [tz]:
+    - west of China, a check-in after China's midnight falls on the date before its China day (Los Angeles at 10:00 on
+      the 1st is China's 2nd). Compared by its China day, the save could not check in again until the 3rd there and
+      would lose the 2nd; by its date there, the 2nd is open. That check-in then shares its date with the old one
+      (the key of the checkins table allows it, and the month shows the newer);
+    - east of China, a check-in in the hours between local and China midnight falls on the date after its China day
+      (Tokyo at 00:30 on the 2nd is China's 1st). Compared by its China day, the save could check in again at once."""
+    if last is None:
+        return True
+    return today > (local_day(last["ts"], tz) if last["tz"] is None else last["day"])
 
 
 def _guard_notes(stored: str) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -678,30 +710,39 @@ class Game:
         return out
 
     # ----------------------------------------------------------------- checkin
-    def checkin(self, token: str) -> dict[str, Any]:
-        """Check in once per China Standard Time day: one prize drawn by weight, its shards (give or take the
-        manifest's spread) credited."""
+    def checkin(self, token: str, tz: int | None = None) -> dict[str, Any]:
+        """Check in once a day, counted in the time zone [tz] (checkin_zone; see checkin_due): one prize drawn by
+        weight, its shards (give or take the manifest's spread) credited. A [tz] sent is kept as the save's, also when
+        the day is taken."""
         pid = player_id_for(token)
+        zone = checkin_zone(tz)
         prizes = self.manifest.checkin["prizes"]
         with self.store.transaction() as st:
             now = self.now()
             p = st.get_player(pid, now)
-            today = day_of(now)
-            if st.checked_in(pid, today):
-                raise GameError("checked_in", "今天已经签到了")
-            index = cardlogic.pick_weighted([w["weight"] for w in prizes], self.rng)
-            spread = self.manifest.checkin.get("spread", 0)
-            gained = round(prizes[index]["shards"] * (1 + spread * (2 * self.rng.random() - 1)))
-            st.add_checkin(pid, today, index, gained, now)
-            st.update_player(pid, shards=p["shards"] + gained)
-            st.add_ledger(pid, today, "checkin", gained)
+            if tz is not None:
+                st.remember_checkin_tz(pid, zone)
+            today = local_day(now, zone)
+            due = checkin_due(st.last_checkin(pid), today, zone)
+            if due:
+                index = cardlogic.pick_weighted([w["weight"] for w in prizes], self.rng)
+                spread = self.manifest.checkin.get("spread", 0)
+                gained = round(prizes[index]["shards"] * (1 + spread * (2 * self.rng.random() - 1)))
+                st.add_checkin(pid, today, index, gained, now, zone)
+                st.update_player(pid, shards=p["shards"] + gained)
+                st.add_ledger(pid, day_of(now), "checkin", gained)
+        if not due:
+            raise GameError("checked_in", "今天已经签到了")
         return {**self.status(token), "prize": {"index": index, "shards": gained, "day": today}}
 
-    def checkin_month(self, token: str, month: str | None = None) -> dict[str, Any]:
-        """Today, whether it is checked in, and the check-ins of [month] ("YYYY-MM", this China Standard Time month
-        when None; none later), for the calendar."""
+    def checkin_month(self, token: str, month: str | None = None, tz: int | None = None) -> dict[str, Any]:
+        """Today in the time zone [tz] (checkin_zone, kept as the save's when sent), whether it may be checked in, and
+        the check-ins of [month] ("YYYY-MM", today's month when None; none later), for the calendar."""
         pid = player_id_for(token)
-        today = day_of(self.now())
+        zone = checkin_zone(tz)
+        if tz is not None:
+            self.store.remember_checkin_tz(pid, zone)
+        today = local_day(self.now(), zone)
         month = month or today[:7]
         if len(month) != 7 or month[4] != "-" or not (month[:4] + month[5:]).isdigit() \
                 or not 1 <= int(month[5:]) <= 12 or month > today[:7]:
@@ -709,7 +750,8 @@ class Game:
         year, mon = int(month[:4]), int(month[5:])
         end = f"{year + mon // 12:04d}-{mon % 12 + 1:02d}-01"
         days = self.store.checkins_between(pid, month + "-01", end)
-        return {"today": today, "month": month, "available": not self.store.checked_in(pid, today), "days": days}
+        return {"today": today, "month": month, "available": checkin_due(self.store.last_checkin(pid), today, zone),
+                "days": days}
 
     # ---------------------------------------------------------- update rewards
     def claim_update_rewards(self, token: str, version: str) -> dict[str, Any]:
@@ -923,7 +965,9 @@ class Game:
             "totals": {"taps": p["taps_total"], "activeMinutes": p["active_minutes"],
                        "owned": owned_count,
                        "items": len(self.manifest.items) - len(self.manifest.starter)},
-            "checkin": {"available": not self.store.checked_in(pid, day)},
+            # In the zone the save's client last sent with a check-in request (players.checkin_tz).
+            "checkin": {"available": checkin_due(self.store.last_checkin(pid), local_day(now, p["checkin_tz"]),
+                                                 p["checkin_tz"])},
             "tapCooldown": max(0, math.ceil(p["tap_cooldown_until"] - now)),
             "autoInput": max(0, math.ceil(p["auto_until"] - now)),
             "autoStrikes": p["auto_strikes"] if p["auto_strike_day"] == day else 0,

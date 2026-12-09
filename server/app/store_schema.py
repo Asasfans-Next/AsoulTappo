@@ -1,6 +1,25 @@
 """The SQLite schema of the server's database; Store runs it on every start, so new tables appear on their own.
 Columns added to existing tables go through Store._migrate."""
 
+# Daily check-ins. [day] is the date the save checked in on in the time zone [tz] its client sent (minutes east of UTC);
+# tz NULL marks the check-ins from before time zones, whose day is a China Standard Time date. The date a save first
+# checks in on in a zone west of China may also hold its last China day's check-in (checkin_due in game.py), so the
+# key takes in ts; the index CHECKINS_ZONED_DAY keeps the zoned ones to one a day. Store._migrate makes older tables
+# anew with it.
+CHECKINS_TABLE = """CREATE TABLE IF NOT EXISTS checkins (
+  player_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  prize INTEGER NOT NULL,
+  shards INTEGER NOT NULL,
+  ts REAL NOT NULL,
+  tz INTEGER,
+  PRIMARY KEY (player_id, day, ts)
+);
+"""
+# Run by Store._migrate, once the table has its tz column.
+CHECKINS_ZONED_DAY = ("CREATE UNIQUE INDEX IF NOT EXISTS checkins_zoned_day ON checkins (player_id, day) "
+                      "WHERE tz IS NOT NULL")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY,
@@ -93,14 +112,7 @@ CREATE TABLE IF NOT EXISTS presence_sessions (
   last_seen REAL NOT NULL,
   PRIMARY KEY (player_id, session)
 );
-CREATE TABLE IF NOT EXISTS checkins (
-  player_id TEXT NOT NULL,
-  day TEXT NOT NULL,
-  prize INTEGER NOT NULL,
-  shards INTEGER NOT NULL,
-  ts REAL NOT NULL,
-  PRIMARY KEY (player_id, day)
-);
+""" + CHECKINS_TABLE + """
 -- Scratch cards: the prize is decided when a card is bought and paid when it is revealed (revealed = 0 until then).
 CREATE TABLE IF NOT EXISTS scratch_cards (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

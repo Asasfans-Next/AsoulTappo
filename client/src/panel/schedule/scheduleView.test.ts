@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEventItem } from "../../calendar/types";
-import { hasBeijingOffset } from "../../calendar/time";
+import { hasBeijingOffset, scheduleZoneOffset } from "../../calendar/time";
 import { MEMBER_COLORS } from "../../characterMeta";
 import {
   FIVE_MEMBER_BAR_BG,
@@ -202,6 +202,25 @@ describe("local schedule time", () => {
     expect(formatEventTimeRange(event, "local")).toBe("2026年3月8日（周日） 01:30 – 03:40");
     expect(getTicketState(event, startAt + 65 * 60, "local")).toBe("live");
     expect(getTicketState(event, startAt + 70 * 60, "local")).toBe("ended");
+  });
+
+  it("gives the check-in the offset of the calendar's zone, whose dates it then counts the same", () => {
+    const dateAt = (unixSec: number, offset: number) => new Date((unixSec + offset * 60) * 1000).toISOString().slice(0, 10);
+    const winter = Date.UTC(2026, 11, 9, 3, 30) / 1000;
+    const summer = Date.UTC(2026, 6, 9, 3, 30) / 1000;
+    vi.stubEnv("TZ", "America/New_York");
+    expect([scheduleZoneOffset("local", winter), scheduleZoneOffset("local", summer)]).toEqual([-300, -240]);
+    expect(scheduleZoneOffset("beijing", winter)).toBe(480);
+    for (const at of [winter, summer]) {
+      for (const zone of ["local", "beijing"] as const) {
+        expect(dateAt(at, scheduleZoneOffset(zone, at))).toBe(toScheduleDateKey(at, zone));
+      }
+    }
+    expect(dateAt(winter, scheduleZoneOffset("local", winter))).toBe("2026-12-08");
+    vi.stubEnv("TZ", "UTC");
+    expect(Object.is(scheduleZoneOffset("local", winter), 0)).toBe(true);
+    vi.stubEnv("TZ", "Asia/Kolkata");
+    expect(scheduleZoneOffset("local", winter)).toBe(330);
   });
 
   it("includes the preceding Beijing date for a system offset east of UTC+8", () => {

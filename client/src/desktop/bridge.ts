@@ -385,10 +385,10 @@ export async function initDesktop(): Promise<() => void> {
         case "resonate": result = await player.resonate(args[0] as number, (args[1] as string | null) ?? undefined); break;
         case "craftItem": result = await player.craftItem(args[0] as string); break;
         case "loadHistory": result = await player.loadHistory((args[0] as number | null) ?? undefined); break;
-        case "checkin": result = await player.checkin(); break;
+        case "checkin": result = await player.checkin((args[0] as number | null) ?? undefined); break;
         case "claimUpdateRewards": result = await player.claimUpdateRewards(); break;
-        case "loadCheckins": await player.loadCheckins(); break;
-        case "loadCheckinMonth": result = await player.loadCheckinMonth(args[0] as string); break;
+        case "loadCheckins": await player.loadCheckins((args[0] as number | null) ?? undefined); break;
+        case "loadCheckinMonth": result = await player.loadCheckinMonth(args[0] as string, (args[1] as number | null) ?? undefined); break;
         case "loadScratch": await player.loadScratch(); break;
         case "buyScratch": result = await player.buyScratch(); break;
         case "revealScratch": result = await player.revealScratch(args[0] as number); break;
