@@ -332,10 +332,17 @@ async function nextBatch() {
           <td class="num cur">{{ rates.tiers[r] }}%</td>
           <td class="pity-col"><span v-if="r === 'legendary' || r === 'skin'" class="pity-pill">{{ res.pity[r] }} 次</span><template v-else>—</template></td>
         </tr>
-        <tr v-for="{ rarity, rate } in rates.shared" :key="`shared-${rarity}`" class="featured-row">
-          <td><span class="tier-cell"><i class="swatch" aria-hidden="true"></i>{{ featuredWord }}</span></td>
-          <td colspan="2" class="holo-odds">抽到{{ RARITY_LABEL[rarity] }}时 <b>{{ rate }}%</b></td>
-          <td class="pity-col"><span v-if="banner!.pity" class="pity-pill">{{ banner!.pity }} 次</span><template v-else>—</template></td>
+        <tr v-for="{ rarity, rate } in rates.shared" :key="`shared-${rarity}`" class="featured-row" :class="{ boosted: rate > banner!.share! }">
+          <td>
+            <span class="tier-cell"><i class="swatch" aria-hidden="true"></i><span class="tier-name">{{ featuredWord }}<small class="tier-when">抽到{{ RARITY_LABEL[rarity] }}时</small></span></span>
+          </td>
+          <td class="num">{{ banner!.share }}%</td>
+          <td class="num cur">{{ rate }}%</td>
+          <td class="pity-col">
+            <span v-if="guaranteed.includes(rarity)" class="pity-pill">大保底</span>
+            <span v-else-if="banner!.pity" class="pity-pill">{{ banner!.pity }} 次</span>
+            <template v-else>—</template>
+          </td>
         </tr>
         <tr v-if="res.holoChance" class="holo-row">
           <td><span class="tier-cell"><i class="swatch" aria-hidden="true"></i>镭射款</span></td>
@@ -867,6 +874,15 @@ async function nextBatch() {
 .rates .featured-row .tier-cell {
   font-weight: 800;
   color: var(--night);
+}
+.tier-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tier-when {
+  font: 700 var(--fs-caption)/1 var(--font);
+  color: var(--ink-3);
 }
 .rates .legendary {
   --swatch: var(--grad-gold);
