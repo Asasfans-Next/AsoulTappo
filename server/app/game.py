@@ -7,7 +7,7 @@ import logging
 import math
 import time
 from concurrent.futures import Future
-from datetime import date
+from datetime import date, timedelta
 from functools import cached_property
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Mapping
@@ -37,6 +37,8 @@ MAX_FAVORITES = 8
 SESSION_DAYS = 30
 # Revealed scratch cards are kept this long; only the current day's are ever counted.
 SCRATCH_DAYS = 30
+# Weeks the tap heatmap (GET /api/taps/daily) covers, this week included.
+TAP_DAY_WEEKS = 53
 # Days of shard ledger the admin save view shows.
 ADMIN_LEDGER_DAYS = 7
 # Admin log entries a save's admin page shows.
@@ -752,6 +754,16 @@ class Game:
         days = self.store.checkins_between(pid, month + "-01", end)
         return {"today": today, "month": month, "available": checkin_due(self.store.last_checkin(pid), today, zone),
                 "days": days}
+
+    def tap_days(self, token: str) -> dict[str, Any]:
+        """The save's taps per China day for the heatmap: from the Monday TAP_DAY_WEEKS - 1 weeks before this week's
+        Monday through today, only the days with taps."""
+        pid = player_id_for(token)
+        today = day_of(self.now())
+        end = date.fromisoformat(today)
+        first = end - timedelta(days=end.weekday() + (TAP_DAY_WEEKS - 1) * 7)
+        days = [(first + timedelta(days=i)).isoformat() for i in range((end - first).days + 1)]
+        return {"days": self.store.tap_days(pid, days), "today": today}
 
     # ---------------------------------------------------------- update rewards
     def claim_update_rewards(self, token: str, version: str) -> dict[str, Any]:

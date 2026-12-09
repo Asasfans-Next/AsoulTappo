@@ -697,6 +697,17 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
                 f"WHERE day IN ({','.join('?' for _ in days)}) AND player_id=?", (*days, pid)).fetchall()
         return [dict(r) for r in rows]
 
+    def tap_days(self, pid: str, days: list[str]) -> list[dict[str, Any]]:
+        """The save's credited taps (the count of its "tap" ledger rows) on each of [days] that has some, oldest
+        first. The day list keeps the lookup on the primary key."""
+        if not days:
+            return []
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT day, count FROM shard_ledger WHERE day IN ({','.join('?' for _ in days)}) "
+                f"AND player_id=? AND source='tap' AND count > 0 ORDER BY day", (*days, pid)).fetchall()
+        return [{"day": r["day"], "taps": r["count"]} for r in rows]
+
     def find_saves(self, prefix: str | None, main_user_id: str, limit: int) -> list[dict[str, Any]]:
         """Saves whose id starts with [prefix] (lowercase hex) or that are linked to [main_user_id], most
         recently active first. Rows are player rows plus `main_user_id` (None for guest saves)."""

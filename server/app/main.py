@@ -76,6 +76,7 @@ _board_slots = asyncio.Semaphore(2)
 _account_slots = asyncio.Semaphore(8)
 _lottery_slots = asyncio.Semaphore(2)
 _ticket_slots = asyncio.Semaphore(2)
+_history_slots = asyncio.Semaphore(4)
 _Result = TypeVar("_Result")
 
 
@@ -848,6 +849,12 @@ def api_craft(body: CraftBody, who: PlayerId = Depends(player)) -> dict:
 def api_checkin_month(month: str | None = Query(default=None, max_length=7), tz: int | None = None,
                       who: PlayerId = Depends(player)) -> dict:
     return _guard(game.checkin_month, who, month, tz)
+
+
+@app.get("/api/taps/daily")
+async def api_taps_daily(who: PlayerId = Depends(player)) -> dict:
+    """The save's taps per China day of the last 53 weeks (`days`, only days with taps) and `today`."""
+    return await _limited(_history_slots, _guard, game.tap_days, who)
 
 
 @app.post("/api/checkin")
