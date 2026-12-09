@@ -12,6 +12,8 @@ import Icon from "./Icon.vue";
 // `to`: where it is drawn, the panel's overlay unless another face has one of its own (the dou dizhu table's).
 const props = withDefaults(defineProps<{
   title?: string; wide?: boolean; still?: boolean; heading?: boolean; locked?: boolean; covered?: boolean; flush?: boolean;
+  /** The sheet is a coral ground for the white paper it holds (the Aulos look keeps it on the night). */
+  coral?: boolean;
   to?: string;
 }>(), { to: ".panel-overlay" });
 const emit = defineEmits<{ close: [] }>();
@@ -63,7 +65,7 @@ onDeactivated(() => emit("close"));
   <Teleport defer :to="to">
     <div class="backdrop" :class="{ closing }" data-overlay @click.self="close">
       <slot name="behind" />
-      <div ref="sheet" class="sheet ui-scroll" :class="{ wide, still, covered, flush }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
+      <div ref="sheet" class="sheet ui-scroll" :class="{ wide, still, covered, flush, coral }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
         <div class="sheet-head">
           <h3 v-if="heading && title" class="sheet-title">{{ title }}</h3>
           <button v-if="!locked" type="button" class="x ui-btn ghost" aria-label="关闭" @click="close"><Icon name="close" :size="16" /></button>
@@ -108,6 +110,15 @@ onDeactivated(() => emit("close"));
 }
 .sheet.wide {
   width: min(600px, 100%);
+}
+/* What it holds is paper of its own, so the sheet is not: coral, and the Aulos sidebar's night in that look. */
+.sheet.coral {
+  background: var(--grad-sky);
+  --paper: 0;
+}
+:root[data-theme="aulos"] .sheet.coral {
+  background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
+  --paper: 1;
 }
 .sheet.still {
   animation: fade var(--dur-base) var(--ease-out);

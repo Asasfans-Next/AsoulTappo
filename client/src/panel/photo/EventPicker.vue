@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Every event of the official photocards' page (官周), as tickets by year, newest first: a still of its key visual with
 // its title on it, then the stub with its name and how much of its box and its signed poster the save holds. An event
-// all of whose sides are in is stamped. Picking one shows it; the one on show is marked.
+// all of whose sides are in is tagged. The tickets lie on the dialog's coral. Picking one shows it; the one on show is marked.
 import { computed } from "vue";
 import { manifest } from "../../manifest";
 import { decodeBits, getPoster, pieceCount } from "../../posters";
@@ -61,7 +61,7 @@ function pick(id: string): void {
 </script>
 
 <template>
-  <Modal title="全部演出" heading wide @close="emit('close')">
+  <Modal title="全部演出" heading wide coral @close="emit('close')">
     <div class="events">
       <section v-for="y in years" :key="y.year" class="year">
         <h4 v-if="y.year"><b>{{ y.year }}</b><i>{{ y.list.length }} 场</i></h4>
@@ -75,7 +75,7 @@ function pick(id: string): void {
               <img v-if="t.title" class="logo" :src="t.title" :alt="t.name" draggable="false" />
               <b v-else class="logo-text">{{ t.name }}</b>
               <span v-if="t.id === current" class="now">正在看</span>
-              <span v-if="t.done" class="stamp" aria-label="已集齐">集齐</span>
+              <span v-if="t.done" class="stamp ui-tag" aria-label="已集齐">集齐</span>
             </span>
             <span class="stub">
               <span class="head"><b>{{ t.name }}</b><i v-if="t.event">{{ t.event }}</i></span>
@@ -129,6 +129,7 @@ function pick(id: string): void {
   border: 0;
   border-radius: 12px;
   background: var(--surface);
+  --paper: 1;
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -212,25 +213,13 @@ function pick(id: string): void {
   letter-spacing: 0.08em;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
 }
-/* All its sides in: a gold stamp pressed on the still, a little askew. */
+/* All its sides in: a flat coral tag across from 正在看. */
 .stamp {
   position: absolute;
   z-index: 1;
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 2px solid #ffe7a6;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 3px rgb(255 231 166 / 0.35), 0 2px 8px rgb(0 0 0 / 0.35);
-  background: radial-gradient(circle, rgb(255 205 110 / 0.35), rgb(200 140 40 / 0.2));
-  color: #fff4d2;
-  font: 900 13px/1 var(--font);
-  letter-spacing: 0.06em;
-  text-shadow: 0 1px 3px rgb(90 50 0 / 0.7);
-  rotate: -14deg;
+  top: 8px;
+  right: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
 }
 .stub {
   display: flex;
@@ -281,9 +270,6 @@ function pick(id: string): void {
   height: 100%;
   border-radius: inherit;
   background: rgb(var(--board));
-}
-.side.full .bar > i {
-  background: linear-gradient(90deg, #f6d27a, #e9b44c);
 }
 .n {
   font: 700 var(--fs-label)/1 var(--font-latin);
