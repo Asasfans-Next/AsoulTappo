@@ -676,7 +676,7 @@ onBeforeUnmount(() => {
               <span
                 v-if="dayStubs.get(cell.date)" class="day-ticket" :class="{ owed: !dayStubs.get(cell.date)!.got }"
                 aria-hidden="true"
-              >{{ dayStubs.get(cell.date)!.got > 1 ? dayStubs.get(cell.date)!.got : "" }}</span>
+              >{{ dayStubs.get(cell.date)!.got }}</span>
             </button>
           </div>
         </div>
@@ -1243,7 +1243,8 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
 }
 /* A day checked in: its corner folded over in the tone of its prize's tag (coral, wine, gold), the two biggest washing
- * the square too. */
+ * the square too. The fold casts a little shade over the square along its crease, so it reads as folded paper; on the
+ * day picked, coral itself, the coral fold is a step deeper rather than turned white. */
 .day-cell.checked::before {
   content: "";
   position: absolute;
@@ -1254,6 +1255,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-key-s) 0 0 0;
   background: linear-gradient(135deg, var(--fold, var(--c-500)) 50%, transparent 50%);
   --paper: 0;
+  filter: drop-shadow(0.6px 0.6px 0.7px rgba(var(--shadow-rgb), 0.38));
 }
 .day-cell.checked.tone-epic:not(.selected) {
   --fold: var(--c-800);
@@ -1266,7 +1268,13 @@ onBeforeUnmount(() => {
   --paper: 1;
 }
 .day-cell.selected.checked::before {
-  --fold: #fff;
+  --fold: var(--c-600);
+}
+.day-cell.selected.checked.tone-epic::before {
+  --fold: var(--c-800);
+}
+.day-cell.selected.checked.tone-legendary::before {
+  --fold: var(--gold);
 }
 /*
  * The day whose check-in waits, while the stage is not up (the page opened for the tickets, or the day turned while it
@@ -1320,8 +1328,8 @@ onBeforeUnmount(() => {
   0%, 55% { background-position: 160% 0; }
   100% { background-position: -60% 0; }
 }
-/* The day's tickets: one coral ticket in little, notched at both ends, with how many on it when more than one; a day
- * with only one to make up for has it drawn in dashes. */
+/* The day's tickets: one coral ticket in little, notched at both ends, with how many on it; a day with only ones to
+ * make up for has it drawn in dashes, with 0 on it. */
 .day-ticket {
   display: grid;
   place-items: center;
@@ -1345,6 +1353,7 @@ onBeforeUnmount(() => {
   -webkit-mask: none;
   mask: none;
   border: 1px dashed var(--c-500);
+  color: var(--coral-ink);
 }
 .calm .day-cell.due,
 .calm .day-cell.due::after {
@@ -1357,6 +1366,7 @@ onBeforeUnmount(() => {
 }
 .day-cell.selected .day-ticket.owed {
   border-color: #fff;
+  color: #fff;
 }
 
 /*
