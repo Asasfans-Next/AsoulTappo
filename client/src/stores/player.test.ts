@@ -783,3 +783,21 @@ it("sends the calendar's time zone with the check-in requests", async () => {
     vi.unstubAllEnvs();
   }
 });
+
+it("takes the month's check-in flag into the status, which may still count days in the zone before", async () => {
+  let month = { today: "2026-12-10", available: false, days: [] as unknown[] };
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("/api/checkin")) return response(month);
+    return response(url.endsWith("/collection") ? { owned: {}, recent: [] } : { player: "p1", shards: 1600, checkin: { available: true } });
+  });
+  const { p } = await setup();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(p.status.value?.checkin).toEqual({ available: true });
+  await p.loadCheckins(540);
+  expect(p.status.value).toMatchObject({ shards: 1600, checkin: { available: false } });
+  // The same flag leaves the status as it is.
+  const kept = p.status.value;
+  month = { ...month, available: false };
+  await p.loadCheckins(540);
+  expect(p.status.value).toBe(kept);
+});

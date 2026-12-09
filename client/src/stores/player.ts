@@ -671,7 +671,11 @@ export const checkinZone = (): number => scheduleZoneOffset(settings.scheduleZon
 export async function loadCheckins(tz = checkinZone()): Promise<void> {
   if (isMirrorWindow) return requestDesktop("loadCheckins", tz);
   const month = await call((api) => api.checkinMonth(tz));
-  if (month) checkins.value = month;
+  if (!month) return;
+  checkins.value = month;
+  // The server keeps [tz] for the save's status from now on; the last status may still count days in the zone before.
+  const s = status.value;
+  if (s?.checkin && s.checkin.available !== month.available) status.value = { ...s, checkin: { available: month.available } };
 }
 
 /** The check-ins of `month` ("YYYY-MM"), for looking back over the calendar; null when the request failed or the
