@@ -1,5 +1,5 @@
 // The user agreement and the privacy policy, shown at start until accepted and from the settings page.
-// The Markdown files are the only copy; the font subset reads them too (scripts/build_ui_assets.py).
+// The Markdown files are the only copy; the font's first slice reads them too (scripts/build_ui_assets.py).
 import privacy from "./privacy.md?raw";
 import terms from "./terms.md?raw";
 

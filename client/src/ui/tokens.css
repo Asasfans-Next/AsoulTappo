@@ -1,9 +1,4 @@
-@font-face {
-  font-family: "Noto Sans SC";
-  font-weight: 400 800;
-  src: url("../assets/fonts/NotoSansSC-subset.woff2") format("woff2");
-  font-display: swap;
-}
+@import "../assets/fonts/noto-sc.css";
 @font-face {
   font-family: "Barlow Condensed";
   font-weight: 800;
