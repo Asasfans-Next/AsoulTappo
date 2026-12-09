@@ -173,6 +173,24 @@ export const setClickThrough = (enabled: boolean) => call("set_click_through", {
 export const setAlwaysOnTop = (enabled: boolean) => call("set_always_on_top", { enabled });
 /** The panel window's drawn size (`panelSize` × PANEL_BASE): an open panel takes it at once, a closed one when it is next shown. */
 export const setPanelScale = (scale: number) => call("set_panel_scale", { scale });
+/** The panel's page size with its proportions unlocked, its window then stretched by its edges; null locks them
+ *  (lib.rs `set_panel_page`, shells after 1.3.1). */
+export const setPanelPage = (page: [number, number] | null) => call("set_panel_page", { page });
+/** Whether the shell can stretch the panel (lib.rs `panel_page_now`; shells up to 1.3.1 have no such command). */
+export async function canStretchPanel(): Promise<boolean> {
+  if (!isTauri) return false;
+  try {
+    await invoke("panel_page_now");
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** The page size the player stretched the panel to, once the drag of its edges ends (lib.rs `panel_resized`). */
+export async function listenPanelPage(cb: (w: number, h: number) => void): Promise<UnlistenFn> {
+  if (!isTauri) return () => {};
+  return listen<[number, number]>("panel:page", ({ payload: [w, h] }) => cb(w, h), { target: "main" });
+}
 /** Spreads the panel window over its whole screen or puts it back (lib.rs `set_panel_fullscreen`); answers whether it
  *  covers its screen now. */
 export async function setPanelFullscreen(on: boolean): Promise<boolean> {

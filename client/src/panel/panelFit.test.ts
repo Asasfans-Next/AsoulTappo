@@ -25,6 +25,14 @@ describe("panelFit", () => {
     expect(largestPanelSize(1366, 728, 1.25)).toBe(0.9);
   });
 
+  it("measures a stretched page as the native side draws it", () => {
+    // A page stretched twice as wide fits 1920 at 100% only at 1 (cut to the work area), so only sizes up to 1 count.
+    expect(drawnZoom(1920, 1032, 1, 1.54, [2000, 720])).toBe(1);
+    expect(largestPanelSize(1920, 1032, 1, [2000, 720])).toBe(0.9);
+    // A narrow, tall page on the same monitor has more room than the locked one's 1.3.
+    expect(largestPanelSize(1920, 1032, 1, [800, 600])).toBe(PANEL_SIZES[1]);
+  });
+
   it("offers every size when the monitor is unknown", () => {
     expect(largestPanelSize(0, 0, 0)).toBe(PANEL_SIZES[1]);
     expect(largestPanelSize(Number.NaN, 1080, 1)).toBe(PANEL_SIZES[1]);

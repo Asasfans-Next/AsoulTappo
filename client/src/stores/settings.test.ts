@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
-import { DEFAULT_SETTINGS, loadSettings, partnerNames, setPartnerNames } from "./settings";
+import { DEFAULT_SETTINGS, loadSettings, panelPage, partnerNames, setPartnerNames } from "./settings";
 import { FEEDBACK_CONTACT_MAX, FEEDBACK_TEXT_MAX } from "./feedback";
 
 const store = (v: string | null) => ({ getItem: () => v });
@@ -46,6 +46,19 @@ describe("loadSettings", () => {
     expect(loadSettings(store(JSON.stringify({ panelSize: 3 }))).panelSize).toBe(1.4);
     expect(loadSettings(store(JSON.stringify({ panelSize: "x" }))).panelSize).toBe(1);
     expect(loadSettings(store(JSON.stringify({ panelSize: 1.2 }))).panelSize).toBe(1.2);
+  });
+  it("keeps the panel's proportions locked and a stretched page within its limits", () => {
+    const fresh = loadSettings(store(null));
+    expect([fresh.panelFree, fresh.panelPageW, fresh.panelPageH]).toEqual([false, 1000, 720]);
+    const page = (panelPageW: unknown, panelPageH: unknown) => {
+      const s = loadSettings(store(JSON.stringify({ panelFree: true, panelPageW, panelPageH })));
+      return [s.panelPageW, s.panelPageH];
+    };
+    expect(page(1400.4, 760)).toEqual([1400, 760]);
+    expect(page(200, 100)).toEqual([800, 540]);
+    expect(page(9000, 9000)).toEqual([3200, 2000]);
+    expect(page("x", null)).toEqual([1000, 720]);
+    expect(panelPage(Number.NaN, 900)).toEqual([1000, 900]);
   });
   it("takes a drawn size from up to 1.3.0 over: the old default grows to the new one, a picked one keeps about its size", () => {
     const from = (panelScale: unknown) => loadSettings(store(JSON.stringify({ panelScale }))).panelSize;

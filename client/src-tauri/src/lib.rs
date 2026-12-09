@@ -423,7 +423,20 @@ static PANEL_ZOOM: Mutex<f64> = Mutex::new(1.0);
 /// The panel on a monitor: its window's width and height in that monitor's pixels, and its page's zoom
 /// (src/panel_place.rs, `fit`).
 fn panel_size(area: &tauri::PhysicalRect<i32, u32>, scale: f64) -> (f64, f64, f64) {
-    panel_place::fit(area.size.width as f64, area.size.height as f64, scale, panel_pick())
+    panel_place::fit(area.size.width as f64, area.size.height as f64, scale, panel_pick(), panel_page())
+}
+
+/// The page size a player stretched the panel to, with its proportions unlocked (`set_panel_page`); None while they
+/// are locked to `panel_place::PAGE`.
+static PANEL_FREE: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+
+/// The page the panel is laid out at: the stretched one, else its own size.
+fn panel_page() -> (f64, f64) {
+    PANEL_FREE.lock().ok().and_then(|p| *p).unwrap_or(panel_place::PAGE)
+}
+
+fn panel_free() -> bool {
+    PANEL_FREE.lock().is_ok_and(|p| p.is_some())
 }
 
 /// The size the panel is drawn at: the player's pick, or the page's own size where the web view cannot zoom.
@@ -456,10 +469,20 @@ fn page_zoom_supported() -> bool {
     true
 }
 
-/// Draws the panel's page at `zoom`: laid out at `panel_place::PAGE` in a window that size times `zoom`.
+/// Draws the panel's page at `zoom`: laid out at `panel_page()` in a window that size times `zoom`. A panel whose
+/// proportions are unlocked cannot be dragged smaller than `panel_place::FREE_MIN` of its page.
 fn zoom_panel(panel: &WebviewWindow, zoom: f64) {
     if let Ok(mut now) = PANEL_ZOOM.lock() {
         *now = zoom;
+    }
+    let least = if panel_free() {
+        let k = if page_zoom_supported() { zoom } else { 1.0 };
+        (panel_place::FREE_MIN.0 * k, panel_place::FREE_MIN.1 * k)
+    } else {
+        PANEL_LEAST
+    };
+    if let Err(e) = panel.set_min_size(Some(tauri::LogicalSize::new(least.0, least.1))) {
+        applog!("panel", "least size failed: {e}");
     }
     // The page stays at its own size there (`panel_pick`), so there is nothing to set.
     if !page_zoom_supported() {
@@ -509,6 +532,100 @@ fn set_panel_scale(app: tauri::AppHandle, scale: f64) {
         return;
     }
     refit_panel(&panel, &format!("scaled to {scale:.2}"));
+}
+
+/// The least size of a panel whose proportions are locked, in logical pixels.
+const PANEL_LEAST: (f64, f64) = (640.0, 480.0);
+
+/// The panel's proportions, from the desk at startup and on every change: `page` is the page size, in CSS px, the
+/// player stretched it to, the proportions unlocked; None locks them to `panel_place::PAGE`. Unlocked, the window can
+/// be resized by its edges (`panel_resized`). A size the panel already has is not fitted again: it is what a stretch of
+/// the window just reported.
+#[tauri::command]
+fn set_panel_page(app: tauri::AppHandle, page: Option<(f64, f64)>) {
+    let page = page.map(|(w, h)| panel_place::free_page(w, h));
+    let same = PANEL_FREE.lock().is_ok_and(|now| match (*now, page) {
+        (Some(a), Some(b)) => (a.0 - b.0).abs() < 2.0 && (a.1 - b.1).abs() < 2.0,
+        (None, None) => true,
+        _ => false,
+    });
+    if same {
+        return;
+    }
+    if let Ok(mut now) = PANEL_FREE.lock() {
+        *now = page;
+    }
+    let Some(panel) = app.get_webview_window("panel") else { return };
+    if let Err(e) = panel.set_resizable(page.is_some()) {
+        applog!("panel", "resizable failed: {e}");
+    }
+    match page {
+        Some((w, h)) => applog!("panel", "proportions unlocked: page {w:.0}x{h:.0}"),
+        None => applog!("panel", "proportions locked"),
+    }
+    if PANEL_UNPLACED.load(Ordering::Relaxed) {
+        return;
+    }
+    if PANEL_FULL.load(Ordering::Relaxed) {
+        PANEL_REFIT_DUE.store(true, Ordering::Relaxed);
+        return;
+    }
+    refit_panel(&panel, "proportions changed");
+}
+
+/// The page size the panel's proportions are unlocked at, None while they are locked. The settings page asks it to know
+/// the shell can stretch the panel at all (`set_panel_page`).
+#[tauri::command]
+fn panel_page_now() -> Option<(f64, f64)> {
+    PANEL_FREE.lock().ok().and_then(|p| *p)
+}
+
+/// When the panel was last resized by its edges.
+static PANEL_RESIZED_AT: Mutex<Option<Instant>> = Mutex::new(None);
+/// A thread waits for the end of the edges' drag (`panel_resized`).
+static PANEL_STRETCHING: AtomicBool = AtomicBool::new(false);
+
+/// The panel's window changed size. One the player stretched by its edges, the proportions unlocked, gives the page
+/// its new size; once the drag ends it goes to the desk, which keeps it in the settings (`panel:page`). Sizes the
+/// program sets come with no button held, and none count while the panel covers its screen or before it is placed.
+fn panel_resized(app: &tauri::AppHandle, size: PhysicalSize<u32>, scale: f64) {
+    if !panel_free()
+        || PANEL_FULL.load(Ordering::Relaxed)
+        || PANEL_UNPLACED.load(Ordering::Relaxed)
+        || size.width == 0
+        || size.height == 0
+        || !window_drag_held()
+    {
+        return;
+    }
+    let zoom = if page_zoom_supported() { PANEL_ZOOM.lock().map(|z| *z).unwrap_or(1.0) } else { 1.0 };
+    let page = panel_place::free_page(size.width as f64 / scale / zoom, size.height as f64 / scale / zoom);
+    if let Ok(mut now) = PANEL_FREE.lock() {
+        if now.is_none() {
+            return;
+        }
+        *now = Some(page);
+    }
+    if let Ok(mut at) = PANEL_RESIZED_AT.lock() {
+        *at = Some(Instant::now());
+    }
+    if PANEL_STRETCHING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(100));
+            let quiet = PANEL_RESIZED_AT.lock().ok().and_then(|at| *at).is_none_or(|at| at.elapsed() >= PANEL_SETTLE);
+            if quiet && !window_drag_held() {
+                break;
+            }
+        }
+        PANEL_STRETCHING.store(false, Ordering::Release);
+        let Some((w, h)) = PANEL_FREE.lock().ok().and_then(|p| *p) else { return };
+        applog!("panel", "stretched: page {w:.0}x{h:.0}");
+        let _ = app.emit_to("main", "panel:page", (w.round(), h.round()));
+    });
 }
 
 /// The panel covers its whole screen (`set_panel_fullscreen`).
@@ -592,7 +709,7 @@ fn refit_panel(panel: &WebviewWindow, why: &str) {
     let (Ok(at), Ok(size)) = (panel.outer_position(), panel.outer_size()) else { return };
     // The window's own pixels are the monitor's: it is on that monitor.
     let at = panel_place::Rect { x: at.x as f64, y: at.y as f64, w: size.width as f64, h: size.height as f64 };
-    let (to, zoom) = panel_place::refit(home.area, monitor_scale, panel_pick(), at);
+    let (to, zoom) = panel_place::refit(home.area, monitor_scale, panel_pick(), panel_page(), at);
     // Before the window moves: the move it makes is not one to answer (`panel_moved`).
     set_panel_home(home);
     // Between the two steps the page is laid out larger than its own size, never smaller: its container queries all
@@ -637,9 +754,9 @@ fn window_drag_held() -> bool {
 }
 
 /// The panel moved. Once it stays put, a panel that reached another monitor, or whose monitor's work area or scale
-/// changed, is fitted to it again at the size the player picked (it cannot be resized by hand); not while it covers
-/// its screen. The window reports
-/// many moves while it is dragged; one thread waits for the last of them.
+/// changed, is fitted to it again at the size the player picked, and the page size they stretched it to with its
+/// proportions unlocked; not while it covers its screen. The window reports many moves while it is dragged; one thread
+/// waits for the last of them.
 fn panel_moved(app: &tauri::AppHandle) {
     if let Ok(mut at) = PANEL_MOVED_AT.lock() {
         *at = Some(Instant::now());
@@ -796,9 +913,10 @@ async fn open_panel(
     let window = WebviewWindowBuilder::new(&app, "panel", WebviewUrl::App("index.html?window=panel".into()))
         .title(edition::DISPLAY_NAME)
         .inner_size(panel_place::PAGE.0, panel_place::PAGE.1)
-        .min_inner_size(640.0, 480.0)
-        // Its size comes from the settings only (`set_panel_scale`): the page is laid out for one proportion.
-        .resizable(false)
+        .min_inner_size(PANEL_LEAST.0, PANEL_LEAST.1)
+        // Its size comes from the settings only (`set_panel_scale`): the page is laid out for one proportion. A player
+        // who unlocked the proportions stretches it by its edges (`set_panel_page`).
+        .resizable(panel_free())
         .maximizable(false)
         .transparent(true)
         .decorations(false)
@@ -1784,6 +1902,8 @@ pub fn run() {
             set_mouse_active,
             open_panel,
             set_panel_scale,
+            set_panel_page,
+            panel_page_now,
             set_panel_fullscreen,
             watch_second_start,
             toggle_panel,
@@ -1863,6 +1983,9 @@ pub fn run() {
                         }
                     }
                     tauri::WindowEvent::Moved(_) => panel_moved(window.app_handle()),
+                    tauri::WindowEvent::Resized(size) => {
+                        panel_resized(window.app_handle(), *size, window.scale_factor().unwrap_or(1.0))
+                    }
                     _ => {}
                 }
             }

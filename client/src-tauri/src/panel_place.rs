@@ -37,6 +37,18 @@ impl Rect {
 
 /// The panel's page in CSS px: the window is this size times the page's zoom, in logical pixels.
 pub const PAGE: (f64, f64) = (1000.0, 720.0);
+/// The page sizes a player who unlocked the panel's proportions can stretch it to, in CSS px (`free_page`). The
+/// smallest is about what a small screen already cuts the page to (`fit`), so settings stay in reach.
+pub const FREE_MIN: (f64, f64) = (800.0, 540.0);
+pub const FREE_MAX: (f64, f64) = (3200.0, 2000.0);
+
+/// A stretched page held to FREE_MIN and FREE_MAX; the page's own size for anything not a size.
+pub fn free_page(w: f64, h: f64) -> (f64, f64) {
+    if !w.is_finite() || !h.is_finite() {
+        return PAGE;
+    }
+    (w.clamp(FREE_MIN.0, FREE_MAX.0), h.clamp(FREE_MIN.1, FREE_MAX.1))
+}
 /// The drawn sizes a player can pick: `panelSize` 0.8 to 1.4 times PANEL_BASE 1.1 (src/stores/settings.ts).
 pub const SCALES: (f64, f64) = (0.88, 1.54);
 /// What the window keeps clear of the work area's sides, in total, in the monitor's pixels.
@@ -45,14 +57,15 @@ const ROOM: f64 = 20.0;
 /// The panel on a monitor whose work area is `area_w`×`area_h` of its pixels, `scale` of them to a logical pixel, at
 /// the size the player picked: the window's width and height in the monitor's pixels, and the page's zoom.
 ///
-/// The window keeps the page's proportions, so the page is laid out at `PAGE` and drawn `zoom` times as large. A pick
-/// that does not fit comes down until it does, but not below the pick itself or 1: from there the window is cut to the
-/// work area and the page lays itself out in what is left (its container queries), as it did before the setting.
-pub fn fit(area_w: f64, area_h: f64, scale: f64, picked: f64) -> (f64, f64, f64) {
+/// The window keeps the page's proportions, so the page is laid out at `page` (`PAGE`, or the size a player stretched
+/// it to) and drawn `zoom` times as large. A pick that does not fit comes down until it does, but not below the pick
+/// itself or 1: from there the window is cut to the work area and the page lays itself out in what is left (its
+/// container queries), as it did before the setting.
+pub fn fit(area_w: f64, area_h: f64, scale: f64, picked: f64, page: (f64, f64)) -> (f64, f64, f64) {
     let picked = if picked.is_finite() { picked.clamp(SCALES.0, SCALES.1) } else { 1.0 };
-    let room = ((area_w - ROOM) / (PAGE.0 * scale)).min((area_h - ROOM) / (PAGE.1 * scale));
+    let room = ((area_w - ROOM) / (page.0 * scale)).min((area_h - ROOM) / (page.1 * scale));
     let zoom = picked.min(room).max(picked.min(1.0));
-    ((PAGE.0 * zoom * scale).min(area_w - ROOM), (PAGE.1 * zoom * scale).min(area_h - ROOM), zoom)
+    ((page.0 * zoom * scale).min(area_w - ROOM), (page.1 * zoom * scale).min(area_h - ROOM), zoom)
 }
 
 /// The size the page is drawn at: the player's pick where the web view can zoom its page, else the page's own size
@@ -67,8 +80,8 @@ pub fn usable_pick(picked: f64, can_zoom: bool) -> f64 {
 
 /// The panel at `at` sized again for the work area `area` (`fit`): its new window and the page's zoom. Its centre
 /// stays where it was, held inside the work area.
-pub fn refit(area: Rect, scale: f64, picked: f64, at: Rect) -> (Rect, f64) {
-    let (w, h, zoom) = fit(area.w, area.h, scale, picked);
+pub fn refit(area: Rect, scale: f64, picked: f64, page: (f64, f64), at: Rect) -> (Rect, f64) {
+    let (w, h, zoom) = fit(area.w, area.h, scale, picked, page);
     let (cx, cy) = (at.x + at.w / 2.0, at.y + at.h / 2.0);
     let x = (cx - w / 2.0).clamp(area.x, (area.right() - w).max(area.x));
     let y = (cy - h / 2.0).clamp(area.y, (area.bottom() - h).max(area.y));
@@ -149,7 +162,7 @@ mod tests {
 
     /// The panel's size on a monitor at the default size.
     fn size(a: Rect, scale: f64) -> (f64, f64) {
-        let (w, h, _) = fit(a.w, a.h, scale, 1.0);
+        let (w, h, _) = fit(a.w, a.h, scale, 1.0, PAGE);
         (w, h)
     }
 
@@ -168,7 +181,7 @@ mod tests {
             (2560.0, 1410.0, 2.0),
             (800.0, 560.0, 1.0),
         ] {
-            let (fw, fh, zoom) = fit(w, h, scale, 1.0);
+            let (fw, fh, zoom) = fit(w, h, scale, 1.0, PAGE);
             assert_eq!(zoom, 1.0);
             assert_eq!((fw, fh), ((1000.0 * scale).min(w - 20.0), (720.0 * scale).min(h - 20.0)));
         }
@@ -177,26 +190,26 @@ mod tests {
     #[test]
     fn a_bigger_pick_keeps_the_proportions() {
         // 2560×1440 at 100%, 40 for the taskbar.
-        let (w, h, zoom) = fit(2560.0, 1400.0, 1.0, 1.5);
+        let (w, h, zoom) = fit(2560.0, 1400.0, 1.0, 1.5, PAGE);
         assert_eq!(zoom, 1.5);
         assert_eq!((w, h), (1500.0, 1080.0));
         // An ultrawide one: room for nearly ×1.9, the pick is the most it gets.
-        assert_eq!(fit(3440.0, 1392.0, 1.0, 1.5).2, 1.5);
+        assert_eq!(fit(3440.0, 1392.0, 1.0, 1.5, PAGE).2, 1.5);
     }
 
     #[test]
     fn a_pick_that_does_not_fit_comes_down_to_what_does() {
         // 1920×1080 at 100% with a 48 px taskbar: ×1.5 does not fit, the window takes the work area's height.
-        let (w, h, zoom) = fit(1920.0, 1032.0, 1.0, 1.5);
+        let (w, h, zoom) = fit(1920.0, 1032.0, 1.0, 1.5, PAGE);
         assert!(close(zoom, 1012.0 / 720.0));
         assert!(close(h, 1012.0));
         assert!(close(w / h, 1000.0 / 720.0));
         // A MacBook at 200% (1280×800 points, menu bar and Dock out): the height lets ×1 at most, and no less.
-        let (w, h, zoom) = fit(2560.0, 1410.0, 2.0, 1.3);
+        let (w, h, zoom) = fit(2560.0, 1410.0, 2.0, 1.3, PAGE);
         assert_eq!(zoom, 1.0);
         assert_eq!((w, h), (2000.0, 1390.0));
         // A portrait monitor: the width is what limits it.
-        let (w, _, zoom) = fit(1080.0, 1872.0, 1.0, 1.5);
+        let (w, _, zoom) = fit(1080.0, 1872.0, 1.0, 1.5, PAGE);
         assert!(close(zoom, 1.06));
         assert!(close(w, 1060.0));
     }
@@ -204,14 +217,14 @@ mod tests {
     #[test]
     fn a_smaller_pick_fits_a_small_screen_whole() {
         // 1280×720 at 100% (or 1920×1080 at 150%): ×0.9 shows the whole page, the default cuts its height.
-        let (w, h, zoom) = fit(1280.0, 672.0, 1.0, 0.9);
+        let (w, h, zoom) = fit(1280.0, 672.0, 1.0, 0.9, PAGE);
         assert_eq!(zoom, 0.9);
         assert!(close(w, 900.0) && close(h, 648.0));
-        let (w, h, zoom) = fit(1920.0, 1008.0, 1.5, 0.9);
+        let (w, h, zoom) = fit(1920.0, 1008.0, 1.5, 0.9, PAGE);
         assert_eq!(zoom, 0.9);
         assert!(close(w, 1350.0) && close(h, 972.0));
         // 1366×768 at 125%: even ×0.9 is cut a little, never below the pick.
-        let (w, h, zoom) = fit(1366.0, 708.0, 1.25, 0.9);
+        let (w, h, zoom) = fit(1366.0, 708.0, 1.25, 0.9, PAGE);
         assert_eq!(zoom, 0.9);
         assert!(close(w, 1125.0));
         assert_eq!(h, 688.0);
@@ -219,9 +232,9 @@ mod tests {
 
     #[test]
     fn a_pick_out_of_range_is_held_to_it() {
-        assert_eq!(fit(3840.0, 2100.0, 1.0, 9.0).2, SCALES.1);
-        assert_eq!(fit(3840.0, 2100.0, 1.0, 0.1).2, SCALES.0);
-        assert_eq!(fit(3840.0, 2100.0, 1.0, f64::NAN).2, 1.0);
+        assert_eq!(fit(3840.0, 2100.0, 1.0, 9.0, PAGE).2, SCALES.1);
+        assert_eq!(fit(3840.0, 2100.0, 1.0, 0.1, PAGE).2, SCALES.0);
+        assert_eq!(fit(3840.0, 2100.0, 1.0, f64::NAN, PAGE).2, 1.0);
     }
 
     fn inside(a: Rect, x: f64, y: f64, w: f64, h: f64) -> bool {
@@ -234,18 +247,18 @@ mod tests {
         assert_eq!(usable_pick(0.9, true), 0.9);
         assert_eq!(usable_pick(1.5, false), 1.0);
         assert_eq!(usable_pick(0.9, false), 1.0);
-        assert_eq!(fit(2560.0, 1400.0, 1.0, usable_pick(1.5, false)), (1000.0, 720.0, 1.0));
+        assert_eq!(fit(2560.0, 1400.0, 1.0, usable_pick(1.5, false), PAGE), (1000.0, 720.0, 1.0));
     }
 
     #[test]
     fn moved_to_a_smaller_work_area_the_panel_is_fitted_to_it() {
         // ×1.5 on a 2560×1440 monitor at 100%, then dragged onto a 1920×1080 one at 150% to its right.
         let big = area(0.0, 0.0, 2560.0, 1400.0);
-        let (w, h, zoom) = fit(big.w, big.h, 1.0, 1.5);
+        let (w, h, zoom) = fit(big.w, big.h, 1.0, 1.5, PAGE);
         assert_eq!((w, h, zoom), (1500.0, 1080.0, 1.5));
         let small = area(2560.0, 0.0, 1920.0, 1032.0);
         let at = Rect { x: 2700.0, y: 40.0, w, h };
-        let (to, zoom) = refit(small, 1.5, 1.5, at);
+        let (to, zoom) = refit(small, 1.5, 1.5, PAGE, at);
         assert_eq!(zoom, 1.0);
         assert_eq!((to.w, to.h), (1500.0, 1012.0));
         assert!(inside(small, to.x, to.y, to.w, to.h));
@@ -256,10 +269,10 @@ mod tests {
     #[test]
     fn moved_back_to_a_bigger_work_area_the_panel_takes_the_pick_again() {
         let small = area(2560.0, 0.0, 1920.0, 1032.0);
-        let (w, h, zoom) = fit(small.w, small.h, 1.5, 1.5);
+        let (w, h, zoom) = fit(small.w, small.h, 1.5, 1.5, PAGE);
         assert_eq!(zoom, 1.0);
         let big = area(0.0, 0.0, 2560.0, 1400.0);
-        let (to, zoom) = refit(big, 1.0, 1.5, Rect { x: 2400.0, y: 300.0, w, h });
+        let (to, zoom) = refit(big, 1.0, 1.5, PAGE, Rect { x: 2400.0, y: 300.0, w, h });
         assert_eq!(zoom, 1.5);
         assert_eq!((to.w, to.h), (1500.0, 1080.0));
         assert!(inside(big, to.x, to.y, to.w, to.h));
@@ -268,10 +281,33 @@ mod tests {
     #[test]
     fn a_panel_off_its_work_area_is_brought_inside() {
         let a = area(-1280.0, 200.0, 1280.0, 672.0);
-        let (to, zoom) = refit(a, 1.0, 1.0, Rect { x: -1600.0, y: 0.0, w: 1500.0, h: 1080.0 });
+        let (to, zoom) = refit(a, 1.0, 1.0, PAGE, Rect { x: -1600.0, y: 0.0, w: 1500.0, h: 1080.0 });
         assert_eq!(zoom, 1.0);
         assert_eq!((to.w, to.h), (1000.0, 652.0));
         assert!(inside(a, to.x, to.y, to.w, to.h));
+    }
+
+    #[test]
+    fn a_stretched_page_draws_at_its_own_proportions() {
+        // 2560×1440 at 100%: a wide page at ×1.1 is that page drawn 1.1 times as large.
+        let (w, h, zoom) = fit(2560.0, 1400.0, 1.0, 1.1, (1600.0, 720.0));
+        assert!(close(zoom, 1.1));
+        assert!(close(w, 1760.0) && close(h, 792.0));
+        // Too wide for 1920 even at ×1: the zoom stops at 1 and the window is cut to the work area.
+        let (w, h, zoom) = fit(1920.0, 1032.0, 1.0, 1.1, (2000.0, 720.0));
+        assert!(close(zoom, 1.0));
+        assert!(close(w, 1900.0) && close(h, 720.0));
+        // At 150% the page's CSS px are 1.5 of the monitor's.
+        let (w, h, _) = fit(3840.0, 2100.0, 1.5, 1.0, (900.0, 900.0));
+        assert!(close(w, 1350.0) && close(h, 1350.0));
+    }
+
+    #[test]
+    fn a_stretched_page_is_held_to_its_limits() {
+        assert_eq!(free_page(400.0, 300.0), FREE_MIN);
+        assert_eq!(free_page(9000.0, 9000.0), FREE_MAX);
+        assert_eq!(free_page(1200.0, 800.0), (1200.0, 800.0));
+        assert_eq!(free_page(f64::NAN, 800.0), PAGE);
     }
 
     #[test]

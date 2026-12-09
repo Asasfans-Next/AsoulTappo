@@ -5,7 +5,7 @@ import { getCharacter } from "../characters";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { PANEL_SIZES, settings } from "../stores/settings";
 import { largestPanelSize } from "./panelFit";
-import { adminStatus, autostartStatus, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
+import { adminStatus, autostartStatus, canStretchPanel, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
 import { emoteKeysLabel, emoteModsOf, setEmoteKeys, shortcutLabel, shortcutOf } from "../desktop/bossKey";
 import { status, saveCode, activeAccount, setAccount, refreshAccount, serverPackBase, collection } from "../stores/player";
 import { Api, type ServerInfo } from "../net/api";
@@ -23,6 +23,7 @@ import Icon from "../ui/Icon.vue";
 import PetBust from "./PetBust.vue";
 import AsasfansPromo from "./AsasfansPromo.vue";
 import FeedbackDialog from "./FeedbackDialog.vue";
+import PanelStretchDialog from "./PanelStretchDialog.vue";
 import LegalDoc from "./LegalDoc.vue";
 import { DOC_TITLES, type DocName } from "../legal";
 import { STANDALONE } from "../edition";
@@ -91,10 +92,27 @@ const panelShown = computed({
 async function measurePanelMax() {
   try {
     const m = await currentMonitor();
-    if (m) panelMax.value = largestPanelSize(m.workArea.size.width, m.workArea.size.height, m.scaleFactor);
+    if (m) panelMax.value = largestPanelSize(m.workArea.size.width, m.workArea.size.height, m.scaleFactor, panelPageNow());
   } catch {
     // The slider keeps every size.
   }
+}
+/** The page the panel is laid out at: the size it was stretched to, its proportions unlocked, else its own. */
+const panelPageNow = (): [number, number] => (settings.panelFree ? [settings.panelPageW, settings.panelPageH] : [1000, 720]);
+/**
+ * The lock by 面板大小: unlocking the panel's proportions (its window then stretched by its edges) asks first, with a
+ * warning (PanelStretchDialog); locking them again puts the page back to 1000×720 at once. The key is there only on a
+ * shell that can do it (`canStretchPanel`).
+ */
+const stretchable = ref(false);
+const stretchAsk = ref(false);
+function toggleStretch() {
+  if (settings.panelFree) settings.panelFree = false;
+  else stretchAsk.value = true;
+}
+function unlockStretch() {
+  stretchAsk.value = false;
+  settings.panelFree = true;
 }
 /** Measured again once the panel has stopped moving or resizing: it may be on another monitor. */
 let panelMeasureTimer: ReturnType<typeof setTimeout> | undefined;
@@ -102,11 +120,13 @@ const remeasurePanel = () => {
   clearTimeout(panelMeasureTimer);
   panelMeasureTimer = setTimeout(() => void measurePanelMax(), 300);
 };
+watch(() => [settings.panelFree, settings.panelPageW, settings.panelPageH], remeasurePanel);
 const panelWatchStops: (() => void)[] = [];
 let settingsUnmounted = false;
 onMounted(() => {
   if (!isTauri) return;
   void measurePanelMax();
+  void canStretchPanel().then((can) => { stretchable.value = can; });
   const win = getCurrentWindow();
   for (const listen of [win.onMoved(remeasurePanel), win.onResized(remeasurePanel)]) {
     void listen.then((stop) => (settingsUnmounted ? stop() : panelWatchStops.push(stop))).catch(() => {});
@@ -428,6 +448,13 @@ async function exportLogFile() {
                 <span class="ui-ctl">
                   <RangeInput v-model="panelShown" :min="PANEL_SIZES[0]" :max="panelMax" :step="0.1" @change="settings.panelSize = panelDraft" />
                   <b class="ui-val">×{{ panelShown.toFixed(1) }}</b>
+                  <button
+                    v-if="stretchable" type="button" class="ui-btn small stretch-key"
+                    :aria-pressed="settings.panelFree" :aria-label="settings.panelFree ? '锁定面板比例' : '解锁面板比例'"
+                    :title="settings.panelFree ? '比例已解锁' : '比例已锁定'" @click="toggleStretch"
+                  >
+                    <Icon :name="settings.panelFree ? 'unlock' : 'lock'" :size="14" />
+                  </button>
                 </span>
               </label>
               <label class="ui-row">
@@ -602,6 +629,7 @@ async function exportLogFile() {
     </Modal>
     <ReminderDialog v-if="tipsOpen" @close="tipsOpen = false" />
     <FeedbackDialog v-if="feedbackOpen" @close="feedbackOpen = false" @sent="feedbackSent" />
+    <PanelStretchDialog v-if="stretchAsk" @close="stretchAsk = false" @confirm="unlockStretch" />
     <Modal v-if="promoOpen" title="Asasfans" heading @close="promoOpen = false">
       <AsasfansPromo />
     </Modal>
@@ -628,6 +656,13 @@ async function exportLogFile() {
 </template>
 
 <style scoped>
+/* The lock by 面板大小: an icon key, lit while the panel's proportions are unlocked. */
+.stretch-key {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
 .settings {
   display: flex;
   flex-direction: column;

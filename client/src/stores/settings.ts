@@ -148,6 +148,14 @@ export interface Settings {
    * `panelScale`, the drawn size itself, 1 by default.
    */
   panelSize: number;
+  /**
+   * The panel's proportions unlocked from the lock by 面板大小: its window is stretched by its edges and its page laid
+   * out at panelPageW×panelPageH CSS px, drawn panelSize as large (src-tauri/src/lib.rs `set_panel_page`). Locked, the
+   * page is 1000×720.
+   */
+  panelFree: boolean;
+  panelPageW: number;
+  panelPageH: number;
   /** The own name plate stands where the strip would (swapped from the strip's menu). */
   barPlate: boolean;
   /** The own pet stands on the bottom edge of the screen: its desk on the edge, the strip hidden. */
@@ -308,6 +316,9 @@ export const DEFAULT_SETTINGS: Settings = {
   barFollow: true,
   barScale: 1,
   panelSize: 1,
+  panelFree: false,
+  panelPageW: 1000,
+  panelPageH: 720,
   barPlate: false,
   petDocked: false,
   bossKey: "",
@@ -416,6 +427,15 @@ function defaultStorage(): Pick<Storage, "getItem" | "setItem"> | undefined {
 export const PANEL_BASE = 1.1;
 /** The sizes the settings page offers (`panelSize`), in steps of 0.1. */
 export const PANEL_SIZES = [0.8, 1.4] as const;
+/** The page sizes a stretched panel can have, in CSS px (`panel_place::FREE_MIN`, `FREE_MAX`). */
+export const PANEL_PAGE_MIN = [800, 540] as const;
+export const PANEL_PAGE_MAX = [3200, 2000] as const;
+/** A stretched page held to PANEL_PAGE_MIN and PANEL_PAGE_MAX, in whole CSS px. */
+export function panelPage(w: number, h: number): [number, number] {
+  const hold = (v: number, i: 0 | 1, fallback: number) =>
+    Number.isFinite(v) ? Math.round(Math.min(PANEL_PAGE_MAX[i], Math.max(PANEL_PAGE_MIN[i], v))) : fallback;
+  return [hold(w, 0, 1000), hold(h, 1, 720)];
+}
 
 export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = defaultStorage()): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
@@ -449,6 +469,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.remoteScale = Math.min(1.5, Math.max(0.4, out.remoteScale));
   out.barScale = Math.min(1.5, Math.max(0.6, out.barScale));
   out.panelSize = Math.min(PANEL_SIZES[1], Math.max(PANEL_SIZES[0], out.panelSize));
+  [out.panelPageW, out.panelPageH] = panelPage(out.panelPageW, out.panelPageH);
   out.emoteHoldMs = Math.min(6000, Math.max(1200, out.emoteHoldMs));
   out.volume = Math.min(1, Math.max(0, out.volume));
   out.pomodoroFocus = Math.min(120, Math.max(5, Math.round(out.pomodoroFocus)));

@@ -98,7 +98,7 @@ import { guideLeft } from "./guide";
 import { PET_BASE, formReach, headAnchor } from "./characters";
 import { starterEmotesOf } from "./items";
 import { getEmote, characterColor } from "./manifest";
-import { PANEL_BASE, isPartnerHidden, settings } from "./stores/settings";
+import { PANEL_BASE, isPartnerHidden, panelPage, settings } from "./stores/settings";
 import { skinFormPin } from "./stores/skinForms";
 import { counter, followServer, watchDay } from "./stores/counter";
 import { onInput, pet, stopPet, tapCooldown } from "./stores/pet";
@@ -121,8 +121,8 @@ import { initShellInfo, updateBusy, updateDialogOpen, updateForced, updateOffer,
 import { skinVars } from "./stores/theme";
 import { startHitReporter } from "./hit";
 import {
-  confirmOtaHealth, debugLogEnabled, getShellUpdateInfo, listenInput, notify, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenTodoMoved, listenTray, setAlwaysOnTop,
-  setClickThrough, setHotkey, setHitRegions, setPanelScale, setPopupOpen, type InputBlocked,
+  confirmOtaHealth, debugLogEnabled, getShellUpdateInfo, listenInput, notify, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenPanelPage, listenTodoMoved, listenTray, setAlwaysOnTop,
+  setClickThrough, setHotkey, setHitRegions, setPanelPage, setPanelScale, setPopupOpen, type InputBlocked,
 } from "./composables/tauri";
 
 const MainPanel = defineAsyncComponent(() => import("./panel/MainPanel.vue"));
@@ -595,6 +595,7 @@ let stopTodos: (() => void) | undefined;
 let stopLiveCalendar: (() => void) | undefined;
 let stopLiveCalendarClock: (() => void) | undefined;
 let unTodoMoved: (() => void) | undefined;
+let unPanelPage: (() => void) | undefined;
 // The desk window watches the server's minimum version itself; the panel, which holds the dialog, may never be opened.
 watch(updateForced, (must) => { if (must) openPanel(); });
 // Shown from the first time an elevated program kept the pet from hearing input, until closed.
@@ -690,6 +691,10 @@ onMounted(async () => {
     });
     unOutside = await listenOutsideClick(closeQuickAway);
     unTodoMoved = await listenTodoMoved(keepTodoSpot);
+    // The panel stretched by its edges: its page keeps that size.
+    unPanelPage = await listenPanelPage((w, h) => {
+      if (settings.panelFree) [settings.panelPageW, settings.panelPageH] = panelPage(w, h);
+    });
     unEmoteKey = await listenEmoteKey(pickQuickAt);
     unTray = await listenTray((a) => {
       if (a === "toggle-panel") togglePanel();
@@ -763,6 +768,7 @@ onBeforeUnmount(() => {
   stopLiveCalendar?.();
   stopLiveCalendarClock?.();
   unTodoMoved?.();
+  unPanelPage?.();
   clearTimeout(todoMoved);
   unAccess?.();
   stopPet();
@@ -771,6 +777,14 @@ onBeforeUnmount(() => {
 watch(() => settings.clickThrough, (v) => setClickThrough(v), { immediate: true });
 watch(() => settings.alwaysOnTop, (v) => setAlwaysOnTop(v), { immediate: true });
 watch(() => settings.panelSize, (v) => setPanelScale(v * PANEL_BASE), { immediate: true });
+// The panel's proportions, unlocked from the settings page. Locked is how a shell starts, and the only way on a shell
+// without the command (1.3.1 and before), so nothing is sent until they are unlocked.
+let panelUnlocked = false;
+watch(() => [settings.panelFree, settings.panelPageW, settings.panelPageH] as const, ([free, w, h]) => {
+  if (!free && !panelUnlocked) return;
+  panelUnlocked = free;
+  void setPanelPage(free ? [w, h] : null);
+}, { immediate: true });
 // The settings page reports a refused shortcut when it is recorded; at startup it is only in the log.
 watch(() => settings.bossKey, (v) => void setHotkey("hide", v).catch(() => {}), { immediate: true });
 watch(() => settings.clickThroughKey, (v) => void setHotkey("click-through", v).catch(() => {}), { immediate: true });
