@@ -321,6 +321,15 @@ button.art-box {
   --paper: 0;
   color: var(--ground-ink, currentColor);
 }
+/* The Aulos look: coral fading into the night goes muddy, so a bare plate, or a cut-out's ground, is a night band
+ * (ui/tokens.css) with its coral dots, and the cut-out stands on it as it would on coral. */
+:root[data-theme="aulos"] .art-box.bare,
+:root[data-theme="aulos"] .art-box.sweep {
+  background:
+    radial-gradient(circle, rgb(255 178 122 / 0.22) 1.1px, transparent 1.5px) 0 0 / 14px 14px,
+    var(--night-band);
+  --paper: 1;
+}
 .art {
   position: absolute;
   display: block;

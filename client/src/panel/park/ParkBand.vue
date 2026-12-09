@@ -114,6 +114,16 @@ function onTabKey(e: KeyboardEvent) {
     inset 0 -1px 0 rgba(var(--c-900-rgb), 0.08);
   user-select: none;
 }
+/* The Aulos look: a night band (ui/tokens.css), its dots in coral. */
+:root[data-theme="aulos"] .park-band {
+  background: var(--night-band);
+  --paper: 1;
+  box-shadow: var(--night-band-rim);
+}
+:root[data-theme="aulos"] .park-band::after {
+  background: var(--night-band-dots);
+  opacity: 0.2;
+}
 /* Printed into the coral, faint and behind the keys: halftone dots on the right half only. */
 .park-band::after {
   content: "";

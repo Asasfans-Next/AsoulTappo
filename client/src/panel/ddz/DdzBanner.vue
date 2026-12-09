@@ -170,6 +170,20 @@ const waited = useWaited(() => queued.value?.since);
   -webkit-mask-composite: source-in;
 }
 .banner > * { position: relative; z-index: 1; }
+/* The Aulos look: a night band (ui/tokens.css), its inner line and dots in coral, its keys graphite. */
+:root[data-theme="aulos"] .banner {
+  background: var(--night-band);
+  --paper: 1;
+  color: var(--ink-paper);
+  box-shadow: 0 10px 22px -14px rgb(0 0 0 / 0.75), var(--night-band-rim);
+}
+:root[data-theme="aulos"] .banner::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
+:root[data-theme="aulos"] .banner::after { background: var(--night-band-dots); opacity: 0.2; }
+:root[data-theme="aulos"] .title h4 { text-shadow: 0 2px 0 #000; }
+:root[data-theme="aulos"] .ui-btn.white { --key-lip: #0B0B0D; color: var(--ink-paper); }
+:root[data-theme="aulos"] .acts .ui-btn:disabled { --key-top: rgb(255 255 255 / 0.06); --key-bottom: rgb(255 255 255 / 0.06); color: var(--ink-paper-3); }
+:root[data-theme="aulos"] .clock { background: rgb(255 255 255 / 0.1); }
+:root[data-theme="aulos"] .clock i { background: var(--coral-paper); }
 /* Three cards held as a hand: turned about one point under the strip, each over the one before it, so the big joker on
    the right shows 阿草 whole; their feet are cut off by the strip's edge. */
 .fan { flex: none; position: relative; align-self: stretch; width: 92px; margin-left: -6px; }

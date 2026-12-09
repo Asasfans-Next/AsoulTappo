@@ -143,6 +143,23 @@ defineExpose({ hold, cover, reveal, rewind });
   font: 800 var(--fs-title) var(--font);
   color: var(--ink);
 }
+/* The Aulos look: the bands are the night, the title lit coral on it. */
+:root[data-theme="aulos"] .under {
+  background: #232228;
+}
+:root[data-theme="aulos"] .over {
+  background:
+    radial-gradient(60% 80% at calc(50% + var(--side-w) / 2) 50%, rgb(255 132 92 / 0.14), transparent 70%),
+    linear-gradient(180deg, #1B1A1F, #111013);
+  --paper: 1;
+}
+:root[data-theme="aulos"] .title b {
+  color: var(--coral-paper);
+  text-shadow: 0 0 28px rgb(255 132 92 / 0.45);
+}
+:root[data-theme="aulos"] .title small {
+  color: var(--ink-paper-2);
+}
 @keyframes letter-rise {
   0% { opacity: 0; transform: translateY(60%) scaleY(1.3); }
   100% { opacity: 1; transform: none; }

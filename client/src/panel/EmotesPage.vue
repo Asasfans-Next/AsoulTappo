@@ -479,6 +479,10 @@ function fireEmote(key: string) {
   transform: translateX(-50%);
   background: radial-gradient(ellipse 50% 60% at 50% 46%, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0) 100%);
 }
+/* The Aulos look: a white spotlight on the night is a grey haze; the light is a faint warm one instead. */
+:root[data-theme="aulos"] .stage-light {
+  background: radial-gradient(ellipse 50% 60% at 50% 46%, rgb(255 190 150 / 0.16), rgb(255 190 150 / 0) 100%);
+}
 .stage-floor {
   position: absolute;
   left: 50%;

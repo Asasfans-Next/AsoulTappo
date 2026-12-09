@@ -1133,6 +1133,16 @@ onBeforeUnmount(() => {
     linear-gradient(90deg, transparent 36%, #000 78%);
   mask-composite: intersect;
 }
+/* The Aulos look: a night band (ui/tokens.css), its dots in coral. */
+:root[data-theme="aulos"] .cal-head {
+  background: var(--night-band);
+  --paper: 1;
+  box-shadow: var(--night-band-rim);
+}
+:root[data-theme="aulos"] .cal-head::after {
+  background: var(--night-band-dots);
+  opacity: 0.18;
+}
 .cal-title,
 .cal-nav {
   position: relative;
