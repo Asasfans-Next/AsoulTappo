@@ -7,7 +7,7 @@ import { PANEL_SIZES, settings } from "../stores/settings";
 import { largestPanelSize } from "./panelFit";
 import { adminStatus, autostartStatus, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
 import { emoteKeysLabel, emoteModsOf, setEmoteKeys, shortcutLabel, shortcutOf } from "../desktop/bossKey";
-import { status, saveCode, activeAccount, setAccount, refreshAccount, serverPackBase } from "../stores/player";
+import { status, saveCode, activeAccount, setAccount, refreshAccount, serverPackBase, collection } from "../stores/player";
 import { Api, type ServerInfo } from "../net/api";
 import { MainAccountApi } from "../net/mainAccount";
 import { toHttpBase } from "../net/protocol";
@@ -26,9 +26,9 @@ import FeedbackDialog from "./FeedbackDialog.vue";
 import LegalDoc from "./LegalDoc.vue";
 import { DOC_TITLES, type DocName } from "../legal";
 import { STANDALONE } from "../edition";
-import SegTabs from "../ui/SegTabs.vue";
 import { currentTheme, themeUnlocked } from "../stores/uiTheme";
-import type { UiTheme } from "../uiTheme";
+import { AULOS_THEME_SKINS, type UiTheme } from "../uiTheme";
+import { ownsCharacter } from "../items";
 
 const emit = defineEmits<{ resetPet: [] }>();
 const notice = ref("");
@@ -119,10 +119,14 @@ onBeforeUnmount(() => {
 });
 /** The health reminders' own dialog; the row's key says how many are on. */
 const tipsOpen = ref(false);
-/** The look's keys show the look drawn; Aulos stays locked until the three Aulos skins are owned. */
-const themeTabs = computed<{ id: UiTheme; label: string; disabled?: boolean; icon?: string }[]>(() => [
-  { id: "default", label: "默认" },
-  { id: "aulos", label: "Aulos", ...(themeUnlocked.value ? {} : { disabled: true, icon: "lock" }) },
+/** The looks, each a swatch of its sidebar; the one drawn is ringed. A locked look shows the skins that unlock it, the
+ *  ones owned lit (Aulos: all three Aulos skins). */
+const themes = computed<{ id: UiTheme; label: string; open: boolean; keys: { name: string; src?: string; own: boolean }[] }[]>(() => [
+  { id: "default", label: "默认", open: true, keys: [] },
+  {
+    id: "aulos", label: "Aulos", open: themeUnlocked.value,
+    keys: themeUnlocked.value ? [] : AULOS_THEME_SKINS.map((name) => ({ name, src: getCharacter(name)?.bg, own: ownsCharacter(name, collection.owned) })),
+  },
 ]);
 const pickTheme = (theme: UiTheme) => { settings.theme = theme; };
 const tipsLabel = computed(() => {
@@ -328,6 +332,28 @@ async function exportLogFile() {
       <AccountDialog v-if="dialog && info?.mainApi" :main-api="info.mainApi" :start="dialog" @close="dialog = null" @done="accountDone" />
     </section>
 
+    <section data-rise>
+      <h4 class="ui-label"><span>主题</span></h4>
+      <div class="themes" role="radiogroup" aria-label="主题">
+        <button
+          v-for="t in themes" :key="t.id" type="button" role="radio" class="theme ui-tile"
+          :class="{ picked: t.id === currentTheme(), shut: !t.open }" :aria-checked="t.id === currentTheme()"
+          :aria-disabled="!t.open || undefined" :title="t.open ? undefined : '集齐三款 Aulos 皮肤解锁'" @click="t.open && pickTheme(t.id)"
+        >
+          <span class="ui-well look" :class="t.id">
+            <span class="logo" aria-hidden="true"><span class="mark"></span><span class="word">TAPPO</span></span>
+            <span v-if="!t.open" class="lock"><Icon name="lock" :size="13" /></span>
+          </span>
+          <span class="foot">
+            <b class="ui-tile-name">{{ t.label }}</b>
+            <span v-if="t.keys.length" class="keys" :aria-label="`Aulos 皮肤 ${t.keys.filter((k) => k.own).length}/${t.keys.length}`">
+              <span v-for="k in t.keys" :key="k.name" class="key" :class="{ own: k.own }"><PetBust v-if="k.src" class="head" :src="k.src" /></span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </section>
+
     <div class="columns">
       <div v-for="(column, ci) in COLUMNS" :key="ci" class="column">
         <template v-for="group in column" :key="group">
@@ -390,13 +416,6 @@ async function exportLogFile() {
               <div class="ui-row">
                 <span>健康提醒</span>
                 <button type="button" class="ui-btn small" @click="tipsOpen = true">{{ tipsLabel }}</button>
-              </div>
-              <div class="ui-row" data-row="theme">
-                <span class="theme-title">
-                  <span>主题</span>
-                  <small v-if="!themeUnlocked" class="theme-note">集齐三款 Aulos 皮肤解锁</small>
-                </span>
-                <SegTabs :model-value="currentTheme()" :tabs="themeTabs" label="主题" @update:model-value="pickTheme" />
               </div>
             </div>
           </section>
@@ -690,17 +709,133 @@ async function exportLogFile() {
 .swatch::-webkit-color-swatch {
   border: 0;
 }
-.theme-title {
-  min-width: 0;
+/* The looks: a swatch of each one's sidebar, its logo on its ground, which no look turns over. Fixed widths, so more
+   looks line up after these. */
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.theme {
+  width: 184px;
+}
+.look {
+  --well-ratio: 2.2;
+  position: relative;
+  padding: 0;
+  border-radius: var(--radius-l);
+  transition: transform var(--dur-base) var(--ease-spring), filter var(--dur-base);
+}
+.look.default {
+  background: var(--grad-sky);
+  --paper: 0;
+}
+.look.aulos {
+  background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
+  --paper: 0;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.theme:not(.shut):hover .look {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+.theme.picked .look {
+  outline: 2px solid var(--c-500);
+  outline-offset: 3px;
+}
+.theme:focus-visible {
+  outline: none;
+}
+.theme:focus-visible .look {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.theme.shut {
+  cursor: default;
+}
+.logo {
+  width: 92px;
   display: flex;
   flex-direction: column;
+}
+.mark {
+  width: 100%;
+  aspect-ratio: 3.172;
+  background: #fff;
+  mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
+  -webkit-mask: url("../assets/brand/asoul-logo.svg") center / contain no-repeat;
+}
+.aulos .mark {
+  aspect-ratio: 3.861;
+  background: linear-gradient(180deg, #fff 30%, #ffd2ae);
+  mask-image: url("../assets/brand/aulos-logo.svg");
+  -webkit-mask-image: url("../assets/brand/aulos-logo.svg");
+}
+.word {
+  align-self: flex-end;
+  margin: 4px -0.32em 0 0;
+  font: 800 10px/1 var(--font-latin);
+  letter-spacing: 0.32em;
+  color: #fff;
+}
+.shut .logo {
+  opacity: 0.38;
+}
+.lock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.foot {
+  width: 100%;
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.foot .ui-tile-name {
+  width: auto;
+  margin: 0;
+}
+.shut .ui-tile-name {
+  color: var(--ink-3);
+}
+.keys {
+  display: flex;
   gap: 3px;
 }
-.theme-note {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  color: var(--ink-3);
-  white-space: nowrap;
+.key {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--c-100);
+  --paper: 1;
+}
+.key .head {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.key.own {
+  background: var(--c-500);
+  --paper: 0;
+}
+.key.own .head {
+  filter: none;
+  opacity: 1;
 }
 .check-note {
   font-size: var(--fs-label);
@@ -863,24 +998,26 @@ async function exportLogFile() {
   flex-direction: column;
   gap: 14px;
 }
-/* Both columns end level: the last group of each reaches the column's foot. The rows each platform shows differ
-   (start at login and the run log on the desktop, run as administrator on Windows only), so the shorter column's last
-   group keeps blank space under its rows. */
-.column > section:last-child {
-  flex: 1;
+/* Both columns end level. The rows each platform shows differ (the panel size, start at login and the run log on the
+   desktop, run as administrator on Windows only), so the shorter column shares what it lacks out among its groups and
+   their rows, a few pixels a row, rather than leave blank paper under its last one. */
+.column > section {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
-.column > section:last-child > .ui-group {
-  flex: 1;
+.column > section > .ui-group {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
-/* One grid for both columns: rows are 48px, and a title (24px line, 10px under it) with the 14px gap above it is 48px
-   as well, so every row of one column sits level with a row of the other. */
+/* One grid for both columns: rows are 48px at least, and a title (24px line, 10px under it) with the 14px gap above it
+   is 48px as well, so while the columns hold as much, every row of one sits level with a row of the other. */
 .column > section > .ui-label {
   line-height: 24px;
 }
 .columns .ui-group > .ui-row {
-  height: 48px;
+  flex: 1 0 48px;
 }
 .columns .ui-row.off > span:first-child {
   color: var(--ink-3);
