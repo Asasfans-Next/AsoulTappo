@@ -734,6 +734,12 @@ onBeforeUnmount(() => {
               >{{ dayStubs.get(cell.date)!.got }}</span>
             </button>
           </div>
+          <!-- The check-in card opened out of the small calendar: today's while it waits, else the month's record. -->
+          <div class="cal-foot">
+            <button type="button" class="ui-btn small" :disabled="!online" @click="openCheckinCard">
+              <Icon name="expand" :size="13" />{{ checkinWaits ? "签到" : "签到卡" }}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -1229,6 +1235,11 @@ onBeforeUnmount(() => {
 .cal-sheet {
   padding: 10px 10px 12px;
 }
+.cal-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1452,6 +1463,23 @@ onBeforeUnmount(() => {
 .day-cell.selected .day-ticket.owed {
   border-color: #fff;
   color: #fff;
+}
+/* The dark looks: a solid coral ticket under every day is a row of patches on the night, so a ticket is a coral tint
+ * lettered in coral, and the folded corners, whose shade the night swallows, are a little smaller. */
+:root[data-theme="aulos"] .day-ticket:not(.owed) {
+  background: rgb(255 140 100 / 0.24);
+  --paper: 1;
+  color: var(--coral-paper);
+}
+:root[data-theme="aulos"] .day-cell.selected .day-ticket:not(.owed) {
+  background: #fff;
+  --paper: 0;
+  color: var(--c-700);
+}
+:root[data-theme="aulos"] .day-cell.checked::before {
+  width: 9px;
+  height: 9px;
+  filter: none;
 }
 
 /*
