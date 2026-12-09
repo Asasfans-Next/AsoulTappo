@@ -371,7 +371,7 @@ onBeforeUnmount(() => resize?.disconnect());
               :aria-label="`${r.label} ${r.got}/${r.total}`" @pointerenter="pointed = r.kind" @focus="pointed = r.kind"
               @blur="pointed = null" @click="emit('album', r.kind)"
             >
-              <span class="cover"><PhotoThumb v-if="r.cover" :item="r.cover" /></span>
+              <span class="cover" :class="{ wide: r.cover && isWidePhoto(r.cover) }"><PhotoThumb v-if="r.cover" :item="r.cover" /></span>
               <span class="name"><em>{{ r.label }}</em><b>{{ r.got }}</b><i>/{{ r.total }}</i></span>
               <span class="rate">{{ r.rate }}</span>
               <span class="pips" aria-hidden="true">
@@ -814,8 +814,7 @@ h3 {
   box-shadow: 0 3px 7px -3px rgba(var(--shadow-rgb), 0.5);
   transition: rotate var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
 }
-.k-duo .cover,
-.k-group .cover {
+.cover.wide {
   width: 50px;
   rotate: -3deg;
 }
@@ -984,8 +983,7 @@ h3 {
   .cover {
     width: 50px;
   }
-  .k-duo .cover,
-  .k-group .cover {
+  .cover.wide {
     width: 82px;
   }
   .name em {
@@ -1090,8 +1088,7 @@ h3 {
   .cover {
     width: 24px;
   }
-  .k-duo .cover,
-  .k-group .cover {
+  .cover.wide {
     width: 40px;
   }
   .pass {
