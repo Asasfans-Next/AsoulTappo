@@ -146,6 +146,9 @@ function onKey(e: KeyboardEvent) {
   --cell: 11px;
   --gap: 3px;
   --lead: 18px;
+  /* The focus ring's colour, worked out here on paper: a lit cell is a solid ground, and the Aulos look would give
+     it the solid's dark ink. */
+  --ring: var(--focus, var(--ink));
   position: relative;
   display: grid;
   grid-template-columns: var(--lead) auto;
@@ -208,7 +211,7 @@ function onKey(e: KeyboardEvent) {
   background: color-mix(in oklab, var(--c-400) 45%, var(--surface));
 }
 .grid .cell:focus-visible {
-  outline: 2px solid var(--focus, var(--ink));
+  outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
 

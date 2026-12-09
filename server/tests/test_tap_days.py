@@ -27,13 +27,13 @@ def shifted(day: str, n: int) -> str:
 
 def test_store_lists_only_tap_counts_of_the_save_on_the_days_asked():
     st = Store(":memory:")
-    st.add_ledger("a", "2027-01-02", "tap", 5, 40)
-    st.add_ledger("a", "2027-01-01", "tap", 1, 7)
-    st.add_ledger("a", "2027-01-01", "tap", 1, 3)
-    st.add_ledger("a", "2027-01-01", "draw", -10, 1)
+    st.add_ledger("a", "2027-01-02", "tap", 0, 40)
+    st.add_ledger("a", "2027-01-01", "tap", 0, 7)
+    st.add_ledger("a", "2027-01-01", "tap", 0, 3)
+    st.add_ledger("a", "2027-01-01", "draw", 0, 1)
     st.add_ledger("a", "2027-01-03", "tap", 0, 0)
-    st.add_ledger("a", "2026-12-31", "tap", 1, 9)
-    st.add_ledger("b", "2027-01-01", "tap", 1, 99)
+    st.add_ledger("a", "2026-12-31", "tap", 0, 9)
+    st.add_ledger("b", "2027-01-01", "tap", 0, 99)
     days = ["2027-01-01", "2027-01-02", "2027-01-03"]
     assert st.tap_days("a", days) == [{"day": "2027-01-01", "taps": 10}, {"day": "2027-01-02", "taps": 40}]
     assert st.tap_days("a", []) == []
