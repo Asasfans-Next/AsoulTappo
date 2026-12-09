@@ -68,9 +68,10 @@ export function longestStreak(days: { taps: number }[]): number {
   return best;
 }
 
-export function cellLabel(day: string, taps: number): string {
+/** [withYear]: a day of another year than today's, so the two Decembers of the map tell apart. */
+export function cellLabel(day: string, taps: number, withYear = false): string {
   const t = ms(day);
-  const date = `${+day.slice(5, 7)}月${+day.slice(8, 10)}日 周${WEEKDAYS[weekdayOf(t)]}`;
+  const date = `${withYear ? `${day.slice(0, 4)}年` : ""}${+day.slice(5, 7)}月${+day.slice(8, 10)}日 周${WEEKDAYS[weekdayOf(t)]}`;
   return `${date} · ${taps > 0 ? `${taps.toLocaleString("en-US")} 下` : "没有敲击"}`;
 }
 
@@ -99,7 +100,7 @@ export function buildHeatmap(days: { day: string; taps: number }[], today: strin
       if (t > end) break;
       const day = iso(t);
       const n = taps.get(day) ?? 0;
-      column.push({ day, taps: n, level: level(n), label: cellLabel(day, n) });
+      column.push({ day, taps: n, level: level(n), label: cellLabel(day, n, day.slice(0, 4) !== today.slice(0, 4)) });
     }
     columns.push(column);
     all.push(...column);

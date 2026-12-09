@@ -206,10 +206,13 @@ function onKey(e: KeyboardEvent) {
 .cell.l2 { background: var(--c-400); --paper: 0; }
 .cell.l3 { background: var(--c-500); --paper: 0; }
 .cell.l4 { background: var(--c-600); --paper: 0; }
-/* The Aulos look turns --c-300 to graphite, so the first step is coral thinned on the night instead. */
+/* On the night the steps go from dim to bright, as light does: the first is coral thinned on the night (the dark looks
+   turn --c-300 to graphite), then deep coral up to the lightest. */
 :root[data-theme="aulos"] .cell.l1 {
   background: color-mix(in oklab, var(--c-400) 45%, var(--surface));
 }
+:root[data-theme="aulos"] .cell.l2 { background: var(--c-600); }
+:root[data-theme="aulos"] .cell.l4 { background: var(--c-400); }
 .grid .cell:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;

@@ -96,4 +96,9 @@ describe("tooltips", () => {
     expect(cellLabel("2026-12-09", 1234)).toBe("12月9日 周三 · 1,234 下");
     expect(cellLabel("2026-12-13", 0)).toBe("12月13日 周日 · 没有敲击");
   });
+  it("names the year of last year's days, so the two Decembers tell apart", () => {
+    const map = buildHeatmap([], "2026-12-09");
+    expect(map.columns[0]![0]!.label).toBe("2025年12月8日 周一 · 没有敲击");
+    expect(map.columns.at(-1)!.at(-1)!.label).toBe("12月9日 周三 · 没有敲击");
+  });
 });
