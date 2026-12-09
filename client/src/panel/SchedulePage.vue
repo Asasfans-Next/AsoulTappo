@@ -49,7 +49,6 @@ import {
   formatShortDate,
   memberColorForId,
   parseDateKey,
-  resolveMemberStripe,
   shiftDateKey,
   shiftMonth,
   toScheduleDateKey,
@@ -524,12 +523,17 @@ watch(staged, (on) => {
 // ---------------------------------------------------------------- the live tickets, on the days and on the broadcasts
 const stubOf = computed(() => new Map((ticketFolder.value?.tickets ?? []).map((t) => [t.eventId, t])));
 const offerOf = computed(() => new Map((ticketFolder.value?.makeupOffers ?? []).map((t) => [t.eventId, t])));
-/** Each day's tickets as the small calendar marks them: one a broadcast stayed with, or one to make up for. */
-const dayTickets = computed(() => {
-  const by = new Map<string, { id: string; band: string; makeup: boolean }[]>();
-  const add = (date: string, mark: { id: string; band: string; makeup: boolean }) => by.set(date, [...(by.get(date) ?? []), mark]);
-  for (const t of ticketFolder.value?.tickets ?? []) add(ticketDate(t), { id: t.eventId, band: resolveMemberStripe(t.memberIds, false), makeup: false });
-  for (const t of ticketFolder.value?.makeupOffers ?? []) add(ticketDate(t), { id: t.eventId, band: "", makeup: true });
+/** Each day's tickets as the small calendar shows them: how many the save has, and whether one can be made up for. */
+const dayStubs = computed(() => {
+  const by = new Map<string, { got: number }>();
+  for (const t of ticketFolder.value?.tickets ?? []) {
+    const date = ticketDate(t);
+    by.set(date, { got: (by.get(date)?.got ?? 0) + 1 });
+  }
+  for (const t of ticketFolder.value?.makeupOffers ?? []) {
+    const date = ticketDate(t);
+    if (!by.has(date)) by.set(date, { got: 0 });
+  }
   return by;
 });
 const numbers = computed(() => {
@@ -634,12 +638,10 @@ onBeforeUnmount(() => {
               <span class="dots" aria-hidden="true">
                 <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
               </span>
-              <span v-if="dayTickets.get(cell.date)" class="day-tickets" aria-hidden="true">
-                <i
-                  v-for="t in dayTickets.get(cell.date)!.slice(0, 3)" :key="t.id" :class="{ makeup: t.makeup }"
-                  :style="t.band ? { '--band': t.band } : undefined"
-                ></i>
-              </span>
+              <span
+                v-if="dayStubs.get(cell.date)" class="day-ticket" :class="{ owed: !dayStubs.get(cell.date)!.got }"
+                aria-hidden="true"
+              >{{ dayStubs.get(cell.date)!.got > 1 ? dayStubs.get(cell.date)!.got : "" }}</span>
             </button>
           </div>
         </div>
@@ -1273,40 +1275,43 @@ onBeforeUnmount(() => {
   0%, 55% { background-position: 160% 0; }
   100% { background-position: -60% 0; }
 }
-/* The broadcasts of the day the save stayed with, as tickets in their members' colours; one to make up for, dashed. */
-.day-tickets {
-  display: inline-flex;
-  gap: 2px;
-  min-height: 6px;
-}
-.day-tickets > i {
-  display: block;
-  width: 10px;
-  height: 7px;
-  border-radius: 1.5px;
-  background: var(--band, var(--c-400));
+/* The day's tickets: one coral ticket in little, notched at both ends, with how many on it when more than one; a day
+ * with only one to make up for has it drawn in dashes. */
+.day-ticket {
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 9px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: var(--c-500);
   --paper: 0;
-  -webkit-mask: radial-gradient(circle 1.8px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.8px at 100% 50%, transparent 95%, #000);
+  color: #fff;
+  font: 800 8px/1 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  -webkit-mask: radial-gradient(circle 2px at 0 50%, transparent 95%, #000), radial-gradient(circle 2px at 100% 50%, transparent 95%, #000);
   -webkit-mask-composite: source-in;
-  mask: radial-gradient(circle 1.8px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.8px at 100% 50%, transparent 95%, #000);
+  mask: radial-gradient(circle 2px at 0 50%, transparent 95%, #000), radial-gradient(circle 2px at 100% 50%, transparent 95%, #000);
   mask-composite: intersect;
 }
-.day-tickets > i.makeup {
+.day-ticket.owed {
   background: none;
   -webkit-mask: none;
   mask: none;
-  outline: 1px dashed var(--c-500);
-  outline-offset: -1px;
+  border: 1px dashed var(--c-500);
 }
 .calm .day-cell.due,
 .calm .day-cell.due::after {
   animation: none;
 }
-.day-cell.selected .day-tickets > i:not(.makeup) {
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.8);
+.day-cell.selected .day-ticket:not(.owed) {
+  background: #fff;
+  --paper: 1;
+  color: var(--coral-ink);
 }
-.day-cell.selected .day-tickets > i.makeup {
-  outline-color: #fff;
+.day-cell.selected .day-ticket.owed {
+  border-color: #fff;
 }
 
 /*

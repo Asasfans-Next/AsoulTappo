@@ -2,7 +2,7 @@
 // The save's live tickets (票夹) for the month the calendar is on. At the top, the month as a record: a groove for every
 // broadcast of the month, in the order they came, filled in its members' colours where the save stayed with it, dashed
 // where it can still be made up for (补票), dark where it was missed, faint where it is still to come; in the middle how
-// many it has of those that are over, and once it has them all, 全勤. Under it the tickets of the month, the newest
+// many it has of those that are over, and once it has them all, a 全勤 tag. Under it the tickets of the month, the newest
 // first, as stubs of concert tickets numbered from the save's first; a missed broadcast lies among them as the empty
 // place of its ticket, with the key to make up for it while that can be done. Nobody else sees any of it.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
@@ -181,7 +181,7 @@ onBeforeUnmount(() => clearTimeout(reread));
         <text class="label-u" :x="C" :y="C + 15" text-anchor="middle">月</text>
       </svg>
       <div class="facts">
-        <p class="score"><b>{{ have }}</b><i>/ {{ over.length }} 场</i></p>
+        <p class="score"><b>{{ have }}</b><i>/ {{ over.length }} 场</i><em v-if="full" class="ui-tag all-in">全勤</em></p>
         <p class="subs">
           <span><Icon name="clock" :size="13" />{{ stay(watched) }}</span>
           <span v-if="owing" class="owing"><Icon name="ticket" :size="13" />待补 {{ owing }}</span>
@@ -192,7 +192,6 @@ onBeforeUnmount(() => clearTimeout(reread));
           </li>
         </ul>
       </div>
-      <span v-if="full" class="all-in" aria-label="全勤">全勤</span>
     </header>
 
     <p v-if="ticketsError" class="state" role="status">
@@ -329,9 +328,6 @@ ul {
 .label {
   fill: var(--c-500);
 }
-.full .label {
-  fill: #e9b44c;
-}
 .label-n {
   fill: #fff;
   font: 800 19px/1 var(--font-latin);
@@ -408,26 +404,15 @@ ul {
 .year li.none {
   opacity: 0.55;
 }
-/* Every broadcast of the month that is over has its ticket: a gold stamp on the record's corner. */
+/* Every broadcast of the month that is over has its ticket: a tag after the score, as the other tags are. */
 .all-in {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  border: 2px solid #e2a93a;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 3.5px #e2a93a;
-  color: #c98a1c;
-  font: 900 15px/1 var(--font);
-  letter-spacing: 0.08em;
-  rotate: -12deg;
-  animation: stamp-in 520ms var(--ease-out) both;
+  align-self: center;
+  margin-left: 4px;
+  --tag-fg: #fff;
+  animation: all-in 360ms var(--ease-pop) both;
 }
-@keyframes stamp-in {
-  from { opacity: 0; scale: 1.8; rotate: -26deg; }
+@keyframes all-in {
+  from { opacity: 0; scale: 0.6; }
 }
 .calm .groove,
 .calm .all-in {
