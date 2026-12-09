@@ -38,6 +38,12 @@ export interface Frame {
   lamp: Vec3;
   /** How far the room in the foil is shifted. */
   room: Vec2;
+  /** How much a pressed card's light keeps to its resting place on the printed margins, 0 to 1 (1 when not given): a
+   *  viewer following the pointer lets it go, so its light lies where a concert card's does. */
+  rest?: number;
+  /** How much of a card's highlight shows, 0 to 1 (1 when not given): the viewer with its light switched off fades it
+   *  out where it is. */
+  glare?: number;
 }
 
 /** A card as it is drawn. */
@@ -181,6 +187,7 @@ const dimOf = (info: CardInfo): Vec2 => (info.land ? [CARD_H, CARD_W] : [CARD_W,
 export function createPainter(gl: GL, kit: Kit): Painter {
   const { progs, mesh, tex } = kit;
   let { vp, px, clock, lamp, room }: Frame = { vp: G.ident(), px: 1, clock: 0, lamp: [0, 0, 230], room: [0, 0] };
+  let rest = 1, glare = 1;
 
   let blended: Blend = "over";
   function blend(kind: Blend): void {
@@ -325,9 +332,9 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     const face = sees(8, thickness * p.s / 2, 1) ? 1 : sees(8, thickness * p.s / 2, -1) ? -1 : 0;
     if (!face) return;
     const { info } = c, sign = info.signed, ink = kit.sign(info);
-    // Light the printed margins at rest, leaving faces and reverse titles visible until the card tilts.
+    // Light the printed margins at rest, leaving faces and reverse titles visible until the card tilts (Frame.rest).
     const lamp: Vec2 = info.look === "embossed"
-      ? [light[0] + (face < 0 ? 0.32 : -0.25), light[1] - 0.30]
+      ? [light[0] + rest * (face < 0 ? 0.32 : -0.25), light[1] - rest * 0.30]
       : light;
     const g = progs.card;
     g.use();
@@ -338,7 +345,7 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     g.tex("u_matB", 4, sides.matB);
     g.tex("u_sign", 5, ink ?? tex.noise);
     g.set({
-      u_vp: vp, u_model: m, u_dim: dim, u_size: info.size, u_light: lamp,
+      u_vp: vp, u_model: m, u_dim: dim, u_size: info.size, u_light: lamp, u_away: (1 - glare) * 3,
       u_scale: info.size[0] / Math.max(1, dim[0] * p.s * px), u_on: 1,
       u_look: info.look === "embossed" ? 2 : info.look === "gift" ? 1 : 0,
       u_foilDark: info.foil.dark, u_foilLit: info.foil.lit, u_printDark: info.print.dark, u_printLit: info.print.lit,
@@ -460,7 +467,11 @@ export function createPainter(gl: GL, kit: Kit): Painter {
   }
 
   return {
-    begin(frame) { ({ vp, px, clock, lamp, room } = frame); },
+    begin(frame) {
+      ({ vp, px, clock, lamp, room } = frame);
+      rest = frame.rest ?? 1;
+      glare = frame.glare ?? 1;
+    },
     blend,
     get blended() { return blended; },
     solid, clearDepth, shadow, foil, bag, slit, beam, card, thumb, box, bits,

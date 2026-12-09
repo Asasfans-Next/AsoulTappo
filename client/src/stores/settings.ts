@@ -202,7 +202,7 @@ export interface Settings {
   /** The first-run guide's progress (src/guide.ts); replaced as a whole, never changed in place. */
   guide: Guide;
   /** A photocard looked at (panel/photo/PhotoViewer.vue) has a light that follows the pointer and leans after it; off,
-   *  the light stays put and the card is only turned by hand. */
+   *  it has no highlight and is only turned by hand. */
   photoLamp: boolean;
   /** The look of every window (src/uiTheme.ts); "aulos" is drawn only once the three Aulos skins are owned. */
   theme: UiTheme;

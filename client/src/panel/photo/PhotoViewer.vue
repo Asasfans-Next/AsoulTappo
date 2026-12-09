@@ -117,7 +117,7 @@ function sign() {
   viewer.value?.write();
   mount?.wake();
 }
-// Off, the light stays put and the card is only turned by hand (stores/settings.ts `photoLamp`).
+// Off, the card's highlight goes out and the card is only turned by hand (stores/settings.ts `photoLamp`).
 watch(() => settings.photoLamp, (on) => {
   viewer.value?.lampless(!on);
   mount?.wake();

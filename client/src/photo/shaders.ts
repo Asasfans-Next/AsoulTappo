@@ -381,6 +381,7 @@ uniform sampler2D u_base;
 uniform sampler2D u_mat;
 uniform sampler2D u_noise;
 uniform vec2 u_light;     // where the light falls, 0 to 1 across and down
+uniform float u_away;     // 0, or more to fade the highlight out where it is: every distance from the light grows by it
 uniform vec2 u_size;      // texture size in texels; the short side is 1080
 uniform float u_scale;    // texels per canvas pixel
 
@@ -450,7 +451,7 @@ void main() {
   float unit = min(u_size.x, u_size.y);
   vec2 P = q / unit;
   vec2 Lp = u_light * u_size / unit;
-  float dist = length(P - Lp);
+  float dist = length(P - Lp) + u_away;
   vec2 ld = normalize(Lp - P + vec2(1e-4));
   float hot = exp(-dist * dist / (2.0 * 0.075 * 0.075));
   float mid = exp(-dist * dist / (2.0 * 0.20 * 0.20));
@@ -467,7 +468,7 @@ void main() {
       float fine = noise3(q / 4.8).g - 0.5;
       float peel = (noise3(q / 12.0).r - 0.5) * 0.7 + fine * 0.3;
       float edge = dist + peel * 0.028;
-      float spec = min(1.0, exp(-edge * edge / (2.0 * 0.10 * 0.10)) * 1.8);
+      float spec = min(1.0, exp(-edge * edge / (2.0 * 0.07 * 0.07)) * 1.1);
       col = mix(col, LIGHT, clamp(gloss * (spec * (1.0 + fine * 0.10) + mid * 0.03), 0.0, 0.95));
 
       // The frame reflects silver along its pressed ridges where the light passes.
@@ -482,7 +483,8 @@ void main() {
       float strength = mix(0.06, 1.0, lit);
       col += pressed * strength * (max(-relief, 0.0) * 0.048 - max(relief, 0.0) * 0.058);
       col *= 1.0 - groove * strength * 0.035;
-      col = mix(col, LIGHT, groove * 0.85 * lit);
+      float glint = exp(-dist * dist / (2.0 * 0.12 * 0.12));
+      col = mix(col, LIGHT, groove * 0.6 * glint);
       float soft = exp(-dist * dist / (2.0 * 0.08 * 0.08));
       float sheen = (soft * 0.66 + mid * 0.20) * (1.0 - 0.15 * groove) * mix(1.0, 0.4, pressed);
       col = mix(col, LIGHT, clamp(matRest * sheen, 0.0, 0.9));
