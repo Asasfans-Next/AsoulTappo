@@ -202,10 +202,6 @@ const visited = kept("asoultappo.photocards.visited.v1");
 export const eventVisited = (id: string): boolean => visited.has(id);
 export const eventsFresh = computed(() => eventIds.value.some((id) => !visited.has(id)));
 export const markEventVisited = (id: string): void => visited.add(id);
-/** Once the tickets have fanned out of the key to every event (EventsKey.vue), they never do again. */
-const cues = kept("asoultappo.photocards.cues.v1");
-export const eventsFanned = computed(() => cues.has("fan"));
-export const markEventsFanned = (): void => cues.add("fan");
 
 const SEEN_KEY = "asoultappo.photocards.seen.v1";
 const read = () => { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return SEEN_KEY; } };

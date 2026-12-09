@@ -400,11 +400,4 @@ describe("going between events", () => {
     expect(s.eventsFresh.value).toBe(true);
   });
 
-  it("fans the tickets out once", async () => {
-    let s = await shop();
-    expect(s.eventsFanned.value).toBe(false);
-    s.markEventsFanned();
-    s = await shop();
-    expect(s.eventsFanned.value).toBe(true);
-  });
 });

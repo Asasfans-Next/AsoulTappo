@@ -325,7 +325,7 @@ onBeforeUnmount(() => resize?.disconnect());
       <header class="title" :style="tint">
         <div class="switch" :inert="!!poster">
           <slot name="switch" :ground="ground"><span class="ui-eyebrow">PHOTOCARDS</span></slot>
-          <EventsKey v-if="(events ?? 0) > 1" :on-poster="!!stage" :disabled="busy" :cue="!still" @open="emit('events')" />
+          <EventsKey v-if="(events ?? 0) > 1" :on-poster="!!stage" :disabled="busy" @open="emit('events')" />
         </div>
         <EventStep :on-poster="!!stage" :disabled="busy" :away="!!poster">
         <Transition name="head" mode="out-in" :css="!reducedMotion" @enter="onTitle">
@@ -340,7 +340,6 @@ onBeforeUnmount(() => resize?.disconnect());
                 <i class="gleam" aria-hidden="true"></i>
               </button>
             </div>
-            <h3 v-if="!$slots.side" class="small">官周小卡</h3>
           </div>
           <h3 v-else ref="titleEl">官周小卡</h3>
         </Transition>
@@ -535,8 +534,7 @@ h3 {
   from { background-position: 130% 0; }
   to { background-position: -30% 0; }
 }
-/* The pool's name, or the switch to the event's poster, by the title's foot. */
-h3.small,
+/* The switch to the event's poster, by the title's foot. */
 .staged .side {
   position: absolute;
   right: 0;
@@ -548,12 +546,6 @@ h3.small,
 .side {
   margin-top: 2px;
 }
-h3.small {
-  font: 800 var(--fs-strong)/1 var(--font);
-  letter-spacing: 0.1em;
-  color: #fff;
-  text-shadow: 0 1px 8px color-mix(in srgb, var(--poster-dark, #10062e) 80%, transparent);
-}
 /* The pools' keys, then the key to every event of this one: the pool, then which of its events. */
 .switch {
   display: flex;
@@ -562,7 +554,6 @@ h3.small {
 }
 /* While the key visual is seen by itself what lies on it is out of the way; then it comes back, the box first. */
 .staged .switch,
-.staged .small,
 .staged .side,
 .staged .sheet,
 .staged .strip {
@@ -572,7 +563,6 @@ h3.small {
   transition-delay: 740ms, 700ms;
 }
 .poster .switch,
-.poster .small,
 .poster .side,
 .poster .sheet,
 .poster .strip {
@@ -1019,12 +1009,6 @@ h3.small {
   }
   .pass {
     --pass-h: 84px;
-  }
-}
-/* The tab says it too. */
-@container panel (max-width: 900px) {
-  h3.small {
-    display: none;
   }
 }
 @container panel (max-width: 820px) {
