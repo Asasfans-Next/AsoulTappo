@@ -151,6 +151,9 @@ export interface CheckinResult extends PlayerStatus {
 /** This month's check-ins; days are China dates (YYYY-MM-DD), prize an index into economy.checkin.prizes. */
 export interface CheckinMonth {
   today: string;
+  /** The month the days are of ("YYYY-MM"); missing on servers from before months could be asked for, which only
+   *  answer today's. */
+  month?: string;
   available: boolean;
   days: { day: string; prize: number; shards: number }[];
 }
@@ -387,7 +390,8 @@ export class Api {
   /** A page of the save's own drops; [before] is the `next` of the page before. */
   history = (before?: number) =>
     this.call<DropHistory>("GET", `/api/resonance/history${before ? `?before=${before}` : ""}`);
-  checkinMonth = () => this.call<CheckinMonth>("GET", "/api/checkin");
+  checkinMonth = (month?: string) =>
+    this.call<CheckinMonth>("GET", month ? `/api/checkin?month=${encodeURIComponent(month)}` : "/api/checkin");
   checkin = () => this.call<CheckinResult>("POST", "/api/checkin");
   claimUpdateReward = () => this.call<UpdateRewardResult>("POST", "/api/update-reward");
   scratchState = () => this.call<ScratchState>("GET", "/api/scratch");

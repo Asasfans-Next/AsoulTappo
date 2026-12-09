@@ -4,7 +4,7 @@
 // (schedule/CheckinStage.vue), and once today's card has turned the stage folds down into the small calendar. In the
 // small calendar each day checked in has its corner folded in its prize's colour, and carries a ticket for each
 // broadcast the save stayed with (one to make up for, dashed).
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from "vue";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   FOLLOWABLE_MEMBER_IDS,
@@ -15,7 +15,8 @@ import {
 import { copyText } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
 import { isEventFollowed, liveCalendar, loadLiveCalendar } from "../stores/liveCalendar";
-import { checkins, loadCheckins, online, status } from "../stores/player";
+import { checkins, loadCheckinMonth, loadCheckins, online, status } from "../stores/player";
+import type { CheckinMonth } from "../net/api";
 import { prizeTone } from "./checkin";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
@@ -386,10 +387,10 @@ async function closeStage(how: "fold" | "fade" = "fold"): Promise<void> {
     surfacing.value = true;
     await at.fade();
   } else if (at && pageActive.value && !reducedMotion.value) {
-    // The day just checked in has to be in the small calendar to land in.
+    // The day just checked in has to be in the small calendar to land in; a month looked back over is already there.
     const day = checkins.value?.today ?? todayKey.value;
     const p = parseDateKey(day);
-    if (p && (p.year !== viewYear.value || p.month !== viewMonth.value)) {
+    if (p && !reviewing.value && (p.year !== viewYear.value || p.month !== viewMonth.value)) {
       viewYear.value = p.year;
       viewMonth.value = p.month;
       await nextTick();
@@ -397,8 +398,8 @@ async function closeStage(how: "fold" | "fade" = "fold"): Promise<void> {
     const to = foldTarget();
     landing.value = true;
     if (to) {
-      const square = to.cells.get(day);
-      setTimeout(() => squash(square), FOLD_MS - 40);
+      const square = reviewing.value ? undefined : to.cells.get(day);
+      if (square) setTimeout(() => squash(square), FOLD_MS - 40);
       await at.fold(to);
     } else {
       await at.fade();
@@ -456,8 +457,68 @@ watch(() => [status.value?.player, status.value?.checkin?.available, online.valu
   if (!pageActive.value || !player || !on) return;
   if (player !== was || (open && wasOpen === false) || !checkins.value) void loadCheckins();
 });
-/** Each day checked in this month, by date: the tone of its prize. */
-const checked = computed(() => new Map((checkins.value?.days ?? []).map((d) => [d.day, prizeTone(d.prize)])));
+// ---------------------------------------------------------------- earlier months, and looking back over one
+/** The month of today's check-in ("YYYY-MM"). */
+const checkinMonth = computed(() => checkins.value?.today.slice(0, 7) ?? "");
+const viewKey = computed(() => `${viewYear.value}-${String(viewMonth.value).padStart(2, "0")}`);
+/** Earlier months' check-ins as read while the small calendar turned to them, by month. */
+const pastMonths = shallowRef(new Map<string, CheckinMonth>());
+/** The record of `month`: this month's, an earlier one once read, or none. */
+function recordOf(month: string): CheckinMonth | null {
+  return month === checkinMonth.value ? checkins.value : pastMonths.value.get(month) ?? null;
+}
+const reading = new Set<string>();
+async function readMonth(month: string): Promise<void> {
+  if (!month || !checkinMonth.value || month >= checkinMonth.value || pastMonths.value.has(month) || reading.has(month)) return;
+  reading.add(month);
+  try {
+    const record = await loadCheckinMonth(month);
+    if (record) pastMonths.value = new Map(pastMonths.value).set(month, record);
+  } finally {
+    reading.delete(month);
+  }
+}
+watch([viewKey, checkinMonth], ([month]) => void readMonth(month), { immediate: true });
+// Another save, or another day's numbering (the check-in's time zone), reads the months again.
+watch(() => status.value?.player, () => (pastMonths.value = new Map()));
+/** Each day checked in, by date: the tone of its prize. */
+const checked = computed(() => new Map(
+  [...(checkins.value?.days ?? []), ...[...pastMonths.value.values()].flatMap((m) => m.days)].map((d) => [d.day, prizeTone(d.prize)])));
+/** The month the check-in card looks back over while it does; none while it is today's check-in or put away. */
+const reviewing = ref<string | null>(null);
+/** The small calendar's month pressed: today's check-in while it waits, else the card opens to look back over the month
+ *  shown. */
+async function openCheckinCard(): Promise<void> {
+  if (staged.value || !online.value) return;
+  if (!checkins.value) await loadCheckins();
+  if (!pageActive.value) return;
+  if (checkinWaits.value) {
+    reviewing.value = null;
+    openStage(foldTarget());
+    return;
+  }
+  const month = checkinMonth.value && viewKey.value > checkinMonth.value ? checkinMonth.value : viewKey.value;
+  if (month !== viewKey.value) {
+    const p = parseDateKey(`${month}-01`)!;
+    viewYear.value = p.year;
+    viewMonth.value = p.month;
+    await nextTick();
+  }
+  reviewing.value = month;
+  openStage(foldTarget());
+}
+/** The card turned to another month: the small calendar under it turns along, for the card to fold back into. */
+function turnReview(month: string): void {
+  if (!reviewing.value || !checkinMonth.value || month > checkinMonth.value) return;
+  const p = parseDateKey(`${month}-01`);
+  if (!p) return;
+  reviewing.value = month;
+  viewYear.value = p.year;
+  viewMonth.value = p.month;
+}
+watch(staged, (on) => {
+  if (!on) reviewing.value = null;
+});
 
 // ---------------------------------------------------------------- the live tickets, on the days and on the broadcasts
 const stubOf = computed(() => new Map((ticketFolder.value?.tickets ?? []).map((t) => [t.eventId, t])));
@@ -526,10 +587,12 @@ onBeforeUnmount(() => {
     <aside class="side-col ui-scroll" aria-label="日历与筛选" :inert="staged">
       <section class="cal-card" data-rise>
         <header ref="calHeadEl" class="cal-head">
-          <div class="cal-title">
+          <!-- The month is a key: it opens the check-in card, today's while it waits, else this month's record. -->
+          <button type="button" class="cal-title" :title="checkinWaits ? '签到' : '签到记录'"
+            :aria-label="`${viewYear}年${viewMonth}月，${checkinWaits ? '签到' : '查看签到记录'}`" @click="openCheckinCard">
             <span class="cal-eyebrow" aria-hidden="true">CALENDAR</span>
-            <h2 class="cal-month"><b>{{ viewMonth }}</b>月<small>{{ viewYear }}</small></h2>
-          </div>
+            <span class="cal-month"><b>{{ viewMonth }}</b>月<small>{{ viewYear }}</small></span>
+          </button>
           <div class="cal-nav">
             <button type="button" class="ui-btn small cal-key" aria-label="上个月" title="上个月" @click="stepMonth(-1)">
               <Icon name="back" :size="14" />
@@ -889,7 +952,10 @@ onBeforeUnmount(() => {
     </Modal>
 
     <!-- While today's check-in waits: the calendar card at full size, folded into the small one once it is done. -->
-    <CheckinStage v-if="staged" ref="stage" :from="unfoldFrom" @busy="onStageBusy" @signed="onSigned" />
+    <CheckinStage
+      v-if="staged" ref="stage" :from="unfoldFrom" :review="reviewing" :record="reviewing ? recordOf(reviewing) : null"
+      @busy="onStageBusy" @signed="onSigned" @month="turnReview" @close="closeStage()"
+    />
   </div>
 </template>
 
@@ -964,7 +1030,27 @@ onBeforeUnmount(() => {
 .cal-title {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: translate var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+}
+.cal-title:hover {
+  translate: 0 -1px;
+  filter: brightness(1.06);
+}
+.cal-title:active {
+  translate: 0 1px;
+}
+.cal-title:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: var(--radius-s);
 }
 .cal-eyebrow {
   font: 800 10px/1 var(--font-latin);

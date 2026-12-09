@@ -11,16 +11,18 @@ export interface DayCell {
   won?: { prize: number; shards: number };
 }
 
-/** The month of `today`, Monday first. null pads the first and last week. */
+/** The record's month (today's when it names none), Monday first. null pads the first and last week. */
 export function monthCells(month: CheckinMonth): (DayCell | null)[] {
-  const [y, m, today] = month.today.split("-").map(Number) as [number, number, number];
+  const shown = month.month ?? month.today.slice(0, 7);
+  const [y, m] = shown.split("-").map(Number) as [number, number];
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const won = new Map(month.days.map((d) => [d.day, { prize: d.prize, shards: d.shards }]));
   const cells: (DayCell | null)[] = Array.from({ length: lead }, () => null);
   for (let day = 1; day <= length; day++) {
-    const date = `${month.today.slice(0, 8)}${String(day).padStart(2, "0")}`;
-    cells.push({ day, date, when: day < today ? "past" : day === today ? "today" : "future", won: won.get(date) });
+    const date = `${shown}-${String(day).padStart(2, "0")}`;
+    const when = date < month.today ? "past" : date === month.today ? "today" : "future";
+    cells.push({ day, date, when, won: won.get(date) });
   }
   while (cells.length % 7) cells.push(null);
   return cells;

@@ -2,7 +2,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { windowLabel, type WindowLabel } from "../composables/tauri";
 import { sendSettingsNow } from "./settingsSync";
 
-export type DesktopAction = "sync" | "resonate" | "craftItem" | "checkin" | "claimUpdateRewards" | "loadCheckins" |
+export type DesktopAction = "sync" | "resonate" | "craftItem" | "checkin" | "claimUpdateRewards" | "loadCheckins" | "loadCheckinMonth" |
   "loadScratch" | "buyScratch" | "revealScratch" | "sendEmote" | "createRoom" | "joinRoom" | "leaveRoom" | "tidyRemotes" |
   "setAccount" | "setRoomPublic" | "setRoomName" | "kickMember" | "loadPublicRooms" | "inviteDuel" | "loadProfile" | "loadBoard" |
   "loadRanks" | "loadBoardProfile" | "loadEconomy" | "loadHistory" | "park" | "beginPomodoro" | "endPomodoro" | "tryReminder" | "todo" | "todoSync" | "raceSync" | "ddz" | "feedback" | "loadDdzLobby" |

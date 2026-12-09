@@ -388,6 +388,7 @@ export async function initDesktop(): Promise<() => void> {
         case "checkin": result = await player.checkin(); break;
         case "claimUpdateRewards": result = await player.claimUpdateRewards(); break;
         case "loadCheckins": await player.loadCheckins(); break;
+        case "loadCheckinMonth": result = await player.loadCheckinMonth(args[0] as string); break;
         case "loadScratch": await player.loadScratch(); break;
         case "buyScratch": result = await player.buyScratch(); break;
         case "revealScratch": result = await player.revealScratch(args[0] as number); break;

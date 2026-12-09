@@ -668,6 +668,14 @@ export async function loadCheckins(): Promise<void> {
   if (month) checkins.value = month;
 }
 
+/** The check-ins of `month` ("YYYY-MM"), for looking back over the calendar; null when the request failed or the
+ *  server only answers this month (from before months could be asked for). Not kept: the calendar keeps what it read. */
+export async function loadCheckinMonth(month: string): Promise<CheckinMonth | null> {
+  if (isMirrorWindow) return requestDesktop<CheckinMonth | null>("loadCheckinMonth", month);
+  const r = await call((api) => api.checkinMonth(month));
+  return r && (r.month ?? r.today.slice(0, 7)) === month ? r : null;
+}
+
 let checkingIn = false;
 
 /** Checks in for today. null when the request failed or today was taken on another device; the month reloads then. */

@@ -11,6 +11,9 @@ let lastLine = "";
 // the turn is over. The page then folds the stage into the small calendar (fold): the coral and the white close in on
 // the small calendar's head and sheet, today's card and the week fly into their squares, and the rest fades. Pressing
 // today's square while it waits opens the stage back out of the small calendar (`from`).
+// Once today is done the card can still be opened from the small calendar's month to look back over a month (`review`):
+// the same card, its head the month and what it paid, its sheet the whole month with each day's 阿草 and shards. It
+// turns to another month on its keys (`month`) and folds back on its title, its last key or Escape (`close`).
 // The coral and the white are two flat layers under the type, so folding them only moves their edges (clip-path).
 // Days are the server's China days (checkin.ts).
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
@@ -21,11 +24,17 @@ import { reducedMotion } from "../../stores/theme";
 import { ACHAO } from "../../ui/achao";
 import Icon from "../../ui/Icon.vue";
 import { EASE_IN_OUT, bump } from "../../ui/motion";
-import { pickLine, prizeTone, reactionOf, weekCells, weekdayName } from "../checkin";
+import type { CheckinMonth } from "../../net/api";
+import { monthCells, pickLine, prizeTone, reactionOf, weekCells, weekdayName } from "../checkin";
 import { CLEAR_AT, CLEAR_MS, FOLD_MS, UNFOLD_MS, boxIn, flight, insetOf, type Box, type FoldTarget } from "./checkinFold";
 
-const props = defineProps<{ from?: FoldTarget | null }>();
-const emit = defineEmits<{ busy: [on: boolean]; signed: [] }>();
+const props = defineProps<{
+  from?: FoldTarget | null;
+  /** The month looked back over ("YYYY-MM"), and its record once read; no month for today's check-in. */
+  review?: string | null;
+  record?: CheckinMonth | null;
+}>();
+const emit = defineEmits<{ busy: [on: boolean]; signed: []; month: [month: string]; close: [] }>();
 
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 /** Day tags in the tone of the prize: gold, wine, coral. */
@@ -67,11 +76,13 @@ const hostEl = ref<HTMLElement>();
 const cardEl = ref<HTMLElement>();
 const weekdaysEl = ref<HTMLElement>();
 const errorEl = ref<HTMLElement>();
+const tallyEl = ref<HTMLElement>();
+const navEl = ref<HTMLElement>();
 
 const calm = computed(() => reducedMotion.value);
-const month = computed(() => checkins.value);
+const month = computed(() => (props.review ? props.record ?? null : checkins.value));
 const week = computed(() => (month.value ? weekCells(month.value) : []));
-const today = computed(() => month.value?.today ?? "");
+const today = computed(() => checkins.value?.today ?? month.value?.today ?? "");
 const dayNo = computed(() => Number(today.value.slice(8, 10)) || 0);
 const monthNo = computed(() => Number(today.value.slice(5, 7)) || 0);
 const weekday = computed(() => (today.value ? weekdayName(today.value) : ""));
@@ -89,7 +100,34 @@ const turning = ref(false);
 const jolt = ref(false);
 /** 阿草 keeps its refusal until the card shows today's face. */
 const holding = ref(false);
-const hostFace = computed(() => (holding.value || !result.value ? HOST_IDLE : reactionOf(result.value.prize)));
+const hostFace = computed(() => {
+  if (props.review) {
+    const last = month.value?.days.at(-1);
+    return last ? reactionOf(last.prize) : HOST_IDLE;
+  }
+  return holding.value || !result.value ? HOST_IDLE : reactionOf(result.value.prize);
+});
+
+// ---------------------------------------------------------------- looking back over a month
+const thisMonth = computed(() => today.value.slice(0, 7));
+const reviewYear = computed(() => props.review?.slice(0, 4) ?? "");
+const reviewNo = computed(() => Number(props.review?.slice(5, 7)) || 0);
+/** The month looked back over, its days blank until its record is read. */
+const cells = computed(() =>
+  props.review ? monthCells(month.value ?? { today: today.value, month: props.review, available: false, days: [] }) : []);
+const rows = computed(() => Math.max(1, cells.value.length / 7));
+/** The month `by` months from the one looked back over. */
+function stepped(by: number): string {
+  const [y, m] = (props.review ?? thisMonth.value).split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+function onKey(e: KeyboardEvent): void {
+  if (props.review && e.key === "Escape") {
+    e.preventDefault();
+    emit("close");
+  }
+}
 /** The month's tally beside the card; today's prize joins it as the face comes round. */
 const shownDays = computed(() => signedDays.value - (holding.value && result.value ? 1 : 0));
 const shownShards = computed(() => monthShards.value - (holding.value && result.value ? result.value.shards : 0));
@@ -192,7 +230,7 @@ async function fold(to: FoldTarget): Promise<void> {
   ], move);
   // What has no square of its own fades where it is; 阿草 ducks behind the sheet before the sheet moves off it.
   const away = { duration: 200, easing: EASE_IN, fill: "forwards" } as const;
-  for (const part of [shade.value, weekdaysEl.value, errorEl.value, daysStat.value, shardsStat.value]) {
+  for (const part of [shade.value, weekdaysEl.value, errorEl.value, daysStat.value, shardsStat.value, tallyEl.value, navEl.value]) {
     play(part, [{ opacity: 1 }, { opacity: 0 }], away);
   }
   play(titleEl.value, [{ opacity: 1 }, { opacity: 0, transform: "scale(0.9)" }], away);
@@ -200,7 +238,7 @@ async function fold(to: FoldTarget): Promise<void> {
   dayEls().forEach((day, i) => {
     const square = to.cells.get(day.dataset.date ?? "");
     // Today's square on the sheet is only the card's place: the card itself goes.
-    if (square && day.dataset.date !== today.value) flyTo(day, boxIn(square, el), i * 18);
+    if (square && (day.dataset.date !== today.value || !cardEl.value)) flyTo(day, boxIn(square, el), i * (props.review ? 6 : 18));
     else play(day, [{ opacity: 1 }, { opacity: 0 }], { ...away, duration: 160 });
   });
   const square = to.cells.get(today.value);
@@ -241,7 +279,9 @@ function unfold(from: FoldTarget): void {
     { clipPath: insetOf(boxIn(sheetEl.value!, el), w, h, SHEET_ROUND), opacity: 1 },
   ], open);
   const late = [{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }];
-  for (const part of [shade.value, titleEl.value, weekdaysEl.value, daysStat.value, shardsStat.value]) play(part, late, open);
+  for (const part of [shade.value, titleEl.value, weekdaysEl.value, daysStat.value, shardsStat.value, tallyEl.value, navEl.value]) {
+    play(part, late, open);
+  }
   play(hostEl.value, [{ translate: "0 72%", opacity: 0 }, { translate: "0 0", opacity: 1 }],
     { duration: 460, delay: UNFOLD_MS * 0.6, easing: EASE_POP, fill: "backwards" });
   const comeFrom = (part: HTMLElement, square: Element | undefined, delay: number) => {
@@ -253,7 +293,8 @@ function unfold(from: FoldTarget): void {
       { transform: "none", opacity: 1 },
     ], { duration: UNFOLD_MS - delay, delay, easing: EASE_IN_OUT, fill: "backwards" });
   };
-  dayEls().forEach((day, i) => comeFrom(day, day.dataset.date === today.value ? undefined : from.cells.get(day.dataset.date ?? ""), i * 16));
+  dayEls().forEach((day, i) => comeFrom(day, day.dataset.date === today.value && cardEl.value ? undefined : from.cells.get(day.dataset.date ?? ""),
+    i * (props.review ? 6 : 16)));
   if (cardEl.value) comeFrom(cardEl.value, from.cells.get(today.value), 0);
 }
 
@@ -262,8 +303,10 @@ defineExpose({ deal, fold, fade, finish });
 onMounted(() => {
   sfx.prime();
   if (props.from) unfold(props.from);
+  window.addEventListener("keydown", onKey);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKey);
   timers.forEach(clearTimeout);
   timers = [];
   finish();
@@ -271,14 +314,42 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="checkin-stage" :class="{ calm, jolt, dealing }">
+  <div ref="root" class="checkin-stage" :class="{ calm, jolt, dealing, review: !!review }" :data-overlay="review ? '' : undefined">
     <i ref="shade" class="layer shade" aria-hidden="true"></i>
     <i ref="headLayer" class="layer head-layer" aria-hidden="true"></i>
     <i ref="sheetLayer" class="layer sheet-layer" aria-hidden="true"></i>
 
-    <section class="stage" aria-label="今日签到">
+    <section class="stage" :aria-label="review ? '签到记录' : '今日签到'">
       <header ref="headEl" class="head">
-        <div ref="titleEl" class="title">
+        <!-- Looking back: the month, folded back by pressing it, and what it paid. -->
+        <div v-if="review" ref="titleEl" class="title">
+          <button type="button" class="month-key" title="收起" aria-label="收起签到记录" @click="emit('close')">
+            <span class="eyebrow" aria-hidden="true">CHECK-IN</span>
+            <span class="date">
+              <b>{{ reviewNo || "–" }}</b>
+              <span class="when"><em>月</em><small>{{ reviewYear }}</small></span>
+            </span>
+          </button>
+          <p ref="tallyEl" class="tally">
+            <span>已签<b>{{ signedDays }}</b>天</span>
+            <span><Icon name="shard" :size="18" /><b>{{ monthShards.toLocaleString("en-US") }}</b></span>
+          </p>
+        </div>
+        <nav v-if="review" ref="navEl" class="review-nav" aria-label="翻月">
+          <button type="button" class="ui-btn small nav-key" aria-label="上个月" title="上个月" @click="emit('month', stepped(-1))">
+            <Icon name="back" :size="14" />
+          </button>
+          <button type="button" class="ui-btn small nav-key now-key" title="回到本月" :disabled="review === thisMonth"
+            @click="emit('month', thisMonth)">今</button>
+          <button type="button" class="ui-btn small nav-key" aria-label="下个月" title="下个月" :disabled="review >= thisMonth"
+            @click="emit('month', stepped(1))">
+            <Icon name="forward" :size="14" />
+          </button>
+          <button type="button" class="ui-btn small nav-key" aria-label="收起" title="收起" @click="emit('close')">
+            <Icon name="shrink" :size="14" />
+          </button>
+        </nav>
+        <div v-else ref="titleEl" class="title">
           <span class="eyebrow" aria-hidden="true">CHECK-IN</span>
           <h2 class="date">
             <b>{{ dayNo || "–" }}</b>
@@ -291,7 +362,29 @@ onBeforeUnmount(() => {
       </header>
 
       <div ref="sheetEl" class="sheet">
-        <div class="seat">
+        <!-- Looking back: the whole month, each day as the week shows it. -->
+        <div v-if="review" class="month">
+          <ol ref="weekdaysEl" class="weekdays" aria-hidden="true">
+            <li v-for="(w, i) in WEEKDAYS" :key="w" :class="{ weekend: i >= 5 }">{{ w }}</li>
+          </ol>
+          <ol class="days month-days" :style="{ '--rows': rows }">
+            <li
+              v-for="(c, i) in cells" :key="c ? c.date : `pad-${i}`" :data-date="c?.date"
+              :class="c ? [c.when, { weekend: i % 7 >= 5, missed: c.when === 'past' && !c.won }] : 'pad'"
+              :aria-label="c ? `${c.day}日${c.won ? `，${c.won.shards} 碎片` : ''}` : undefined"
+            >
+              <span v-if="c?.won" class="tile" :class="frameOf(c.won.prize)">
+                <span class="num">{{ c.day }}</span>
+                <span class="won">
+                  <img :src="ACHAO[reactionOf(c.won.prize)]" alt="" draggable="false" :style="{ rotate: leanOf(c.day) }" />
+                  <b class="ui-tag amount" :class="tagOf(c.won.prize)">{{ c.won.shards }}</b>
+                </span>
+              </span>
+              <span v-else-if="c" class="num">{{ c.day }}</span>
+            </li>
+          </ol>
+        </div>
+        <div v-else class="seat">
           <p ref="daysStat" class="stat">已签<b>{{ shownDays }}</b>天</p>
           <!-- Today: a sealed card, the stage's one key. -->
           <button
@@ -328,7 +421,7 @@ onBeforeUnmount(() => {
           <p v-if="error" ref="errorEl" class="ui-error" role="alert">{{ error }}</p>
         </div>
 
-        <div class="week">
+        <div v-if="!review" class="week">
           <ol ref="weekdaysEl" class="weekdays" aria-hidden="true">
             <li v-for="(w, i) in WEEKDAYS" :key="w" :class="{ weekend: i >= 5 }">{{ w }}</li>
           </ol>
@@ -1005,5 +1098,132 @@ onBeforeUnmount(() => {
 .calm .card.open::before {
   opacity: 0.6;
   animation: none;
+}
+
+/* ---- looking back over a month: a lower head with the month and its tally, the whole month on the sheet */
+.checkin-stage.review {
+  --head-h: 148px;
+}
+.review .head {
+  padding: 18px 24px 16px 28px;
+}
+.review .title {
+  gap: 10px;
+}
+/* The month folds the card back: a key in the coral, lifting and brightening like the other keys. */
+.month-key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: translate var(--dur-fast, 160ms) var(--ease-out), filter var(--dur-fast, 160ms) var(--ease-out);
+}
+.month-key:hover {
+  translate: 0 -1px;
+  filter: brightness(1.06);
+}
+.month-key:active {
+  translate: 0 1px;
+}
+.month-key:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: var(--radius-s);
+}
+.review .date {
+  margin-top: 10px;
+}
+.review .date b {
+  font-size: 84px;
+}
+.tally {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 0;
+  font: 800 var(--fs-label)/1 var(--font);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tally span {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.tally b {
+  font: 800 var(--fs-strong)/1 var(--font-latin);
+  color: #fff;
+}
+.tally svg {
+  align-self: center;
+  color: #fff;
+}
+.review-nav {
+  position: absolute;
+  z-index: 3;
+  top: 18px;
+  right: 22px;
+  display: flex;
+  gap: 4px;
+}
+.nav-key {
+  --key-lip: var(--c-600);
+  --key-lip-h: 2px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+}
+.now-key {
+  color: var(--coral-ink);
+}
+.review .host {
+  right: 190px;
+  bottom: -46px;
+  height: 168px;
+  max-width: 168px;
+}
+.month {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 16px;
+}
+.month-days {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 8px;
+}
+.month-days li {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+.month-days .pad {
+  border: 0;
+}
+.month-days li > .num {
+  font-size: 22px;
+}
+.month-days .won {
+  inset: 3px 3px 2px;
+}
+.month-days .amount {
+  margin-top: -10px;
+  padding: 0 5px;
+  font-size: var(--fs-caption);
+  line-height: 16px;
+}
+.month-days .tile .num {
+  left: 6px;
+  top: 4px;
+  font-size: var(--fs-caption);
 }
 </style>
