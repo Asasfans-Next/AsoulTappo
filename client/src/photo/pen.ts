@@ -1,9 +1,7 @@
 // The pen writing a signature: where its tip is, and how bright the light on it.
+import { LIFT } from "./art";
 import { clamp, lerp } from "./math";
 import type { CardModel } from "./painter";
-
-/** Further apart than this, in texels, the pen was lifted and set down somewhere else. */
-const LIFT = 90;
 
 export function movePen(c: CardModel, dt: number): void {
   const path = c.info.signed?.tip;

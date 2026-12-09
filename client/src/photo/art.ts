@@ -190,6 +190,28 @@ export function memberLight(kind: PhotoKind | "sign", look?: StageLook): { tones
 }
 const templateOf = (card: string) => card.replace(/-\d+$/, "");
 
+/** Further apart than this, in texels, the pen was lifted and set down somewhere else. */
+export const LIFT = 90;
+/** The pen's path is measured at this many even steps of its time, as the first series' signatures have it: a path
+ *  given at finer steps would count every small turn and come out longer than it looks. */
+const PATH_STEPS = 120;
+/** Texels a millisecond: no signature is written slower than this. The first series' slowest writes about it. */
+export const PEN_PACE = 2;
+/** How far the pen goes on the card while it writes, in texels, the way into the air left out. */
+export function penPath(tip: readonly (Vec2 | null)[]): number {
+  const last = tip.length - 1, steps = Math.min(PATH_STEPS, last);
+  let sum = 0;
+  for (let i = 1; i <= steps; i++) {
+    const a = tip[Math.round(((i - 1) * last) / steps)], b = tip[Math.round((i * last) / steps)];
+    const d = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : LIFT;
+    if (d < LIFT) sum += d;
+  }
+  return sum;
+}
+/** How long a signature takes to write: its own time, but at least [PEN_PACE]. A signature recorded at the pace of its
+ *  original drawing is sped up to it, so one member's is written about as fast as another's. */
+export const writeMs = (ms: number, tip: readonly (Vec2 | null)[]): number => Math.min(ms, Math.ceil(penPath(tip) / PEN_PACE));
+
 function stageOf(id: string, look: StageLook | undefined): StageArt | null {
   const url = (path: string): string | undefined => stages[`../assets/photocards/${id}/${path}.webp`];
   const focus: string[] = [];
@@ -210,7 +232,7 @@ function build(id: string): SeriesArt | null {
   const signs: Record<string, SignArt> = {};
   for (const [member, s] of Object.entries(sheet.signs)) {
     const uv: Vec4 = [s.box[0] / 1080, s.box[1] / 1720, s.box[2] / 1080, s.box[3] / 1720];
-    signs[member] = { member, url: url(`sign/${member}`), box: s.box, uv, ms: s.ms, tip: s.tip };
+    signs[member] = { member, url: url(`sign/${member}`), box: s.box, uv, ms: writeMs(s.ms, s.tip), tip: s.tip };
   }
   const cards: CardInfo[] = [];
   for (const { id: card, kind, characters } of series.cards) {

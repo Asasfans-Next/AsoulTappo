@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { manifest } from "../manifest";
 import { photoItemsOf } from "../photocards";
-import { OPEN_ART, seriesArt, type CardInfo } from "./art";
+import firstSheet from "../assets/photocards/asoul2026/cards.json";
+import { OPEN_ART, PEN_PACE, penPath, seriesArt, writeMs, type CardInfo } from "./art";
 import { photoInk } from "./thumbs";
 
 const all = manifest.photocards.flatMap((s) => {
@@ -33,6 +34,24 @@ describe("the art of the photocards", () => {
       expect(url).not.toBe(theirs);
       expect(mine).toEqual(same);
     }
+  });
+
+  it("writes every signature at about the first series' pace, and the first series' at their own time", () => {
+    for (const [member, s] of Object.entries(firstSheet.signs)) expect(seriesArt("asoul2026")!.signs[member].ms).toBe(s.ms);
+    const times = all.flatMap(({ art }) => Object.values(art.signs).map((s) => s.ms));
+    for (const { art } of all) {
+      for (const sign of Object.values(art.signs)) {
+        expect(penPath(sign.tip) / sign.ms).toBeGreaterThanOrEqual(PEN_PACE * 0.999);
+        expect(sign.ms).toBeLessThan(1.25 * Math.max(...Object.values(firstSheet.signs).map((s) => s.ms)));
+      }
+    }
+    expect(Math.min(...times)).toBeGreaterThan(1000);
+    // A recording at the speed it was drawn, ten seconds and more, is sped up to the pace.
+    const slow: [number, number][] = Array.from({ length: 1201 }, (_, i) => [i * 4, 0]);
+    expect(writeMs(12000, slow)).toBe(Math.ceil(penPath(slow) / PEN_PACE));
+    expect(penPath(slow)).toBeCloseTo(4800);
+    expect(writeMs(1500, slow)).toBe(1500);
+    expect(penPath([[0, 0], null, [10, 0], [200, 0], [205, 0]])).toBe(5);
   });
 
   it("colours only the Shining Stage box with a picture", () => {
