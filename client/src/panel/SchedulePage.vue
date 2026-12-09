@@ -526,6 +526,35 @@ watch(staged, (on) => {
   if (!on) reviewing.value = null;
 });
 
+// ---------------------------------------------------------------- switching the view (当天 / 周议程 / 票夹)
+// The view shown goes out away from the key pressed and the new one comes in from that key's side (`.view-*`). Vue's
+// out-in mode renders only the latest view once the old one is out, so a key pressed mid-switch ends on its own view.
+// Out of sight, under the check-in stage, or with reduced motion, the view changes at once.
+const agendaScrollEl = ref<HTMLElement>();
+const viewMotion = computed(() => !reducedMotion.value && pageActive.value && !staged.value && !landing.value && !surfacing.value);
+/** The view on screen or coming in, which the next switch goes from; and the way the last one went out. */
+let viewShown: AgendaMode = agendaMode.value;
+let viewLeftDir = 1;
+/** 1 when `to`'s key is right of the view on screen, -1 when left of it; back to the view going out, the way it went. */
+function viewDirTo(to: AgendaMode): number {
+  if (to === viewShown) return -viewLeftDir;
+  const ids = MODE_TABS.value.map((t) => t.id);
+  return ids.indexOf(to) < ids.indexOf(viewShown) ? -1 : 1;
+}
+function onViewBeforeLeave(el: Element): void {
+  const view = el as HTMLElement;
+  viewLeftDir = viewDirTo(agendaMode.value);
+  view.style.setProperty("--dir", String(viewLeftDir));
+  // Its keys stop taking presses on the way out.
+  view.inert = true;
+}
+function onViewBeforeEnter(el: Element): void {
+  (el as HTMLElement).style.setProperty("--dir", String(viewDirTo(agendaMode.value)));
+  viewShown = agendaMode.value;
+  // Each view starts at its top; the one before is already gone.
+  if (agendaScrollEl.value) agendaScrollEl.value.scrollTop = 0;
+}
+
 // ---------------------------------------------------------------- the live tickets, on the days and on the broadcasts
 const stubOf = computed(() => new Map((ticketFolder.value?.tickets ?? []).map((t) => [t.eventId, t])));
 const offerOf = computed(() => new Map((ticketFolder.value?.makeupOffers ?? []).map((t) => [t.eventId, t])));
@@ -791,7 +820,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <div class="agenda-scroll ui-scroll">
+      <div ref="agendaScrollEl" class="agenda-scroll ui-scroll">
         <div v-if="liveCalendar.snapshot?.stale" class="stale-bar" role="status">
           <Icon name="info" :size="14" />
           <span>当前为缓存日程</span>
@@ -818,80 +847,26 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <TicketFolder
-          v-if="agendaMode === 'tickets'" :year="viewYear" :month="viewMonth" :events="allEvents" :now-sec="nowSec"
-          @makeup="makeupFor = $event" @day="selectDay($event)"
-        />
-        <p v-else-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
-
-        <!-- Single-day mode -->
-        <template v-else-if="agendaMode === 'day'">
-          <div v-if="dayAgenda.dayEvents.length" class="ticket-list">
-            <LiveTicketCard
-              v-for="ev in dayAgenda.dayEvents"
-              :key="ev.id"
-              :event="ev"
-              :members="membersMap"
-              :now-sec="nowSec"
-              :page-active="pageActive"
-              :stub="stubOf.get(ev.id)"
-              :stub-no="numbers.get(ev.id)"
-              :offer="offerOf.get(ev.id)"
-              :buying="ticketBuying || ticketsLoading"
-              @makeup="makeupFor = $event"
-              @select="openDetail"
-              @link-error="onLinkError"
-              @manage-follow="reminderOpen = true"
+        <!-- The view picked under the heading: the one shown goes out away from the key pressed, and the new one comes in
+             from its side (viewDirTo). Without motion it is swapped at once: out-in with no transition to wait for
+             would re-render inside its own patch, so then the default mode is used. -->
+        <Transition
+          name="view" :mode="viewMotion ? 'out-in' : 'default'" :css="viewMotion"
+          @before-leave="onViewBeforeLeave" @before-enter="onViewBeforeEnter"
+        >
+          <div :key="agendaMode" class="agenda-view">
+            <TicketFolder
+              v-if="agendaMode === 'tickets'" :year="viewYear" :month="viewMonth" :events="allEvents" :now-sec="nowSec"
+              @makeup="makeupFor = $event" @day="selectDay($event)"
             />
-          </div>
-          <div v-else class="empty-well">
-            <span>{{ hasActiveFilter ? "当前筛选下当天无排播" : "当天暂无排播" }}</span>
-            <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
-          </div>
+            <p v-else-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
 
-          <section v-if="dayAgenda.upcomingAfter.length" class="after-section">
-            <h4 class="ui-label">
-              <span>之后</span>
-              <small>{{ dayAgenda.upcomingAfter.length }}</small>
-            </h4>
-            <div class="ticket-list">
-              <LiveTicketCard
-                v-for="item in dayAgenda.upcomingAfter"
-                :key="item.event.id"
-                :event="item.event"
-                :members="membersMap"
-                :now-sec="nowSec"
-                :page-active="pageActive"
-                show-date
-                @select="openDetail"
-                @link-error="onLinkError"
-                @manage-follow="reminderOpen = true"
-              />
-            </div>
-          </section>
-        </template>
-
-        <!-- Week agenda mode -->
-        <template v-else>
-          <template v-if="weekNonEmptyDays.length">
-            <section v-for="day in weekNonEmptyDays" :key="day.date" class="week-group">
-              <header class="week-day-head">
-                <button
-                  type="button"
-                  class="week-day-btn"
-                  :class="{ today: day.isToday, selected: day.isSelected }"
-                  @click="selectDay(day.date); agendaMode = 'day'"
-                >
-                  <b>{{ day.shortDate }}</b>
-                  <span>{{ day.weekdayName }}</span>
-                  <em v-if="day.isToday" class="ui-tag today-tag">今天</em>
-                </button>
-                <small class="week-day-count">{{ day.events.length }} 场</small>
-              </header>
-              <div class="ticket-list">
+            <!-- Single-day mode -->
+            <template v-else-if="agendaMode === 'day'">
+              <div v-if="dayAgenda.dayEvents.length" class="ticket-list">
                 <LiveTicketCard
-                  v-for="ev in day.events"
-                  :key="`${day.date}-${ev.id}`"
+                  v-for="ev in dayAgenda.dayEvents"
+                  :key="ev.id"
                   :event="ev"
                   :members="membersMap"
                   :now-sec="nowSec"
@@ -906,35 +881,99 @@ onBeforeUnmount(() => {
                   @manage-follow="reminderOpen = true"
                 />
               </div>
-            </section>
-          </template>
-          <template v-else>
-            <div class="empty-well">
-              <span>{{ hasActiveFilter ? "当前筛选下本周无排播" : "本周暂无排播" }}</span>
-              <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
-            </div>
-            <section v-if="upcomingAfterWeek.length" class="after-section">
-              <h4 class="ui-label">
-                <span>之后</span>
-                <small>{{ upcomingAfterWeek.length }}</small>
-              </h4>
-              <div class="ticket-list">
-                <LiveTicketCard
-                  v-for="item in upcomingAfterWeek"
-                  :key="item.event.id"
-                  :event="item.event"
-                  :members="membersMap"
-                  :now-sec="nowSec"
-                  :page-active="pageActive"
-                  show-date
-                  @select="openDetail"
-                  @link-error="onLinkError"
-                  @manage-follow="reminderOpen = true"
-                />
+              <div v-else class="empty-well">
+                <span>{{ hasActiveFilter ? "当前筛选下当天无排播" : "当天暂无排播" }}</span>
+                <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
               </div>
-            </section>
-          </template>
-        </template>
+
+              <section v-if="dayAgenda.upcomingAfter.length" class="after-section">
+                <h4 class="ui-label">
+                  <span>之后</span>
+                  <small>{{ dayAgenda.upcomingAfter.length }}</small>
+                </h4>
+                <div class="ticket-list">
+                  <LiveTicketCard
+                    v-for="item in dayAgenda.upcomingAfter"
+                    :key="item.event.id"
+                    :event="item.event"
+                    :members="membersMap"
+                    :now-sec="nowSec"
+                    :page-active="pageActive"
+                    show-date
+                    @select="openDetail"
+                    @link-error="onLinkError"
+                    @manage-follow="reminderOpen = true"
+                  />
+                </div>
+              </section>
+            </template>
+
+            <!-- Week agenda mode -->
+            <template v-else>
+              <template v-if="weekNonEmptyDays.length">
+                <section v-for="day in weekNonEmptyDays" :key="day.date" class="week-group">
+                  <header class="week-day-head">
+                    <button
+                      type="button"
+                      class="week-day-btn"
+                      :class="{ today: day.isToday, selected: day.isSelected }"
+                      @click="selectDay(day.date); agendaMode = 'day'"
+                    >
+                      <b>{{ day.shortDate }}</b>
+                      <span>{{ day.weekdayName }}</span>
+                      <em v-if="day.isToday" class="ui-tag today-tag">今天</em>
+                    </button>
+                    <small class="week-day-count">{{ day.events.length }} 场</small>
+                  </header>
+                  <div class="ticket-list">
+                    <LiveTicketCard
+                      v-for="ev in day.events"
+                      :key="`${day.date}-${ev.id}`"
+                      :event="ev"
+                      :members="membersMap"
+                      :now-sec="nowSec"
+                      :page-active="pageActive"
+                      :stub="stubOf.get(ev.id)"
+                      :stub-no="numbers.get(ev.id)"
+                      :offer="offerOf.get(ev.id)"
+                      :buying="ticketBuying || ticketsLoading"
+                      @makeup="makeupFor = $event"
+                      @select="openDetail"
+                      @link-error="onLinkError"
+                      @manage-follow="reminderOpen = true"
+                    />
+                  </div>
+                </section>
+              </template>
+              <template v-else>
+                <div class="empty-well">
+                  <span>{{ hasActiveFilter ? "当前筛选下本周无排播" : "本周暂无排播" }}</span>
+                  <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
+                </div>
+                <section v-if="upcomingAfterWeek.length" class="after-section">
+                  <h4 class="ui-label">
+                    <span>之后</span>
+                    <small>{{ upcomingAfterWeek.length }}</small>
+                  </h4>
+                  <div class="ticket-list">
+                    <LiveTicketCard
+                      v-for="item in upcomingAfterWeek"
+                      :key="item.event.id"
+                      :event="item.event"
+                      :members="membersMap"
+                      :now-sec="nowSec"
+                      :page-active="pageActive"
+                      show-date
+                      @select="openDetail"
+                      @link-error="onLinkError"
+                      @manage-follow="reminderOpen = true"
+                    />
+                  </div>
+                </section>
+              </template>
+            </template>
+          </div>
+        </Transition>
       </div>
     </section>
 
@@ -1480,10 +1519,35 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* A view sliding in from the side does not bring up a sideways scrollbar. */
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 2px 4px 14px 2px;
+}
+.agenda-view {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* Switching the view: the one shown goes out away from the key pressed, the new one comes in from its side (--dir is
+ * 1 for a key to the right, -1 for one to the left). */
+.view-leave-active {
+  pointer-events: none;
+  transition: opacity var(--dur-fast) linear, transform var(--dur-fast) var(--ease-in);
+}
+.view-enter-active {
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+.view-leave-to {
+  opacity: 0;
+  transform: translateX(calc(var(--dir, 1) * -18px));
+}
+.view-enter-from {
+  opacity: 0;
+  transform: translateX(calc(var(--dir, 1) * 18px));
 }
 
 .stale-bar {
