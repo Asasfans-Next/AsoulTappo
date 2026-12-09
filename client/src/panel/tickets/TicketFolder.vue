@@ -238,6 +238,15 @@ ul {
   top: 0;
   z-index: 2;
 }
+/* The page's ground behind the record, over the scroll view's top padding and round its corners: tickets scrolled
+ * under it do not show above it or at its corners. */
+.top:not(.playing)::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0 0;
+  z-index: -1;
+  background: var(--c-50);
+}
 /* The demo has no ground of its own: while it plays the top scrolls with the list, so no ticket goes under it. */
 .top.playing {
   position: relative;
