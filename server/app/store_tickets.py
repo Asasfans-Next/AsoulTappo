@@ -64,6 +64,16 @@ class TicketStore:
                               "ORDER BY event_start DESC, earned_at DESC, event_id", (pid,)).fetchall()
         return [_ticket(row) for row in rows]
 
+    def ticket_progress(self, pid: str, event_ids: list[str]) -> dict[str, tuple[int, int]]:
+        """Attendance not yet earned for [event_ids]: event id to (watched seconds, the start they were counted for)."""
+        if not event_ids:
+            return {}
+        marks = ",".join("?" * len(event_ids))
+        with self._reading() as db:
+            rows = db.execute(f"SELECT event_id, watched_seconds, event_start FROM live_tickets WHERE player_id = ? "
+                              f"AND earned_at IS NULL AND event_id IN ({marks})", (pid, *event_ids)).fetchall()
+        return {row["event_id"]: (row["watched_seconds"], row["event_start"]) for row in rows}
+
     def unseen_tickets(self, pid: str) -> list[dict]:
         if pid not in self._unread_ticket_players:
             return []

@@ -190,8 +190,54 @@ def test_off_disables_storage_and_public_view(setup, monkeypatch):
     clock.t += 20
     assert "ticketNew" not in presence(client)
     assert progress(game.store) == {"manual_live": 60}
-    assert folder(client) == {"tickets": [], "yearCounts": {}, "makeupOffers": []}
+    assert folder(client) == {"tickets": [], "yearCounts": {}, "makeupOffers": [], "requiredSeconds": 0, "watching": []}
     assert client.get("/api/economy").json()["tickets"] == {"enabled": False}
+
+
+def test_folder_reports_progress_of_the_broadcasts_on_now(setup):
+    client, game, calendar, clock = setup
+    live(calendar, "manual_live")
+    live(calendar, "manual_group", start=NOW - 10, memberIds=["asoul"])
+    live(calendar, "manual_ended", start=NOW - 3600, end=NOW - 1)
+    live(calendar, "manual_future", start=NOW + 90)
+    live(calendar, "manual_post", kind="other", title="嘉然投稿")
+    mine = folder(client)
+    assert mine["requiredSeconds"] == 60
+    assert mine["watching"] == [{"eventId": "manual_live", "watchedSeconds": 0},
+                                {"eventId": "manual_group", "watchedSeconds": 0}]
+
+    presence(client)
+    clock.t += 20
+    presence(client)
+    assert folder(client)["watching"] == [{"eventId": "manual_live", "watchedSeconds": 25},
+                                          {"eventId": "manual_group", "watchedSeconds": 25}]
+    assert [item["watchedSeconds"] for item in folder(client, OTHER)["watching"]] == [0, 0]
+
+    clock.t += 35
+    assert len(presence(client)["ticketNew"]) == 2
+    mine = folder(client)
+    assert mine["watching"] == []
+    assert {ticket["eventId"] for ticket in mine["tickets"]} == {"manual_live", "manual_group"}
+
+
+def test_folder_progress_ends_with_the_broadcast_and_restarts_when_rescheduled(setup):
+    client, game, calendar, clock = setup
+    live(calendar, "manual_live", end=NOW + 30)
+    presence(client)
+    clock.t += 20
+    presence(client)
+    assert folder(client)["watching"] == [{"eventId": "manual_live", "watchedSeconds": 25}]
+
+    calendar.put_override("manual_live", CalendarOverrideBody(patch={"startAt": NOW + 25, "endAt": NOW + 3600}))
+    assert folder(client)["watching"] == []
+    clock.t = NOW + 30
+    assert folder(client)["watching"] == [{"eventId": "manual_live", "watchedSeconds": 0}]
+    assert progress(game.store) == {"manual_live": 25}
+    presence(client)
+    assert folder(client)["watching"] == [{"eventId": "manual_live", "watchedSeconds": 5}]
+
+    clock.t = NOW + 3600
+    assert folder(client)["watching"] == []
 
 
 def test_unavailable_calendar_does_not_interrupt_presence(setup, monkeypatch):

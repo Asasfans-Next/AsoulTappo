@@ -149,7 +149,7 @@ class Tickets:
     def state(self, pid: str) -> dict:
         config = self.config
         if config is None:
-            return {"tickets": [], "yearCounts": {}, "makeupOffers": []}
+            return {"tickets": [], "yearCounts": {}, "makeupOffers": [], "requiredSeconds": 0, "watching": []}
         game = self._game()
         now = int(game.now())
         year = day_of(now)[:4]
@@ -167,7 +167,23 @@ class Tickets:
                        "type": event.kind, "title": event.title, "price": makeup["price"]}
                       for event in sorted(available, key=lambda event: (-event.start, event.id))
                       if event.id not in held]
-        return {"tickets": tickets, "yearCounts": counts, "makeupOffers": offers}
+        return {"tickets": tickets, "yearCounts": counts, "makeupOffers": offers,
+                "requiredSeconds": self.required_seconds, "watching": self._watching(pid, now, tickets)}
+
+    def _watching(self, pid: str, now: int, tickets: list[dict]) -> list[dict]:
+        """Broadcasts on now whose ticket the save has not earned, with the attendance counted so far. Progress logged
+        for an earlier start of a rescheduled broadcast does not count, as in count_ticket."""
+        held = {ticket["eventId"] for ticket in tickets}
+        events = [event for event in self.attendance_window(now).events
+                  if event.start <= now < event.end and event.id not in held]
+        if not events:
+            return []
+        progress = self._game().store.ticket_progress(pid, [event.id for event in events])
+        out = []
+        for event in sorted(events, key=lambda event: (event.start, event.id)):
+            watched, start = progress.get(event.id, (0, event.start))
+            out.append({"eventId": event.id, "watchedSeconds": watched if start == event.start else 0})
+        return out
 
     def _makeup_events(self, now: int, config: dict) -> list[TicketEvent]:
         lower, upper = _makeup_bounds(now, config)
