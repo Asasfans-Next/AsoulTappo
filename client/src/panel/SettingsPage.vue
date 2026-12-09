@@ -23,6 +23,7 @@ import Icon from "../ui/Icon.vue";
 import PetBust from "./PetBust.vue";
 import AsasfansPromo from "./AsasfansPromo.vue";
 import FeedbackDialog from "./FeedbackDialog.vue";
+import TapHeatmap from "./TapHeatmap.vue";
 import PanelStretchDialog from "./PanelStretchDialog.vue";
 import LegalDoc from "./LegalDoc.vue";
 import { DOC_TITLES, type DocName } from "../legal";
@@ -74,6 +75,8 @@ const GROUP = "1106311431";
 const SPONSOR = "https://len5010.me/sponsor/";
 const contactOpen = ref(false);
 const promoOpen = ref(false);
+/** The tap heatmap behind the 累计敲击 key (not in the standalone edition, which has no server). */
+const heatmapOpen = ref(false);
 /**
  * The panel's size while its slider is held: the window and the page under the pointer change with the setting, so it
  * is set when the slider is let go.
@@ -318,8 +321,12 @@ async function exportLogFile() {
         <input v-model.trim="settings.nick" class="ui-input" maxlength="24" placeholder="匿名小面包" />
       </label>
       <div class="stats">
-        <span><b>{{ counter.total.toLocaleString("en-US") }}</b>累计敲击</span>
-        <!-- The standalone edition counts taps on this device only; the rest is the server's. -->
+        <!-- The standalone edition counts taps on this device only; the rest is the server's, the heatmap too. -->
+        <span v-if="STANDALONE"><b>{{ counter.total.toLocaleString("en-US") }}</b>累计敲击</span>
+        <button v-else type="button" class="ui-btn tap-key" aria-haspopup="dialog" @click="heatmapOpen = true">
+          <b>{{ counter.total.toLocaleString("en-US") }}</b>
+          <small>累计敲击<Icon name="grid" :size="11" /></small>
+        </button>
         <span v-if="STANDALONE"><b>{{ counter.today.toLocaleString("en-US") }}</b>今日敲击</span>
         <template v-else>
           <span><b>{{ status?.totals.activeMinutes ?? "-" }}</b>活跃分钟</span>
@@ -629,6 +636,7 @@ async function exportLogFile() {
       <LegalDoc :doc="legalOpen" />
     </Modal>
     <ReminderDialog v-if="tipsOpen" @close="tipsOpen = false" />
+    <TapHeatmap v-if="heatmapOpen && !STANDALONE" @close="heatmapOpen = false" />
     <FeedbackDialog v-if="feedbackOpen" @close="feedbackOpen = false" @sent="feedbackSent" />
     <PanelStretchDialog v-if="stretchAsk" @close="stretchAsk = false" @confirm="unlockStretch" />
     <Modal v-if="promoOpen" title="Asasfans" heading @close="promoOpen = false">
@@ -1007,7 +1015,8 @@ async function exportLogFile() {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.stats span {
+.stats > span,
+.tap-key {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1023,6 +1032,25 @@ async function exportLogFile() {
   text-overflow: ellipsis;
   font: 800 var(--fs-heading)/1 var(--font-latin);
   color: var(--ink);
+}
+/* 累计敲击 is a white key that keeps the stat's look: same number and label, a face that lifts under the pointer, and
+   a small grid mark for the heatmap it opens. The negative margin keeps its text level with the other stats. */
+.stats .tap-key {
+  height: auto;
+  margin: -4px 0;
+  padding: 6px 8px 6px 14px;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+.tap-key small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: inherit;
+}
+.tap-key small .icon {
+  color: var(--coral-ink);
 }
 
 .columns {

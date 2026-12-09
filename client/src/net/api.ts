@@ -164,6 +164,12 @@ export interface CheckinMonth {
   available: boolean;
   days: { day: string; prize: number; shards: number }[];
 }
+/** The save's taps per China day (YYYY-MM-DD) of the last 53 weeks, only days with taps, oldest first; today is the
+ *  server's China day. */
+export interface TapDays {
+  days: { day: string; taps: number }[];
+  today: string;
+}
 export interface Collection {
   owned: Record<string, number>;
   recent: { item: string; rarity: string; new: boolean; ts: number }[];
@@ -402,6 +408,8 @@ export class Api {
   checkinMonth = (tz: number, month?: string) =>
     this.call<CheckinMonth>("GET", `/api/checkin?tz=${tz}${month ? `&month=${encodeURIComponent(month)}` : ""}`);
   checkin = (tz: number) => this.call<CheckinResult>("POST", `/api/checkin?tz=${tz}`);
+  /** The heatmap of the settings page; 404 on servers from before it. */
+  tapDays = () => this.call<TapDays>("GET", "/api/taps/daily");
   claimUpdateReward = () => this.call<UpdateRewardResult>("POST", "/api/update-reward");
   scratchState = () => this.call<ScratchState>("GET", "/api/scratch");
   /** Buys a card, or hands back the one still to reveal at no charge. */

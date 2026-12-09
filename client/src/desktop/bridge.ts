@@ -385,6 +385,7 @@ export async function initDesktop(): Promise<() => void> {
         case "resonate": result = await player.resonate(args[0] as number, (args[1] as string | null) ?? undefined); break;
         case "craftItem": result = await player.craftItem(args[0] as string); break;
         case "loadHistory": result = await player.loadHistory((args[0] as number | null) ?? undefined); break;
+        case "loadTapDays": result = await player.loadTapDays(); break;
         case "checkin": result = await player.checkin((args[0] as number | null) ?? undefined); break;
         case "claimUpdateRewards": result = await player.claimUpdateRewards(); break;
         case "loadCheckins": await player.loadCheckins((args[0] as number | null) ?? undefined); break;

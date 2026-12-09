@@ -9,9 +9,10 @@ import Icon from "./Icon.vue";
 // `locked` leaves no way to close it: no close key, and the backdrop and Escape do nothing.
 // `covered` hides the sheet while the `front` slot fills the face (a full-panel art viewer).
 // `flush` lets the content start at the sheet's top edge, under the close key, with no padding of the sheet's own.
+// `wider`: room for a year of days (the tap heatmap), wider than `wide`.
 // `to`: where it is drawn, the panel's overlay unless another face has one of its own (the dou dizhu table's).
 const props = withDefaults(defineProps<{
-  title?: string; wide?: boolean; still?: boolean; heading?: boolean; locked?: boolean; covered?: boolean; flush?: boolean;
+  title?: string; wide?: boolean; wider?: boolean; still?: boolean; heading?: boolean; locked?: boolean; covered?: boolean; flush?: boolean;
   /** The sheet is a tonal slot, a step of the ramp, for the white paper it holds (the Aulos look keeps it on the night). */
   well?: boolean;
   to?: string;
@@ -65,7 +66,7 @@ onDeactivated(() => emit("close"));
   <Teleport defer :to="to">
     <div class="backdrop" :class="{ closing }" data-overlay @click.self="close">
       <slot name="behind" />
-      <div ref="sheet" class="sheet ui-scroll" :class="{ wide, still, covered, flush, well }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
+      <div ref="sheet" class="sheet ui-scroll" :class="{ wide, wider, still, covered, flush, well }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
         <div class="sheet-head">
           <h3 v-if="heading && title" class="sheet-title">{{ title }}</h3>
           <button v-if="!locked" type="button" class="x ui-btn ghost" aria-label="关闭" @click="close"><Icon name="close" :size="16" /></button>
@@ -110,6 +111,9 @@ onDeactivated(() => emit("close"));
 }
 .sheet.wide {
   width: min(600px, 100%);
+}
+.sheet.wider {
+  width: min(820px, 100%);
 }
 /* What it holds is paper of its own, so the sheet is not: a step of the ramp, as a slot is, and the Aulos sidebar's
    night in that look. The close key's wash goes a step further, to show on it. */

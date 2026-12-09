@@ -3,7 +3,7 @@ import {
   Api, ActivityReporter, ApiError, newToken,
   type Board, type CheckinMonth, type CheckinResult, type Collection, type Credential, type Drop, type DropHistory, type HistoryDrop, type Loadout, type LoadoutPatch, type MainUser,
   type LiveTicket, type PhotoHolders, type PlayerStatus, type RankAnswer, type RankKind, type ResonanceResult, type ScratchCard,
-  type ScratchRevealResult,
+  type ScratchRevealResult, type TapDays,
 } from "../net/api";
 import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberProfile } from "../net/protocol";
 import { trustedOrigin } from "../net/trust";
@@ -646,6 +646,20 @@ export async function loadHistory(before?: number): Promise<HistoryReply> {
   const e = r.error;
   // A server from before the history has no such path.
   if (e instanceof ApiError && e.status === 404) return { ok: false, message: "这个服务器不支持共鸣记录" };
+  return e instanceof ApiError && e.status < 500 ? { ok: false, message: e.message } : lost;
+}
+
+export type TapDaysReply = { ok: true; data: TapDays } | { ok: false; message: string };
+/** The save's taps per day for the heatmap (TapHeatmap.vue), or the line saying why they did not come. */
+export async function loadTapDays(): Promise<TapDaysReply> {
+  const lost: TapDaysReply = { ok: false, message: "无法连接服务器" };
+  if (isMirrorWindow) return requestDesktop<TapDaysReply>("loadTapDays").catch(() => lost);
+  const r = await attempt((api) => api.tapDays());
+  if (!r) return lost;
+  if (r.ok) return { ok: true, data: { days: r.value.days ?? [], today: r.value.today } };
+  const e = r.error;
+  // A server from before the heatmap has no such path.
+  if (e instanceof ApiError && e.status === 404) return { ok: false, message: "这个服务器还没有敲击记录" };
   return e instanceof ApiError && e.status < 500 ? { ok: false, message: e.message } : lost;
 }
 
