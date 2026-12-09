@@ -697,12 +697,19 @@ class Game:
             st.add_ledger(pid, today, "checkin", gained)
         return {**self.status(token), "prize": {"index": index, "shards": gained, "day": today}}
 
-    def checkin_month(self, token: str) -> dict[str, Any]:
-        """Today and this China Standard Time month's check-ins, for the calendar."""
+    def checkin_month(self, token: str, month: str | None = None) -> dict[str, Any]:
+        """Today, whether it is checked in, and the check-ins of [month] ("YYYY-MM", this China Standard Time month
+        when None; none later), for the calendar."""
         pid = player_id_for(token)
         today = day_of(self.now())
-        days = self.store.checkins_since(pid, today[:8] + "01")
-        return {"today": today, "available": all(d["day"] != today for d in days), "days": days}
+        month = month or today[:7]
+        if len(month) != 7 or month[4] != "-" or not (month[:4] + month[5:]).isdigit() \
+                or not 1 <= int(month[5:]) <= 12 or month > today[:7]:
+            raise GameError("bad_month", "没有这个月份")
+        year, mon = int(month[:4]), int(month[5:])
+        end = f"{year + mon // 12:04d}-{mon % 12 + 1:02d}-01"
+        days = self.store.checkins_between(pid, month + "-01", end)
+        return {"today": today, "month": month, "available": not self.store.checked_in(pid, today), "days": days}
 
     # ---------------------------------------------------------- update rewards
     def claim_update_rewards(self, token: str, version: str) -> dict[str, Any]:

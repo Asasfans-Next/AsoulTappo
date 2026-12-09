@@ -1,3 +1,5 @@
+import calendar
+
 import pytest
 from app.game import DAY_OFFSET, Game, GameError
 from app.manifest import Manifest
@@ -78,3 +80,26 @@ def test_month_lists_this_months_checkins_only():
     clock.t = next_midnight(clock.t)
     g.checkin(TOKEN)
     assert [d["day"][-2:] for d in g.checkin_month(TOKEN)["days"]] == ["01", "02"]
+
+    # An earlier month is there to look back on; later ones and malformed ones are not.
+    earlier = g.checkin_month(TOKEN, last["today"][:7])
+    assert earlier["month"] == last["today"][:7] and earlier["today"] == g.checkin_month(TOKEN)["today"]
+    assert [d["day"] for d in earlier["days"]] == [last["today"]] and earlier["available"] is False
+    year, mon = int(fresh["today"][:4]), int(fresh["today"][5:7])
+    later = f"{year + mon // 12:04d}-{mon % 12 + 1:02d}"
+    for bad in (later, "2026-13", "2026-1", "abcd-ef", "2026/12"):
+        with pytest.raises(GameError) as e:
+            g.checkin_month(TOKEN, bad)
+        assert e.value.code == "bad_month"
+
+
+def test_december_ends_at_new_year():
+    g, clock = game(0)
+    clock.t = calendar.timegm((2026, 12, 29, 16, 1, 0))  # 2026-12-30 00:01 China time
+    g.checkin(TOKEN)
+    clock.t = next_midnight(clock.t)
+    g.checkin(TOKEN)
+    clock.t = next_midnight(clock.t)
+    g.checkin(TOKEN)
+    assert g.checkin_month(TOKEN)["today"] == "2027-01-01"
+    assert [d["day"] for d in g.checkin_month(TOKEN, "2026-12")["days"]] == ["2026-12-30", "2026-12-31"]

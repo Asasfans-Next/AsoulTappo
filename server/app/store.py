@@ -387,10 +387,12 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
                              (pid, day, prize, shards, ts))
             self._commit()
 
-    def checkins_since(self, pid: str, first_day: str) -> list[dict[str, Any]]:
+    def checkins_between(self, pid: str, first_day: str, end_day: str) -> list[dict[str, Any]]:
+        """The save's check-ins on [first_day, end_day), by day."""
         with self._lock:
-            rows = self._db.execute("SELECT day, prize, shards FROM checkins WHERE player_id=? AND day >= ? ORDER BY day",
-                                    (pid, first_day)).fetchall()
+            rows = self._db.execute(
+                "SELECT day, prize, shards FROM checkins WHERE player_id=? AND day >= ? AND day < ? ORDER BY day",
+                (pid, first_day, end_day)).fetchall()
         return [dict(r) for r in rows]
 
     # --- update rewards

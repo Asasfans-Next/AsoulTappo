@@ -843,8 +843,8 @@ def api_craft(body: CraftBody, who: PlayerId = Depends(player)) -> dict:
 
 
 @app.get("/api/checkin")
-def api_checkin_month(who: PlayerId = Depends(player)) -> dict:
-    return _guard(game.checkin_month, who)
+def api_checkin_month(month: str | None = Query(default=None, max_length=7), who: PlayerId = Depends(player)) -> dict:
+    return _guard(game.checkin_month, who, month)
 
 
 @app.post("/api/checkin")
