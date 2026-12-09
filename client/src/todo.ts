@@ -4,8 +4,10 @@
 // - A reminder time rings once. `rang` keeps the time it rang for, so a clock set back does not ring it again, and
 //   one that passed while the app was closed, the computer slept or the clock was set forward rings on the next step,
 //   counted as late.
-// - A repeating todo keeps its time until it is ticked off; ticking it off moves it to the next time after now.
-// - Ticked-off todos stay for KEEP_DONE_MS, then go.
+// - A repeating todo keeps its time until it is ticked off. Ticked off, it is done for that time and goes with the
+//   ticked-off ones; at the start of the day of its next time on a later day than the tick it opens again for that time.
+//   Stepped only after that day (the app closed for days), it opens once, for its first time not before today.
+// - Other ticked-off todos stay for KEEP_DONE_MS, then go; ticked-off repeating ones wait to open again.
 // - An all-day todo has a day and no time of day: `at` is that day at MORNING_HOUR, when it rings. Set for today after
 //   that hour it starts as rung; it is overdue only once its day is over.
 
@@ -133,11 +135,23 @@ export const retimeTodo = (t: Todo, when: TodoWhen, now: number): Todo => ({ ...
 
 export const whenOf = (t: Todo): TodoWhen => ({ at: t.at, allDay: t.at != null && t.allDay, repeat: t.repeat });
 
-/** Ticked off: a repeating todo moves to its next time after now (or after its own time, ticked off early). */
-export function completeTodo(t: Todo, now: number): Todo {
-  if (t.doneAt != null) return t;
-  if (t.repeat === "none" || t.at == null) return { ...t, doneAt: now, snooze: null };
-  return { ...t, at: nextTime(t.at, t.repeat, Math.max(now, t.at)), snooze: null, rang: null };
+/** Ticked off; a repeating todo keeps its time, the one it is done for, until it opens again (stepTodos). */
+export const completeTodo = (t: Todo, now: number): Todo => (t.doneAt == null ? { ...t, doneAt: now, snooze: null } : t);
+
+/**
+ * A ticked-off repeating todo's next time: the first of its series after its own time and on a later day than the
+ * tick, and not before the day of [now] when given. Null for any other todo.
+ */
+function nextAfterDone(t: Todo, now?: number): number | null {
+  if (t.doneAt == null || t.repeat === "none" || t.at == null) return null;
+  const after = Math.max(t.at, dayEnd(t.doneAt) - 1);
+  return nextTime(t.at, t.repeat, now == null ? after : Math.max(after, dayStart(now) - 1));
+}
+
+/** When a ticked-off repeating todo opens again: the start of the day of its next time. Null for any other todo. */
+export function reopensAt(t: Todo): number | null {
+  const next = nextAfterDone(t);
+  return next == null ? null : dayStart(next);
 }
 
 export const reopenTodo = (t: Todo): Todo => (t.doneAt == null ? t : { ...t, doneAt: null });
@@ -154,14 +168,21 @@ export interface TodoStep {
   late: Todo[];
 }
 
-/** The list at [now]: what comes due rings (and is marked so), ticked-off todos past keeping go. */
+/**
+ * The list at [now]: ticked-off repeating todos whose day has come open again, what comes due rings (and is marked so),
+ * other ticked-off todos past keeping go.
+ */
 export function stepTodos(list: Todo[], now: number): TodoStep {
   const onTime: Todo[] = [];
   const late: Todo[] = [];
   let changed = false;
   const out: Todo[] = [];
-  for (const t of list) {
-    if (t.doneAt != null && now - t.doneAt > KEEP_DONE_MS) {
+  for (let t of list) {
+    const back = reopensAt(t);
+    if (back != null && back <= now) {
+      t = { ...t, at: nextAfterDone(t, now), doneAt: null, rang: null, snooze: null };
+      changed = true;
+    } else if (back == null && t.doneAt != null && now - t.doneAt > KEEP_DONE_MS) {
       changed = true;
       continue;
     }

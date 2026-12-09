@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   KEEP_DONE_MS, LATE_MS, NO_WHEN, dayStrip, doneTodos, SNOOZE_MS, TITLE_MAX, completeTodo, dayText, firstTime, hourOn, isOverdue,
-  monthWeeks, newTodo, nextTime, quickHours, readTodos, renameTodo, reopenTodo, retimeTodo, snoozeTodo, sortTodos, stepTodos,
+  monthWeeks, newTodo, nextTime, quickHours, readTodos, renameTodo, reopenTodo, reopensAt, retimeTodo, snoozeTodo, sortTodos, stepTodos,
   whenOf, whenText, type Todo,
 } from "./todo";
 
@@ -75,22 +75,17 @@ describe("ringing", () => {
     expect(stepTodos(second.list, at(16, 9, 30)).onTime).toEqual([]);
   });
 
-  it("keeps a missed repeating todo overdue until ticked off, then moves it past now", () => {
+  it("keeps a missed repeating todo overdue until ticked off", () => {
     const t = todo("打卡", at(16, 9), "daily");
     const rung = stepTodos([t], at(16, 9)).list;
     // Two days later nothing rings again; it stays at Monday's time.
     const later = stepTodos(rung, at(18, 9, 30));
     expect(later.onTime).toEqual([]);
     expect(later.late).toEqual([]);
+    expect(isOverdue(later.list[0], at(18, 9, 30))).toBe(true);
     const done = completeTodo(later.list[0], at(18, 9, 30));
-    expect(done.doneAt).toBeNull();
-    expect(done.at).toBe(at(19, 9));
-    expect(stepTodos([done], at(19, 9)).onTime.map((x) => x.id)).toEqual(["打卡"]);
-  });
-
-  it("moves a repeating todo ticked off early past its own time", () => {
-    const t = todo("打卡", at(17, 9), "daily");
-    expect(completeTodo(t, at(16, 20)).at).toBe(at(18, 9));
+    expect(done).toMatchObject({ doneAt: at(18, 9, 30), at: at(16, 9) });
+    expect(isOverdue(done, at(18, 9, 30))).toBe(false);
   });
 
   it("drops ticked-off todos after seven days", () => {
@@ -98,6 +93,123 @@ describe("ringing", () => {
     expect(stepTodos([done], at(16, 9) + KEEP_DONE_MS).list).toHaveLength(1);
     expect(stepTodos([done], at(16, 9) + KEEP_DONE_MS + 1).list).toHaveLength(0);
     expect(reopenTodo(done).doneAt).toBeNull();
+  });
+});
+
+describe("repeating todos ticked off", () => {
+  const tick = completeTodo;
+  /** [t] after one clock step at [now]. */
+  const step = (t: Todo, now: number) => stepTodos([t], now).list[0];
+
+  it("go to the ticked-off ones and keep the time they were done for", () => {
+    const t = { ...todo("打卡", at(16, 21), "daily"), snooze: at(16, 21, 10) };
+    const done = tick(t, at(16, 20));
+    expect(done).toMatchObject({ doneAt: at(16, 20), at: at(16, 21), snooze: null });
+    expect(doneTodos([done, todo("x", null)]).map((x) => x.id)).toEqual(["打卡"]);
+    expect(sortTodos([done, todo("x", null)], at(16, 20)).map((x) => x.id)).toEqual(["x", "打卡"]);
+    expect(tick(done, at(16, 22))).toBe(done);
+  });
+
+  it("daily: ticked off early, late or days overdue, come back the next day", () => {
+    const early = tick(todo("a", at(16, 21), "daily"), at(16, 20));
+    const late = tick(step(todo("a", at(16, 21), "daily"), at(16, 21)), at(16, 22));
+    const overdue = tick(todo("a", at(13, 21), "daily"), at(16, 20));
+    for (const done of [early, late, overdue]) {
+      expect(reopensAt(done)).toBe(at(17, 0));
+      expect(step(done, at(17, 0) - 1)).toBe(done);
+      const back = step(done, at(17, 0));
+      expect(back).toMatchObject({ doneAt: null, at: at(17, 21), rang: null, snooze: null });
+      expect(stepTodos([back], at(17, 21) - 1).onTime).toEqual([]);
+      expect(stepTodos([back], at(17, 21)).onTime.map((x) => x.id)).toEqual(["a"]);
+    }
+  });
+
+  it("ticked off just before midnight come back the next day, not the same night", () => {
+    const done = tick(todo("a", at(16, 21), "daily"), at(16, 23, 59));
+    expect(reopensAt(done)).toBe(at(17, 0));
+    // Ticked off the day before its time: done for that time, back the day after it.
+    const ahead = tick(todo("b", at(17, 21), "daily"), at(16, 23, 59));
+    expect(reopensAt(ahead)).toBe(at(18, 0));
+    expect(step(ahead, at(17, 21))).toBe(ahead);
+    expect(step(ahead, at(18, 0))).toMatchObject({ doneAt: null, at: at(18, 21) });
+  });
+
+  it("working days: ticked off on Friday come back on Monday", () => {
+    const done = tick(todo("a", at(20, 9), "weekdays"), at(20, 18));
+    expect(reopensAt(done)).toBe(at(23, 0));
+    expect(step(done, at(21, 12))).toBe(done);
+    expect(step(done, at(23, 0) - 1)).toBe(done);
+    expect(step(done, at(23, 0))).toMatchObject({ doneAt: null, at: at(23, 9), rang: null });
+    // Ticked off on Thursday: back on Friday.
+    expect(reopensAt(tick(todo("b", at(19, 9), "weekdays"), at(19, 10)))).toBe(at(20, 0));
+  });
+
+  it("weekly: ticked off early or late, come back a week after their own time", () => {
+    // Its time is Wednesday the 18th; ticked off on the Monday before, it is done for that Wednesday.
+    const early = tick(todo("a", at(18, 9), "weekly"), at(16, 10));
+    expect(reopensAt(early)).toBe(at(25, 0));
+    expect(step(early, at(18, 9))).toBe(early);
+    expect(step(early, at(25, 0))).toMatchObject({ doneAt: null, at: at(25, 9) });
+    expect(reopensAt(tick(todo("b", at(18, 9), "weekly"), at(20, 10)))).toBe(at(25, 0));
+  });
+
+  it("are not dropped while they wait, however long that is", () => {
+    const early = tick(todo("a", at(18, 9), "weekly"), at(16, 10));
+    const waited = at(16, 10) + KEEP_DONE_MS + 1;
+    expect(waited).toBeLessThan(at(25, 0));
+    expect(step(early, waited)).toBe(early);
+    // A ticked-off todo without a repeat still goes.
+    expect(stepTodos([tick(todo("b", at(16, 9)), at(16, 10))], waited).list).toEqual([]);
+  });
+
+  it("after days away open once, for the first time not before today", () => {
+    const done = tick(todo("a", at(16, 21), "daily"), at(16, 20));
+    // Back on Thursday morning: open for Thursday's time, nothing rings for Tuesday or Wednesday.
+    const morning = stepTodos([done], at(19, 10));
+    expect(morning.list[0]).toMatchObject({ doneAt: null, at: at(19, 21), rang: null });
+    expect(morning.onTime).toEqual([]);
+    expect(morning.late).toEqual([]);
+    // Back on Thursday night: Thursday's time passed unseen and rings late, once.
+    const night = stepTodos([done], at(19, 22));
+    expect(night.list[0]).toMatchObject({ doneAt: null, at: at(19, 21), rang: at(19, 21) });
+    expect(night.late.map((x) => x.id)).toEqual(["a"]);
+    expect(stepTodos(night.list, at(19, 22, 5)).late).toEqual([]);
+    // A weekly one whose day passed while away opens for its next time, still ahead.
+    const weekly = tick(todo("b", at(16, 9), "weekly"), at(16, 10));
+    const away = stepTodos([weekly], at(27, 12));
+    expect(away.list[0]).toMatchObject({ doneAt: null, at: at(30, 9), rang: null });
+    expect(away.late).toEqual([]);
+    expect(isOverdue(away.list[0], at(27, 12))).toBe(false);
+    // Working days, back on a Saturday: open for Monday.
+    const weekdays = tick(todo("c", at(16, 9), "weekdays"), at(16, 10));
+    expect(step(weekdays, at(21, 12))).toMatchObject({ doneAt: null, at: at(23, 9) });
+  });
+
+  it("opened again by hand keep the time they were done for", () => {
+    const done = tick(step(todo("a", at(16, 9), "daily"), at(16, 9)), at(16, 10));
+    const open = reopenTodo(done);
+    expect(open).toMatchObject({ doneAt: null, at: at(16, 9), rang: at(16, 9) });
+    expect(stepTodos([open], at(16, 11)).list).toEqual([open]);
+    expect(isOverdue(open, at(16, 11))).toBe(true);
+    expect(reopensAt(open)).toBeNull();
+  });
+
+  it("do not ring or count as overdue while done", () => {
+    const done = tick(todo("a", at(16, 21), "daily"), at(16, 20));
+    const at21 = stepTodos([done], at(16, 21));
+    expect(at21.onTime).toEqual([]);
+    expect(at21.late).toEqual([]);
+    expect(at21.list[0]).toBe(done);
+    expect(isOverdue(done, at(16, 23))).toBe(false);
+    expect(reopensAt(todo("b", at(16, 21), "daily"))).toBeNull();
+    expect(reopensAt(tick(todo("c", at(16, 21)), at(16, 20)))).toBeNull();
+  });
+
+  it("stored by older versions load and keep working", () => {
+    // Older versions moved a ticked-off repeating todo to its next time and never set doneAt.
+    const [t] = readTodos([{ id: "a", title: "打卡", at: at(17, 9), repeat: "daily", rang: null, doneAt: null, created: 0 }]);
+    expect(t).toMatchObject({ doneAt: null, at: at(17, 9), repeat: "daily" });
+    expect(stepTodos([t], at(17, 9)).onTime.map((x) => x.id)).toEqual(["a"]);
   });
 });
 
@@ -174,7 +286,10 @@ describe("all-day todos", () => {
 
   it("repeat weekly at nine of the day after a tick", () => {
     const t = allDay("周会", at(16, 0), at(16, 14), "weekly");
-    const next = completeTodo(t, at(16, 15));
+    const done = completeTodo(t, at(16, 15));
+    expect(reopensAt(done)).toBe(at(23, 0));
+    expect(stepTodos([done], at(23, 0) - 1).list[0]).toBe(done);
+    const next = stepTodos([done], at(23, 0)).list[0];
     expect(next).toMatchObject({ at: at(23, 9), allDay: true, rang: null, doneAt: null });
     expect(stepTodos([next], at(23, 9)).onTime.map((x) => x.id)).toEqual(["周会"]);
   });

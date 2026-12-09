@@ -67,11 +67,12 @@ export function addTodo(draft: TodoDraft) {
   if (remote) { void requestDesktop("todo", "add", draft); return; }
   const t = newTodo(crypto.randomUUID(), draft.title, draft, Date.now());
   if (!t.title) return;
-  // Past the limit the oldest ticked-off ones make room; a list of open ones only takes no more.
+  // Past the limit the oldest ticked-off ones make room; a list of open ones only takes no more. Ticked-off repeating
+  // ones count as open: they open again.
   const list = [...todos.value];
   while (list.length >= MAX_TODOS) {
     const done = list.reduce<number>((best, x, i) =>
-      (x.doneAt != null && (best < 0 || x.doneAt < list[best].doneAt!) ? i : best), -1);
+      (x.doneAt != null && x.repeat === "none" && (best < 0 || x.doneAt < list[best].doneAt!) ? i : best), -1);
     if (done < 0) return;
     list.splice(done, 1);
   }

@@ -190,3 +190,39 @@ it("drops a kept wait whose todo was ticked off or removed before the restart", 
   await vi.advanceTimersByTimeAsync(5000);
   expect(again.nudge.nudge.value).toBeNull();
 });
+
+it("puts a repeating todo ticked off from the bubble with the ticked-off ones, and opens it again the next day", async () => {
+  const { nudge, store } = await desk();
+  store.addTodo({ title: "打卡", at: START + 10 * MIN, allDay: false, repeat: "daily" });
+  await busy(nudge, 10 * MIN);
+  const id = store.todos.value[0].id;
+  expect(nudge.nudge.value).toMatchObject({ kind: "todo", todo: id });
+  store.finishTodo(id);
+  expect(store.todos.value[0]).toMatchObject({ doneAt: START + 10 * MIN, at: START + 10 * MIN });
+  // Still done just before midnight; the first tick of the next day opens it for that day's time.
+  const midnight = new Date(2026, 10, 17).getTime();
+  const tomorrow = START + 10 * MIN + 24 * 60 * MIN;
+  vi.setSystemTime(midnight - 6000);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.todos.value[0].doneAt).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.todos.value[0]).toMatchObject({ doneAt: null, at: tomorrow, rang: null });
+  vi.setSystemTime(tomorrow - 5000);
+  await busy(nudge, 5000);
+  expect(nudge.nudge.value).toMatchObject({ kind: "todo", text: "打卡", todo: id });
+});
+
+it("makes room past the limit with ticked-off todos that do not repeat only", async () => {
+  const open = Array.from({ length: 198 }, (_, i) => newTodo(`o${i}`, `o${i}`, { at: null, allDay: false, repeat: "none" }, 0));
+  const daily = { ...newTodo("d", "d", { at: START + MIN, allDay: false, repeat: "daily" }, 0), doneAt: START - 2 * MIN };
+  const once = { ...newTodo("n", "n", { at: null, allDay: false, repeat: "none" }, 0), doneAt: START - MIN };
+  const { store } = await desk([...open, daily, once]);
+  store.addTodo({ title: "new", at: null, allDay: false, repeat: "none" });
+  const ids = () => store.todos.value.map((t) => t.id);
+  expect(ids()).not.toContain("n");
+  expect(ids()).toContain("d");
+  expect(store.todos.value).toHaveLength(200);
+  store.addTodo({ title: "more", at: null, allDay: false, repeat: "none" });
+  expect(store.todos.value.map((t) => t.title)).not.toContain("more");
+  expect(ids()).toContain("d");
+});
