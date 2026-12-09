@@ -48,7 +48,7 @@ function signIn() {
   justify-content: center;
   gap: 8px;
   margin: 8px 0 0;
-  color: var(--c-700);
+  color: var(--coral-ink);
   font: 800 40px/1 var(--font-latin);
 }
 .gift img { width: 40px; height: 40px; }
