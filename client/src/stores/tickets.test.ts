@@ -129,6 +129,10 @@ describe("ticket progress", () => {
     expect(watchedBy(880, readAt, readAt + 60_000, 900)).toBe(900);
   });
 
+  it("counts an old read on by no more than a little over the time between reads", () => {
+    expect(watchedBy(120, 1_000_000, 1_000_000 + 3_600_000, 900)).toBe(210);
+  });
+
   it("drops a quiet read that another read overtook, and takes one that came back alone", async () => {
     const old = { tickets: [], yearCounts: {}, requiredSeconds: 900, watching: [{ eventId: "on", watchedSeconds: 60 }] };
     const fresh = { ...old, watching: [{ eventId: "on", watchedSeconds: 120 }] };

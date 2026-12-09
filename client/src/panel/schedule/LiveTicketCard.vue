@@ -188,11 +188,20 @@ let tick: ReturnType<typeof setInterval> | undefined;
 /** From the moment the ticket comes until its stub is at the folder's key, the progress stays up, full. */
 const tearing = ref(false);
 const held = ref<Progress | null>(null);
-const shownProgress = computed(() => (tearing.value ? held.value : props.progress) ?? null);
+/** Only while the broadcast is on: a folder read before it ended keeps its entry until the next read. */
+const liveProgress = computed(() => (state.value === "live" && !preLive.value ? props.progress : undefined));
+const shownProgress = computed(() => (tearing.value ? held.value : liveProgress.value) ?? null);
+/** Once full it stays full until the ticket comes, even if a read in between has the server a few seconds behind. */
+const reachedFull = ref(false);
 const watchedSec = computed(() => {
   const p = shownProgress.value;
   if (!p) return 0;
-  return tearing.value ? p.required : watchedBy(p.watched, p.readAt, nowMs.value, p.required, props.event.endAt);
+  if (tearing.value || reachedFull.value) return p.required;
+  return watchedBy(p.watched, p.readAt, nowMs.value, p.required, props.event.endAt);
+});
+watch(() => [!!liveProgress.value, watchedSec.value >= (liveProgress.value?.required ?? Infinity)] as const, ([on, full]) => {
+  if (!on) reachedFull.value = false;
+  else if (full) reachedFull.value = true;
 });
 const watchedMin = computed(() => Math.floor(watchedSec.value / 60));
 const requiredMin = computed(() => Math.ceil((shownProgress.value?.required ?? 0) / 60));
@@ -200,7 +209,7 @@ const fill = computed(() => (shownProgress.value ? watchedSec.value / shownProgr
 /** The members' colours along the fill, left to right. */
 const fillBg = computed(() => stripeBgKept.value.replace("linear-gradient(180deg", "linear-gradient(90deg"));
 
-watch(() => !!props.progress && props.pageActive && !tearing.value && fill.value < 1, (on) => {
+watch(() => !!liveProgress.value && props.pageActive && !tearing.value && fill.value < 1, (on) => {
   clearInterval(tick);
   tick = undefined;
   if (!on) return;
@@ -209,7 +218,7 @@ watch(() => !!props.progress && props.pageActive && !tearing.value && fill.value
 }, { immediate: true });
 
 // The ticket came for a broadcast whose progress was up: its stub tears off along the perforation and flies to the folder.
-watch(() => [props.stub, props.progress] as const, ([stub, progress], [hadStub, had]) => {
+watch(() => [props.stub, liveProgress.value] as const, ([stub, progress], [hadStub, had]) => {
   if (stub && !hadStub && had && !progress && !stub.makeup) void tearOff(had);
 });
 

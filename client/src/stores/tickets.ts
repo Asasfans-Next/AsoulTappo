@@ -114,13 +114,17 @@ export async function refreshTicketFolder(): Promise<void> {
   }
 }
 
+/** How far past a read its progress is counted on: a little over the time between reads, so an old read (the page or
+ * the desk was away) is not taken much further than the server may have counted. */
+const PROGRESS_AHEAD_MS = 90_000;
 /**
  * The seconds a broadcast's ticket has by [nowMs]: those the folder read at [readAtMs] gave, and those since then up to
  * the broadcast's end, no more than the ticket needs.
  */
 export function watchedBy(watched: number, readAtMs: number, nowMs: number, required: number, endSec?: number | null): number {
   const until = endSec == null ? nowMs : Math.min(nowMs, endSec * 1000);
-  return Math.min(required, watched + Math.max(0, Math.floor((until - readAtMs) / 1000)));
+  const ahead = Math.min(PROGRESS_AHEAD_MS, Math.max(0, until - readAtMs));
+  return Math.min(required, watched + Math.floor(ahead / 1000));
 }
 
 /** Tickets earned live after [seenAt]. A ticket made up for was bought in sight, so it does not count. */
