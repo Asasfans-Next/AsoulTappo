@@ -6,6 +6,7 @@ import {
   type CalendarMember,
 } from "../../calendar/types";
 import { buildReplaySearchUrl, isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
+import { liveTitle } from "../../calendar/title";
 import { copyText, openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
 import { settings } from "../../stores/settings";
@@ -192,7 +193,7 @@ onBeforeUnmount(() => {
             <span v-if="event.label && event.label !== kindLabel" class="ui-tag kind-tag">{{ kindLabel }}</span>
             <span v-if="event.status === 'tentative'" class="ui-tag kind-tag">待定</span>
           </div>
-          <h4 class="detail-title" :class="{ cancelled: state === 'cancelled' }">{{ event.title }}</h4>
+          <h4 class="detail-title" :class="{ cancelled: state === 'cancelled' }">{{ liveTitle(event.title, event.label) }}</h4>
         </div>
       </header>
 

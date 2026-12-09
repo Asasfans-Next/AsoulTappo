@@ -1,3 +1,4 @@
+import { liveTitle } from "../../calendar/title";
 import {
   DEFAULT_CALENDAR_MEMBERS,
   type CalendarEventItem,
@@ -676,7 +677,7 @@ export function formatEventSummary(
   members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
 ): string {
   const tag = event.label?.trim() || (event.kind === "live" ? "直播" : "日程");
-  const lines: string[] = [`【${tag}】${event.title}`];
+  const lines: string[] = [`【${tag}】${liveTitle(event.title, event.label)}`];
   const zoneLabel = eventTimeZoneLabel(event, zone);
   lines.push(`时间：${formatEventTimeRange(event, zone)}${zoneLabel ? `（${zoneLabel}）` : ""}`);
   if (event.memberIds.length > 0) {

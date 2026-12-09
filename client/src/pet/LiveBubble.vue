@@ -7,6 +7,7 @@ export const LIVE_HEIGHT = 86;
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { primaryLiveUrl } from "../calendar/links";
 import { formatScheduleTime } from "../calendar/time";
+import { liveTitle } from "../calendar/title";
 import { DEFAULT_CALENDAR_MEMBERS } from "../calendar/types";
 import { MEMBER_COLORS } from "../characterMeta";
 import { openLiveLink } from "../composables/tauri";
@@ -184,7 +185,7 @@ onBeforeUnmount(() => {
         <span class="time-pill" :class="{ live: isLiveNow }">{{ timeBadge }}</span>
       </div>
 
-      <p class="title" :title="alert.event.title">{{ alert.event.title }}</p>
+      <p class="title" :title="liveTitle(alert.event.title, alert.event.label)">{{ liveTitle(alert.event.title, alert.event.label) }}</p>
 
       <div class="acts">
         <button type="button" class="ui-btn small primary pulse go-btn" @click="onPrimary">

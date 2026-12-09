@@ -17,6 +17,7 @@ import { usePageActive } from "../composables/usePageActive";
 import { isEventFollowed, liveCalendar, loadLiveCalendar } from "../stores/liveCalendar";
 import { checkins, loadCheckinMonth, loadCheckins, online, status } from "../stores/player";
 import type { CheckinMonth } from "../net/api";
+import { liveTitle } from "../calendar/title";
 import { prizeTone } from "./checkin";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
@@ -941,7 +942,7 @@ onBeforeUnmount(() => {
 
     <Modal v-if="makeupFor" title="补票" heading @close="makeupFor = null">
       <div class="makeup-sheet">
-        <p class="makeup-what"><b>{{ formatShortDate(ticketDate(makeupFor)) }}</b>{{ makeupFor.title }}</p>
+        <p class="makeup-what"><b>{{ formatShortDate(ticketDate(makeupFor)) }}</b>{{ liveTitle(makeupFor.title) }}</p>
         <div class="makeup-actions">
           <button type="button" class="ui-btn" @click="makeupFor = null">取消</button>
           <button type="button" class="ui-btn primary" :disabled="ticketBuying || ticketsLoading" @click="confirmMakeup">

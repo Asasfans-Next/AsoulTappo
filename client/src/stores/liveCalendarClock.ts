@@ -4,6 +4,7 @@ import { isMirrorWindow, notify } from "../composables/tauri";
 import { requestDesktop } from "../desktop/transport";
 import { pomodoroTune } from "../audio/sfx";
 import { DEFAULT_CALENDAR_MEMBERS, type CalendarEventItem, type LiveAlert } from "../calendar/types";
+import { liveTitle } from "../calendar/title";
 import { windowVisible } from "./activity";
 import { isEventFollowed, liveCalendar } from "./liveCalendar";
 import { focusing } from "./pomodoro";
@@ -120,7 +121,8 @@ function formatNotifyBody(ev: CalendarEventItem, nowMs: number): string {
     : names.join(" / ");
   const leftMs = ev.startAt! * 1000 - nowMs;
   const timing = leftMs <= 0 ? "已开播" : `还有 ${Math.max(1, Math.ceil(leftMs / 60_000))} 分钟`;
-  return who ? `${who} · ${ev.title}（${timing}）` : `${ev.title}（${timing}）`;
+  const title = liveTitle(ev.title, ev.label);
+  return who ? `${who} · ${title}（${timing}）` : `${title}（${timing}）`;
 }
 
 function clearDismissTimer(): void {

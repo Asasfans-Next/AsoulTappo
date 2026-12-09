@@ -6,6 +6,7 @@
 // first, as stubs of concert tickets numbered from the save's first; a missed broadcast lies among them as the empty
 // place of its ticket, with the key to make up for it while that can be done. Nobody else sees any of it.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { liveTitle } from "../../calendar/title";
 import type { CalendarEventItem } from "../../calendar/types";
 import { toScheduleDateKey } from "../../calendar/time";
 import type { LiveTicket, LiveTicketMember, TicketMakeupOffer } from "../../net/api";
@@ -70,7 +71,7 @@ const entries = computed<Entry[]>(() => {
       const state = getTicketState(ev, props.nowSec, settings.scheduleZone);
       const ticket = got.get(ev.id), offer = owed.get(ev.id);
       out.set(ev.id, {
-        id: ev.id, date, start: ev.startAt, title: ev.title, members, kind: ev.label ?? "", ticket, offer,
+        id: ev.id, date, start: ev.startAt, title: liveTitle(ev.title, ev.label), members, kind: ev.label ?? "", ticket, offer,
         place: ticket ? "got" : offer ? "makeup" : state === "live" ? "live" : state === "ended" ? "missed" : "later",
       });
     }
@@ -80,7 +81,7 @@ const entries = computed<Entry[]>(() => {
     if (out.has(t.eventId) || !date.startsWith(monthKey.value)) continue;
     const ticket = got.get(t.eventId), offer = owed.get(t.eventId);
     out.set(t.eventId, {
-      id: t.eventId, date, start: t.startAt ?? 0, title: t.title, members: t.memberIds, kind: ticketTypeLabels[t.type],
+      id: t.eventId, date, start: t.startAt ?? 0, title: liveTitle(t.title), members: t.memberIds, kind: ticketTypeLabels[t.type],
       ticket, offer, place: ticket ? "got" : "makeup",
     });
   }

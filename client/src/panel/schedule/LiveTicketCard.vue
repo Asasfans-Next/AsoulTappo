@@ -9,6 +9,7 @@ import {
   type CalendarMember,
 } from "../../calendar/types";
 import { buildReplaySearchUrl, isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
+import { liveTitle } from "../../calendar/title";
 import { openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
 import { settings } from "../../stores/settings";
@@ -181,7 +182,7 @@ onBeforeUnmount(() => {
     :class="[state, { calm: reducedMotion, inactive: !pageActive }]"
     role="button"
     tabindex="0"
-    :aria-label="event.title"
+    :aria-label="liveTitle(event.title, event.label)"
     @click="emit('select', event)"
     @keydown.enter.self="emit('select', event)"
     @keydown.space.self.prevent="emit('select', event)"
@@ -219,7 +220,7 @@ onBeforeUnmount(() => {
             <span v-if="event.label" class="ui-tag kind-tag">{{ event.label }}</span>
             <span class="ui-tag status-tag" :class="statusTagClass">{{ statusText }}</span>
           </div>
-          <h4 class="title" :title="event.title">{{ event.title }}</h4>
+          <h4 class="title" :title="liveTitle(event.title, event.label)">{{ liveTitle(event.title, event.label) }}</h4>
         </div>
 
         <div v-if="state !== 'cancelled'" class="actions" @click.stop>
