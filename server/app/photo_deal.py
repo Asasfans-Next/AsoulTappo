@@ -112,9 +112,10 @@ def deal(cfg: dict[str, Any], series: Series, owned: Collection[str], dry: int, 
     With `sure` one bag, at a random place, is rare for certain and each other one at `rare` percent; without it each
     bag is. A rare card's kind is drawn by the weights of `split`, the certain one's by `sureSplit` when the series
     has it. A duo or group card is one the save lacks while its kind has one left, so a box repeats neither kind
-    before it is whole; after that it is any of the kind. Within its kind a card goes by `weight`, a signed card always
-    evenly. The other bags hold the solo cards. The signPity-th box since the last signed card has one for certain,
-    until the save holds every signed card; it may be one the save holds. It is in the bag that is rare for certain,
+    before it is whole; after that it is any of the kind. Within its kind a card goes by `weight`, a signed card by the
+    weight of the card it signs, the one the pity brings too. The other bags hold the solo cards. The signPity-th box
+    since the last signed card has one for certain, until the save holds every signed card; it may be one the save
+    holds. It is in the bag that is rare for certain,
     or without one in any of the plain bags. With `sureSplit` the certain card keeps its kind and the signed card
     takes a plain bag, or another rare one when none is plain."""
     size = cfg["size"]
@@ -143,7 +144,7 @@ def deal(cfg: dict[str, Any], series: Series, owned: Collection[str], dry: int, 
         cards = series.of(kind)
         if kind in UNREPEATED:
             cards = [c for c in cards if c not in have] or cards
-        item = _choose(rng, cards, {} if kind == "sign" else weight)
+        item = _choose(rng, cards, weight)
         out.append(Pull(item, kind, item not in have))
         have.add(item)
     return out

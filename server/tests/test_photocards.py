@@ -414,14 +414,30 @@ def test_a_card_is_weighed_against_the_others_of_its_kind():
     assert deal(cfg(rare=100, split=only_duo, weight=pair), SERIES, owned, 0, rng)[0].item == f"photo:{SID}/bella-eileen-1"
 
 
-def test_a_signed_card_stays_even_when_its_solo_card_is_weighed():
-    heavy = cfg(rare=30, split={"duo": 0, "group": 0, "sign": 1}, signPity=99, weight={"diana-1": 5})
+def test_a_signed_card_weighs_what_the_card_it_signs_does():
+    light = [photo_deal.card_of(i) for i in SERIES.solo[:2]]
+    weighed = cfg(rare=30, split={"duo": 0, "group": 0, "sign": 1}, signPity=99, weight=dict.fromkeys(light, 0.5))
     rng = random.Random(11)
-    pulls = [p for _ in range(4000) for p in deal(heavy, SERIES, SERIES.items, 0, rng)]
-    solo = Counter(p.item for p in pulls if p.kind == "solo")
-    sign = Counter(p.item for p in pulls if p.kind == "sign")
-    assert solo[SERIES.solo[0]] / sum(solo.values()) == pytest.approx(5 / 16, abs=0.02)
-    assert max(sign.values()) < 1.4 * min(sign.values())
+    pulls = [p for _ in range(4000) for p in deal(weighed, SERIES, SERIES.items, 0, rng)]
+    share = 1 / (len(SERIES.solo) - 1)
+    for kind, items in (("solo", SERIES.solo), ("sign", SERIES.sign)):
+        got = Counter(p.item for p in pulls if p.kind == kind)
+        assert set(got) == set(items)
+        assert (got[items[0]] + got[items[1]]) / sum(got.values()) == pytest.approx(share, abs=0.015)
+        rest = [got[i] for i in items[2:]]
+        assert max(rest) < 1.4 * min(rest)
+
+
+def test_the_signed_card_the_pity_brings_is_weighed_too():
+    light = [photo_deal.card_of(i) for i in SERIES.solo[:2]]
+    weighed = cfg(rare=0, split={"duo": 1, "group": 0, "sign": 0}, weight=dict.fromkeys(light, 0.5))
+    got = Counter()
+    for seed in range(4000):
+        signs = [p for p in deal(weighed, SERIES, (), CFG["signPity"] - 1, random.Random(seed)) if p.kind == "sign"]
+        assert len(signs) == 1
+        got[signs[0].item] += 1
+    assert set(got) == set(SERIES.sign)
+    assert (got[SERIES.sign[0]] + got[SERIES.sign[1]]) / 4000 == pytest.approx(1 / (len(SERIES.solo) - 1), abs=0.015)
 
 
 def test_a_deal_without_weights_is_the_one_it_always_was():

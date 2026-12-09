@@ -91,9 +91,10 @@ Weights are percentages unless said otherwise.
   ``sure`` one card of a box is rare for certain and each other one at ``rare`` percent; without it each card is.
   What a rare card is goes by the weights of ``split`` ({duo, group, sign}), and neither a duo nor a group card repeats
   before the save holds all of its kind. ``sureSplit`` (optional, only with ``sure``) weighs the certain card's kind
-  apart, the same way; the signed-card pity then leaves that card alone (photo_deal.deal). ``weight`` (optional) weighs a card against the others of its kind by its id,
-  1 for those it leaves out; a signed card is any of them evenly. The ``signPity``-th box since the last one with a
-  signed card has one for certain until the save holds them all. A repeat
+  apart, the same way; the signed-card pity then leaves that card alone (photo_deal.deal). ``weight`` (optional)
+  weighs a card against the others of its kind by its id, 1 for those it leaves out; a signed card, the one the pity
+  brings among them, weighs what the card it signs does, and a signed card traded for is the save's choice. The
+  ``signPity``-th box since the last one with a signed card has one for certain until the save holds them all. A repeat
   solo card turns into ``refund.solo`` shards, a repeat duo or group card into ``refund.rare``; ``swap`` repeats of
   signed cards are traded for one the save lacks, and turn into ``refund.rare`` shards each once it holds them all. All
   of it is counted by series.
