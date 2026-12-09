@@ -14,7 +14,7 @@ import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
 import Modal from "../../ui/Modal.vue";
 import {
-  FIVE_MEMBER_DOT_BG,
+  GROUP_DOT_BG,
   eventTimeZoneLabel,
   formatEventSummary,
   formatEventTimeRange,
@@ -67,7 +67,7 @@ const memberItems = computed(() =>
       name: memberNameForId(id, props.members),
       characterId: info?.characterId ?? null,
       roomId: info?.roomId && /^\d+$/.test(info.roomId) ? info.roomId : null,
-      color: id === "asoul" ? FIVE_MEMBER_DOT_BG : memberColorForId(id, props.members) ?? "var(--c-400)",
+      color: id === "asoul" ? GROUP_DOT_BG : memberColorForId(id, props.members) ?? "var(--c-400)",
     };
   }),
 );

@@ -17,7 +17,7 @@ import { reducedMotion } from "../../stores/theme";
 import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
 import {
-  FIVE_MEMBER_DOT_BG,
+  GROUP_DOT_BG,
   WEEKDAY_NAMES,
   eventDateKeys,
   formatScheduleTime,
@@ -101,7 +101,7 @@ const memberBadges = computed(() =>
       id,
       name: memberNameForId(id, props.members),
       characterId: info?.characterId ?? null,
-      color: id === "asoul" ? FIVE_MEMBER_DOT_BG : memberColorForId(id, props.members) ?? "var(--c-400)",
+      color: id === "asoul" ? GROUP_DOT_BG : memberColorForId(id, props.members) ?? "var(--c-400)",
     };
   }),
 );

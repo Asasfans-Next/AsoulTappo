@@ -20,15 +20,20 @@ export const WEEKDAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"] a
 /** Weekday labels with prefix, Monday first. */
 export const WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
 
-/** Core five member accent colors in canonical MEMBER_NAMES order. */
-export const FIVE_MEMBER_COLORS: readonly string[] = MEMBER_NAMES.map((name) => MEMBER_COLORS[name]!);
+/** A group stream (团播) is drawn in A-SOUL's three members' colours only: 嘉然, 乃琳, 贝拉, in MEMBER_NAMES order. */
+const GROUP_MEMBER_NAMES: readonly string[] = MEMBER_NAMES.filter((name) => name === "嘉然" || name === "乃琳" || name === "贝拉");
 
-/** CSS conic-gradient representing all 5 members (for circular dots and A-SOUL badge). */
-export const FIVE_MEMBER_DOT_BG =
-  `conic-gradient(${FIVE_MEMBER_COLORS.map((c, i) => `${c} ${i * 72}deg ${(i + 1) * 72}deg`).join(", ")})`;
+/** Accent colors of a group stream, in GROUP_MEMBER_NAMES order. */
+export const GROUP_COLORS: readonly string[] = GROUP_MEMBER_NAMES.map((name) => MEMBER_COLORS[name]!);
 
-/** CSS vertical equal-split ribbon representing all 5 members (for 4px bars and chips). */
-export const FIVE_MEMBER_BAR_BG = buildVerticalStripe(FIVE_MEMBER_COLORS);
+/** CSS conic-gradient for a group stream (circular dots and the A-SOUL badge). */
+export const GROUP_DOT_BG = `conic-gradient(${GROUP_COLORS.map((c, i, all) => {
+  const step = 360 / all.length;
+  return `${c} ${i * step}deg ${(i + 1) * step}deg`;
+}).join(", ")})`;
+
+/** CSS vertical equal-split ribbon for a group stream (4px bars and chips). */
+export const GROUP_BAR_BG = buildVerticalStripe(GROUP_COLORS);
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MAX_EVENT_SPAN_DAYS = 90;
@@ -394,7 +399,7 @@ export function memberNameForId(
 
 /**
  * The members an event shows: "asoul" is the A-SOUL account it airs on, so with members named beside it the event
- * shows those members; "asoul" alone stands for all five.
+ * shows those members; "asoul" alone stands for the group.
  */
 export function shownMemberIds(memberIds: readonly string[]): readonly string[] {
   if (!memberIds.includes("asoul")) return memberIds;
@@ -402,10 +407,16 @@ export function shownMemberIds(memberIds: readonly string[]): readonly string[] 
   return named.length ? named : memberIds;
 }
 
+/** A group stream (团播): the A-SOUL account with no member named beside it, or five or more members shown. */
+export function isGroupStream(memberIds: readonly string[]): boolean {
+  const shown = shownMemberIds(memberIds);
+  return shown.includes("asoul") || shown.length >= 5;
+}
+
 /**
  * Resolves the left 4px stripe CSS background for a ticket card, from the members it shows (`shownMemberIds`):
  * - Ended / cancelled -> var(--c-200)
- * - 5+ members, or "asoul" alone -> 5-member equal-split vertical ribbon
+ * - Group stream (`isGroupStream`) -> the three-member group ribbon (GROUP_BAR_BG)
  * - 2..4 members -> equal-split vertical member colors
  * - 1 member -> single solid member color
  * - No matched member color -> var(--c-400)
@@ -416,14 +427,12 @@ export function resolveMemberStripe(
   members: Readonly<Record<string, CalendarMember>> = DEFAULT_CALENDAR_MEMBERS,
 ): string {
   if (muted) return "var(--c-200)";
-  memberIds = shownMemberIds(memberIds);
-  if (memberIds.includes("asoul") || memberIds.length >= 5) return FIVE_MEMBER_BAR_BG;
+  if (isGroupStream(memberIds)) return GROUP_BAR_BG;
   const colors: string[] = [];
-  for (const id of memberIds) {
+  for (const id of shownMemberIds(memberIds)) {
     const color = memberColorForId(id, members);
     if (color && !colors.includes(color)) colors.push(color);
   }
-  if (colors.length >= 5) return FIVE_MEMBER_BAR_BG;
   if (colors.length === 0) return "var(--c-400)";
   return buildVerticalStripe(colors);
 }
@@ -433,7 +442,7 @@ function dotColorForMember(
   memberId: string,
   members: Readonly<Record<string, CalendarMember>>,
 ): string {
-  if (memberId === "asoul") return FIVE_MEMBER_DOT_BG;
+  if (memberId === "asoul") return GROUP_DOT_BG;
   return memberColorForId(memberId, members) ?? "var(--c-400)";
 }
 
@@ -516,7 +525,9 @@ function buildCalendarDayCell(
     if (state !== "ended" && opts.isFollowed(ev)) hasFollowedActive = true;
 
     if (dots.length < 3) {
-      if (ev.memberIds.length > 0) {
+      if (isGroupStream(ev.memberIds)) {
+        if (!dots.includes(GROUP_DOT_BG)) dots.push(GROUP_DOT_BG);
+      } else if (ev.memberIds.length > 0) {
         for (const mid of ev.memberIds) {
           if (dots.length >= 3) break;
           const color = dotColorForMember(mid, members);

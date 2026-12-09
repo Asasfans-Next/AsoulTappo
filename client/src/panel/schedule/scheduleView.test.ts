@@ -3,8 +3,9 @@ import type { CalendarEventItem } from "../../calendar/types";
 import { hasBeijingOffset, scheduleZoneOffset } from "../../calendar/time";
 import { MEMBER_COLORS } from "../../characterMeta";
 import {
-  FIVE_MEMBER_BAR_BG,
-  FIVE_MEMBER_DOT_BG,
+  GROUP_BAR_BG,
+  GROUP_COLORS,
+  GROUP_DOT_BG,
   buildDayAgenda,
   buildMonthGrid,
   buildWeekAgenda,
@@ -18,6 +19,7 @@ import {
   formatStubEndTime,
   formatTicketStatus,
   getTicketState,
+  isGroupStream,
   isPreLive,
   resolveMemberStripe,
   shownMemberIds,
@@ -341,7 +343,7 @@ describe("buildMonthGrid & buildWeekStrip", () => {
 
     const dec01 = grid.find((c) => c.date === "2026-12-01")!;
     expect(dec01.inMonth).toBe(false);
-    expect(dec01.dots).toEqual([FIVE_MEMBER_DOT_BG]);
+    expect(dec01.dots).toEqual([GROUP_DOT_BG]);
   });
 
   it("builds a 7-cell Monday-Sunday week strip around anchorDate", () => {
@@ -419,15 +421,57 @@ describe("resolveMemberStripe & formatEventSummary", () => {
     expect(resolveMemberStripe(["diana", "bella"], false)).toBe(
       `linear-gradient(180deg, ${MEMBER_COLORS["嘉然"]} 0.00% 50.00%, ${MEMBER_COLORS["贝拉"]} 50.00% 100.00%)`,
     );
-    expect(resolveMemberStripe(["asoul"], false)).toBe(FIVE_MEMBER_BAR_BG);
+    expect(resolveMemberStripe(["asoul"], false)).toBe(GROUP_BAR_BG);
     // A show on the A-SOUL account with three members named: their colours, not all five.
     expect(resolveMemberStripe(["diana", "eileen", "bella", "asoul"], false)).toBe(
       resolveMemberStripe(["diana", "eileen", "bella"], false),
     );
     expect(shownMemberIds(["diana", "eileen", "bella", "asoul"])).toEqual(["diana", "eileen", "bella"]);
     expect(shownMemberIds(["asoul"])).toEqual(["asoul"]);
-    expect(resolveMemberStripe(["diana", "eileen", "bella", "fiona", "gladys"], false)).toBe(FIVE_MEMBER_BAR_BG);
+    expect(resolveMemberStripe(["diana", "eileen", "bella", "fiona", "gladys"], false)).toBe(GROUP_BAR_BG);
     expect(resolveMemberStripe(["diana"], true)).toBe("var(--c-200)");
+  });
+
+  it("draws a group stream in 嘉然, 乃琳 and 贝拉's colours only", () => {
+    const three = [MEMBER_COLORS["嘉然"]!, MEMBER_COLORS["乃琳"]!, MEMBER_COLORS["贝拉"]!];
+    expect(GROUP_COLORS).toEqual(three);
+    expect(GROUP_BAR_BG).toBe(
+      `linear-gradient(180deg, ${three[0]} 0.00% 33.33%, ${three[1]} 33.33% 66.67%, ${three[2]} 66.67% 100.00%)`,
+    );
+    expect(GROUP_DOT_BG).toBe(`conic-gradient(${three[0]} 0deg 120deg, ${three[1]} 120deg 240deg, ${three[2]} 240deg 360deg)`);
+    for (const bg of [GROUP_BAR_BG, GROUP_DOT_BG]) {
+      expect(bg).not.toContain(MEMBER_COLORS["心宜"]);
+      expect(bg).not.toContain(MEMBER_COLORS["思诺"]);
+    }
+
+    expect(isGroupStream(["asoul"])).toBe(true);
+    expect(isGroupStream(["diana", "eileen", "bella", "fiona", "gladys"])).toBe(true);
+    expect(isGroupStream(["fiona", "gladys", "diana", "eileen", "bella", "asoul"])).toBe(true);
+    expect(isGroupStream(["diana", "bella", "asoul"])).toBe(false);
+    expect(isGroupStream(["diana", "eileen", "fiona", "gladys"])).toBe(false);
+    expect(resolveMemberStripe(["fiona", "gladys", "diana", "eileen", "bella"], false)).toBe(GROUP_BAR_BG);
+
+    // Single, duo and smaller multi-member streams keep their own members' colours.
+    expect(resolveMemberStripe(["fiona"], false)).toBe(MEMBER_COLORS["心宜"]);
+    expect(resolveMemberStripe(["fiona", "gladys"], false)).toBe(
+      `linear-gradient(180deg, ${MEMBER_COLORS["心宜"]} 0.00% 50.00%, ${MEMBER_COLORS["思诺"]} 50.00% 100.00%)`,
+    );
+    expect(resolveMemberStripe(["gladys", "asoul"], false)).toBe(MEMBER_COLORS["思诺"]);
+    expect(resolveMemberStripe(["diana", "eileen", "fiona", "gladys"], false)).toContain(MEMBER_COLORS["思诺"]);
+  });
+
+  it("gives a group stream one group dot on its day, not dots of the five", () => {
+    const nowSec = bjSec(2026, 11, 22, 12, 0);
+    const grid = buildMonthGrid(2026, 11, [
+      makeEvent({
+        id: "g5", memberIds: ["fiona", "gladys", "diana", "eileen", "bella"],
+        startAt: bjSec(2026, 11, 18, 20, 0), endAt: bjSec(2026, 11, 18, 22, 0),
+      }),
+      makeEvent({ id: "f1", memberIds: ["fiona"], startAt: bjSec(2026, 11, 18, 23, 0), endAt: bjSec(2026, 11, 18, 23, 30) }),
+    ], {
+      zone: "beijing", todayKey: "2026-11-22", selectedDate: "2026-11-22", nowSec, isFollowed: () => false,
+    });
+    expect(grid.find((c) => c.date === "2026-11-18")!.dots).toEqual([GROUP_DOT_BG, MEMBER_COLORS["心宜"]]);
   });
 
   it("formats a plain-text summary including Beijing time, members, location, and live link", () => {

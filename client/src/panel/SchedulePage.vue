@@ -37,7 +37,7 @@ import { ui } from "../stores/ui";
 import ScheduleDetailModal from "./schedule/ScheduleDetailModal.vue";
 import ScheduleReminderDialog from "./schedule/ScheduleReminderDialog.vue";
 import {
-  FIVE_MEMBER_BAR_BG,
+  GROUP_BAR_BG,
   WEEKDAY_NAMES,
   WEEKDAY_SHORT,
   buildDayAgenda,
@@ -105,7 +105,7 @@ const onlyFollowed = ref(false);
 const MEMBER_CHIPS: { id: FollowableMemberId; label: string; color: string }[] = FOLLOWABLE_MEMBER_IDS.map((id) => ({
   id,
   label: id === "asoul" ? "团播" : DEFAULT_CALENDAR_MEMBERS[id]!.name,
-  color: id === "asoul" ? FIVE_MEMBER_BAR_BG : memberColorForId(id) ?? "var(--c-400)",
+  color: id === "asoul" ? GROUP_BAR_BG : memberColorForId(id) ?? "var(--c-400)",
 }));
 
 function toggleMemberChip(id: string) {

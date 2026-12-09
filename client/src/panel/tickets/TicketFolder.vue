@@ -19,7 +19,9 @@ import {
 } from "../../stores/tickets";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
-import { getTicketState, resolveMemberStripe, WEEKDAY_NAMES, weekdayOfDateKey } from "../schedule/scheduleView";
+import {
+  getTicketState, GROUP_COLORS, isGroupStream, resolveMemberStripe, WEEKDAY_NAMES, weekdayOfDateKey,
+} from "../schedule/scheduleView";
 
 const props = defineProps<{
   /** The month the calendar is on. */
@@ -104,6 +106,9 @@ const point = (deg: number, r = R) => {
   return `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
 };
 const arc = (from: number, to: number) => `M ${point(from)} A ${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${point(to)}`;
+/** The colours a got or live broadcast's groove is split among: a group stream's are A-SOUL's three members'. */
+const grooveColours = (members: readonly LiveTicketMember[]): readonly string[] =>
+  isGroupStream(members) ? GROUP_COLORS : members.map(ticketMemberColor);
 /** A groove a broadcast, split among its members' colours; a little gap between two. */
 const grooves = computed(() => {
   const list = entries.value, n = list.length;
@@ -111,7 +116,7 @@ const grooves = computed(() => {
   const step = 360 / n, gap = n > 1 ? Math.min(4, step * 0.18) : 0;
   return list.flatMap((e, i) => {
     const a0 = i * step + gap / 2, span = step - gap;
-    const colours = e.place === "got" || e.place === "live" ? e.members.map(ticketMemberColor) : [""];
+    const colours = e.place === "got" || e.place === "live" ? grooveColours(e.members) : [""];
     const part = span / colours.length;
     return colours.map((colour, k) => ({
       key: `${e.id}-${k}`, id: e.id, date: e.date, place: e.place, colour,

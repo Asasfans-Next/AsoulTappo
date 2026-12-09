@@ -13,7 +13,7 @@ import { settings } from "../../stores/settings";
 import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Modal from "../../ui/Modal.vue";
 import SegTabs from "../../ui/SegTabs.vue";
-import { FIVE_MEMBER_DOT_BG, memberColorForId } from "./scheduleView";
+import { GROUP_DOT_BG, memberColorForId } from "./scheduleView";
 
 defineProps<{ nowSec: number }>();
 defineEmits<{ close: [] }>();
@@ -45,7 +45,7 @@ const MEMBER_ROWS: { id: FollowableMemberId; label: string; characterId: string 
       id,
       label: id === "asoul" ? "A-SOUL 团播" : info.name,
       characterId: info.characterId,
-      color: id === "asoul" ? FIVE_MEMBER_DOT_BG : memberColorForId(id) ?? "var(--c-400)",
+      color: id === "asoul" ? GROUP_DOT_BG : memberColorForId(id) ?? "var(--c-400)",
     };
   });
 
