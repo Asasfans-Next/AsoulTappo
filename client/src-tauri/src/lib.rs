@@ -469,20 +469,23 @@ fn page_zoom_supported() -> bool {
     true
 }
 
-/// Draws the panel's page at `zoom`: laid out at `panel_page()` in a window that size times `zoom`. A panel whose
-/// proportions are unlocked cannot be dragged smaller than `panel_place::FREE_MIN` of its page.
+/// A panel whose proportions are unlocked cannot be dragged smaller than `panel_place::FREE_MIN` of its page at
+/// `zoom`. Set only once it is fitted or placed: the window is sized again as the limit is set (tao on Windows).
+fn limit_free_panel(panel: &WebviewWindow, zoom: f64) {
+    if !panel_free() {
+        return;
+    }
+    let k = if page_zoom_supported() { zoom } else { 1.0 };
+    let least = tauri::LogicalSize::new(panel_place::FREE_MIN.0 * k, panel_place::FREE_MIN.1 * k);
+    if let Err(e) = panel.set_min_size(Some(least)) {
+        applog!("panel", "least size failed: {e}");
+    }
+}
+
+/// Draws the panel's page at `zoom`: laid out at `panel_page()` in a window that size times `zoom`.
 fn zoom_panel(panel: &WebviewWindow, zoom: f64) {
     if let Ok(mut now) = PANEL_ZOOM.lock() {
         *now = zoom;
-    }
-    let least = if panel_free() {
-        let k = if page_zoom_supported() { zoom } else { 1.0 };
-        (panel_place::FREE_MIN.0 * k, panel_place::FREE_MIN.1 * k)
-    } else {
-        PANEL_LEAST
-    };
-    if let Err(e) = panel.set_min_size(Some(tauri::LogicalSize::new(least.0, least.1))) {
-        applog!("panel", "least size failed: {e}");
     }
     // The page stays at its own size there (`panel_pick`), so there is nothing to set.
     if !page_zoom_supported() {
@@ -558,6 +561,10 @@ fn set_panel_page(app: tauri::AppHandle, page: Option<(f64, f64)>) {
     let Some(panel) = app.get_webview_window("panel") else { return };
     if let Err(e) = panel.set_resizable(page.is_some()) {
         applog!("panel", "resizable failed: {e}");
+    }
+    // Locked again: the least size it was built with (`limit_free_panel` raised it).
+    if page.is_none() {
+        let _ = panel.set_min_size(Some(tauri::LogicalSize::new(PANEL_LEAST.0, PANEL_LEAST.1)));
     }
     match page {
         Some((w, h)) => applog!("panel", "proportions unlocked: page {w:.0}x{h:.0}"),
@@ -722,6 +729,7 @@ fn refit_panel(panel: &WebviewWindow, why: &str) {
     if growing {
         zoom_panel(panel, zoom);
     }
+    limit_free_panel(panel, zoom);
     match moved {
         Ok(()) => applog!("panel", "{why}: zoom {zoom:.2}, {:.0}x{:.0}", to.w, to.h),
         Err(e) => applog!("panel", "{why}: failed: {e}"),
@@ -845,7 +853,9 @@ fn place_panel(app: &tauri::AppHandle, panel: &WebviewWindow) {
     let covered = panel_place::covered(&panel_place::Rect { x, y, w, h }, &avoid);
     set_panel_home(panel_home(&area, scale));
     zoom_panel(panel, zoom);
-    match move_panel(panel, x, y, w, h, scale) {
+    let moved = move_panel(panel, x, y, w, h, scale);
+    limit_free_panel(panel, zoom);
+    match moved {
         Ok(()) => applog!(
             "panel",
             "placed at {:.0},{:.0} ({:.0}x{:.0}, zoom {:.2}) on the pet's monitor, {} area(s) to avoid, {:.0} px² of them covered",
