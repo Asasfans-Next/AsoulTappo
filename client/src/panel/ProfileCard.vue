@@ -330,6 +330,13 @@ button.art-box {
     var(--night-band);
   --paper: 1;
 }
+/* The full Aulos look: still scan lines instead of the dots (a card can stand in a list of many). */
+:root[data-brand="aulos"] .art-box.bare,
+:root[data-brand="aulos"] .art-box.sweep {
+  background:
+    linear-gradient(180deg, rgb(255 178 122 / 0.12) 0 1px, transparent 1px) 0 0 / 100% 4px,
+    var(--night-band);
+}
 .art {
   position: absolute;
   display: block;

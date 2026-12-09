@@ -180,6 +180,19 @@ const waited = useWaited(() => queued.value?.since);
 :root[data-theme="aulos"] .banner::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
 :root[data-theme="aulos"] .banner::after { background: var(--night-band-dots); opacity: 0.2; }
 :root[data-theme="aulos"] .title h4 { text-shadow: 0 2px 0 #000; }
+/* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */
+:root[data-brand="aulos"] .banner::after {
+  -webkit-mask: var(--scan-lines), radial-gradient(90% 160% at 100% 0, #000 10%, transparent 55%);
+  mask: var(--scan-lines), radial-gradient(90% 160% at 100% 0, #000 10%, transparent 55%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.18;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .calm .banner::after {
+  animation: none;
+}
+
 :root[data-theme="aulos"] .ui-btn.white { --key-lip: #0B0B0D; color: var(--ink-paper); }
 :root[data-theme="aulos"] .acts .ui-btn:disabled { --key-top: rgb(255 255 255 / 0.06); --key-bottom: rgb(255 255 255 / 0.06); color: var(--ink-paper-3); }
 :root[data-theme="aulos"] .clock { background: rgb(255 255 255 / 0.1); }

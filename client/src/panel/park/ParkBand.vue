@@ -124,6 +124,18 @@ function onTabKey(e: KeyboardEvent) {
   background: var(--night-band-dots);
   opacity: 0.2;
 }
+/* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */
+:root[data-brand="aulos"] .park-band::after {
+  -webkit-mask: var(--scan-lines), linear-gradient(90deg, transparent 40%, #000 76%);
+  mask: var(--scan-lines), linear-gradient(90deg, transparent 40%, #000 76%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.16;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .calm .park-band::after {
+  animation: none;
+}
 /* Printed into the coral, faint and behind the keys: halftone dots on the right half only. */
 .park-band::after {
   content: "";

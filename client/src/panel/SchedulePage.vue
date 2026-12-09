@@ -1143,6 +1143,18 @@ onBeforeUnmount(() => {
   background: var(--night-band-dots);
   opacity: 0.18;
 }
+/* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */
+:root[data-brand="aulos"] .cal-head::after {
+  -webkit-mask: var(--scan-lines), linear-gradient(90deg, transparent 36%, #000 78%);
+  mask: var(--scan-lines), linear-gradient(90deg, transparent 36%, #000 78%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.14;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .calm .cal-head::after {
+  animation: none;
+}
 .cal-title,
 .cal-nav {
   position: relative;

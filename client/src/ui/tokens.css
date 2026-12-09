@@ -188,6 +188,15 @@
   --night-band-rim: inset 0 1px 0 rgb(255 178 122 / 0.3), inset 0 0 0 1px rgb(255 178 122 / 0.07);
   --night-band-dots: #FFB27A;
 }
+/* The full Aulos look prints its night bands with a screen's scan lines, not the paper's halftone: a 4px tile of one
+ * line, drifting down a pixel at a time (night-scan) unless motion is reduced (.calm). */
+:root[data-brand="aulos"] {
+  --scan-lines: linear-gradient(180deg, #000 0 1px, transparent 1px) 0 0 / 100% 4px repeat;
+}
+@keyframes night-scan {
+  from { -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0; }
+  to { -webkit-mask-position: 0 4px, 0 0; mask-position: 0 4px, 0 0; }
+}
 /* Ink follows the ground it is on, element by element: --paper is inherited, the ink is worked out from it here. */
 :root[data-theme="aulos"],
 :root[data-theme="aulos"] *,

@@ -22,6 +22,7 @@ import PageShutter from "./PageShutter.vue";
 import { setLinkFull } from "./park/linkFull";
 import UpdateDialog from "./UpdateDialog.vue";
 import AlpacaEasterEgg from "./AlpacaEasterEgg.vue";
+import { alpacaSay } from "../stores/alpaca";
 import NoticeBoard from "./NoticeBoard.vue";
 import UpdateRewardDialog from "./UpdateRewardDialog.vue";
 import FirstMonthGift from "./FirstMonthGift.vue";
@@ -215,11 +216,33 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  spellAulos(e);
   const n = Number(e.key);
   if (!Number.isInteger(n) || n < 1 || n > NAV.value.length) return;
   if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
   ui.page = NAV.value[n - 1]!.id;
 }
+
+// ---- the Aulos look's easter egg: A U L O S typed with the panel in front (not into a field) shakes it as the
+// pool's film landing does, and the black alpaca says its line, the AULOS mark jolting with it.
+const AULOS_WORD = "aulos";
+let spelled = "";
+let wordQuakeTimer = 0;
+function spellAulos(e: KeyboardEvent) {
+  if (!themeAulos.value || e.repeat) return;
+  if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
+  const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
+  spelled = letter ? (spelled + letter).slice(-AULOS_WORD.length) : "";
+  if (spelled !== AULOS_WORD) return;
+  spelled = "";
+  alpacaSay("AULOS不灭!");
+  joltMark();
+  if (reducedMotion.value || ground.quake || ground.cut) return;
+  ground.quake = "small";
+  window.clearTimeout(wordQuakeTimer);
+  wordQuakeTimer = window.setTimeout(() => { if (ground.quake === "small") ground.quake = ""; }, 420);
+}
+onBeforeUnmount(() => window.clearTimeout(wordQuakeTimer));
 
 // ---- page turns
 // ui.page moves at once (the nav highlight follows it); the shown page swaps behind the
@@ -515,6 +538,7 @@ function badgeOf(id: Page): number {
             <span class="nav-face" aria-hidden="true"></span>
             <Icon class="nav-icon" :name="n.icon" :size="20" />
             <b class="nav-label">{{ n.label }}</b>
+            <i v-if="themeAulos && n.pages.includes(ui.page)" class="disc" aria-hidden="true"></i>
             <span v-if="keyBadge(n) > 0" class="pip">{{ keyBadge(n) }}</span>
           </button>
         </nav>
@@ -1030,6 +1054,28 @@ nav button.on .nav-label {
   color: var(--coral-ink);
   font: 800 var(--fs-body)/18px var(--font-latin);
   text-align: center;
+}
+/* The Aulos look: the page open is a small record turning at the end of its key, as the O of AULOS is one. */
+.disc {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 0.9px, transparent 1.2px),
+    radial-gradient(circle at 50% 30%, rgb(255 255 255 / 0.85) 0 0.7px, transparent 1px),
+    radial-gradient(circle, var(--c-500) 0 4.4px, transparent 4.8px),
+    conic-gradient(from 20deg, transparent 0 30deg, rgb(255 255 255 / 0.2) 52deg, transparent 74deg 210deg,
+      rgb(255 255 255 / 0.12) 232deg, transparent 254deg),
+    repeating-radial-gradient(circle, #19191d 0 0.8px, #2b2b32 0.8px 1.6px);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7), 0 2px 4px rgb(0 0 0 / 0.5);
+  animation: disc-turn 2.4s linear infinite;
+}
+.calm .disc {
+  animation: none;
+}
+@keyframes disc-turn {
+  to { rotate: 1turn; }
 }
 nav button.on .pip {
   background: var(--c-500);
