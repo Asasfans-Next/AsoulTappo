@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Every event of the official photocards' page (官周), as tickets by year, newest first: a still of its key visual with
 // its title on it, then the stub with its name and how much of its box and its signed poster the save holds. An event
-// all of whose sides are in is tagged. The tickets lie on the dialog's coral. Picking one shows it; the one on show is marked.
+// all of whose sides are in is tagged. The tickets lie in the dialog's tonal well. Picking one shows it; the one on show is marked.
 import { computed } from "vue";
 import { manifest } from "../../manifest";
 import { decodeBits, getPoster, pieceCount } from "../../posters";
@@ -61,7 +61,7 @@ function pick(id: string): void {
 </script>
 
 <template>
-  <Modal title="全部演出" heading wide coral @close="emit('close')">
+  <Modal title="全部演出" heading wide well @close="emit('close')">
     <div class="events">
       <section v-for="y in years" :key="y.year" class="year">
         <h4 v-if="y.year"><b>{{ y.year }}</b><i>{{ y.list.length }} 场</i></h4>
