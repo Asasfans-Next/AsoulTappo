@@ -838,6 +838,31 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   box-shadow: 0 1px 0 rgba(var(--c-900-rgb), 0.12);
   user-select: none;
 }
+/* The Aulos look: the bar is a night band (ui/tokens.css); what sat on it in white glass is in faint white here. */
+:root[data-theme="aulos"] .bar {
+  background: var(--night-band);
+  --paper: 1;
+  color: var(--ink-paper);
+  box-shadow: var(--night-band-rim), 0 1px 0 rgb(0 0 0 / 0.5);
+}
+:root[data-theme="aulos"] .mode:not(.live),
+:root[data-theme="aulos"] .round:not(.final) {
+  background: rgb(255 255 255 / 0.1);
+}
+:root[data-theme="aulos"] .round-pips i {
+  background: rgb(255 255 255 / 0.22);
+}
+:root[data-theme="aulos"] .round-pips i.done {
+  background: var(--c-400);
+}
+:root[data-theme="aulos"] .round-pips i.now {
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #19181D;
+}
+:root[data-theme="aulos"] .progress {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.3);
+}
 .bar h1 {
   flex: none;
   margin: 0;

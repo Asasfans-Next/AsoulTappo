@@ -1495,6 +1495,16 @@ function onPopKey(e: KeyboardEvent) {
     0 5px 0 var(--c-600),
     0 14px 26px -14px rgba(var(--shadow-rgb), 0.48);
 }
+/* The Aulos look: a night band (ui/tokens.css) for the console, lit coral along its top, its lip near black. */
+:root[data-theme="aulos"] .cabinet {
+  background: var(--night-band);
+  --paper: 1;
+  color: var(--ink-paper);
+  box-shadow:
+    var(--night-band-rim),
+    0 5px 0 #0B0B0D,
+    0 14px 26px -14px rgb(0 0 0 / 0.7);
+}
 /* A drawn ball between the globe and its window, placed by script from the machine's top left corner. */
 .drop {
   position: absolute;

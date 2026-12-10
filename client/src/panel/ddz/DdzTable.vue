@@ -599,7 +599,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            ref="matEl" class="mat" :style="{ left: `${SIDE}px`, right: `${SIDE}px`, top: `${TABLE_TOP}px`, bottom: `${TABLE_FOOT}px` }"
+            ref="matEl" class="mat" :class="{ calm: reducedMotion }" :style="{ left: `${SIDE}px`, right: `${SIDE}px`, top: `${TABLE_TOP}px`, bottom: `${TABLE_FOOT}px` }"
             @pointerdown.self="clearPicked"
           >
             <span class="print" aria-hidden="true">
@@ -907,6 +907,40 @@ onBeforeUnmount(() => {
   mask: radial-gradient(circle, #000 1.3px, transparent 1.8px) 0 0 / 18px 18px, radial-gradient(120% 100% at 100% 0, #000 10%, transparent 55%);
   mask-composite: intersect;
   -webkit-mask-composite: source-in;
+}
+/* The Aulos look: the top is a night band (ui/tokens.css): a near-black rim, a coral line where it meets the felt,
+   the felt's dots in coral; scan lines in the full Aulos look. */
+:root[data-theme="aulos"] .mat {
+  background: var(--night-band);
+  --paper: 1;
+  color: var(--ink-paper);
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.4),
+    0 16px 24px -14px rgb(0 0 0 / 0.7),
+    0 36px 52px -30px rgb(0 0 0 / 0.6);
+}
+:root[data-theme="aulos"] .mat::before {
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 178 122 / 0.3),
+    inset 0 -2px 0 rgb(0 0 0 / 0.3),
+    inset 0 0 0 10px #141317,
+    inset 0 0 0 11.5px rgb(255 178 122 / 0.28),
+    inset 0 6px 10px 10px rgb(0 0 0 / 0.3);
+}
+:root[data-theme="aulos"] .mat::after {
+  background: var(--night-band-dots);
+  opacity: 0.2;
+}
+:root[data-brand="aulos"] .mat::after {
+  -webkit-mask: var(--scan-lines), radial-gradient(120% 100% at 100% 0, #000 10%, transparent 55%);
+  mask: var(--scan-lines), radial-gradient(120% 100% at 100% 0, #000 10%, transparent 55%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.18;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .mat.calm::after {
+  animation: none;
 }
 
 /* Printed on the felt: a large suit at either end, a little past the felt's edge. The cards lie over them. */

@@ -506,6 +506,33 @@ onBeforeUnmount(() => {
     linear-gradient(90deg, transparent 34%, #000 72%);
   mask-composite: intersect;
 }
+/* The Aulos look: the head is a night band (ui/tokens.css) as the small calendar's head it folds into, its dots in
+   coral; scan lines in the full Aulos look. The band's layers are laid over the head alone. */
+:root[data-theme="aulos"] .head-layer {
+  background: var(--night-band);
+  background-position: 0 var(--pad-t);
+  background-size: 100% var(--head-h);
+  background-repeat: no-repeat;
+  background-color: #19181D;
+}
+:root[data-theme="aulos"] .head-layer::after {
+  background: var(--night-band-dots);
+  opacity: 0.18;
+}
+:root[data-brand="aulos"] .head-layer::after {
+  -webkit-mask: var(--scan-lines), linear-gradient(90deg, transparent 34%, #000 72%);
+  mask: var(--scan-lines), linear-gradient(90deg, transparent 34%, #000 72%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.14;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .calm .head-layer::after {
+  animation: none;
+}
+:root[data-theme="aulos"] .head {
+  --paper: 1;
+}
 .sheet-layer {
   z-index: 2;
   background: var(--surface);

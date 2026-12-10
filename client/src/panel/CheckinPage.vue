@@ -269,6 +269,27 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
     linear-gradient(90deg, transparent 34%, #000 72%);
   mask-composite: intersect;
 }
+/* The Aulos look: a night band (ui/tokens.css), its dots in coral; scan lines in the full Aulos look. */
+:root[data-theme="aulos"] .head {
+  background: var(--night-band);
+  --paper: 1;
+  box-shadow: var(--night-band-rim);
+}
+:root[data-theme="aulos"] .head::after {
+  background: var(--night-band-dots);
+  opacity: 0.18;
+}
+:root[data-brand="aulos"] .head::after {
+  -webkit-mask: var(--scan-lines), linear-gradient(90deg, transparent 34%, #000 72%);
+  mask: var(--scan-lines), linear-gradient(90deg, transparent 34%, #000 72%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.14;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .calm .head::after {
+  animation: none;
+}
 .title,
 .tally,
 .host {

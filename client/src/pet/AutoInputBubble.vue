@@ -44,6 +44,17 @@ const shift = useCentredShift(paper, () => props.middle);
   --paper: 1; color: var(--coral-ink); font: 800 var(--fs-section)/1 var(--font-latin);
 }
 .auto p { margin: 0; font: 800 var(--fs-strong)/1.3 var(--font); white-space: nowrap; }
+/* The Aulos look: a night band (ui/tokens.css) with a coral edge; the coral glow still breathes around it and the
+   mark turns coral, so it stays apart from the other bubbles. */
+:root[data-theme="aulos"] .auto {
+  background: var(--night-band);
+  --paper: 1;
+  color: var(--ink-paper);
+  outline: 1px solid rgb(255 178 122 / 0.35);
+  outline-offset: -1px;
+}
+:root[data-theme="aulos"] .auto::after { border-top-color: #19181D; }
+:root[data-theme="aulos"] .mark { background: var(--c-500); --paper: 0; color: #fff; }
 @keyframes breathe {
   from { box-shadow: 0 8px 18px -6px rgba(var(--c-900-rgb), 0.45), 0 0 0 0 rgba(var(--c-500-rgb), 0.55); }
   to { box-shadow: 0 8px 18px -6px rgba(var(--c-900-rgb), 0.45), 0 0 22px 6px rgba(var(--c-500-rgb), 0.7); }
