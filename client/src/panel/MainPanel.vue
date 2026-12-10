@@ -1057,7 +1057,11 @@ nav button.on .nav-label {
 }
 /* The Aulos look: the page open is a small record turning at the end of its key, as the O of AULOS is one. */
 .disc {
-  flex: none;
+  /* At the very end of the key, after its count if it has one: out of the row, so the label keeps its room. */
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  margin-top: -8px;
   width: 16px;
   height: 16px;
   border-radius: 50%;

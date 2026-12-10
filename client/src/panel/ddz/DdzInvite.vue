@@ -247,6 +247,26 @@ function send() {
 }
 .strip h3 { position: absolute; left: 22px; top: 18px; margin: 0; font: 800 18px/1.2 var(--font); color: #fff; z-index: 1; }
 .strip .seats { position: relative; z-index: 1; }
+/* The Aulos look: a night band (ui/tokens.css), as the 斗地主 banner has it: its inner line and dots in coral. */
+:root[data-theme="aulos"] .strip {
+  background: var(--night-band);
+  --paper: 1;
+  color: var(--ink-paper);
+  box-shadow: var(--night-band-rim);
+}
+:root[data-theme="aulos"] .strip::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
+:root[data-theme="aulos"] .strip::after { background: var(--night-band-dots); opacity: 0.2; }
+:root[data-theme="aulos"] .strip h3 { text-shadow: 0 2px 0 #000; }
+/* The full Aulos look: scan lines instead of the dots. */
+:root[data-brand="aulos"] .strip::after {
+  -webkit-mask: var(--scan-lines), radial-gradient(120% 120% at 100% 0, #000 10%, transparent 55%);
+  mask: var(--scan-lines), radial-gradient(120% 120% at 100% 0, #000 10%, transparent 55%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.18;
+  animation: night-scan 1.6s steps(4, end) infinite;
+}
+:root[data-brand="aulos"] .calm .strip::after { animation: none; }
 
 .body { padding: 18px 24px 22px; display: flex; flex-direction: column; gap: 16px; }
 .label { margin: 0 0 8px; font: 800 12px/1 var(--font); color: var(--ink-2); }
