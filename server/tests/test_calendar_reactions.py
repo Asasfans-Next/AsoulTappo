@@ -120,13 +120,15 @@ def test_concurrent_asks_share_one_fetch():
     assert calls == [f"{BASE}/v1/reactions/week/2026-12-07"]
 
 
-@pytest.mark.parametrize("day", ["2026-9-10", "20261210", "2026-12-32", "2026-09-08", "2027-01-22"])
+@pytest.mark.parametrize("day", ["2026-9-10", "20261210", "2026-12-32", "2026-09-06", "2027-01-25"])
 def test_only_recent_weeks_by_date(day):
     svc, _ = service([], [float(NOW)])
     with pytest.raises(ValueError):
         svc.monday(day)
-    assert svc.monday("2026-09-09").isoformat() == "2026-09-07"
-    assert svc.monday("2027-01-21").isoformat() == "2027-01-18"
+    # The weeks with a day 92 days back (2026-09-09) and 42 ahead (2027-01-21), asked for by any of their days.
+    assert svc.monday("2026-09-07").isoformat() == "2026-09-07"
+    assert svc.monday("2026-09-08").isoformat() == "2026-09-07"
+    assert svc.monday("2027-01-22").isoformat() == "2027-01-18"
 
 
 def test_load_defaults_to_asoul_love_for_its_calendar(monkeypatch):

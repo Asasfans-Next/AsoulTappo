@@ -117,14 +117,15 @@ class CalendarReactions:
         return bool(self.base_url)
 
     def monday(self, day: str) -> date:
-        """The Monday of [day]'s week, which must lie within PAST_DAYS before and FUTURE_DAYS after today."""
+        """The Monday of [day]'s week, a week with a day within PAST_DAYS before and FUTURE_DAYS after today."""
         if not DATE_PATTERN.fullmatch(day):
             raise ValueError("日期格式应为 YYYY-MM-DD")
         when = date.fromisoformat(day)
+        monday = when - timedelta(days=when.weekday())
         today = datetime.fromtimestamp(self.now(), SHANGHAI).date()
-        if not today - timedelta(days=PAST_DAYS) <= when <= today + timedelta(days=FUTURE_DAYS):
+        if not today - timedelta(days=PAST_DAYS + 6) <= monday <= today + timedelta(days=FUTURE_DAYS):
             raise ValueError("只能查看最近的日程")
-        return when - timedelta(days=when.weekday())
+        return monday
 
     def _fresh(self, week: _Week | None) -> bool:
         return week is not None and self.now() - week.at < (FRESH_SEC if week.ok else RETRY_SEC)

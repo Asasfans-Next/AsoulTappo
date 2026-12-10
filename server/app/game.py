@@ -1419,6 +1419,7 @@ class Game:
                 loadout["showcaseHead"] = len(head.intersection(loadout["showcase"]))
             if "showcase" in changes and not photos:
                 cards = changes["showcase"]
+                tail: list[str] = []
                 if shown < MAX_SHOWCASE:
                     if len(cards) > shown:
                         raise GameError("bad_item", f"at most {shown} cards")
@@ -1428,10 +1429,13 @@ class Game:
                             if card not in head and card not in cards]
                     if tail and len(head_cards := _showcase_without_photos(cards)) < shown:
                         loadout["showcaseHead"] = len(head_cards)
-                    cards = cards + tail
+                # The photocards this client cannot show keep their slots, before the stored tail. A client that
+                # fills the slots they hold, which it shows as free, is refused rather than taking them off.
                 kept = [card for card in loadout["showcase"]
                         if card.startswith(photo_deal.PREFIXES) and card not in cards]
-                changes["showcase"] = (cards + kept)[:MAX_SHOWCASE]
+                if len(cards) + len(kept) > MAX_SHOWCASE:
+                    raise GameError("bad_item", "展示位满了：其余位置放着小卡，请在新版本里调整")
+                changes["showcase"] = cards + tail[:MAX_SHOWCASE - len(cards) - len(kept)] + kept
             loadout.update(changes)
             st.update_player(pid, loadout=json.dumps(loadout, ensure_ascii=False))
         return self.get_loadout(token, shown, photos)

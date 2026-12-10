@@ -108,6 +108,22 @@ def test_three_slot_loadout_writes_keep_the_card_tail_and_photocards():
     assert g.get_loadout(TOKEN, photos=True)["showcase"] == [CARDS[3], photo]
 
 
+def test_a_client_without_photos_cannot_fill_the_slots_photocards_hold():
+    g, pid = game()
+    photo = PHOTOS.solo[0]
+    give(g, pid, [*(f"card:{c}" for c in CARDS[:5]), photo])
+    assert g.set_loadout(TOKEN, {"showcase": [photo, *CARDS[:4]]}, photos=True)["showcase"] == [photo, *CARDS[:4]]
+    with pytest.raises(GameError) as e:
+        g.set_loadout(TOKEN, {"showcase": CARDS[:5]})
+    assert e.value.code == "bad_item"
+    assert g.get_loadout(TOKEN, photos=True)["showcase"] == [photo, *CARDS[:4]]
+    assert g.set_loadout(TOKEN, {"showcase": CARDS[1:5]})["showcase"] == CARDS[1:5]
+    assert g.get_loadout(TOKEN, photos=True)["showcase"] == [*CARDS[1:5], photo]
+    # A three-slot client keeps the stored tail and the photocard.
+    assert g.set_loadout(TOKEN, {"showcase": CARDS[:3]}, shown=3)["showcase"] == CARDS[:3]
+    assert g.get_loadout(TOKEN, photos=True)["showcase"] == [*CARDS[:3], CARDS[4], photo]
+
+
 def test_other_loadout_writes_keep_the_showcase():
     g, pid = game()
     give(g, pid, [f"card:{CARDS[0]}"])
