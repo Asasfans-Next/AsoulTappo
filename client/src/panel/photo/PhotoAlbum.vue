@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The photocards in the dex (小卡): an album a series, a shelf of sleeves a member, then the shared cards. A card the save
 // lacks is its own picture dimmed, lit up under the pointer.
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { characterColor, manifest } from "../../manifest";
 import { photoItems, type PhotoItem } from "../../photocards";
 import { placeOf, type CardPlace } from "../../photo/place";
@@ -41,6 +41,8 @@ const figureOf = (item: PhotoItem) => {
   return share === null ? "" : shareFigure(share);
 };
 void refreshPhotoHolders();
+// Kept alive in the panel: back on show, the count may be stale.
+onActivated(() => { void refreshPhotoHolders(); });
 
 const wall = ref<HTMLElement>();
 watch(online, (on) => { if (on && !photoState.value) void loadPhotocards(); }, { immediate: true });

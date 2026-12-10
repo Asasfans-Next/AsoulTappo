@@ -10,7 +10,7 @@ import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, hel
 import { formatCount, nextTapText, todayIncome } from "../income";
 import { collection, resonate, draws, shards, status, online, error, loadEconomy } from "../stores/player";
 import { loadPhotocards, photoError, photoOn } from "../stores/photocards";
-import { loadPosters, posterError, posterShelf } from "../stores/posters";
+import { loadPosters, posterError, posterShelf, posterUnseen } from "../stores/posters";
 import { reducedMotion } from "../stores/theme";
 import { settings } from "../stores/settings";
 import { ground as panelGround, holdPanel, openPanel, ui } from "../stores/ui";
@@ -153,6 +153,11 @@ watch(photos, (on) => { if (!on) leaveShop(); });
 watch(() => official.value && pageActive.value && event.value, (id) => { if (id) markEventVisited(id); }, { immediate: true });
 watch(() => official.value && postersOn.value && pageActive.value && online.value, (on) => {
   if (on) void loadPosters();
+}, { immediate: true });
+// Posters open by this clock that the loaded state lacks: loaded again once for each set of them, on any tab (the
+// events' tab shows only once a poster or a box is open).
+watch(() => pageActive.value && online.value && posterUnseen(now.value).join(), (ids) => {
+  if (ids) void loadPosters();
 }, { immediate: true });
 watch(posters, (on) => {
   if (on) void loadPosterStage();

@@ -85,6 +85,24 @@ describe("the shelf", () => {
     expect(P.posterShelf(Date.parse(LATER.start)).map((c) => c.id)).toEqual(["kv"]);
   });
 
+  it("finds a poster opened since the state was loaded, until a load lists it", async () => {
+    const P = await store({ have: 3 });
+    expect(P.posterUnseen(Date.now())).toEqual([]);
+    const later = Date.parse(LATER.start);
+    expect(P.posterUnseen(later)).toEqual(["later"]);
+    expect(P.posterShelf(later).map((c) => c.id)).toEqual(["kv"]);
+    const pending = P.loadPosters();
+    calls[0]!.answer(ok({ player: "A", shards: 5000, posters: { kv: save({ have: 3 }), later: save() } }));
+    expect(await pending).toBe(true);
+    expect(P.posterUnseen(later)).toEqual([]);
+    expect(P.posterShelf(later).map((c) => c.id)).toEqual(["kv", "later"]);
+  });
+
+  it("finds nothing unseen before the first load", async () => {
+    const P = await store(null);
+    expect(P.posterUnseen(Date.parse(LATER.start))).toEqual([]);
+  });
+
   it("offers nothing on a server without posters", async () => {
     const P = await store(null);
     const pending = P.loadPosters();

@@ -64,6 +64,11 @@ export function posterShelf(now: number): PosterConfig[] {
   const state = posterState.value;
   return openPosters(offered.value, now).filter((c) => !state || c.id in state);
 }
+/** The posters open at [now] by this clock that the loaded state does not list; empty before the first load. */
+export function posterUnseen(now: number): string[] {
+  const state = posterState.value;
+  return state ? openPosters(offered.value, now).filter((c) => !(c.id in state)).map((c) => c.id) : [];
+}
 export const posterConfig = (id: string): PosterConfig | undefined => offered.value.find((c) => c.id === id);
 
 const isSave = (v: unknown): v is PosterSave => {

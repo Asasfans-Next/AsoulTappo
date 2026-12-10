@@ -71,10 +71,11 @@ export function sharePercent(share: number): { kind: "none" | "few" | "some"; pe
   return { kind: "some", percent: Math.round(percent) };
 }
 
-/** The line under 已拥有 in the card looked at. */
+/** The line under 已拥有 in the card looked at; the share is of the series' collectors. */
 export function shareLine(share: number): string {
   const p = sharePercent(share);
-  return p.kind === "none" ? "全服还没人拥有" : p.kind === "few" ? "全服不到 1% 拥有" : `全服 ${p.percent}% 拥有`;
+  return p.kind === "none" ? "收藏这一期的人里还没人拥有"
+    : p.kind === "few" ? "收藏这一期的人里不到 1% 拥有" : `收藏这一期的人里 ${p.percent}% 拥有`;
 }
 
 /** The figure under a card in the album. */

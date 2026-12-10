@@ -292,7 +292,13 @@ async function swapTo(to: string): Promise<void> {
     duration: SWAP.in, delay: i * SWAP.lag, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards",
   }));
 }
-watch(() => props.series, (to) => { if (to !== shown.value) void swapTo(to); });
+/** The series the last switch is heading for: a switch back before the one under way lands still counts. */
+let target = shown.value;
+watch(() => props.series, (to) => {
+  if (to === target) return;
+  target = to;
+  void swapTo(to);
+});
 onBeforeUnmount(() => { swaps++; for (const a of motions.splice(0)) a.cancel(); });
 
 let resize: ResizeObserver | undefined;

@@ -22,16 +22,16 @@ beforeEach(() => {
 });
 
 it("writes a share as a rounded percent, under 1% above nobody, and nobody", () => {
-  expect(shareLine(0)).toBe("全服还没人拥有");
+  expect(shareLine(0)).toBe("收藏这一期的人里还没人拥有");
   expect(shareFigure(0)).toBe("0%");
-  expect(shareLine(0.0001)).toBe("全服不到 1% 拥有");
+  expect(shareLine(0.0001)).toBe("收藏这一期的人里不到 1% 拥有");
   expect(shareFigure(0.0001)).toBe("<1%");
-  expect(shareLine(0.00999)).toBe("全服不到 1% 拥有");
+  expect(shareLine(0.00999)).toBe("收藏这一期的人里不到 1% 拥有");
   expect(shareFigure(0.01)).toBe("1%");
-  expect(shareLine(0.01)).toBe("全服 1% 拥有");
+  expect(shareLine(0.01)).toBe("收藏这一期的人里 1% 拥有");
   expect(shareFigure(0.124)).toBe("12%");
   expect(shareFigure(0.125)).toBe("13%");
-  expect(shareLine(0.12)).toBe("全服 12% 拥有");
+  expect(shareLine(0.12)).toBe("收藏这一期的人里 12% 拥有");
   expect(shareFigure(0.996)).toBe("100%");
   expect(shareFigure(1)).toBe("100%");
   expect(sharePercent(0.0049)).toMatchObject({ kind: "few" });

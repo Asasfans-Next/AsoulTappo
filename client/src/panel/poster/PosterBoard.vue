@@ -8,6 +8,7 @@ import { activePackBase, assetUrl, markPackCdnFailed } from "../../asset";
 import { usePageActive } from "../../composables/usePageActive";
 import { getPoster } from "../../posters";
 import { buildLayers, drawBoard, drawGleam, drawPiece, loadPosterArt, pieceSprite, type PosterArt, type PosterLayers } from "../../poster/paint";
+import { reducedMotion } from "../../stores/theme";
 import { boardStage, pityCells, pullKeys, shown, type BoardStage, type Step } from "./shop";
 
 const props = withDefaults(defineProps<{
@@ -186,10 +187,10 @@ function flash(r: Run) {
   if (flashEl.value) void animate(r, flashEl.value, [{ opacity: 0 }, { opacity: 0.6, offset: 0.25 }, { opacity: 0 }], { duration: 560, easing: "ease-out" });
 }
 
-/** The light along the signatures; skipped or done, it is gone. */
+/** The light along the signatures; skipped or done, it is gone. Not played under reduced motion. */
 function gleam(r: Run | null): Promise<void> {
   const l = layers.value, g = glowEl.value?.getContext("2d");
-  if (!l || !g || !l.signs.length || r?.skipped) return Promise.resolve();
+  if (!l || !g || !l.signs.length || r?.skipped || reducedMotion.value) return Promise.resolve();
   return new Promise((done) => {
     const start = performance.now();
     const tick = (now: number) => {
@@ -220,7 +221,8 @@ let stopGleam: (() => void) | null = null;
 const stage: BoardStage = {
   async play(steps, land) {
     run?.wakes.forEach((w) => w());
-    const r: Run = { skipped: false, flights: new Set(), wakes: new Set() };
+    // Reduced motion: the run starts skipped, so the pieces land at once.
+    const r: Run = { skipped: reducedMotion.value, flights: new Set(), wakes: new Set() };
     run = r;
     try {
       let landed = Promise.resolve();
