@@ -7,12 +7,10 @@
 // the record, how a ticket is had (TicketFlow.vue), and over that each broadcast on now whose ticket is being earned
 // (WatchingTicket.vue). Make-up happens here only: the schedule's cards and the small calendar bring a ticket of the
 // list into view (`seek`, `seekDay`). Nobody else sees any of it.
-import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
 import type { CalendarEventItem } from "../../calendar/types";
 import type { TicketMakeupOffer } from "../../net/api";
 import { economy } from "../../stores/economy";
-import { liveCalendar } from "../../stores/liveCalendar";
-import { liveServerNowMs } from "../../stores/liveCalendarClock";
 import { settings } from "../../stores/settings";
 import {
   loadTicketFolder, ticketBuyError, ticketBuying, ticketFolder, ticketMemberColor, ticketMemberName, ticketMembers,
@@ -123,13 +121,17 @@ function bring(id: string): void {
 // The ticket of a schedule card's 可补票 tag, or of a day pressed on the small calendar in another month: the folder may
 // come in, or its list be read or turn to that month, after it is asked for.
 let sought = 0;
-watch([() => props.seek, list], ([seek, entries]) => {
+function trySeek(): void {
+  const seek = props.seek;
   if (!seek || seek.n === sought) return;
-  const id = seek.id ?? entries.find((e) => e.date === seek.date)?.id;
+  const id = seek.id ?? list.value.find((e) => e.date === seek.date)?.id;
   if (!id || !rows.has(id)) return;
   sought = seek.n;
   bring(id);
-}, { immediate: true, flush: "post" });
+}
+// Asked for as the folder comes in: its rows are there once it is mounted.
+onMounted(trySeek);
+watch([() => props.seek, list], trySeek, { flush: "post" });
 /** A day of the small calendar pressed while the folder is showing: its first ticket in the list is brought into view.
  *  False when the folder has no ticket of that day. */
 function seekDay(date: string): boolean {
@@ -170,27 +172,7 @@ watch(top, (el) => {
   sizer.observe(el);
 });
 
-/** A broadcast that ends while the folder is open becomes a missed one to make up for two minutes later (the server's
- *  MAKEUP_DELAY_SECONDS), with no ticket or save changing to reload the folder: it is read again then. */
-const MAKEUP_OPENS_MS = 125_000;
-const REREAD_AT_MOST_MS = 6 * 3600_000;
-let reread: ReturnType<typeof setTimeout> | undefined;
-function planReread(): void {
-  clearTimeout(reread);
-  const now = liveServerNowMs();
-  const next = Math.min(...(liveCalendar.value.snapshot?.events ?? [])
-    .filter((ev) => ev.kind === "live" && ev.status !== "cancelled" && !ev.allDay && ev.endAt != null)
-    .map((ev) => ev.endAt! * 1000 + MAKEUP_OPENS_MS)
-    .filter((at) => at > now));
-  if (!Number.isFinite(next)) return;
-  reread = setTimeout(() => {
-    void loadTicketFolder();
-    planReread();
-  }, Math.min(next - now, REREAD_AT_MOST_MS));
-}
-watch(() => liveCalendar.value.snapshot, planReread, { immediate: true });
 onBeforeUnmount(() => {
-  clearTimeout(reread);
   clearTimeout(litTimer);
   sizer?.disconnect();
 });

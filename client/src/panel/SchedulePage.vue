@@ -31,10 +31,12 @@ import CheckinStage from "./schedule/CheckinStage.vue";
 import { CLEAR_AT, FOLD_MS, UNFOLD_MS, type FoldTarget } from "./schedule/checkinFold";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
+import { MAKEUP_OPENS_SEC } from "./tickets/folder";
 import {
   buyTicketMakeup, loadTicketFolder, markTicketsSeen, refreshTicketFolder, ticketBuying, ticketDate, ticketFolder,
-  ticketProgress, ticketSave, ticketsEnabled, ticketsLoading, unseenTicketCount,
+  ticketProgress, ticketSave, ticketsEnabled, ticketsLoading, ticketsReadAt, unseenTicketCount,
 } from "../stores/tickets";
+import { liveServerNowMs } from "../stores/liveCalendarClock";
 import type { TicketMakeupOffer } from "../net/api";
 import Modal from "../ui/Modal.vue";
 import { ui } from "../stores/ui";
@@ -655,9 +657,32 @@ watch(() => ticketsEnabled.value && online.value && pageActive.value && liveNow.
   progressTimer = setInterval(() => void refreshTicketFolder(), PROGRESS_READ_MS);
 }, { immediate: true });
 
-// The folder open in sight has its tickets looked at.
-watch([agendaMode, pageActive, ticketFolder], ([mode, active]) => {
-  if (mode === "tickets" && active) markTicketsSeen();
+/** A broadcast that ends becomes a missed one to make up for two minutes later (the server's MAKEUP_DELAY_SECONDS),
+ *  with no ticket or save changing to reload the folder. While the page is in sight it is read again then, whichever
+ *  view shows; coming back into sight, it is read at once when one opened meanwhile. */
+const REREAD_AT_MOST_MS = 6 * 3600_000;
+const makeupOpenings = computed(() => (liveCalendar.value.snapshot?.events ?? [])
+  .filter((ev) => ev.kind === "live" && ev.status !== "cancelled" && !ev.allDay && ev.endAt != null)
+  .map((ev) => (ev.endAt! + MAKEUP_OPENS_SEC) * 1000));
+let reread: ReturnType<typeof setTimeout> | undefined;
+function planReread(): void {
+  clearTimeout(reread);
+  reread = undefined;
+  if (!pageActive.value || !ticketsEnabled.value) return;
+  const now = liveServerNowMs();
+  // ticketsReadAt is on this device's clock; the openings are on the server's.
+  const readAt = ticketsReadAt.value + now - Date.now();
+  if (ticketsReadAt.value && makeupOpenings.value.some((at) => at > readAt && at <= now)) void loadTicketFolder();
+  const next = Math.min(...makeupOpenings.value.filter((at) => at > now));
+  if (Number.isFinite(next)) reread = setTimeout(planReread, Math.min(next - now, REREAD_AT_MOST_MS));
+}
+watch([pageActive, ticketsEnabled, makeupOpenings], planReread, { immediate: true });
+
+// The folder open in sight has the tickets of the month it shows looked at, not while the check-in covers it.
+watch([agendaMode, pageActive, ticketFolder, viewYear, viewMonth, staged], ([mode, active]) => {
+  if (mode !== "tickets" || !active || staged.value) return;
+  const month = `${viewYear.value}-${String(viewMonth.value).padStart(2, "0")}`;
+  markTicketsSeen((t) => ticketDate(t).startsWith(month));
 }, { immediate: true });
 
 const modeTabs = ref<ComponentPublicInstance>();
@@ -703,6 +728,7 @@ onDeactivated(() => {
 onBeforeUnmount(() => {
   stopClock();
   clearInterval(progressTimer);
+  clearTimeout(reread);
   clearTimeout(copyTimer);
   clearTimeout(foldTimer);
   clearTimeout(landTimer);

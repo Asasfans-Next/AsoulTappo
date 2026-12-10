@@ -185,4 +185,24 @@ describe("tickets not yet looked at in the folder", () => {
     await nextTick();
     expect(ticketsSeenAt.value).toBe(300);
   });
+  it("keeps a ticket earned in this run new when the folder is first read, and marks a month at a time", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+    });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    status.value = { player: "fresh" } as PlayerStatus;
+    await nextTick();
+    const now = Math.floor(Date.now() / 1000);
+    const november = { ...at("nov", 100), date: "2026-11-20" };
+    ticketFolder.value = { tickets: [november, at("tonight", now + 60)], yearCounts: {} };
+    await nextTick();
+    expect(ticketsSeenAt.value).toBe(100);
+    expect(unseenTicketCount.value).toBe(1);
+    markTicketsSeen((t) => t.date.startsWith("2026-11"));
+    expect(unseenTicketCount.value).toBe(1);
+    markTicketsSeen();
+    expect(unseenTicketCount.value).toBe(0);
+  });
 });

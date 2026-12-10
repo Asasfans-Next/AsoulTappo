@@ -146,12 +146,14 @@ export function countUnseenTickets(tickets: readonly LiveTicket[], seenAt: numbe
 }
 export const unseenTicketCount = computed(() => countUnseenTickets(ticketFolder.value?.tickets ?? [], ticketsSeenAt.value));
 
-/** Everything in the folder now counts as looked at. */
-export function markTicketsSeen(): void {
+/** The tickets of the folder that [which] picks (all of them by default) count as looked at, and so does every
+ *  ticket earned before them. */
+export function markTicketsSeen(which: (t: LiveTicket) => boolean = () => true): void {
   const folder = ticketFolder.value;
   if (!folder) return;
   const marks = folderSeenMarks();
-  const at = Math.max(ticketsSeenAt.value ?? 0, marks[ticketSave.value] ?? 0, ...folder.tickets.map((t) => t.earnedAt));
+  const at = Math.max(ticketsSeenAt.value ?? 0, marks[ticketSave.value] ?? 0,
+    ...folder.tickets.filter(which).map((t) => t.earnedAt));
   ticketsSeenAt.value = at;
   if (marks[ticketSave.value] === at) return;
   marks[ticketSave.value] = at;
@@ -236,9 +238,12 @@ watch([ticketSave, ticketsEnabled], () => {
   ticketsSeenAt.value = folderSeenMarks()[ticketSave.value] ?? null;
 }, { flush: "sync" });
 
-// The tickets a save already has when its folder is first read on this device are not new.
+/** When this run started, in seconds: a ticket earned since then is one the desk has just told of. */
+const RUN_STARTED_SEC = Date.now() / 1000;
+// The tickets a save already had when its folder is first read on this device are not new; those earned in this run
+// are, as long as the folder has not been looked at.
 watch(ticketFolder, (folder) => {
-  if (folder && ticketsSeenAt.value == null) markTicketsSeen();
+  if (folder && ticketsSeenAt.value == null) markTicketsSeen((t) => t.earnedAt < RUN_STARTED_SEC);
 });
 
 watch([presenceTicketNew, ticketsEnabled], ([pending, enabled]) => {
