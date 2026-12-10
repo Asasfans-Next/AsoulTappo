@@ -1,3 +1,4 @@
+import { toScheduleDateKey } from "./time";
 import { DEFAULT_CALENDAR_MEMBERS, type CalendarEventItem, type CalendarMember } from "./types";
 
 export const ALLOWED_LIVE_HOSTS = [
@@ -9,6 +10,8 @@ export const ALLOWED_LIVE_HOSTS = [
   "space.bilibili.com",
   "search.bilibili.com",
   "b23.tv",
+  // The calendar's source, where its broadcasts are reacted to.
+  "asoul.love",
 ] as const;
 
 const ALLOWED_HOST_SET = new Set<string>(ALLOWED_LIVE_HOSTS);
@@ -26,6 +29,12 @@ export function isAllowedLiveUrl(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** asoul.love's calendar on the day a broadcast starts (Beijing time), where it is reacted to. */
+export function asoulLoveDayUrl(event: Pick<CalendarEventItem, "startAt" | "startDate">): string | null {
+  const day = event.startAt != null ? toScheduleDateKey(event.startAt, "beijing") : event.startDate;
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `https://asoul.love/calendar/${day}` : null;
 }
 
 /** Normalizes live.bilibili.com/<id> or /h5/<id> to canonical desktop https://live.bilibili.com/<id>. */

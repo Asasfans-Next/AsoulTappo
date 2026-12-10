@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A broadcast of the schedule as a ticket: when, who, what, and the keys for it. Where the save has the live ticket of it
 // (票夹) the ticket it kept shows by the keys; where it missed it of late, a dashed 可补票 tag, which takes the page to
-// that ticket in the folder, where it is made up for; while it is on, how far the save is to its ticket (陪看).
+// that ticket in the folder, where it is made up for; while it is on, how far the save is to its ticket (陪看). By its
+// title, asoul.love's emoji reactions to it, which open asoul.love on its day, where they are added.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
 import type { TicketProgress } from "../../stores/tickets";
@@ -9,8 +10,9 @@ import {
   DEFAULT_CALENDAR_MEMBERS,
   type CalendarEventItem,
   type CalendarMember,
+  type CalendarReaction,
 } from "../../calendar/types";
-import { buildReplaySearchUrl, isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
+import { asoulLoveDayUrl, buildReplaySearchUrl, isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
 import { liveTitle } from "../../calendar/title";
 import { openLiveLink } from "../../composables/tauri";
 import { isEventFollowed, isEventStarred, toggleEventStar } from "../../stores/liveCalendar";
@@ -53,6 +55,8 @@ const props = withDefaults(
     progress?: TicketProgress;
     /** The folder's key, which an earned stub flies to. */
     ticketKey?: () => HTMLElement | null | undefined;
+    /** asoul.love's reactions to the broadcast; none for one that is not asoul.love's. */
+    reactions?: readonly CalendarReaction[];
   }>(),
   {
     members: () => DEFAULT_CALENDAR_MEMBERS,
@@ -142,6 +146,15 @@ const statusTagClass = computed(() => {
   if (state.value === "live") return preLive.value ? "pre-live" : "dark";
   return "upcoming";
 });
+
+/** The reactions as the tag shows them: three at most, the third a count of the rest where there are more. */
+const loveUrl = computed(() => (props.reactions ? asoulLoveDayUrl(props.event) : null));
+const reactsShown = computed(() => {
+  const all = props.reactions ?? [];
+  return all.length > 3 ? all.slice(0, 2) : all;
+});
+const reactsMore = computed(() => (props.reactions?.length ?? 0) - reactsShown.value.length);
+const reactsText = computed(() => (props.reactions ?? []).map((r) => `${r.emoji} ${r.count}`).join("  "));
 
 const lockedKey = ref<string | null>(null);
 const openedKey = ref<string | null>(null);
@@ -337,6 +350,15 @@ onBeforeUnmount(() => {
             <span class="ui-tag status-tag" :class="statusTagClass">{{ statusText }}</span>
           </div>
           <h4 class="title" :title="liveTitle(event.title, event.label)">{{ liveTitle(event.title, event.label) }}</h4>
+          <button
+            v-if="reactions && loveUrl" type="button" class="reacts" :class="{ none: !reactions.length }"
+            :title="reactsText || 'asoul.love'" :aria-label="reactsText ? `asoul.love 上的表情 ${reactsText}` : '去 asoul.love 回应'"
+            :disabled="lockedKey === 'love'" @click.stop="openExternal('love', loveUrl)"
+          >
+            <span v-for="r in reactsShown" :key="r.emoji" class="react"><i>{{ r.emoji }}</i><b class="latin">{{ r.count }}</b></span>
+            <span v-if="reactsMore" class="react more latin">+{{ reactsMore }}</span>
+            <Icon v-if="!reactions.length" name="react" :size="13" />
+          </button>
         </div>
 
         <div v-if="state !== 'cancelled'" class="actions" @click.stop>
@@ -739,6 +761,54 @@ onBeforeUnmount(() => {
 .ticket-wrap.torn .stripe {
   opacity: 0;
   transition: none;
+}
+/* asoul.love's emoji reactions under the title, as asoul.love has them: a tag pressed to react there; a face with a
+   plus while there are none. */
+.reacts {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 18px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--c-100) 60%, transparent);
+  --paper: 1;
+  color: var(--ink-2);
+  font: 800 var(--fs-caption)/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
+}
+.reacts.none {
+  padding: 0 5px;
+  color: var(--ink-3);
+}
+.react {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.react i {
+  font: normal 12px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--font);
+}
+.react.more {
+  color: var(--ink-3);
+}
+.reacts:hover,
+.reacts:focus-visible {
+  background: var(--c-100);
+  transform: translateY(-1px);
+}
+.reacts:focus-visible {
+  outline: 2px solid var(--c-400);
+  outline-offset: 2px;
+}
+.ticket-wrap.calm .reacts {
+  transition: none;
+  transform: none;
 }
 /* Missed of late and still to be made up for, in the folder: a quiet dashed tag that leads there. */
 .owed {

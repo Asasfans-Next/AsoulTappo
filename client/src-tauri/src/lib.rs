@@ -1396,6 +1396,8 @@ const ALLOWED_LIVE_HOSTS: &[&str] = &[
     "space.bilibili.com",
     "search.bilibili.com",
     "b23.tv",
+    // The calendar's source, where its broadcasts are reacted to.
+    "asoul.love",
 ];
 
 #[cfg(not(feature = "standalone"))]
@@ -1420,7 +1422,7 @@ fn validate_live_link(raw: &str) -> Result<String, &'static str> {
     Ok(parsed.to_string())
 }
 
-/// Opens an allowlisted external Bilibili live/calendar link in the system browser.
+/// Opens an allowlisted external Bilibili live/calendar or asoul.love link in the system browser.
 #[cfg(not(feature = "standalone"))]
 #[tauri::command]
 fn open_live_link(url: String) -> Result<(), String> {
@@ -2482,6 +2484,8 @@ mod live_link_tests {
             "https://sub.live.bilibili.com/22637261",
             "https://example.com/",
             "https://b23.tv.evil.com/abc",
+            "https://asoul.love.evil.com/calendar",
+            "https://reactions-api.asoul.love/v1/reactions/week/2026-12-07",
             "",
             "not a url",
         ] {

@@ -24,6 +24,7 @@ import { guideLink } from "../stores/guide";
 import * as feedbackStore from "../stores/feedback";
 import * as liveCalendarStore from "../stores/liveCalendar";
 import * as liveCalendarClock from "../stores/liveCalendarClock";
+import { loadCalendarReactions } from "../stores/calendarReactions";
 import { purchaseTicket, readTicketFolder } from "../stores/tickets";
 import { requestDesktop, type DesktopRequest } from "./transport";
 
@@ -423,6 +424,7 @@ export async function initDesktop(): Promise<() => void> {
         case "ddz": ddzStore.ddzRequest(args[0] as ddzStore.DdzOp, ...args.slice(1)); break;
         case "feedback": result = await feedbackStore.sendFeedback(args[0] as feedbackStore.FeedbackDraft); break;
         case "loadCalendar": result = await liveCalendarStore.loadLiveCalendar((args[0] as { force?: boolean; from?: string; until?: string } | null) ?? undefined); break;
+        case "loadCalendarReactions": result = await loadCalendarReactions(String(args[0] ?? "")); break;
         case "dismissLiveAlert": liveCalendarClock.dismissLiveAlert((args[0] as boolean | undefined) ?? true); break;
       }
       if (action !== "sync") {

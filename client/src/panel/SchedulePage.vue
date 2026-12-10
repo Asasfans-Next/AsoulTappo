@@ -17,6 +17,7 @@ import {
 import { copyText } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
 import { isEventFollowed, liveCalendar, loadLiveCalendar } from "../stores/liveCalendar";
+import { calendarReactions, reactionWeek, useCalendarReactions } from "../stores/calendarReactions";
 import { checkins, loadCheckinMonth, loadCheckins, online, status } from "../stores/player";
 import type { CheckinMonth } from "../net/api";
 import { liveTitle } from "../calendar/title";
@@ -196,6 +197,15 @@ const upcomingAfterWeek = computed(() => {
   const sunday = weekAgenda.value[6]?.date ?? selectedDate.value;
   return buildDayAgenda(filteredEvents.value, sunday, nowSec.value, settings.scheduleZone).upcomingAfter;
 });
+
+/** The broadcasts the agenda shows, for asoul.love's reactions to them: the weeks they start in are kept fresh. */
+const shownEvents = computed(() => {
+  if (agendaMode.value === "tickets") return [];
+  if (agendaMode.value === "day") return [...dayAgenda.value.dayEvents, ...dayAgenda.value.upcomingAfter.map((i) => i.event)];
+  return [...weekNonEmptyDays.value.flatMap((d) => d.events), ...upcomingAfterWeek.value.map((i) => i.event)];
+});
+const reactionWeeks = computed(() => [...new Set(shownEvents.value.map(reactionWeek).filter((w): w is string => !!w))].sort());
+useCalendarReactions(() => reactionWeeks.value, () => pageActive.value);
 
 const agendaTitle = computed(() => {
   if (agendaMode.value === "tickets") return "票夹";
@@ -957,6 +967,7 @@ onBeforeUnmount(() => {
                   :key="ev.id"
                   :event="ev"
                   :members="membersMap"
+                  :reactions="calendarReactions.get(ev.id)"
                   :now-sec="nowSec"
                   :page-active="pageActive"
                   :stub="stubOf.get(ev.id)"
@@ -988,6 +999,7 @@ onBeforeUnmount(() => {
                     :key="item.event.id"
                     :event="item.event"
                     :members="membersMap"
+                    :reactions="calendarReactions.get(item.event.id)"
                     :now-sec="nowSec"
                     :page-active="pageActive"
                     show-date
@@ -1022,6 +1034,7 @@ onBeforeUnmount(() => {
                       :key="`${day.date}-${ev.id}`"
                       :event="ev"
                       :members="membersMap"
+                      :reactions="calendarReactions.get(ev.id)"
                       :now-sec="nowSec"
                       :page-active="pageActive"
                       :stub="stubOf.get(ev.id)"
@@ -1055,6 +1068,7 @@ onBeforeUnmount(() => {
                       :key="item.event.id"
                       :event="item.event"
                       :members="membersMap"
+                      :reactions="calendarReactions.get(item.event.id)"
                       :now-sec="nowSec"
                       :page-active="pageActive"
                       show-date

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALLOWED_LIVE_HOSTS,
+  asoulLoveDayUrl,
   buildReplaySearchUrl,
   isAllowedLiveUrl,
   memberLiveRoomsOf,
@@ -31,6 +32,17 @@ function makeEvent(overrides: Partial<CalendarEventItem> = {}): CalendarEventIte
     ...overrides,
   };
 }
+
+describe("asoulLoveDayUrl", () => {
+  it("opens asoul.love on the day the broadcast starts in Beijing time", () => {
+    const at = Math.floor(new Date("2026-12-10T23:30:00-08:00").getTime() / 1000);
+    expect(asoulLoveDayUrl({ startAt: at, startDate: null })).toBe("https://asoul.love/calendar/2026-12-11");
+    expect(asoulLoveDayUrl({ startAt: null, startDate: "2026-12-10" })).toBe("https://asoul.love/calendar/2026-12-10");
+    expect(asoulLoveDayUrl({ startAt: null, startDate: null })).toBeNull();
+    expect(isAllowedLiveUrl("https://asoul.love/calendar/2026-12-10")).toBe(true);
+    expect(isAllowedLiveUrl("https://reactions-api.asoul.love/v1/reactions/week/2026-12-07")).toBe(false);
+  });
+});
 
 describe("isAllowedLiveUrl", () => {
   it("accepts every allowlisted host over https", () => {

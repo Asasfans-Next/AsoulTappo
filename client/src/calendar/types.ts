@@ -37,6 +37,19 @@ export interface CalendarEventItem {
   links: CalendarLinks;
 }
 
+/** One emoji asoul.love's visitors reacted to a broadcast with, and how many times. */
+export interface CalendarReaction {
+  emoji: string;
+  count: number;
+}
+
+/** asoul.love's reactions to one week's broadcasts, by this server's event id (GET /api/calendar/reactions); a
+ *  broadcast of asoul.love's without any has an empty list. */
+export interface CalendarReactionsWeek {
+  week: string;
+  reactions: Record<string, CalendarReaction[]>;
+}
+
 export interface CalendarWindow {
   from: string;
   until: string;
