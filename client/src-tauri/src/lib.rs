@@ -470,7 +470,8 @@ fn page_zoom_supported() -> bool {
 }
 
 /// A panel whose proportions are unlocked cannot be dragged smaller than `panel_place::FREE_MIN` of its page at
-/// `zoom`. Set only once it is fitted or placed: the window is sized again as the limit is set (tao on Windows).
+/// `zoom`, nor larger than `panel_place::FREE_MAX`, past which the page would be laid out wider than the size kept.
+/// Set only once it is fitted or placed: the window is sized again as the limit is set (tao on Windows).
 fn limit_free_panel(panel: &WebviewWindow, zoom: f64) {
     if !panel_free() {
         return;
@@ -479,6 +480,10 @@ fn limit_free_panel(panel: &WebviewWindow, zoom: f64) {
     let least = tauri::LogicalSize::new(panel_place::FREE_MIN.0 * k, panel_place::FREE_MIN.1 * k);
     if let Err(e) = panel.set_min_size(Some(least)) {
         applog!("panel", "least size failed: {e}");
+    }
+    let most = tauri::LogicalSize::new(panel_place::FREE_MAX.0 * k, panel_place::FREE_MAX.1 * k);
+    if let Err(e) = panel.set_max_size(Some(most)) {
+        applog!("panel", "most size failed: {e}");
     }
 }
 
@@ -562,9 +567,10 @@ fn set_panel_page(app: tauri::AppHandle, page: Option<(f64, f64)>) {
     if let Err(e) = panel.set_resizable(page.is_some()) {
         applog!("panel", "resizable failed: {e}");
     }
-    // Locked again: the least size it was built with (`limit_free_panel` raised it).
+    // Locked again: the least size it was built with (`limit_free_panel` raised it), and no most.
     if page.is_none() {
         let _ = panel.set_min_size(Some(tauri::LogicalSize::new(PANEL_LEAST.0, PANEL_LEAST.1)));
+        let _ = panel.set_max_size(None::<tauri::LogicalSize<f64>>);
     }
     match page {
         Some((w, h)) => applog!("panel", "proportions unlocked: page {w:.0}x{h:.0}"),
