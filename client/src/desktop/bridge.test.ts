@@ -318,12 +318,25 @@ it.each(["keyDown", "left", "right"] as const)("shows a short remote %s press in
   expect(drawn.at(-1)).toBe(false);
 });
 
+it("opens a panel it creates on the ticket folder of the desk's ticket bubble, and the desk lets go of it", async () => {
+  const desk = await context(false);
+  const { invoke } = await import("@tauri-apps/api/core");
+  desk.ui.openPanel("schedule", { view: "tickets" });
+  expect(invoke).toHaveBeenCalledWith("open_panel", { page: "schedule", craftTarget: "", view: "tickets" });
+  const panel = await context(true);
+  expect(panel.ui.ui.page).toBe("schedule");
+  expect(panel.ui.ui.scheduleView).toBe("tickets");
+  expect(desk.ui.ui.scheduleView).toBe("");
+  desk.ui.openPanel("schedule");
+  expect(invoke).toHaveBeenLastCalledWith("open_panel", { page: "schedule", craftTarget: "", view: "" });
+});
+
 it("opens the regular panel while the pet is click-through and closes it separately", async () => {
   const desk = await context(false);
   const { invoke } = await import("@tauri-apps/api/core");
   desk.settings.clickThrough = true;
   desk.ui.openPanel("resonance");
-  expect(invoke).toHaveBeenCalledWith("open_panel", { page: "resonance", craftTarget: "" });
+  expect(invoke).toHaveBeenCalledWith("open_panel", { page: "resonance", craftTarget: "", view: "" });
   const panel = await context(true);
   expect(panel.ui.ui.page).toBe("resonance");
   panel.ui.closePanel();

@@ -49,8 +49,9 @@ onMounted(async () => {
   unResize = await getCurrentWindow().onResized(updateVisibility);
   unFocus = await getCurrentWindow().onFocusChanged(updateVisibility);
   document.addEventListener("visibilitychange", updateVisibility);
-  unOpen = await listen<{ page?: Page; craftTarget?: string }>("panel:open", ({ payload }) => {
+  unOpen = await listen<{ page?: Page; craftTarget?: string; view?: string }>("panel:open", ({ payload }) => {
     if (payload.page) ui.page = payload.page;
+    if (payload.view === "tickets") ui.scheduleView = payload.view;
     if (payload.craftTarget !== undefined && payload.craftTarget !== null) ui.craftTarget = payload.craftTarget;
     ui.panelMinimized = false;
     ui.panelOpen = true;

@@ -6,13 +6,15 @@ import { STANDALONE } from "../edition";
 export type Page = "emotes" | "resonance" | "dex" | "checkin" | "schedule" | "park" | "room" | "cheer" | "settings";
 /** The standalone edition's pages (src/edition.ts), in nav order: the backpack, the album and the settings. */
 export const STANDALONE_PAGES: readonly Page[] = ["emotes", "dex", "settings"];
+/** A view of a page the panel can be opened on: "tickets", the schedule's ticket folder. */
+export type ScheduleView = "" | "tickets";
 export const ui = reactive({
   panelOpen: false, panelMinimized: false, page: "emotes" as Page, craftTarget: "", quickOpen: false,
   /** The collection's page opens on this card filter once (the resonance page's holo collection asks for "holo", its
    *  posters for "poster"). */
   dexFilter: "" as "" | "holo" | "poster" | `photo:${string}`,
   /** The schedule page opens on this view once (the desk's ticket bubble asks for the tickets). */
-  scheduleView: "" as "" | "tickets",
+  scheduleView: "" as ScheduleView,
   /**
    * The pool picked on the resonance page: a limited pool's id, or "" for the standing pool. null until one is picked:
    * the page then shows the first running limited pool, else the standing one.
@@ -58,22 +60,34 @@ watch(() => ui.page as string, (page) => { if (page === "scratch") ui.page = "pa
 if (STANDALONE) {
   watch(() => ui.page, (page) => { if (!STANDALONE_PAGES.includes(page)) ui.page = "emotes"; }, { flush: "sync", immediate: true });
 }
-export function openPanel(page?: Page, opts: { craftTarget?: string } = {}): void {
+/** Opens the panel on [page]: on the dex item [craftTarget], or on a view of the page ([view]). From the desk window
+ *  the view waits in ui.scheduleView until the panel has it: in `panel:open` when the panel is there already, else in
+ *  the desk's reply to the panel's sync as it loads (desktop/bridge.ts). */
+export function openPanel(page?: Page, opts: { craftTarget?: string; view?: ScheduleView } = {}): void {
   if (page) ui.page = page;
-  if (opts.craftTarget !== undefined || (isTauri && !isPanelWindow)) ui.craftTarget = opts.craftTarget ?? "";
+  const desk = isTauri && !isPanelWindow;
+  if (opts.craftTarget !== undefined || desk) ui.craftTarget = opts.craftTarget ?? "";
+  if (opts.view !== undefined || desk) ui.scheduleView = opts.view ?? "";
   ui.panelOpen = true;
   ui.quickOpen = false;
-  if (isTauri && !isPanelWindow) void invoke("open_panel", { page: ui.page, craftTarget: ui.craftTarget });
+  if (desk) void sendOpen(ui.page, ui.craftTarget, ui.scheduleView);
+}
+async function sendOpen(page: Page, craftTarget: string, view: ScheduleView): Promise<void> {
+  const there = await invoke<boolean>("open_panel", { page, craftTarget, view });
+  if (there && ui.scheduleView === view) ui.scheduleView = "";
 }
 export function togglePanel(): void {
-  if (isTauri && !isPanelWindow) { ui.quickOpen = false; void invoke("toggle_panel"); return; }
+  if (isTauri && !isPanelWindow) { ui.quickOpen = false; ui.scheduleView = ""; void invoke("toggle_panel"); return; }
   if (ui.panelOpen) ui.panelOpen = false;
   else openPanel();
 }
 /** The desk's key for the panel: brings it to the front on the page it shows, never hides it (the tray toggles it). */
 export function raisePanel(): void {
   ui.quickOpen = false;
-  if (isTauri && !isPanelWindow) void invoke("open_panel", {});
+  if (isTauri && !isPanelWindow) {
+    ui.scheduleView = "";
+    void invoke("open_panel", {});
+  }
   else openPanel();
 }
 export function closePanel(): void {

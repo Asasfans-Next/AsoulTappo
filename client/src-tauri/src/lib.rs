@@ -908,17 +908,21 @@ fn hide_panel(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 /// A regular taskbar window. The first load asks the desk for its current state
-/// before showing; later opens reuse the panel and its selected page.
+/// before showing; later opens reuse the panel and its selected page. `view` is a view of the page to open on
+/// ("tickets": the schedule's ticket folder). True when the panel was there already and got all three in
+/// `panel:open`; false when it is created, and takes them from the desk as it loads.
 #[tauri::command]
 async fn open_panel(
     app: tauri::AppHandle,
     page: Option<String>,
     craft_target: Option<String>,
-) -> Result<(), String> {
+    view: Option<String>,
+) -> Result<bool, String> {
     if app.get_webview_window("panel").is_some() {
-        app.emit_to("panel", "panel:open", serde_json::json!({ "page": page, "craftTarget": craft_target }))
+        app.emit_to("panel", "panel:open", serde_json::json!({ "page": page, "craftTarget": craft_target, "view": view }))
             .map_err(|e| e.to_string())?;
-        return show_panel(app);
+        show_panel(app)?;
+        return Ok(true);
     }
     let window = WebviewWindowBuilder::new(&app, "panel", WebviewUrl::App("index.html?window=panel".into()))
         .title(edition::DISPLAY_NAME)
@@ -952,7 +956,7 @@ async fn open_panel(
     window.center().map_err(|e| e.to_string())?;
     // Its first show moves it to the pet's monitor, clear of the pet.
     PANEL_UNPLACED.store(true, Ordering::Relaxed);
-    Ok(())
+    Ok(false)
 }
 
 /// The desk listens to the tray now: a second start of the program (Windows) can raise the panel from here on.
@@ -968,7 +972,7 @@ async fn toggle_panel(app: tauri::AppHandle) -> Result<(), String> {
             return hide_panel(app);
         }
     }
-    open_panel(app, None, None).await
+    open_panel(app, None, None, None).await.map(|_| ())
 }
 
 /// The todos' window, in logical pixels: a card with its own title bar on a transparent window.

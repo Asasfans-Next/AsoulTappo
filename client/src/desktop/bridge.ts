@@ -185,12 +185,15 @@ export async function initDesktop(): Promise<() => void> {
     const unMotion = await listen<{ members: Runtime[]; local: LocalPet }>("desktop:motion",
       ({ payload }) => applyRuntime(payload.members, payload.local), { target });
     const syncedSettings = await syncSettings();
-    const initial = await requestDesktop<{ settings: Settings; page: typeof ui.page; craftTarget: string; state: Partial<Groups> }>("sync");
+    const initial = await requestDesktop<{
+      settings: Settings; page: typeof ui.page; craftTarget: string; view?: typeof ui.scheduleView; state: Partial<Groups>;
+    }>("sync");
     syncedSettings.apply(initial.settings);
     applyGroups(initial.state);
     if (isPanelWindow) {
       ui.page = initial.page;
       ui.craftTarget = initial.craftTarget;
+      if (initial.view === "tickets") ui.scheduleView = initial.view;
     }
     const motionIds = ref<string[]>([]);
     const stopInterest = remoteMotion.onInterest((ids) => { motionIds.value = ids; });
@@ -380,7 +383,9 @@ export async function initDesktop(): Promise<() => void> {
           // Establish watcher baselines before taking the snapshot that covers all changes so far.
           await nextTick();
           pendingKeys[target].clear();
-          result = { settings, page: ui.page, craftTarget: ui.craftTarget, state: groupsForWindow(target) };
+          result = { settings, page: ui.page, craftTarget: ui.craftTarget, view: ui.scheduleView, state: groupsForWindow(target) };
+          // The view a panel opened on is the panel's now (stores/ui.ts openPanel).
+          if (target === "panel") ui.scheduleView = "";
           break;
         }
         case "resonate": result = await player.resonate(args[0] as number, (args[1] as string | null) ?? undefined); break;

@@ -11,7 +11,7 @@ import { computed, watch } from "vue";
 import { resolveMemberStripe } from "../panel/schedule/scheduleView";
 import { dismissTicketNotice, ticketDate, ticketMemberName, ticketNotice, ticketTypeLabels } from "../stores/tickets";
 import { reducedMotion } from "../stores/theme";
-import { openPanel, ui } from "../stores/ui";
+import { openPanel } from "../stores/ui";
 import PetBubble from "./PetBubble.vue";
 
 const props = defineProps<{ shift: number; below: boolean; paused?: boolean }>();
@@ -27,8 +27,7 @@ watch(visibleId, (id, _previous, onCleanup) => {
 function openTicketFolder() {
   if (!visibleId.value) return;
   dismissTicketNotice(visibleId.value);
-  ui.scheduleView = "tickets";
-  openPanel("schedule");
+  openPanel("schedule", { view: "tickets" });
 }
 const day = (date: string) => date.slice(5).replace("-", ".");
 </script>
