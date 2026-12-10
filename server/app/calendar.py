@@ -126,6 +126,11 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
+def event_id(source_key: str, uid: str, recurrence_id: str = "") -> str:
+    """The id of a feed's event: the same UID and occurrence always get the same one."""
+    return "ics_" + hashlib.sha256(_canonical([source_key, uid, recurrence_id]).encode("utf-8")).hexdigest()[:24]
+
+
 def _iso_date(value: str) -> date:
     if not DATE_PATTERN.fullmatch(value):
         raise ValueError("日期格式应为 YYYY-MM-DD")
@@ -271,7 +276,6 @@ def _event(properties: dict[str, _Property], categories: list[str], members: dic
             recurrence_id = f"{utc.isoformat()[:10].replace('-', '')}T{utc:%H%M%S}Z"
         else:
             recurrence_id = recurrence.isoformat().replace("-", "")
-    identity = hashlib.sha256(_canonical([source_key, uid, recurrence_id]).encode("utf-8")).hexdigest()[:24]
     sequence_text = value("SEQUENCE").strip()
     sequence = int(sequence_text) if re.fullmatch(r"[+-]?[0-9]+", sequence_text) else 0
 
@@ -291,7 +295,7 @@ def _event(properties: dict[str, _Property], categories: list[str], members: dic
     member_text = f"{title} {location} {description} {category_text}".lower()
     member_ids = [key for key in members if any(alias in member_text for alias in MEMBER_ALIASES.get(key, ()))]
     status = {"CANCELLED": "cancelled", "TENTATIVE": "tentative"}.get(value("STATUS").strip().upper(), "confirmed")
-    return ParsedCalendarEvent(id=f"ics_{identity}", uid=uid, recurrence_id=recurrence_id, sequence=sequence,
+    return ParsedCalendarEvent(id=event_id(source_key, uid, recurrence_id), uid=uid, recurrence_id=recurrence_id, sequence=sequence,
                                start_bound=start_bound, end_bound=end_bound, title=title, description=description,
                                location=location, categories=categories, label=label[1].split("/", 1)[0].strip()[:16]
                                if label else None, kind=kind, status=status, member_ids=member_ids, all_day=all_day,

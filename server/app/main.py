@@ -33,6 +33,7 @@ from . import banners as banner_file
 from . import economy as economy_file
 from .accounts import MainAccounts, http_me
 from .calendar import CalendarConfig, CalendarManualBody, CalendarOverrideBody, CalendarService
+from .reactions import CalendarReactions
 from .ddz import Bank as DdzBank, Tables
 from . import feedback
 from .duel import Duels
@@ -179,6 +180,7 @@ _manifest_headers = {"ETag": _manifest_etag, "Cache-Control": "public, no-cache"
 game = Game(Store(os.environ.get("ASOULTAPPO_DB", "data/asoultappo.db")), manifest,
             economy_file.drop_config(manifest.anti_cheat), guard=guard_file.load())
 calendar_service = CalendarService(game.store, CalendarConfig.load(), now=lambda: game.now())
+calendar_reactions = CalendarReactions.load(calendar_service.source_url, now=lambda: game.now())
 tickets = Tickets(lambda: game, lambda: calendar_service)
 # 1.1: repeats turn into shards when drawn; cards kept as repeats before that are paid out once.
 _paid_players, _paid_shards = game.refund_duplicate_cards()
@@ -1315,6 +1317,18 @@ def api_calendar(first: str | None = Query(default=None, alias="from"), until: s
     if any(item.strip() == "*" or item.strip().removeprefix("W/") == tag for item in if_none_match.split(",")):
         return Response(status_code=304, headers=headers)
     return JSONResponse(payload, headers=headers)
+
+
+@app.get("/api/calendar/reactions")
+async def api_calendar_reactions(week: str) -> JSONResponse:
+    """asoul.love's emoji reactions to the events of [week]'s week, by event id (app/reactions.py)."""
+    if not calendar_service.enabled or not calendar_reactions.enabled:
+        raise HTTPException(404, detail={"code": "no_reactions", "message": "日程表情未启用"})
+    try:
+        payload = await calendar_reactions.week(week)
+    except ValueError as exc:
+        raise HTTPException(422, detail={"code": "bad_reactions_week", "message": str(exc)}) from exc
+    return JSONResponse(payload, headers={"Cache-Control": "public, max-age=60"})
 
 
 # ------------------------------------------------------------------ admin
