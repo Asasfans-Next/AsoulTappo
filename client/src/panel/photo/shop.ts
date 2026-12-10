@@ -10,7 +10,17 @@ import {
 /** Its place among the pools (ui.pool). */
 export const PHOTO_POOL = "photocards";
 
-const picked = ref("");
+const LAST_KEY = "asoultappo.photocards.last.v1";
+/** The event and its side on show when the app was last left: the page opens on them again. */
+const last = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null") as { series?: unknown; side?: unknown } | null;
+    return { series: typeof raw?.series === "string" ? raw.series : "", side: raw?.side === "poster" ? "poster" as const : "box" as const };
+  } catch {
+    return { series: "", side: "box" as const };
+  }
+})();
+const picked = ref(last.series);
 /** The series on sale, in shelf order, then those off it with a box that was not opened to the end and put away. */
 export const shelfIds = computed(() => {
   const ids = photoShelf.value.map((c) => c.series);
@@ -45,7 +55,10 @@ export function stepEvent(by: 1 | -1): void {
 }
 /** What of an event is on show: its box of photocards, or its signed poster to piece together. */
 export type EventSide = "box" | "poster";
-export const eventSide = ref<EventSide>("box");
+export const eventSide = ref<EventSide>(last.side);
+watch([picked, eventSide], ([series, side]) => {
+  try { localStorage.setItem(LAST_KEY, JSON.stringify({ series, side })); } catch { /* storage unavailable: for this window only */ }
+}, { flush: "sync" });
 /** The series the album in the dex was last opened on. */
 export const albumSeries = ref("");
 

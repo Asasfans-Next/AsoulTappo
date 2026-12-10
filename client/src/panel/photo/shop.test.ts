@@ -102,6 +102,22 @@ describe("the series on show", () => {
     m.posterSeries.value = ["c"];
     expect(m.shopSeries.value).toBe("c");
   });
+  it("is the one picked when the app was last left, and so is its side", async () => {
+    fake.shelf.value = ["a", "b"];
+    let m = await shop();
+    m.pickSeries("b");
+    m.eventSide.value = "poster";
+    m = await shop();
+    expect(m.shopSeries.value).toBe("b");
+    expect(m.eventSide.value).toBe("poster");
+    // One no longer an event is passed over; what cannot be read is as if nothing was kept.
+    fake.shelf.value = ["a"];
+    expect((await shop()).shopSeries.value).toBe("a");
+    stored["asoultappo.photocards.last.v1"] = "{";
+    m = await shop();
+    expect(m.shopSeries.value).toBe("a");
+    expect(m.eventSide.value).toBe("box");
+  });
   it("stays while a box is bought or opened", async () => {
     fake.shelf.value = ["a", "b"];
     const m = await shop();
