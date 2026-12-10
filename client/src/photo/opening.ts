@@ -711,7 +711,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
   /** Where a bag is while it rises from the box: kept to the box's lean. */
   function riseAt(b: { i: number; rise: number }): Vec3 {
     const m = G.pose(box.p), y = -b.rise * BOX[1] * 0.98 - 2.5 * MM;
-    const z = BOX[2] * (0.42 - (b.i / Math.max(1, COUNT - 1)) * 0.84);
+    const z = box.depth * (0.42 - (b.i / Math.max(1, COUNT - 1)) * 0.84);
     return [m[4] * y + m[8] * z + m[12], m[5] * y + m[9] * z + m[13], m[6] * y + m[10] * z + m[14]];
   }
 
@@ -1864,7 +1864,7 @@ export function createOpening(gl: GL, kit: Kit, painter: Painter, options: Openi
         groundShade(painter, { ...box, p: { ...box.p, y: coming.y } }, (1 - cover) * near * near);
       } else {
         shadow(
-          box.p.x + 6, shY, BOX[0] * s * (1.15 + 0.3 * lift), BOX[2] * s * 0.8, 0,
+          box.p.x + 6, shY, BOX[0] * s * (1.15 + 0.3 * lift), box.depth * s * 0.8, 0,
           (0.55 - 0.45 * lift) * dim * (phase === "intro" ? 1 : 0.8) * cover, phase === "intro" ? 1.9 : 1.5,
         );
         // On paper its shade is the shelf's (shelf.ts).

@@ -14,7 +14,7 @@ export const MM = 400 / 97;
 /** A bag's body, and the flap folded over it. */
 export const BAG: Vec2 = [62 * MM, 90 * MM], FLAP = 18 * MM;
 export const CARD_W = 54 * MM, CARD_H = 86 * MM;
-export const BOX: Vec3 = [73.5 * MM, 100 * MM, 38 * MM];
+export const BOX: Vec2 = [73.5 * MM, 100 * MM];
 const BOARD = 1.4 * MM;
 /** A card's thickness. */
 const THICK = 1.0 * MM;
@@ -110,8 +110,10 @@ export const bagModel = (card: { info: CardInfo }, seed: number, flip: number): 
 });
 
 /** The box as it is drawn; its angles in degrees, for a lid that is shut. */
-export interface BoxModel { series: string; p: Pose; lid: number; tuck: number; flaps: number; lit: number }
-export const boxModel = (series: string, p: Pose): BoxModel => ({ series, p, lid: 90, tuck: -90, flaps: 90, lit: 1 });
+export interface BoxModel { series: string; depth: number; p: Pose; lid: number; tuck: number; flaps: number; lit: number }
+export const boxModel = (series: string, p: Pose): BoxModel => ({
+  series, depth: (seriesArt(series)?.look.boxDepthMm ?? 38) * MM, p, lid: 90, tuck: -90, flaps: 90, lit: 1,
+});
 
 /** A particle: 0 a sliver of foil, 1 a spark, 2 a mote of dust. It is drawn from `life` 0 to `max`. */
 export interface Bit {
@@ -397,7 +399,7 @@ export function createPainter(gl: GL, kit: Kit): Painter {
     if (edges.includes("r")) panel(M(m, T(w / 2, (y0 + y1) / 2, -t / 2), G.rotY(q)), [t, y1 - y0], e);
   }
   function box(b: BoxModel, lit: number, part?: "back" | "front"): void {
-    const [w, h, d] = BOX, t = BOARD, q = Math.PI / 2, gap = 1.2;
+    const [w, h] = BOX, d = b.depth, t = BOARD, q = Math.PI / 2, gap = 1.2;
     const m = G.pose(b.p);
     const g = progs.box, look = seriesArt(b.series)?.look;
     const print = kit.print(b.series);
@@ -417,7 +419,8 @@ export function createPainter(gl: GL, kit: Kit): Painter {
       panel(back, [w, h], { lit, dark: 1, fold: all, print: [0, 0, 755 / 1280, 1] });
       panel(M(back, T(0, (t + gap) / 2, -t)), [w - 2 * t, h - t - gap], { lit, dark: 1 });
       const floor = M(m, T(0, h / 2, 0), G.rotX(-q));
-      panel(floor, [w, d], { lit, dark: 1, fold: all });
+      // The blank lower corner of the print atlas carries the colour at the foot of the walls.
+      panel(floor, [w, d], { lit, dark: 1, fold: all, print: ground ? [1, 1, 1, 1] : undefined });
       panel(M(floor, T(0, 0, -t)), [w - 2 * t, d - 2 * t], { lit, dark: 1 });
       for (const s of [-1, 1]) {
         const wall = M(m, T(s * w / 2, 0, 0), G.rotY(s * q));

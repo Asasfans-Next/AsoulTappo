@@ -110,7 +110,7 @@ const TAP = 6;
 
 /** A bag standing in a box, the [i]th of [of], drawn out of it by [rise]. */
 function standing(box: BoxModel, i: number, of: number, rise: number): Pose {
-  const m = pose(box.p), y = -rise * BOX[1] * 0.98 - 2.5 * MM, z = BOX[2] * (0.42 - (i / Math.max(1, of - 1)) * 0.84);
+  const m = pose(box.p), y = -rise * BOX[1] * 0.98 - 2.5 * MM, z = box.depth * (0.42 - (i / Math.max(1, of - 1)) * 0.84);
   return P(m[4] * y + m[8] * z + m[12], m[5] * y + m[9] * z + m[13], {
     z: m[6] * y + m[10] * z + m[14], rx: box.p.rx, ry: box.p.ry, rz: box.p.rz, s: box.p.s,
   });

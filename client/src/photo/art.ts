@@ -44,6 +44,8 @@ export const TABLE: TableLook = { tint: [0.74, 0.62, 1], ray: [0.6, 0.54, 1], pa
 export interface SeriesLook {
   /** The colour of its box's board, and of the same board where it is rubbed. */
   box: Vec3;
+  /** Depth of the physical carton, in millimetres. Defaults to 38. */
+  boxDepthMm?: number;
   rub: Vec3;
   /** The light behind it on the page, as CSS has it. */
   wash: string;
