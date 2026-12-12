@@ -21,8 +21,11 @@ export const calendarReactions = reactive(new Map<string, readonly CalendarReact
 const off = ref(false);
 /** When each week was last asked for (ms). */
 const asked = new Map<string, number>();
+/** Counts the server changes: an answer that comes back after one is the last server's, and is dropped. */
+let serverEpoch = 0;
 
 watch(() => settings.serverUrl, () => {
+  serverEpoch++;
   calendarReactions.clear();
   asked.clear();
   off.value = false;
@@ -65,8 +68,10 @@ function keep(data: CalendarReactionsWeek): void {
 /** The reactions to [week]'s broadcasts; "off" where the server passes none on, null where they could not be had. */
 export async function loadCalendarReactions(week: string): Promise<CalendarReactionsWeek | "off" | null> {
   if (STANDALONE || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return null;
+  const epoch = serverEpoch;
   if (isMirrorWindow) {
     const reply = await requestDesktop<CalendarReactionsWeek | "off" | null>("loadCalendarReactions", week).catch(() => null);
+    if (epoch !== serverEpoch) return null;
     if (reply === "off") return reply;
     const data = readWeek(reply);
     if (data) keep(data);
@@ -78,9 +83,11 @@ export async function loadCalendarReactions(week: string): Promise<CalendarReact
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await serverFetch(`${base}/api/calendar/reactions?week=${week}`, { method: "GET", signal: controller.signal });
+    if (epoch !== serverEpoch) return null;
     if (res.status === 404) return "off";
     if (res.status !== 200) return null;
     const data = readWeek(await res.json());
+    if (epoch !== serverEpoch) return null;
     if (data) keep(data);
     return data;
   } catch {
