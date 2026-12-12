@@ -122,7 +122,7 @@ class Tickets:
 
     @staticmethod
     def count_presence(store: Store, pid: str, now: int, window: AttendanceWindow, threshold: int) -> None:
-        last = store.record_ticket_heartbeat(pid, now)
+        last = store.record_ticket_heartbeat(pid, now, MAX_HEARTBEAT_SECONDS)
         if last is None or now - last > MAX_HEARTBEAT_SECONDS:
             last = now - RESUME_SECONDS
         if last >= now:

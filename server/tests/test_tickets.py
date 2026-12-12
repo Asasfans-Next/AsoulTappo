@@ -97,6 +97,20 @@ def test_presence_accumulates_awards_and_keeps_counting(setup):
     assert mine["yearCounts"] == {"diana": 1, "eileen": 0, "bella": 0, "fiona": 0, "gladys": 0, "asoul": 0}
 
 
+def test_heartbeats_of_saves_gone_quiet_are_let_go(setup):
+    client, game, calendar, clock = setup
+    live(calendar, "manual_live")
+    for i in range(50):
+        presence(client, f"live-tickets-quiet-{i:02d}")
+    assert len(game.store._ticket_heartbeats) == 50
+    clock.t += 61
+    presence(client)
+    assert list(game.store._ticket_heartbeats) == [PID]
+    clock.t += 30
+    presence(client)
+    assert progress(game.store) == {"manual_live": 5 + 30}
+
+
 def test_concurrent_lives_and_calendar_filters(setup):
     client, game, calendar, clock = setup
     live(calendar, "manual_duo", memberIds=["diana", "ava", "eileen", "diana"], categories=["电台"])

@@ -61,6 +61,7 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
         self._active: set[str] = set()
         self._counts: dict[str, tuple[frozenset[str], int]] = {}
         self._ticket_heartbeats: dict[str, int] = {}
+        self._ticket_heartbeats_swept = 0
         self._tx: _Tx | None = None
         self._park_news_cache = None
         with self._lock:
@@ -260,7 +261,14 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
         """Context manager: holds the lock and commits/rolls back."""
         return _Tx(self, immediate)
 
-    def record_ticket_heartbeat(self, pid: str, now: int) -> int | None:
+    def record_ticket_heartbeat(self, pid: str, now: int, stale: int) -> int | None:
+        """Notes the save's heartbeat at [now] for its live tickets and returns the one before. A heartbeat more than
+        [stale] seconds old counts as none, so those are let go, at most once in [stale] seconds: the saves kept are the
+        ones online of late, not every save seen since the start."""
+        if abs(now - self._ticket_heartbeats_swept) >= stale:
+            self._ticket_heartbeats_swept = now
+            for gone in [p for p, at in self._ticket_heartbeats.items() if now - at > stale]:
+                del self._ticket_heartbeats[gone]
         previous = self._ticket_heartbeats.get(pid)
         self._tx.ticket_heartbeats[pid] = now
         return previous
