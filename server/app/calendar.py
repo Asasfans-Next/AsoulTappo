@@ -464,6 +464,12 @@ def _project(event: dict, members: dict[str, dict]) -> tuple[dict, int, int]:
     original = fields.pop("originalUrl") or None
     if original and not manual and "originalUrl" not in patch and _live_room(original):
         original = None  # Stored before the post was split out: the feed's URL is the room, not a post.
+    if not manual and "originalUrl" not in patch and "description" in patch:
+        # The post follows the description as edited, as parse_event takes it from the feed's: a post linked from the
+        # feed's description goes with it, the feed's URL stays when the edit links none.
+        linked = _post_link(fields["description"])
+        if linked or original == _post_link(raw["description"]):
+            original = linked
     links = {"live": live, "original": original, "replay": fields.pop("replayUrl") or None}
     fields.pop("liveUrl")
     return {**fields, "id": event["id"], "links": links, "pinned": bool(override and override["pinned"]),

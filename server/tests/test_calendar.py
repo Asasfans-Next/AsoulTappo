@@ -298,6 +298,30 @@ def test_public_cache_window_overlap_and_disabled_response(setup):
     assert disabled.json() == {"detail": {"code": "no_calendar", "message": "直播日历未启用"}}
 
 
+def test_an_edited_description_takes_its_post_link_along(setup):
+    connect, _, _, pending, _ = setup
+    client = connect()
+    sync(client, pending, ok(event("a", ":20261129T190000", "嘉然直播", "DESCRIPTION:见 https://t.bilibili.com/123。"),
+                             event("b", ":20261129T200000", "贝拉直播", "URL:https://t.bilibili.com/900",
+                                   "DESCRIPTION:晚上见")))
+    view = "/api/calendar?from=2026-11-29&until=2026-11-30"
+    a, b = client.get(view).json()["events"]
+    assert a["links"]["original"] == "https://t.bilibili.com/123"
+
+    def edit(row, patch):
+        url = f'/admin/calendar/overrides/{row["id"]}'
+        assert client.put(url, json={"patch": patch}, headers=ADMIN).status_code == 200
+        return {e["id"]: e for e in client.get(view).json()["events"]}[row["id"]]["links"]["original"]
+
+    assert edit(a, {"description": "改到 https://t.bilibili.com/456。"}) == "https://t.bilibili.com/456"
+    assert edit(a, {"description": "暂无动态"}) is None
+    assert edit(a, {"description": "改到 https://t.bilibili.com/456。", "originalUrl": "https://t.bilibili.com/789"}) \
+        == "https://t.bilibili.com/789"
+    # The feed's own URL stays when the description it was not taken from is edited.
+    assert edit(b, {"description": "晚上八点见"}) == "https://t.bilibili.com/900"
+    assert edit(b, {"description": "见 https://t.bilibili.com/901"}) == "https://t.bilibili.com/901"
+
+
 def test_admin_overrides_survive_sync_and_can_move_events_into_window(setup):
     connect, _, _, pending, _ = setup
     client = connect()
