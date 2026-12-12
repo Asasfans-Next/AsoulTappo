@@ -301,6 +301,9 @@ async function flyStub(wrap: HTMLElement, key: HTMLElement, overlay: Element): P
 onBeforeUnmount(() => {
   clearTimeout(lockTimer);
   clearTimeout(openTimer);
+  // A stub still on its way when the card goes (another day picked): it is at the folder now, as an event sent once the
+  // card is gone reaches nobody.
+  if (tearing.value) emit("landed", props.event.id);
 });
 </script>
 
