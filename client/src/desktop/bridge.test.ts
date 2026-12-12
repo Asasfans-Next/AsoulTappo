@@ -62,6 +62,7 @@ async function context(panel: boolean | "ddz") {
     pet: await import("../stores/pet"),
     ui: await import("../stores/ui"),
     motion: (await import("../net/MotionFrames")).remoteMotion,
+    tickets: await import("../stores/tickets"),
   };
 }
 
@@ -329,6 +330,14 @@ it("opens a panel it creates on the ticket folder of the desk's ticket bubble, a
   expect(desk.ui.ui.scheduleView).toBe("");
   desk.ui.openPanel("schedule");
   expect(invoke).toHaveBeenLastCalledWith("open_panel", { page: "schedule", craftTarget: "", view: "" });
+});
+
+it("gives a panel opened later in the run the desk's start, so tickets earned before it count as new", async () => {
+  const desk = await context(false);
+  const started = desk.tickets.ticketRunStarted();
+  await vi.advanceTimersByTimeAsync(600_000);
+  const panel = await context(true);
+  expect(panel.tickets.ticketRunStarted()).toBe(started);
 });
 
 it("opens the regular panel while the pet is click-through and closes it separately", async () => {

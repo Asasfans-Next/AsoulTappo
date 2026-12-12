@@ -25,7 +25,7 @@ import * as feedbackStore from "../stores/feedback";
 import * as liveCalendarStore from "../stores/liveCalendar";
 import * as liveCalendarClock from "../stores/liveCalendarClock";
 import { loadCalendarReactions } from "../stores/calendarReactions";
-import { purchaseTicket, readTicketFolder } from "../stores/tickets";
+import { joinTicketRun, purchaseTicket, readTicketFolder, ticketRunStarted } from "../stores/tickets";
 import { requestDesktop, type DesktopRequest } from "./transport";
 
 const groupSources = {
@@ -187,9 +187,11 @@ export async function initDesktop(): Promise<() => void> {
     const syncedSettings = await syncSettings();
     const initial = await requestDesktop<{
       settings: Settings; page: typeof ui.page; craftTarget: string; view?: typeof ui.scheduleView; state: Partial<Groups>;
+      runStarted?: number;
     }>("sync");
     syncedSettings.apply(initial.settings);
     applyGroups(initial.state);
+    if (typeof initial.runStarted === "number") joinTicketRun(initial.runStarted);
     if (isPanelWindow) {
       ui.page = initial.page;
       ui.craftTarget = initial.craftTarget;
@@ -383,7 +385,10 @@ export async function initDesktop(): Promise<() => void> {
           // Establish watcher baselines before taking the snapshot that covers all changes so far.
           await nextTick();
           pendingKeys[target].clear();
-          result = { settings, page: ui.page, craftTarget: ui.craftTarget, view: ui.scheduleView, state: groupsForWindow(target) };
+          result = {
+            settings, page: ui.page, craftTarget: ui.craftTarget, view: ui.scheduleView, state: groupsForWindow(target),
+            runStarted: ticketRunStarted(),
+          };
           // The view a panel opened on is the panel's now (stores/ui.ts openPanel).
           if (target === "panel") ui.scheduleView = "";
           break;

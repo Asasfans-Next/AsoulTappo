@@ -238,12 +238,17 @@ watch([ticketSave, ticketsEnabled], () => {
   ticketsSeenAt.value = folderSeenMarks()[ticketSave.value] ?? null;
 }, { flush: "sync" });
 
-/** When this run started, in seconds: a ticket earned since then is one the desk has just told of. */
-const RUN_STARTED_SEC = Date.now() / 1000;
+/** When this run started, in seconds: a ticket earned since then is one the desk has just told of. A window opened
+ *  later in the run (the panel) takes the desk's as it syncs (desktop/bridge.ts). */
+let runStartedSec = Date.now() / 1000;
+export const ticketRunStarted = (): number => runStartedSec;
+export function joinTicketRun(startedSec: number): void {
+  runStartedSec = startedSec;
+}
 // The tickets a save already had when its folder is first read on this device are not new; those earned in this run
 // are, as long as the folder has not been looked at.
 watch(ticketFolder, (folder) => {
-  if (folder && ticketsSeenAt.value == null) markTicketsSeen((t) => t.earnedAt < RUN_STARTED_SEC);
+  if (folder && ticketsSeenAt.value == null) markTicketsSeen((t) => t.earnedAt < runStartedSec);
 });
 
 watch([presenceTicketNew, ticketsEnabled], ([pending, enabled]) => {

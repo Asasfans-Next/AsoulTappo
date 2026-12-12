@@ -4,7 +4,7 @@ import { ApiError, type Api, type LiveTicket, type PlayerStatus } from "../net/a
 import { economy, type Economy } from "./economy";
 import { attempt, presenceTicketNew, status } from "./player";
 import {
-  buyTicketMakeup, countUnseenTickets, dismissTicketNotice, markTicketsSeen, mergeTickets, refreshTicketFolder, ticketBuyError,
+  buyTicketMakeup, countUnseenTickets, dismissTicketNotice, joinTicketRun, markTicketsSeen, mergeTickets, refreshTicketFolder, ticketBuyError,
   ticketFolder, ticketNotice, ticketsReadAt, ticketsSeenAt, unseenTicketCount, watchedBy,
 } from "./tickets";
 
@@ -204,5 +204,22 @@ describe("tickets not yet looked at in the folder", () => {
     expect(unseenTicketCount.value).toBe(1);
     markTicketsSeen();
     expect(unseenTicketCount.value).toBe(0);
+  });
+  it("counts from the run the desk started when the window was opened later", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+    });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const now = Math.floor(Date.now() / 1000);
+    joinTicketRun(now - 3600);
+    onTestFinished(() => joinTicketRun(now));
+    status.value = { player: "late-panel" } as PlayerStatus;
+    await nextTick();
+    ticketFolder.value = { tickets: [at("before", now - 7200), at("earlier-tonight", now - 600)], yearCounts: {} };
+    await nextTick();
+    expect(ticketsSeenAt.value).toBe(now - 7200);
+    expect(unseenTicketCount.value).toBe(1);
   });
 });
