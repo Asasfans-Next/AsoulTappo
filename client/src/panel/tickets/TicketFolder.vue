@@ -170,7 +170,7 @@ onBeforeUnmount(() => {
     <p v-else-if="!ticketFolder && ticketsLoading" class="ui-empty">加载中…</p>
     <p v-else-if="ticketFolder && !held.length && !watching.length" class="state empty">
       <Icon name="tv" :size="16" />
-      <span>直播时桌宠在线{{ minutes ? ` ${minutes} 分钟` : "" }}，这场的票根就贴在这里</span>
+      <span>直播时桌宠在线{{ minutes ? ` ${minutes} 分钟` : "" }}，每场的票根就贴在这里</span>
     </p>
 
     <ol v-if="held.length || watching.length" class="album" :aria-label="`${month}月的票根`">

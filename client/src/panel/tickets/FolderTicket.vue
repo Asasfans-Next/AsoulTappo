@@ -75,7 +75,7 @@ const stay = computed(() => {
 <style scoped>
 /* The face is a fixed height so every ticket of the album is the same size; the bites sit on the perforation. */
 .ticket {
-  --face-h: 98px;
+  --face-h: 106px;
   --bite: 7px;
   position: relative;
   display: flex;
