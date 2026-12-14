@@ -596,7 +596,8 @@ function onViewBeforeEnter(el: Element): void {
 // ---------------------------------------------------------------- the live tickets, on the days and on the broadcasts
 const stubOf = computed(() => new Map((ticketFolder.value?.tickets ?? []).map((t) => [t.eventId, t])));
 const offerOf = computed(() => new Map((ticketFolder.value?.makeupOffers ?? []).map((t) => [t.eventId, t])));
-/** Each day's tickets as the small calendar shows them: how many the save has, and whether one can be made up for. */
+/** Each day's tickets: how many the save has (the small calendar marks a day with one), and the days with one to make
+ *  up for (the folder can bring those into view). */
 const dayStubs = computed(() => {
   const by = new Map<string, { got: number }>();
   for (const t of ticketFolder.value?.tickets ?? []) {
@@ -801,11 +802,8 @@ onBeforeUnmount(() => {
               <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
               <span class="dots" aria-hidden="true">
                 <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
+                <i v-if="dayStubs.get(cell.date)?.got" class="day-ticket"></i>
               </span>
-              <span
-                v-if="dayStubs.get(cell.date)" class="day-ticket" :class="{ owed: !dayStubs.get(cell.date)!.got }"
-                aria-hidden="true"
-              >{{ dayStubs.get(cell.date)!.got }}</span>
             </button>
           </div>
           <!-- The check-in card opened out of the small calendar: today's while it waits, else the month's record. -->
@@ -1349,7 +1347,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  /* The day's marks in one row of their own right under the number, the same on every day. */
+  justify-content: flex-start;
+  gap: 7px;
   color: var(--ink);
   cursor: pointer;
   transition: background var(--dur-fast), transform var(--dur-fast);
@@ -1404,7 +1404,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 5px;
+  height: 6px;
 }
 .dots > i {
   width: 5px;
@@ -1501,58 +1501,29 @@ onBeforeUnmount(() => {
   0%, 55% { background-position: 160% 0; }
   100% { background-position: -60% 0; }
 }
-/* The day's tickets: one coral ticket in little, notched at both ends, with how many on it; a day with only ones to
- * make up for has it drawn in dashes, with 0 on it. */
-.day-ticket {
-  display: grid;
-  place-items: center;
-  min-width: 15px;
-  height: 9px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-radius: 2px;
+/* A day with a ticket held: a coral ticket in little, notched at both ends, after the day's dots in their row. How many
+ * and which are in the folder; days with one to make up for are not marked. */
+.dots > .day-ticket {
+  width: 9px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 1px;
   background: var(--c-500);
   --paper: 0;
-  color: #fff;
-  font: 800 8px/1 var(--font-latin);
-  font-variant-numeric: tabular-nums;
-  -webkit-mask: radial-gradient(circle 2px at 0 50%, transparent 95%, #000), radial-gradient(circle 2px at 100% 50%, transparent 95%, #000);
+  -webkit-mask: radial-gradient(circle 1.6px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.6px at 100% 50%, transparent 95%, #000);
   -webkit-mask-composite: source-in;
-  mask: radial-gradient(circle 2px at 0 50%, transparent 95%, #000), radial-gradient(circle 2px at 100% 50%, transparent 95%, #000);
+  mask: radial-gradient(circle 1.6px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.6px at 100% 50%, transparent 95%, #000);
   mask-composite: intersect;
-}
-.day-ticket.owed {
-  background: none;
-  -webkit-mask: none;
-  mask: none;
-  border: 1px dashed var(--c-500);
-  color: var(--coral-ink);
 }
 .calm .day-cell.due,
 .calm .day-cell.due::after {
   animation: none;
 }
-.day-cell.selected .day-ticket:not(.owed) {
+.day-cell.selected .dots > .day-ticket {
   background: #fff;
-  --paper: 1;
-  color: var(--coral-ink);
+  box-shadow: none;
 }
-.day-cell.selected .day-ticket.owed {
-  border-color: #fff;
-  color: #fff;
-}
-/* The dark looks: a solid coral ticket under every day is a row of patches on the night, so a ticket is a coral tint
- * lettered in coral, and the folded corners, whose shade the night swallows, are a little smaller. */
-:root[data-theme="aulos"] .day-ticket:not(.owed) {
-  background: rgb(255 140 100 / 0.24);
-  --paper: 1;
-  color: var(--coral-paper);
-}
-:root[data-theme="aulos"] .day-cell.selected .day-ticket:not(.owed) {
-  background: #fff;
-  --paper: 0;
-  color: var(--c-700);
-}
+/* The dark looks: the folded corners, whose shade the night swallows, are a little smaller. */
 :root[data-theme="aulos"] .day-cell.checked::before {
   width: 9px;
   height: 9px;
