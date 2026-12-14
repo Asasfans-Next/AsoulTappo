@@ -31,7 +31,7 @@ import CheckinStage from "./schedule/CheckinStage.vue";
 import { CLEAR_AT, FOLD_MS, UNFOLD_MS, type FoldTarget } from "./schedule/checkinFold";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
-import { MAKEUP_OPENS_SEC } from "./tickets/folder";
+import { folderEntries, folderSummary, MAKEUP_OPENS_SEC } from "./tickets/folder";
 import {
   buyTicketMakeup, loadTicketFolder, markTicketsSeen, refreshTicketFolder, ticketBuying, ticketDate, ticketFolder,
   ticketProgress, ticketSave, ticketsEnabled, ticketsLoading, ticketsReadAt, unseenTicketCount,
@@ -209,8 +209,19 @@ const shownEvents = computed(() => {
 const reactionWeeks = computed(() => [...new Set(shownEvents.value.map(reactionWeek).filter((w): w is string => !!w))].sort());
 useCalendarReactions(() => reactionWeeks.value, () => pageActive.value);
 
+/** The month's tickets for the folder (panel/tickets/folder.ts): the heading counts those held, and says 全勤 once
+ *  every member broadcast of the month that is over is held. */
+const folderList = computed(() => folderEntries({
+  events: allEvents.value, tickets: ticketFolder.value?.tickets ?? [], offers: ticketFolder.value?.makeupOffers ?? [],
+  monthKey: `${viewYear.value}-${String(viewMonth.value).padStart(2, "0")}`, nowSec: nowSec.value,
+  zone: settings.scheduleZone,
+}));
+const folderSum = computed(() => folderSummary(folderList.value));
+const folderHeld = computed(() => folderSum.value.held);
+const folderFull = computed(() => folderSum.value.full);
+
 const agendaTitle = computed(() => {
-  if (agendaMode.value === "tickets") return "票夹";
+  if (agendaMode.value === "tickets") return `${viewMonth.value}月票夹`;
   if (agendaMode.value === "day") {
     return `${formatShortDate(selectedDate.value)} ${WEEKDAY_NAMES[weekdayOfDateKey(selectedDate.value)]}`;
   }
@@ -219,7 +230,7 @@ const agendaTitle = computed(() => {
   return first && last ? `${formatShortDate(first)} – ${formatShortDate(last)}` : "";
 });
 const agendaCount = computed(() =>
-  agendaMode.value === "tickets" ? ticketFolder.value?.tickets.length ?? 0
+  agendaMode.value === "tickets" ? folderHeld.value
     : agendaMode.value === "day" ? dayAgenda.value.dayEvents.length : weekEventTotal.value,
 );
 
@@ -917,6 +928,7 @@ onBeforeUnmount(() => {
           <h3 class="agenda-title">{{ agendaTitle }}</h3>
           <span v-if="agendaMode === 'day' && selectedDate === todayKey" class="ui-tag today-tag">今天</span>
           <small class="agenda-count">{{ agendaCount }} {{ agendaMode === "tickets" ? "张" : "场" }}</small>
+          <span v-if="agendaMode === 'tickets' && folderFull" class="ui-tag today-tag all-in">全勤</span>
         </div>
         <div class="agenda-tools">
           <SegTabs ref="modeTabs" v-model="agendaMode" :tabs="MODE_TABS" label="视图模式" class="mode-tabs" />
@@ -980,8 +992,8 @@ onBeforeUnmount(() => {
         >
           <div :key="agendaMode" class="agenda-view">
             <TicketFolder
-              v-if="agendaMode === 'tickets'" ref="folderEl" :year="viewYear" :month="viewMonth" :events="allEvents"
-              :now-sec="nowSec" :page-active="pageActive" :seek="folderSeek" @makeup="makeupFor = $event" @day="selectDay($event)"
+              v-if="agendaMode === 'tickets'" ref="folderEl" :year="viewYear" :month="viewMonth" :entries="folderList"
+              :events="allEvents" :now-sec="nowSec" :page-active="pageActive" :seek="folderSeek" @makeup="makeupFor = $event"
             />
             <p v-else-if="liveCalendar.loading && !liveCalendar.snapshot" class="ui-empty">加载中…</p>
 
@@ -1670,6 +1682,16 @@ onBeforeUnmount(() => {
   --paper: 0;
   --tag-fg: var(--ink);
   align-self: center;
+}
+/* Every member broadcast of the month held: the tag pops in after the count. */
+.all-in {
+  animation: all-in 360ms var(--ease-pop) both;
+}
+@keyframes all-in {
+  from { opacity: 0; scale: 0.6; }
+}
+.calm .all-in {
+  animation: none;
 }
 .agenda-count {
   font: 800 var(--fs-strong)/1 var(--font-latin);

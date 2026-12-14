@@ -1,5 +1,6 @@
-// What the ticket folder (TicketFolder.vue) lists for a month, and the record's grooves for it. Kept apart from the
-// component so the list and the record are worked out once, from one set of broadcasts, and can be tested.
+// What the ticket folder (TicketFolder.vue) has for a month: the tickets held, those still to make up for, those missed
+// for good. Kept apart from the component so the schedule's heading and the folder work it out from one set of
+// broadcasts, and so it can be tested.
 import { liveTitle } from "../../calendar/title";
 import { toScheduleDateKey, type ScheduleZone } from "../../calendar/time";
 import { FOLLOWABLE_MEMBER_IDS, type CalendarEventItem } from "../../calendar/types";
@@ -14,6 +15,9 @@ export interface FolderEntry {
   /** Schedule date key of the start, "YYYY-MM-DD". */
   date: string;
   start: number;
+  /** When it ended, as the schedule has it (two hours after the start without an end); null for a ticket or offer the
+   *  schedule no longer has. */
+  end: number | null;
   title: string;
   members: LiveTicketMember[];
   /** The schedule's type label of the broadcast ("" when the schedule no longer has it). */
@@ -51,8 +55,8 @@ export function folderSince(input: Pick<FolderInput, "tickets" | "offers" | "zon
 }
 
 /**
- * The month's member broadcasts that are over, newest first, each with the save's ticket, its make-up offer, or
- * neither (missed). These are the folder's tickets and the record's grooves, one for one. A broadcast is in when:
+ * The month's member broadcasts that are over, oldest first, each with the save's ticket, its make-up offer, or
+ * neither (missed). A broadcast is in when:
  * - it is a timed, not cancelled live of a member (the server's tickets.ticket_event), on or after `folderSince`;
  * - and the save holds its ticket (even while it still runs: the ticket is earned at fifteen minutes), or the server
  *   offers it, or it ended more than MAKEUP_OPENS_SEC ago.
@@ -74,7 +78,7 @@ export function folderEntries(input: FolderInput): FolderEntry[] {
       const end = ev.endAt ?? ev.startAt + ASSUMED_LENGTH_SEC;
       if (!ticket && !offer && nowSec < end + MAKEUP_OPENS_SEC) continue;
       out.set(ev.id, {
-        id: ev.id, date, start: ev.startAt, title: liveTitle(ev.title, ev.label), members, label: ev.label ?? "",
+        id: ev.id, date, start: ev.startAt, end, title: liveTitle(ev.title, ev.label), members, label: ev.label ?? "",
         state: ticket ? "held" : offer ? "makeup" : "missed", ticket, offer,
       });
     }
@@ -84,52 +88,31 @@ export function folderEntries(input: FolderInput): FolderEntry[] {
     if (out.has(t.eventId) || !date.startsWith(monthKey)) continue;
     const ticket = got.get(t.eventId), offer = owed.get(t.eventId);
     out.set(t.eventId, {
-      id: t.eventId, date, start: t.startAt ?? 0, title: liveTitle(t.title), members: t.memberIds, label: "",
+      id: t.eventId, date, start: t.startAt ?? 0, end: null, title: liveTitle(t.title), members: t.memberIds, label: "",
       state: ticket ? "held" : "makeup", ticket, offer,
     });
   }
-  return [...out.values()].sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start || a.id.localeCompare(b.id));
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.id.localeCompare(b.id));
+}
+
+/** What the schedule's heading says of the folder's month: how many tickets it holds, and 全勤 once it holds every
+ *  member broadcast of the month that is over (and at least one). */
+export function folderSummary(entries: readonly FolderEntry[]): { held: number; full: boolean } {
+  const held = entries.filter((e) => e.state === "held").length;
+  return { held, full: held > 0 && held === entries.length };
+}
+
+/** The whole days left to make a missed broadcast up for: the server takes it until `days` days after its end (the
+ *  last day counts as one). Null without its end or the terms. */
+export function makeupDaysLeft(end: number | null, days: number | undefined, nowSec: number): number | null {
+  if (end == null || days == null) return null;
+  return Math.max(1, Math.ceil((end + days * 86400 - nowSec) / 86400));
 }
 
 /** Each ticket's number: the first the save got is 1. */
 export function ticketNumbers(tickets: readonly LiveTicket[], zone: ScheduleZone): Map<string, number> {
   const earned = [...tickets].sort((a, b) => faceDate(a, zone).localeCompare(faceDate(b, zone)) || a.earnedAt - b.earnedAt);
   return new Map(earned.map((t, i) => [t.eventId, i + 1]));
-}
-
-export interface GrooveArc {
-  key: string;
-  /** The entry's id and its place in the list: groove `index` is ticket `index`. */
-  id: string;
-  index: number;
-  state: FolderState;
-  /** "" for a groove without colours of its own (a ticket not held): the record's CSS draws it. */
-  colour: string;
-  /** Degrees clockwise from twelve o'clock. */
-  from: number;
-  to: number;
-  /** The groove is the whole circle: one ticket in one colour. */
-  whole: boolean;
-}
-
-/**
- * The record's grooves: the folder's tickets in list order, the first at twelve o'clock and on clockwise, an equal
- * part of the circle each with a little gap between two. A held ticket's part is split among its colours.
- */
-export function grooveArcs(entries: readonly FolderEntry[], colours: (e: FolderEntry) => readonly string[]): GrooveArc[] {
-  const n = entries.length;
-  if (!n) return [];
-  const step = 360 / n, gap = n > 1 ? Math.min(4, step * 0.18) : 0;
-  return entries.flatMap((e, index) => {
-    const a0 = index * step + gap / 2, span = step - gap;
-    const list = e.state === "held" ? colours(e) : [];
-    const parts = list.length ? list : [""];
-    const part = span / parts.length;
-    return parts.map((colour, k) => ({
-      key: `${e.id}-${k}`, id: e.id, index, state: e.state, colour,
-      from: a0 + k * part, to: a0 + (k + 1) * part, whole: n === 1 && parts.length === 1,
-    }));
-  });
 }
 
 export interface WatchingEntry {
@@ -143,7 +126,7 @@ export interface WatchingEntry {
 }
 
 /**
- * The broadcasts whose tickets are being earned, as the folder shows them over its record: those the server has the
+ * The broadcasts whose tickets are being earned, as the folder shows them at its end: those the server has the
  * save watching that are on now past their lead-in, are in the schedule, and whose ticket the save does not hold yet.
  * In the server's order (by start).
  */

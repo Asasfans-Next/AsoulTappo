@@ -3,7 +3,7 @@ import { liveTitle } from "../../calendar/title";
 import type { CalendarEventItem } from "../../calendar/types";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
 import {
-  folderEntries, grooveArcs, MAKEUP_OPENS_SEC, ticketNumbers, watchingEntries, type FolderEntry, type FolderInput,
+  folderEntries, folderSummary, MAKEUP_OPENS_SEC, makeupDaysLeft, ticketNumbers, watchingEntries, type FolderEntry, type FolderInput,
 } from "./folder";
 
 /** 2026-12-01 00:00 China time. */
@@ -34,15 +34,16 @@ const input = (over: Partial<FolderInput>): FolderInput => ({
 const brief = (list: FolderEntry[]) => list.map((e) => `${e.id}:${e.state}`);
 
 describe("folderEntries", () => {
-  it("lists every member broadcast of the month that is over, newest first, held, to make up for, or missed", () => {
+  it("lists every member broadcast of the month that is over, oldest first, held, to make up for, or missed", () => {
     const list = folderEntries(input({
       events: [live("a", 2), live("b", 5), live("c", 9), live("d", 15)],
       tickets: [ticket("a", 2)],
       offers: [offer("d", 15)],
     }));
-    expect(brief(list)).toEqual(["d:makeup", "c:missed", "b:missed", "a:held"]);
-    expect(list[0]!.offer?.price).toBe(30);
-    expect(list[3]!.ticket?.watchedSeconds).toBe(1200);
+    expect(brief(list)).toEqual(["a:held", "b:missed", "c:missed", "d:makeup"]);
+    expect(list[3]!.offer?.price).toBe(30);
+    expect(list[0]!.ticket?.watchedSeconds).toBe(1200);
+    expect(list[0]!.end).toBe(at(2) + 3600);
   });
 
   it("leaves out broadcasts still to come, going on, just ended, cancelled, all-day, not live or without a member", () => {
@@ -62,7 +63,7 @@ describe("folderEntries", () => {
         live("nobody", 6, { memberIds: ["someone"] }),
       ],
     }));
-    expect(brief(list)).toEqual(["ended:missed", "a:held"]);
+    expect(brief(list)).toEqual(["a:held", "ended:missed"]);
   });
 
   it("keeps a ticket earned while its broadcast still runs, and an offer before the schedule's own end", () => {
@@ -73,12 +74,14 @@ describe("folderEntries", () => {
       tickets: [ticket("going", 20, { startAt: now - 1200 })],
       offers: [offer("open", 19)],
     }));
-    expect(brief(list)).toEqual(["going:held", "open:makeup"]);
+    expect(brief(list)).toEqual(["open:makeup", "going:held"]);
+    // Without an end in the schedule it is taken to run two hours.
+    expect(list[0]!.end).toBe(at(19) + 7200);
   });
 
   it("starts at the save's first ticket or offer: broadcasts before it are nobody's to have missed", () => {
     const list = folderEntries(input({ events: [live("a", 2), live("b", 5), live("c", 9)], tickets: [ticket("b", 5)] }));
-    expect(brief(list)).toEqual(["c:missed", "b:held"]);
+    expect(brief(list)).toEqual(["b:held", "c:missed"]);
     expect(folderEntries(input({ events: [live("a", 2)] }))).toEqual([]);
   });
 
@@ -87,7 +90,8 @@ describe("folderEntries", () => {
       tickets: [ticket("gone", 3), { ...ticket("nov", 1), date: "2026-11-30", startAt: DEC1 - DAY }],
       offers: [offer("gone-offer", 4)],
     }));
-    expect(brief(list)).toEqual(["gone-offer:makeup", "gone:held"]);
+    expect(brief(list)).toEqual(["gone:held", "gone-offer:makeup"]);
+    expect(list.map((e) => e.end)).toEqual([null, null]);
   });
 
   it("counts a group stream and a two-member broadcast once each", () => {
@@ -95,8 +99,8 @@ describe("folderEntries", () => {
       events: [live("duo", 3, { memberIds: ["diana", "bella"] }), live("group", 4, { memberIds: ["asoul"] })],
       tickets: [ticket("duo", 3)],
     }));
-    expect(brief(list)).toEqual(["group:missed", "duo:held"]);
-    expect(list[1]!.members).toEqual(["diana", "bella"]);
+    expect(brief(list)).toEqual(["duo:held", "group:missed"]);
+    expect(list[0]!.members).toEqual(["diana", "bella"]);
   });
 });
 
@@ -107,40 +111,28 @@ describe("ticketNumbers", () => {
   });
 });
 
-describe("grooveArcs", () => {
-  const colours = (e: FolderEntry) => (e.id === "duo" ? ["#a", "#b"] : ["#c"]);
-  const list = folderEntries(input({
-    events: [live("a", 2), live("duo", 5, { memberIds: ["diana", "bella"] }), live("c", 9), live("d", 15)],
-    tickets: [ticket("a", 2), ticket("duo", 5)],
-    offers: [offer("d", 15)],
-  }));
-
-  it("draws a groove for each ticket in list order, from twelve o'clock clockwise", () => {
-    const arcs = grooveArcs(list, colours);
-    const order = [...new Set(arcs.map((g) => g.index))];
-    expect(order).toEqual(list.map((_, i) => i));
-    for (const g of arcs) expect(g.id).toBe(list[g.index]!.id);
-    expect(arcs[0]!.id).toBe(list[0]!.id);
-    expect(arcs[0]!.from).toBeLessThan(5);
-    for (let i = 1; i < arcs.length; i++) expect(arcs[i]!.from).toBeGreaterThanOrEqual(arcs[i - 1]!.to);
-    expect(arcs.at(-1)!.to).toBeLessThanOrEqual(360);
+describe("folderSummary", () => {
+  it("counts the tickets held, and is full once every broadcast over is held", () => {
+    const some = folderEntries(input({ events: [live("a", 2), live("b", 5)], tickets: [ticket("a", 2)], offers: [offer("b", 5)] }));
+    expect(folderSummary(some)).toEqual({ held: 1, full: false });
+    const all = folderEntries(input({ events: [live("a", 2), live("b", 5)], tickets: [ticket("a", 2), ticket("b", 5)] }));
+    expect(folderSummary(all)).toEqual({ held: 2, full: true });
   });
-
-  it("splits a held ticket's groove among its colours, and leaves the others to the record's CSS", () => {
-    const arcs = grooveArcs(list, colours);
-    expect(arcs.filter((g) => g.id === "duo").map((g) => g.colour)).toEqual(["#a", "#b"]);
-    expect(arcs.filter((g) => g.id === "a").map((g) => g.colour)).toEqual(["#c"]);
-    expect(arcs.filter((g) => g.state !== "held").every((g) => g.colour === "")).toBe(true);
-    expect(arcs.filter((g) => g.state === "makeup").map((g) => g.id)).toEqual(["d"]);
+  it("is not full with nothing in the month", () => {
+    expect(folderSummary([])).toEqual({ held: 0, full: false });
   });
+});
 
-  it("gives a single ticket the whole circle, and nothing for none", () => {
-    expect(grooveArcs([], colours)).toEqual([]);
-    const one = grooveArcs([list.find((e) => e.id === "a")!], colours);
-    expect(one).toHaveLength(1);
-    expect(one[0]).toMatchObject({ whole: true, from: 0, to: 360 });
-    const split = grooveArcs([list.find((e) => e.id === "duo")!], colours);
-    expect(split.map((g) => g.whole)).toEqual([false, false]);
+describe("makeupDaysLeft", () => {
+  const end = at(10, 21);
+  it("counts the days until the server stops taking it, the last one as one", () => {
+    expect(makeupDaysLeft(end, 7, end + 600)).toBe(7);
+    expect(makeupDaysLeft(end, 7, end + 6 * DAY + 3600)).toBe(1);
+    expect(makeupDaysLeft(end, 7, end + 7 * DAY - 1)).toBe(1);
+  });
+  it("has nothing to say without the end or the terms", () => {
+    expect(makeupDaysLeft(null, 7, end)).toBeNull();
+    expect(makeupDaysLeft(end, undefined, end)).toBeNull();
   });
 });
 

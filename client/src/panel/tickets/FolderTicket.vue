@@ -1,205 +1,215 @@
 <script setup lang="ts">
-// One ticket of the folder, as a concert ticket's stub: the members' colours down its left edge, its face, a row of
-// holes, and the date on the part that is kept. Held, it is solid paper with its number; missed but still to be made
-// up for, a dashed outline with the 补票 key on the stub; missed for good, a faint outline. Being watched (a broadcast
-// on now), it is solid paper with a bar along its face filling in the members' colours, and how many minutes are left
-// on the stub.
+// One ticket of the album, upright like a printed concert ticket: the face with the broadcast's type, its members and
+// its title, a perforation between two bites, and the stub with the date and the ticket's number. A ticket is a real
+// object, so it keeps its white paper in every look (`theme-keep`); the album (TicketFolder.vue) tilts it a little and
+// sets it straight under the pointer. Being earned (WatchingTicket.vue), it has no number yet.
 import { computed } from "vue";
-import { reducedMotion } from "../../stores/theme";
+import type { LiveTicketMember } from "../../net/api";
+import { ticketMemberColor, ticketMemberName } from "../../stores/tickets";
+import CharacterAvatar from "../../ui/CharacterAvatar.vue";
 import Icon from "../../ui/Icon.vue";
-import { resolveMemberStripe, WEEKDAY_NAMES, weekdayOfDateKey } from "../schedule/scheduleView";
-import type { FolderState } from "./folder";
+import { DEFAULT_CALENDAR_MEMBERS } from "../../calendar/types";
+import { GROUP_BAR_BG, isGroupStream, shownMemberIds, WEEKDAY_NAMES, weekdayOfDateKey } from "../schedule/scheduleView";
 
 const props = withDefaults(defineProps<{
-  /** watching: the broadcast is on and its ticket being earned (WatchingTicket.vue). */
-  state: FolderState | "watching";
   kind: string;
-  names: string;
   title: string;
-  members: readonly string[];
+  members: readonly LiveTicketMember[];
   /** "YYYY-MM-DD". */
   date: string;
-  /** Seconds stayed with it, on a held or watched ticket. */
+  /** Seconds stayed with it. */
   watched?: number;
-  /** The seconds that earn the ticket, on one being watched. */
-  required?: number;
-  /** The held ticket's number. */
+  /** The ticket's number; none while it is being earned. */
   no?: number;
-  /** Made up for with shards: the round stamp. */
-  stamped?: boolean;
-  /** The stamp is pressed on as the ticket comes in. */
-  landing?: boolean;
-  price?: number;
-  /** The make-up key waits (a purchase or a load under way). */
-  busy?: boolean;
-}>(), { watched: 0, required: 0, no: 0, stamped: false, landing: false, price: undefined, busy: false });
-const emit = defineEmits<{ makeup: [] }>();
+  /** Made up for with shards. */
+  madeUp?: boolean;
+}>(), { watched: 0, no: 0, madeUp: false });
 
-const band = computed(() => resolveMemberStripe(props.members, props.state === "missed"));
-/** The members' colours along the progress bar, left to right. */
-const bar = computed(() => band.value.replace("linear-gradient(180deg", "linear-gradient(90deg"));
+/** The three members of a group stream stand for it, by name as A-SOUL. */
+const GROUP_IDS: readonly LiveTicketMember[] = ["diana", "eileen", "bella"];
+const group = computed(() => isGroupStream(props.members));
+const shown = computed(() => (group.value ? GROUP_IDS : shownMemberIds(props.members) as readonly LiveTicketMember[]));
+const avatars = computed(() => shown.value
+  .map((id) => DEFAULT_CALENDAR_MEMBERS[id]?.characterId)
+  .filter((c): c is string => !!c)
+  .slice(0, 3));
+/** Each name after a bar of its colour, as the schedule's member keys have them. */
+const names = computed(() => group.value
+  ? [{ id: "asoul", name: "A-SOUL", bar: GROUP_BAR_BG }]
+  : shown.value.map((id) => ({ id, name: ticketMemberName(id), bar: ticketMemberColor(id) })));
 const day = computed(() => props.date.slice(5).replace("-", "."));
 const weekday = computed(() => WEEKDAY_NAMES[weekdayOfDateKey(props.date)]);
-const fill = computed(() => (props.required > 0 ? Math.min(1, props.watched / props.required) : 0));
-const left = computed(() => Math.ceil(Math.max(0, props.required - props.watched) / 60));
-/** How long it stayed, as the stub has it: 1:05 for an hour and five minutes, 42' under an hour. */
-function stay(seconds: number): string {
-  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60);
+/** How long it stayed: 1:05 for an hour and five minutes, 42' under an hour. */
+const stay = computed(() => {
+  const h = Math.floor(props.watched / 3600), m = Math.floor((props.watched % 3600) / 60);
   return h ? `${h}:${String(m).padStart(2, "0")}` : `${m}'`;
-}
+});
 </script>
 
 <template>
-  <article
-    class="stub-card" :class="[state, { landing, calm: reducedMotion }]" :style="{ '--band': band }"
-  >
-    <i class="band" aria-hidden="true"></i>
+  <article class="ticket theme-keep">
     <div class="face">
-      <p class="meta"><span v-if="kind" class="kind">{{ kind }}</span><span class="who">{{ names }}</span></p>
+      <p class="top">
+        <span v-if="kind" class="kind">{{ kind }}</span>
+        <span class="avas" aria-hidden="true">
+          <CharacterAvatar v-for="c in avatars" :key="c" :character="c" :size="22" class="ava" />
+        </span>
+      </p>
+      <p class="who">
+        <span v-for="n in names" :key="n.id" class="name"><i :style="{ background: n.bar }" aria-hidden="true"></i>{{ n.name }}</span>
+      </p>
       <h5 class="title" :title="title">{{ title }}</h5>
-      <i
-        v-if="state === 'watching'" class="bar" role="progressbar" :aria-valuenow="Math.floor(watched / 60)"
-        aria-valuemin="0" :aria-valuemax="Math.ceil(required / 60)" :style="{ '--bar': bar, '--fill': fill }"
-      ></i>
     </div>
     <i class="perf" aria-hidden="true"></i>
     <div class="stub">
-      <template v-if="state === 'watching'">
-        <template v-if="left > 0">
-          <span class="weekday">还差</span>
-          <b class="day left">{{ left }}</b>
-          <span class="weekday">分钟</span>
-        </template>
-        <Icon v-else name="ticket" :size="24" class="earned" />
-      </template>
-      <template v-else>
-        <b class="day">{{ day }}</b>
-        <template v-if="state === 'held'">
-          <span class="weekday">{{ weekday }}</span>
-          <span class="stay" :title="`陪看 ${stay(watched)}`"><Icon name="clock" :size="10" />{{ stay(watched) }}</span>
-        </template>
-        <button
-          v-else-if="state === 'makeup'" type="button" class="ui-btn small primary make" :disabled="busy"
-          :aria-label="`补票：${title}`" @click="emit('makeup')"
-        >
-          补票<small v-if="price != null"><Icon name="shard" :size="10" />{{ price }}</small>
-        </button>
-        <span v-else class="gone">已错过</span>
-      </template>
+      <p class="when"><b class="day">{{ day }}</b><span class="weekday">{{ weekday }}</span></p>
+      <p v-if="no" class="mark">
+        <span class="no">NO.{{ String(no).padStart(3, "0") }}</span>
+        <span v-if="madeUp" class="made-up">补票</span>
+        <span v-else class="stay" :title="`陪看 ${stay}`"><Icon name="clock" :size="10" />{{ stay }}</span>
+      </p>
     </div>
-    <span v-if="state === 'held' && no" class="no">NO.{{ String(no).padStart(3, "0") }}</span>
-    <span v-if="stamped" class="stamp" aria-label="补票">补票</span>
   </article>
 </template>
 
 <style scoped>
-.stub-card {
-  --x: 88px;
-  --bite: 6px;
+/* The face is a fixed height so every ticket of the album is the same size; the bites sit on the perforation. */
+.ticket {
+  --face-h: 98px;
+  --bite: 7px;
   position: relative;
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
   width: 100%;
-  min-height: 70px;
   box-sizing: border-box;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
   background:
-    radial-gradient(120% 140% at 100% 0, color-mix(in srgb, var(--c-100) 70%, transparent), transparent 60%),
+    radial-gradient(140% 90% at 100% 0, color-mix(in srgb, var(--c-100) 75%, transparent), transparent 62%),
     var(--surface);
   --paper: 1;
   color: var(--ink);
-  filter: drop-shadow(0 1px 2px rgba(var(--shadow-rgb), 0.06)) drop-shadow(0 6px 12px rgba(var(--shadow-rgb), 0.1));
   -webkit-mask:
-    radial-gradient(circle at calc(100% - var(--x)) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
-    radial-gradient(circle at calc(100% - var(--x)) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
+    radial-gradient(circle at 0 var(--face-h), transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
+    radial-gradient(circle at 100% var(--face-h), transparent var(--bite), #000 calc(var(--bite) + 0.5px));
   -webkit-mask-composite: source-in;
   mask:
-    radial-gradient(circle at calc(100% - var(--x)) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
-    radial-gradient(circle at calc(100% - var(--x)) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
+    radial-gradient(circle at 0 var(--face-h), transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
+    radial-gradient(circle at 100% var(--face-h), transparent var(--bite), #000 calc(var(--bite) + 0.5px));
   mask-composite: intersect;
 }
-.band {
-  flex: none;
-  width: 7px;
-  margin: 9px 0 9px 8px;
-  border-radius: 4px;
-  background: var(--band);
+p {
+  margin: 0;
 }
 .face {
-  flex: 1;
-  min-width: 0;
+  height: var(--face-h);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  padding: 10px 14px 12px 11px;
+  gap: 6px;
+  padding: 10px 11px 0;
 }
-.meta {
+.top {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin: 0;
-  min-width: 0;
-  font: 700 var(--fs-caption)/1 var(--font);
-  color: var(--ink-2);
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 22px;
 }
 .kind {
-  flex: none;
   padding: 3px 6px;
   border-radius: 4px;
   background: var(--c-100);
   --paper: 1;
   color: var(--coral-ink);
-  font-weight: 800;
+  font: 800 var(--fs-caption)/1 var(--font);
+  white-space: nowrap;
+}
+.avas {
+  display: flex;
+  margin-left: auto;
+}
+.ava + .ava {
+  margin-left: -7px;
+}
+.ava {
+  box-shadow: 0 0 0 2px var(--surface);
+  border-radius: 50%;
 }
 .who {
+  display: flex;
+  gap: 8px;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  font: 700 var(--fs-caption)/1 var(--font);
+  color: var(--ink-2);
+}
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.name i {
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
 }
 .title {
   margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 800 var(--fs-strong)/1.25 var(--font);
+  font: 800 var(--fs-body)/1.35 var(--font);
+  word-break: break-all;
 }
+/* A row of holes from bite to bite. */
 .perf {
   position: absolute;
-  top: 9px;
-  bottom: 9px;
-  right: var(--x);
-  width: 3px;
-  margin-right: -1.5px;
-  background: radial-gradient(circle, var(--c-300) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+  left: calc(var(--bite) + 4px);
+  right: calc(var(--bite) + 4px);
+  top: var(--face-h);
+  height: 3px;
+  margin-top: -1.5px;
+  background: radial-gradient(circle, var(--c-300) 1.1px, transparent 1.5px) 0 50% / 6px 3px repeat-x;
   --paper: 1;
 }
 .stub {
-  position: relative;
-  flex: none;
-  width: var(--x);
-  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 11px 11px 10px;
+  background: color-mix(in srgb, var(--c-50) 70%, transparent);
+  --paper: 1;
+}
+.when {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
   gap: 3px;
-  padding: 8px 6px 16px;
 }
 .day {
-  position: relative;
   font: 800 24px/1 var(--font-latin);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 .weekday {
-  position: relative;
   font: 700 var(--fs-caption)/1 var(--font);
   color: var(--ink-3);
 }
+.mark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.no {
+  font: 800 10px/1 var(--font-latin);
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+}
 .stay {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -207,126 +217,13 @@ function stay(seconds: number): string {
   color: var(--coral-ink);
   font-variant-numeric: tabular-nums;
 }
-.no {
-  position: absolute;
-  right: 0;
-  bottom: 5px;
-  width: var(--x);
-  text-align: center;
-  font: 800 9px/1 var(--font-latin);
-  letter-spacing: 0.16em;
-  color: var(--ink-3);
-  opacity: 0.8;
-}
-/* Made up for with shards: a round red stamp pressed on the perforation, clear of the date. */
-.stamp {
-  position: absolute;
-  right: calc(var(--x) - 9px);
-  top: 50%;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 3px currentColor;
-  color: color-mix(in srgb, var(--c-700) 80%, transparent);
-  font: 800 12px/1 var(--font);
-  letter-spacing: 0.08em;
-  transform: translateY(-50%) rotate(-14deg);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-/* Multiply vanishes on the night paper: the ink is lit instead. */
-:root[data-theme="aulos"] .stamp {
-  color: color-mix(in srgb, var(--c-400) 85%, transparent);
-  mix-blend-mode: normal;
-}
-.landing .stamp {
-  animation: stamp-down 420ms var(--ease-out) both;
-}
-@keyframes stamp-down {
-  from {
-    opacity: 0;
-    transform: translateY(-50%) rotate(-24deg) scale(1.8);
-  }
-  60% {
-    opacity: 1;
-  }
-}
-
-/* Not held: the outline of the ticket, dashed. Still to make up for, its stub carries the coral 补票 key; missed for
- * good, it is faint. */
-.stub-card:is(.makeup, .missed) {
-  background: transparent;
-  filter: none;
-  outline: 1.5px dashed var(--c-400);
-  outline-offset: -1.5px;
-  color: var(--ink-2);
-}
-.stub-card:is(.makeup, .missed) .kind {
-  background: none;
-  padding: 0;
-  color: inherit;
-}
-.stub-card.makeup .day {
-  color: var(--ink-2);
-}
-.stub-card.missed {
-  outline-color: var(--c-300);
-  color: var(--ink-3);
-  opacity: 0.6;
-}
-.stub-card.missed .day {
-  color: var(--ink-3);
-}
-.gone {
-  font: 800 var(--fs-label)/1 var(--font);
-  color: var(--ink-3);
-}
-.make {
-  height: 26px;
-  padding: 0 8px;
-  gap: 3px;
-  margin-top: 2px;
-}
-.make small {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  font: 800 var(--fs-caption)/1 var(--font-latin);
-}
-
-/* Being watched: the bar under the title fills in the members' colours, over a coral tint; the stub counts down. */
-.bar {
-  position: relative;
-  display: block;
-  height: 5px;
-  margin-top: 2px;
-  border-radius: 3px;
+/* Made up for with shards: said on the stub, upright, in the coral of the tags. */
+.made-up {
+  padding: 2px 5px;
+  border-radius: 4px;
   background: var(--c-100);
   --paper: 1;
-  overflow: hidden;
-}
-.bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--bar);
-  clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
-  transition: clip-path 1s linear;
-}
-.watching .stub {
-  padding-bottom: 8px;
-}
-.day.left,
-.earned {
   color: var(--coral-ink);
-}
-.calm .bar::after {
-  transition: none;
-}
-.calm.landing .stamp {
-  animation: none;
+  font: 800 10px/1 var(--font);
 }
 </style>
