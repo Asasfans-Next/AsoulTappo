@@ -1,10 +1,11 @@
 import { createApp } from "vue";
 import "./ui/tokens.css";
-import { isDdzWindow, isPanelWindow, isRaceWindow, isTodoWindow, prepareWindow } from "./composables/tauri";
+import { isDdzWindow, isLyricsWindow, isPanelWindow, isRaceWindow, isTodoWindow, prepareWindow } from "./composables/tauri";
 import { startActivity } from "./stores/activity";
 import { startUiTheme } from "./stores/uiTheme";
 
-const kind = isPanelWindow ? "panel" : isTodoWindow ? "todo" : isRaceWindow ? "race" : isDdzWindow ? "ddz" : "desk";
+const kind = isPanelWindow ? "panel" : isTodoWindow ? "todo" : isRaceWindow ? "race" : isDdzWindow ? "ddz"
+  : isLyricsWindow ? "lyrics" : "desk";
 prepareWindow(kind);
 // The look follows the settings from the first frame; the unlock comes in with the collection or from the desk.
 startUiTheme();
@@ -13,7 +14,7 @@ startUiTheme();
 // preload call and the build gives both windows the desk's style sheets: the panel then has no frame.
 const roots = {
   panel: () => import("./PanelApp.vue"), todo: () => import("./TodoApp.vue"), race: () => import("./RaceApp.vue"),
-  ddz: () => import("./DdzApp.vue"), desk: () => import("./App.vue"),
+  ddz: () => import("./DdzApp.vue"), lyrics: () => import("./LyricsApp.vue"), desk: () => import("./App.vue"),
 };
 
 async function main() {
@@ -31,6 +32,14 @@ async function main() {
   if (kind === "race") {
     const { initRaceWindow } = await import("./desktop/raceBridge");
     const stop = await initRaceWindow();
+    window.addEventListener("beforeunload", stop, { once: true });
+    createApp((await root).default).mount("#app");
+    return;
+  }
+  // The radio's lyrics window holds the settings only and hears the lines from the desk, which plays.
+  if (kind === "lyrics") {
+    const { initLyricsWindow } = await import("./desktop/lyricsBridge");
+    const stop = await initLyricsWindow();
     window.addEventListener("beforeunload", stop, { once: true });
     createApp((await root).default).mount("#app");
     return;

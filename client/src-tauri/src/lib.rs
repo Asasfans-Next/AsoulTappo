@@ -1288,6 +1288,120 @@ fn set_todo_on_top(app: tauri::AppHandle, on: bool) -> Result<(), String> {
     }
 }
 
+/// The radio's lyrics over the desktop (src/LyricsApp.vue), in logical pixels: two lines and the keys above them.
+#[cfg(not(feature = "standalone"))]
+const LYRICS_SIZE: (f64, f64) = (760.0, 148.0);
+/// Its distance from the bottom of the work area the first time it opens, in logical pixels.
+#[cfg(not(feature = "standalone"))]
+const LYRICS_MARGIN: f64 = 96.0;
+
+/// The radio's lyrics window: frameless, transparent, over other windows, not in the taskbar, never focused when it
+/// shows. `x`, `y`: where it was left, in screen pixels, used while that spot is on a monitor; otherwise it goes to
+/// the bottom middle of the pet's monitor. `locked`: the mouse goes through it. The page shows it once it has drawn
+/// (`show_lyrics`). Moves are reported to the desk (`lyrics:moved`), which keeps the spot. The radio needs the
+/// server, so the standalone edition has no lyrics window.
+#[cfg(not(feature = "standalone"))]
+#[tauri::command]
+async fn open_lyrics(app: tauri::AppHandle, x: Option<i32>, y: Option<i32>, locked: bool) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("lyrics") {
+        window.set_ignore_cursor_events(locked).map_err(|e| e.to_string())?;
+        return window.show().map_err(|e| e.to_string());
+    }
+    let window = WebviewWindowBuilder::new(&app, "lyrics", WebviewUrl::App("index.html?window=lyrics".into()))
+        .title("桌面歌词")
+        .inner_size(LYRICS_SIZE.0, LYRICS_SIZE.1)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .focused(false)
+        .accept_first_mouse(true)
+        .build()
+        .map_err(|e| {
+            applog!("lyrics", "create failed: {e}");
+            e.to_string()
+        })?;
+    applog!("lyrics", "created");
+    #[cfg(target_os = "macos")]
+    join_all_spaces(&window, "lyrics");
+    window.set_ignore_cursor_events(locked).map_err(|e| e.to_string())?;
+    match x.zip(y).filter(|&(x, y)| spot_on_a_monitor(&window, x, y, LYRICS_SIZE.0)) {
+        Some((x, y)) => window.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?,
+        None => place_lyrics(&app, &window)?,
+    }
+    Ok(())
+}
+
+/// A spot just inside the top middle of a window `width` logical pixels wide placed at `x`, `y` lies in some
+/// monitor's work area.
+#[cfg(not(feature = "standalone"))]
+fn spot_on_a_monitor(window: &WebviewWindow, x: i32, y: i32, width: f64) -> bool {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let (px, py) = (x + (width * scale / 2.0) as i32, y + 16);
+    window.available_monitors().is_ok_and(|monitors| {
+        monitors.iter().any(|m| {
+            let area = m.work_area();
+            px >= area.position.x
+                && py >= area.position.y
+                && px < area.position.x + area.size.width as i32
+                && py < area.position.y + area.size.height as i32
+        })
+    })
+}
+
+/// The first spot of the lyrics window: the bottom middle of the work area of the pet's monitor.
+#[cfg(not(feature = "standalone"))]
+fn place_lyrics(app: &tauri::AppHandle, window: &WebviewWindow) -> Result<(), String> {
+    let monitor = main_window(app)
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .or_else(|| window.current_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return Ok(()) };
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let size = window.outer_size().map_err(|e| e.to_string())?;
+    let (w, h, margin) = (size.width as i32, size.height as i32, (LYRICS_MARGIN * scale) as i32);
+    window
+        .set_position(PhysicalPosition::new(
+            area.position.x + (area.size.width as i32 - w) / 2,
+            area.position.y + area.size.height as i32 - h - margin,
+        ))
+        .map_err(|e| e.to_string())
+}
+
+/// Shows the lyrics window without taking the keyboard from the window in front.
+#[cfg(not(feature = "standalone"))]
+#[tauri::command]
+fn show_lyrics(app: tauri::AppHandle) -> Result<(), String> {
+    match app.get_webview_window("lyrics") {
+        Some(window) => window.show().map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+#[cfg(not(feature = "standalone"))]
+#[tauri::command]
+fn close_lyrics(app: tauri::AppHandle) -> Result<(), String> {
+    match app.get_webview_window("lyrics") {
+        Some(window) => window.close().map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// Locked: the mouse goes through the lyrics window to whatever is under it.
+#[cfg(not(feature = "standalone"))]
+#[tauri::command]
+fn set_lyrics_locked(app: tauri::AppHandle, locked: bool) -> Result<(), String> {
+    match app.get_webview_window("lyrics") {
+        Some(window) => window.set_ignore_cursor_events(locked).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
 /// WebKit stops painting a web view once its window is fully covered. The capture window is usually behind
 /// the game being recorded, and recording software reads covered windows as well, so its web view is told
 /// not to check. `_setWindowOcclusionDetectionEnabled:` is WebKit's own switch for this, not public API:
@@ -1944,6 +2058,14 @@ pub fn run() {
             show_todo,
             hide_todo,
             set_todo_on_top,
+            #[cfg(not(feature = "standalone"))]
+            open_lyrics,
+            #[cfg(not(feature = "standalone"))]
+            show_lyrics,
+            #[cfg(not(feature = "standalone"))]
+            close_lyrics,
+            #[cfg(not(feature = "standalone"))]
+            set_lyrics_locked,
             set_capture_window,
             open_about_link,
             #[cfg(not(feature = "standalone"))]
@@ -2019,6 +2141,17 @@ pub fn run() {
                     }
                     tauri::WindowEvent::Moved(pos) => {
                         let _ = window.emit_to("main", "todo:moved", (pos.x, pos.y));
+                    }
+                    _ => {}
+                }
+            }
+            if window.label() == "lyrics" {
+                match event {
+                    tauri::WindowEvent::Moved(pos) => {
+                        let _ = window.emit_to("main", "lyrics:moved", (pos.x, pos.y));
+                    }
+                    tauri::WindowEvent::Destroyed => {
+                        let _ = window.emit_to("main", "lyrics:closed", ());
                     }
                     _ => {}
                 }

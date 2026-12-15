@@ -14,13 +14,16 @@ export const isTodoWindow = windowParam === "todo";
 export const isRaceWindow = isTauri && windowParam === "race";
 /** The dou dizhu table's own window (`?window=ddz`), in the app only: the browser preview shows it over the desk page (pet/DdzFrame.vue). */
 export const isDdzWindow = isTauri && windowParam === "ddz";
+/** The radio's lyrics over the desktop (`?window=lyrics`), in the app only (src-tauri/src/lib.rs, open_lyrics). */
+export const isLyricsWindow = isTauri && windowParam === "lyrics";
 /**
  * A window that mirrors the desk's state and sends its actions there (desktop/bridge.ts): the panel and the table's
  * window. Only the desk talks to the servers.
  */
 export const isMirrorWindow = isPanelWindow || isDdzWindow;
 /** This window's label in the app: the desk overlay is "main". */
-export const windowLabel = isPanelWindow ? "panel" : isTauri && isTodoWindow ? "todo" : isRaceWindow ? "race" : isDdzWindow ? "ddz" : "main";
+export const windowLabel = isPanelWindow ? "panel" : isTauri && isTodoWindow ? "todo" : isRaceWindow ? "race" : isDdzWindow ? "ddz"
+  : isLyricsWindow ? "lyrics" : "main";
 export type WindowLabel = typeof windowLabel;
 
 export type MouseButton = "left" | "right" | "middle" | "other";

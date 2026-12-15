@@ -119,6 +119,17 @@ export interface Settings {
   /** The todos' window's size in logical pixels, set by the grip at its corner (TODO_MIN to TODO_MAX). */
   todoW: number;
   todoH: number;
+  /** The radio's current lyric line in a bubble over the own pet (pet/FmLyricBubble.vue). */
+  fmPetLyrics: boolean;
+  /** The radio's lyrics in their own window over the desktop (LyricsApp.vue). */
+  fmDeskLyrics: boolean;
+  /** The mouse goes through the lyrics window. */
+  fmDeskLyricsLocked: boolean;
+  /** The lyrics window's text size, an index into FM_DESK_LYRICS_SIZES. */
+  fmDeskLyricsSize: number;
+  /** Where the lyrics window was left: its top left corner in screen pixels; both -1 before it was first moved. */
+  fmDeskLyricsX: number;
+  fmDeskLyricsY: number;
   /** Partners' pets on the desk; off leaves only the own pet. */
   showPartners: boolean;
   /**
@@ -235,6 +246,9 @@ export const SKIN_NOTE_MAX = 10;
 export const RANDOM_SKINS_MAX = 64;
 const LEGACY_SERVER_URL = "http://121.36.224.230:8000";
 
+/** The lyrics window's text sizes in CSS pixels: small, medium, large, extra large. */
+export const FM_DESK_LYRICS_SIZES = [24, 30, 36, 42] as const;
+
 /** The todos' window's size limits: below the minimum the time picker no longer fits. */
 export const TODO_MIN = { w: 280, h: 340 } as const;
 export const TODO_MAX = { w: 800, h: 1200 } as const;
@@ -304,6 +318,12 @@ export const DEFAULT_SETTINGS: Settings = {
   todoY: -1,
   todoW: 320,
   todoH: 460,
+  fmPetLyrics: false,
+  fmDeskLyrics: false,
+  fmDeskLyricsLocked: false,
+  fmDeskLyricsSize: 1,
+  fmDeskLyricsX: -1,
+  fmDeskLyricsY: -1,
   showPartners: true,
   partnerLayout: "free",
   formationCols: 5,
@@ -491,6 +511,9 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | undefined = def
   out.todoX = Math.round(out.todoX);
   out.todoY = Math.round(out.todoY);
   out.todoW = todoSize(out.todoW, "w");
+  out.fmDeskLyricsX = Math.round(out.fmDeskLyricsX);
+  out.fmDeskLyricsY = Math.round(out.fmDeskLyricsY);
+  out.fmDeskLyricsSize = Math.min(FM_DESK_LYRICS_SIZES.length - 1, Math.max(0, Math.round(out.fmDeskLyricsSize)));
   out.todoH = todoSize(out.todoH, "h");
   if (!roomStatus(out.status)) out.status = "";
   if (!/^#[0-9a-f]{6}$/i.test(out.captureBg)) out.captureBg = DEFAULT_SETTINGS.captureBg;

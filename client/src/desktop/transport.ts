@@ -6,9 +6,10 @@ export type DesktopAction = "sync" | "resonate" | "craftItem" | "checkin" | "cla
   "loadScratch" | "buyScratch" | "revealScratch" | "sendEmote" | "createRoom" | "joinRoom" | "leaveRoom" | "tidyRemotes" |
   "setAccount" | "setRoomPublic" | "setRoomName" | "kickMember" | "loadPublicRooms" | "inviteDuel" | "loadProfile" | "loadBoard" |
   "loadRanks" | "loadBoardProfile" | "loadEconomy" | "loadHistory" | "loadTapDays" | "park" | "beginPomodoro" | "endPomodoro" | "tryReminder" | "todo" | "todoSync" | "raceSync" | "ddz" | "feedback" | "loadDdzLobby" |
-  "loadCalendar" | "loadCalendarReactions" | "dismissLiveAlert" | "loadPhotoHolders" | "readTicketFolder" | "purchaseTicket";
+  "loadCalendar" | "loadCalendarReactions" | "dismissLiveAlert" | "loadPhotoHolders" | "readTicketFolder" | "purchaseTicket" |
+  "fm" | "lyricsSync";
 
-/** `from`: the window that asks and hears the reply: the panel, the todos' window, the race's or the dou dizhu table's. */
+/** `from`: the window that asks and hears the reply: the panel, the todos' window, the race's, the dou dizhu table's or the lyrics'. */
 export interface DesktopRequest { id: string; action: DesktopAction; args: unknown[]; from?: WindowLabel }
 interface DesktopReply<T> { result: T; error?: string }
 

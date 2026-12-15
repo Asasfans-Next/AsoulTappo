@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Desk overlay, independent panel, the todos' window, the race's and the dou dizhu table's: events, window dragging and controls, copying text. The updater's permission is in updater.json, which the standalone edition leaves out.",
+  "description": "Desk overlay, independent panel, the todos' window, the race's, the dou dizhu table's and the radio's lyrics: events, window dragging and controls, copying text. The updater's permission is in updater.json, which the standalone edition leaves out.",
   "windows": [
     "main",
     "panel",
     "todo",
     "race",
-    "ddz"
+    "ddz",
+    "lyrics"
   ],
   "permissions": [
     "core:default",
