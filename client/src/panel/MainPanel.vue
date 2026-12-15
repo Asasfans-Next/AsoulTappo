@@ -1197,8 +1197,9 @@ nav button.on .pip {
   90% { opacity: 1; translate: 0 0; }
   91% { opacity: 1; translate: 0 -9%; }
 }
-/* On the 好戏开场 pool the sidebar is the circus tent's red velvet, hanging in soft folds, under its words in every look;
- * it comes and goes softly with the pool. */
+/* On the 好戏开场 pool (in every look) and across the panel under the circus look, the sidebar is the circus tent's red
+ * velvet: deep vertical folds under a static warm-white top spotlight, edged on the right by a 1px rose-gold hairline
+ * fading at both ends. */
 .side::before {
   content: "";
   position: absolute;
@@ -1207,17 +1208,66 @@ nav button.on .pip {
   pointer-events: none;
   opacity: 0;
   background:
-    linear-gradient(180deg, rgb(255 196 150 / 0.12), transparent 26%, transparent 62%, rgb(20 3 6 / 0.42)),
-    repeating-linear-gradient(90deg, rgb(30 2 8 / 0.3) 0, rgb(255 170 150 / 0.07) 13px, rgb(30 2 8 / 0.3) 28px),
-    linear-gradient(180deg, #8f1d27, #741520 52%, #530c15);
-  box-shadow: inset -1px 0 0 rgb(255 214 170 / 0.16);
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--rose-gold-edge, #E2A98C) 72%, transparent) 14%,
+      var(--rose-gold-edge, #E2A98C) 30%,
+      var(--rose-gold-edge, #E2A98C) 70%,
+      color-mix(in srgb, var(--rose-gold-edge, #E2A98C) 72%, transparent) 86%,
+      transparent 100%
+    ) right top / 1px 100% no-repeat,
+    radial-gradient(
+      ellipse 70% 34% at 50% 0%,
+      rgb(255 245 228 / 0.25) 0%,
+      rgb(255 232 204 / 0.11) 42%,
+      rgb(255 220 185 / 0.02) 74%,
+      transparent 100%
+    ),
+    linear-gradient(180deg, transparent 0%, transparent 56%, rgb(18 2 5 / 0.48) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgb(20 1 6 / 0.52) 0px,
+      rgb(20 1 6 / 0.24) 6px,
+      rgb(255 176 154 / 0.14) 13px,
+      rgb(255 176 154 / 0.09) 16px,
+      rgb(20 1 6 / 0.28) 22px,
+      rgb(20 1 6 / 0.52) 28px
+    ),
+    linear-gradient(180deg, #881924, var(--velvet, #7c1722) 48%, #4d0a13);
   transition: opacity 520ms var(--ease-out);
 }
-.face.circus .side::before {
+.face.circus .side::before,
+:root[data-brand="circus"] .face:not(.aulos) .side::before {
   opacity: 1;
 }
 .calm .side::before {
   transition: none;
+}
+/* Velvet foregrounds: direct ink is white, unselected nav keys use rose-gold ink over a warm velvet hover face, while
+ * the selected tab (.on) keeps its cutout thumb and theme-matched contrast. */
+:root .face.circus .side,
+:root[data-brand="circus"] .face:not(.aulos) .side {
+  --focus: var(--rose-gold-ink, #F6C9AE);
+  color: var(--on-ink);
+  box-shadow: none;
+}
+:root .face.circus nav button:not(.on),
+:root[data-brand="circus"] .face:not(.aulos) nav button:not(.on) {
+  color: var(--rose-gold-ink, #F6C9AE);
+}
+:root .face.circus nav button:not(.on):hover,
+:root[data-brand="circus"] .face:not(.aulos) nav button:not(.on):hover {
+  color: var(--on-ink);
+}
+:root .face.circus .nav-face,
+:root[data-brand="circus"] .face:not(.aulos) .nav-face {
+  background: linear-gradient(180deg, rgb(255 220 200 / 0.16), rgb(255 220 200 / 0.07));
+  box-shadow: inset 0 1px 0 rgb(255 214 170 / 0.22), 0 3px 0 #3e0810, 0 4px 8px -3px rgb(30 2 8 / 0.55);
+}
+:root .face.circus nav button:not(.on):active .nav-face,
+:root[data-brand="circus"] .face:not(.aulos) nav button:not(.on):active .nav-face {
+  box-shadow: inset 0 1px 0 rgb(255 214 170 / 0.14), 0 0 0 #3e0810, 0 1px 2px -1px rgb(30 2 8 / 0.45);
 }
 /* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black: on the pool and
  * under the Aulos look, not the dark look. */
@@ -1233,14 +1283,19 @@ nav button.on .pip {
 .calm.aulos .side::after {
   animation: none;
 }
-/* On the 好戏开场 pool, in every look, the alpaca wears a clown's nose and hat and a ringmaster's coat; its picture is
- * taller by the hat, which rises over its box. */
+/* On the 好戏开场 pool (in every look) and under the circus look, the alpaca wears a clown's nose and hat and a
+ * ringmaster's coat; its picture is taller by the hat, which rises over its box. */
 .face.circus .side-deco :deep(.alpaca-button),
-:root[data-brand="aulos"] .face.circus .side-deco :deep(.alpaca-button) {
+:root[data-brand="aulos"] .face.circus .side-deco :deep(.alpaca-button),
+:root[data-brand="circus"] .face:not(.aulos) .side-deco :deep(.alpaca-button) {
   top: calc(-120 / 620 * 100%);
   height: auto;
   background-image: url("../assets/brand/side-alpaca-circus.webp");
   filter: var(--contour) drop-shadow(0 4px 7px rgba(var(--shadow-rgb), .3));
+}
+.face.circus .side-deco :deep(.alpaca-button:focus-visible),
+:root[data-brand="circus"] .face:not(.aulos) .side-deco :deep(.alpaca-button:focus-visible) {
+  outline-color: var(--focus);
 }
 /* And A-SOUL TAPPO is drawn in the rose-gold lettering of the pool's CIRCUS ADVENTURE title, taking the place of the
  * mark and the word, coming and going with the velvet. */
@@ -1265,10 +1320,13 @@ nav button.on .pip {
   filter: drop-shadow(0 1px 0 rgb(70 8 16 / 0.6));
 }
 .face.circus .marks,
-.face.circus .logo-word {
+.face.circus .logo-word,
+:root[data-brand="circus"] .face:not(.aulos) .marks,
+:root[data-brand="circus"] .face:not(.aulos) .logo-word {
   opacity: 0;
 }
-.face.circus .circus-logo {
+.face.circus .circus-logo,
+:root[data-brand="circus"] .face:not(.aulos) .circus-logo {
   opacity: 1;
 }
 .calm .marks,
