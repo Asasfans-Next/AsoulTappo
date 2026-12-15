@@ -3,7 +3,7 @@
 // has other versions. Clicking the ticket or its edges unfolds a compact list of version tickets to switch to; clicking
 // again folds it back. The session link on the face jumps straight to the session detail.
 import { computed, ref, watch } from "vue";
-import { formatPerformanceMembers, isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
+import { formatPerformanceMembers, hasUncertainMembers, isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
 import { sessionLabel, VERSION_TYPE_LABELS } from "../../radio/trackText";
 import Icon from "../../ui/Icon.vue";
 import RadioTicket from "./RadioTicket.vue";
@@ -58,7 +58,7 @@ function choose(version: PerformanceDTO) {
         class="front"
         :kind="VERSION_TYPE_LABELS[track.versionType]"
         :title="ticketTitle(track)"
-        :sub="formatPerformanceMembers(track)"
+        :sub="hasUncertainMembers(track) ? undefined : formatPerformanceMembers(track)"
         :date="track.date"
         :seed="expanded ? undefined : track.id"
       >
@@ -104,7 +104,7 @@ function choose(version: PerformanceDTO) {
                 class="compact"
                 :kind="VERSION_TYPE_LABELS[version.versionType]"
                 :title="ticketTitle(version)"
-                :sub="formatPerformanceMembers(version)"
+                :sub="hasUncertainMembers(version) ? undefined : formatPerformanceMembers(version)"
                 :date="version.date"
               />
             </button>

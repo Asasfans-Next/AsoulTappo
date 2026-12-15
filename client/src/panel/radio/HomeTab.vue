@@ -156,13 +156,13 @@ onBeforeUnmount(() => {
       />
     </section>
 
-    <Shelf v-if="home?.days.length" title="那年今天" :item-width="230" :gap="14">
+    <Shelf v-if="home?.days.length" title="那年今天" :item-width="292" :gap="14">
       <button
         v-for="day in home.days" :key="day.key" type="button" class="ticket-btn"
         @click="openRadioDetail(day.detail.kind, day.detail.id)"
       >
         <RadioTicket
-          :title="day.title" :sub="day.members.join('、')" :date="day.items[0]?.date" :seed="day.detail.id"
+          :title="day.title" :sub="day.members.join('、')" :date="day.items[0]?.date" :seed="day.detail.id" :cover="day.cover"
         >
           <span class="ticket-count"><span class="num">{{ day.items.length }}</span> 首</span>
         </RadioTicket>

@@ -2,7 +2,7 @@
 // Shared radio tracks with a cover or number, one title tag and trailing actions. Full rows show a subtitle and
 // aligned times; compact rows keep just the title and actions. Bars mark the current track in either layout.
 import { computed, ref } from "vue";
-import { formatDurationMs, formatPerformanceMembers, isPerformanceAudioPlayable, PERFORMANCE_REMOVAL_REASON_LABELS,
+import { formatDurationMs, formatPerformanceMembers, hasUncertainMembers, isPerformanceAudioPlayable, PERFORMANCE_REMOVAL_REASON_LABELS,
   type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
@@ -58,7 +58,7 @@ const startOf = (item: TrackListItem) => (isLiveTrack(item) ? selectPrimaryRepla
 
 function secondLine(item: TrackListItem): string {
   if (!isLiveTrack(item)) return `已删除 · ${removedReason(item)}`;
-  if (props.primary === "members") return item.title;
+  if (props.primary === "members") return hasUncertainMembers(item) ? "" : item.title;
   const parts = [];
   if (item.originalArtist) parts.push(`原唱 ${item.originalArtist}`);
   if (item.replayTitle) parts.push(sessionLabel(item.replayTitle));
@@ -153,7 +153,8 @@ function onKey(e: KeyboardEvent, item: TrackListItem) {
       </span>
       <span class="main">
         <span class="title-line">
-          <b class="title">{{ primary === "members" ? formatPerformanceMembers(item as PerformanceDTO) || item.title : item.title }}</b>
+          <b v-if="primary === 'members' && isLiveTrack(item) && !hasUncertainMembers(item)" class="title">{{ formatPerformanceMembers(item) }}</b>
+          <b v-else class="title">{{ item.title }}</b>
           <span v-if="tagOf(item)" class="tag">{{ tagOf(item) }}</span>
         </span>
         <span v-if="!compact && secondLine(item)" class="sub" :class="{ removed: !isLiveTrack(item) }">{{ secondLine(item) }}</span>

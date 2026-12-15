@@ -3,7 +3,7 @@
 // Upcoming tracks can be reordered by dragging or with Alt and the arrow keys. The shared queue shows each
 // requester and a withdrawal key for the listener's own pending songs.
 import { computed, ref } from "vue";
-import { formatDurationMs, formatPerformanceMembers, isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
+import { formatDurationMs, formatPerformanceMembers, hasUncertainMembers, isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { playerState } from "../../fm/player-store";
 import { radioLayers } from "../../radio/nav";
@@ -74,7 +74,7 @@ function requester(id: string) {
               <span v-if="row.playing" class="play-state"><PlayingBars :playing="playerState.isPlaying" /></span></span>
             <span class="meta">
               <b>{{ row.track?.title ?? "这首歌暂时放不了" }}</b>
-              <small>{{ row.track ? formatPerformanceMembers(row.track) : "" }}</small>
+              <small v-if="row.track && !hasUncertainMembers(row.track)">{{ formatPerformanceMembers(row.track) }}</small>
             </span>
             <span class="by" :title="`${requester(row.entry.by).nick} 点的`">
               <CharacterAvatar v-if="requester(row.entry.by).character" :character="requester(row.entry.by).character" :size="20" />
@@ -97,7 +97,10 @@ function requester(id: string) {
                 <Cover :url="fmCoverUrl(current)" size="xs" />
                 <span class="play-state"><PlayingBars :playing="playerState.isPlaying" /></span>
               </button>
-              <span class="meta"><b>{{ current.title }}</b><small>{{ formatPerformanceMembers(current) }}</small></span>
+              <span class="meta">
+                <b>{{ current.title }}</b>
+                <small v-if="!hasUncertainMembers(current)">{{ formatPerformanceMembers(current) }}</small>
+              </span>
               <time>{{ formatDurationMs(current.durationMs) }}</time>
               <button type="button" class="ui-btn small ghost key" title="从队列移除" aria-label="从队列移除" @click="fm('removeFromQueue', current.id)">
                 <Icon name="close" :size="14" />
@@ -118,7 +121,10 @@ function requester(id: string) {
                 type="button" class="ui-btn ghost cover" :aria-label="`播放 ${track.title}`" :disabled="!isPerformanceAudioPlayable(track)"
                 @click="fm('playIndex', index)"
               ><Cover :url="fmCoverUrl(track)" size="xs" /><span class="hover-play"><Icon name="play" :size="14" /></span></button>
-              <span class="meta"><b>{{ track.title }}</b><small>{{ formatPerformanceMembers(track) }}</small></span>
+              <span class="meta">
+                <b>{{ track.title }}</b>
+                <small v-if="!hasUncertainMembers(track)">{{ formatPerformanceMembers(track) }}</small>
+              </span>
               <time>{{ formatDurationMs(track.durationMs) }}</time>
               <button type="button" class="ui-btn small ghost key" title="从队列移除" aria-label="从队列移除" @click="fm('removeFromQueue', track.id)">
                 <Icon name="close" :size="14" />
@@ -134,7 +140,10 @@ function requester(id: string) {
               <button type="button" class="ui-btn ghost cover" :aria-label="`播放 ${track.title}`" :disabled="!isPerformanceAudioPlayable(track)" @click="fm('playIndex', index)">
                 <Cover :url="fmCoverUrl(track)" size="xs" /><span class="hover-play"><Icon name="play" :size="14" /></span>
               </button>
-              <span class="meta"><b>{{ track.title }}</b><small>{{ formatPerformanceMembers(track) }}</small></span>
+              <span class="meta">
+                <b>{{ track.title }}</b>
+                <small v-if="!hasUncertainMembers(track)">{{ formatPerformanceMembers(track) }}</small>
+              </span>
               <time>{{ formatDurationMs(track.durationMs) }}</time>
               <button type="button" class="ui-btn small ghost key" title="从队列移除" aria-label="从队列移除" @click="fm('removeFromQueue', track.id)">
                 <Icon name="close" :size="14" />

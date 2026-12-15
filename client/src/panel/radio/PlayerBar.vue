@@ -3,7 +3,7 @@
 // and three keys on the right (favorite, a lyrics popover with the desktop and pet switches, and the queue). While
 // listening together the song is the room's: the keys that would move it are off, and pausing only quiets this machine.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { formatPerformanceMembers } from "../../fm/asfm";
+import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { audioOutputSuspended, audioResumeFailed, currentTrack, effectiveDuration, hasPlayableSource } from "../../fm/playback";
@@ -93,7 +93,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
           <span v-else-if="playerState.playFrom === 'replay'" class="ui-tag">录播</span>
         </div>
         <div class="line sub">
-          <span class="members">{{ formatPerformanceMembers(track) }}</span>
+          <span v-if="!hasUncertainMembers(track)" class="members">{{ formatPerformanceMembers(track) }}</span>
           <button v-if="track.sessionId && track.date" type="button" class="date" @click="openRadioDetail('session', track.sessionId)">
             {{ track.date }}
           </button>

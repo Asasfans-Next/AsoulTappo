@@ -4,10 +4,12 @@
 // on the dark looks, where white glares, graphite printed in coral, lit faintly from a corner and along its top edge as
 // the night bands are (tokens.css). With a seed it slants a little and is set straight under the pointer. The default slot adds to the face; the `stub` slot replaces the date.
 import { computed } from "vue";
+import CoverCard from "./CoverCard.vue";
 import { radioTilt } from "./tilt";
 
 const props = defineProps<{
   title: string;
+  cover?: string | null;
   kind?: string;
   /** The line under the title (the members, the session). */
   sub?: string;
@@ -23,6 +25,7 @@ const tilt = computed(() => (props.seed == null ? "0deg" : radioTilt(props.seed)
 
 <template>
   <article class="radio-ticket" :class="{ tilted: seed != null }" :style="{ '--tilt': tilt }">
+    <CoverCard v-if="cover" class="cover" :url="cover" :seed="seed" size="sm" :ratio="1" />
     <div class="face">
       <span v-if="kind" class="kind">{{ kind }}</span>
       <h5 class="title" :title="title">{{ title }}</h5>
@@ -92,6 +95,12 @@ const tilt = computed(() => (props.seed == null ? "0deg" : radioTilt(props.seed)
 p, h5 {
   margin: 0;
 }
+.cover {
+  flex: none;
+  align-self: center;
+  width: 52px;
+  margin-left: 10px;
+}
 .face {
   flex: 1;
   min-width: 0;
@@ -118,6 +127,10 @@ p, h5 {
   overflow: hidden;
   font: 800 var(--fs-body)/1.35 var(--font);
   word-break: break-all;
+}
+.cover + .face .title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 .sub {
   max-width: 100%;
