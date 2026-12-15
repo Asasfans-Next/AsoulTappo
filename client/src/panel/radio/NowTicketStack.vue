@@ -52,8 +52,8 @@ function choose(version: PerformanceDTO) {
       :class="[`layers-${expanded ? 0 : stackLayers}`, { clickable: hasOthers }]"
       @click="toggle"
     >
-      <span v-if="!expanded && stackLayers >= 2" class="edge edge-2 theme-keep" aria-hidden="true" />
-      <span v-if="!expanded && stackLayers >= 1" class="edge edge-1 theme-keep" aria-hidden="true" />
+      <span v-if="!expanded && stackLayers >= 2" class="edge edge-2" aria-hidden="true" />
+      <span v-if="!expanded && stackLayers >= 1" class="edge edge-1" aria-hidden="true" />
       <RadioTicket
         class="front"
         :kind="VERSION_TYPE_LABELS[track.versionType]"
@@ -154,10 +154,6 @@ function choose(version: PerformanceDTO) {
   box-shadow: 0 1px 1px rgba(var(--shadow-rgb), 0.1), 0 4px 8px rgba(var(--shadow-rgb), 0.08);
   transition: transform var(--dur-fast) var(--ease-out);
 }
-/* As dim as the ticket over them on the dark looks (RadioTicket.vue). */
-:root[data-theme="aulos"] .edge {
-  filter: brightness(0.8);
-}
 .deck.layers-1 .edge {
   bottom: 7px;
 }
@@ -173,6 +169,13 @@ function choose(version: PerformanceDTO) {
   z-index: 1;
   background: var(--c-100);
   transform: translateY(12px) scaleX(0.94) rotate(-1.4deg);
+}
+/* Graphite under the graphite ticket on the dark looks (RadioTicket.vue), each a step darker. */
+:root[data-theme="aulos"] .edge-1 {
+  background: #29282E;
+}
+:root[data-theme="aulos"] .edge-2 {
+  background: #222126;
 }
 .deck.clickable:hover .edge-1 {
   transform: translateY(8px) scaleX(0.975) rotate(1.4deg);

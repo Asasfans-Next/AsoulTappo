@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A ticket of the radio, lying on its side: the face with what was sung where (the kind of recording, the title, the
-// members), a perforation, and the stub with the date in large figures. A real object, so it keeps its white paper in
-// every look (`theme-keep`), as the live tickets do, a shade dimmer on the dark looks, where full white glares. With a
-// seed it slants a little and is set straight under the pointer. The default slot adds to the face; the `stub` slot replaces the date.
+// members), a perforation, and the stub with the date in large figures. A real object: white paper on the default look;
+// on the dark looks, where white glares, graphite printed in coral, lit faintly from a corner and along its top edge as
+// the night bands are (tokens.css). With a seed it slants a little and is set straight under the pointer. The default slot adds to the face; the `stub` slot replaces the date.
 import { computed } from "vue";
 import { radioTilt } from "./tilt";
 
@@ -22,7 +22,7 @@ const tilt = computed(() => (props.seed == null ? "0deg" : radioTilt(props.seed)
 </script>
 
 <template>
-  <article class="radio-ticket theme-keep" :class="{ tilted: seed != null }" :style="{ '--tilt': tilt }">
+  <article class="radio-ticket" :class="{ tilted: seed != null }" :style="{ '--tilt': tilt }">
     <div class="face">
       <span v-if="kind" class="kind">{{ kind }}</span>
       <h5 class="title" :title="title">{{ title }}</h5>
@@ -65,7 +65,20 @@ const tilt = computed(() => (props.seed == null ? "0deg" : radioTilt(props.seed)
   mask-composite: intersect;
 }
 :root[data-theme="aulos"] .radio-ticket {
-  filter: brightness(0.8) drop-shadow(0 1px 1px rgba(var(--shadow-rgb), 0.1)) drop-shadow(0 6px 9px rgba(var(--shadow-rgb), 0.09));
+  background:
+    radial-gradient(140% 90% at 0 0, rgb(255 132 92 / 0.12), transparent 62%),
+    linear-gradient(180deg, #302F36, #26252B);
+  box-shadow: inset 0 1px 0 rgb(255 178 122 / 0.22);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.3));
+}
+:root[data-theme="aulos"] .kind {
+  background: rgb(255 178 122 / 0.14);
+}
+:root[data-theme="aulos"] .perf {
+  background: radial-gradient(circle, rgb(255 178 122 / 0.5) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+}
+:root[data-theme="aulos"] .stub {
+  background: rgb(255 255 255 / 0.03);
 }
 .radio-ticket.tilted {
   rotate: var(--tilt);
