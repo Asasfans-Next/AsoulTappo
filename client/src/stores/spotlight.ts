@@ -8,8 +8,12 @@
 // A batch of one series in SIGNAL_SERIES takes the panel over instead (SignalSpotlight.vue): it waits for the update
 // reward and for its pool to run, seems an ordinary dialog until it is touched, then the signal breaks in and the
 // panel goes dark into the pool's film.
-import { computed, ref } from "vue";
+//
+// A batch a limited pool keeps to itself (the economy's `held`) that has not started yet waits for it too: the server
+// may be told of the pool before it runs, and its 去共鸣 would find the skins nowhere.
+import { computed, ref, watch } from "vue";
 import { manifest, skinSeries } from "../manifest";
+import { isHeld, poolFor } from "../resonance";
 import { compareVersions } from "../semver";
 import { noticeBoardShown, noticeSeen, readNotice, updateDialogOpen } from "./update";
 
@@ -32,11 +36,25 @@ export function spotlightOf(skins: readonly { name: string; series?: string; sin
 export const spotlight = spotlightOf(manifest.skins);
 /** Not closed on this device yet. */
 export const spotlightUnread = computed(() => !!spotlight && !noticeSeen(spotlight.id));
+/** Now, to the half minute, while the batch waits for its pool. */
+const clock = ref(Date.now());
+const CLOCK_MS = 30_000;
+/** Its skins are kept for a limited pool that has not started. */
+export const spotlightWaits = computed(() => {
+  if (!spotlight) return false;
+  const ids = spotlight.skins.map((name) => `char:${name}`);
+  return ids.some(isHeld) && !ids.some((id) => poolFor(id, clock.value));
+});
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+watch(() => spotlightUnread.value && spotlightWaits.value, (waiting) => {
+  clearInterval(clockTimer);
+  clockTimer = waiting ? setInterval(() => (clock.value = Date.now()), CLOCK_MS) : undefined;
+}, { immediate: true });
 /** The takeover is on screen, from its first frame until the panel comes back on the pool's film. */
 export const signalUp = ref(false);
 /** It comes before the update reward: an ordinary one. The takeover comes after it. */
-export const spotlightAhead = computed(() => spotlightUnread.value && !spotlight?.signal);
+export const spotlightAhead = computed(() => spotlightUnread.value && !spotlight?.signal && !spotlightWaits.value);
 /** Its turn: after the update dialog and the notice board; the takeover once it is up. */
-export const spotlightShown = computed(() =>
-  spotlightUnread.value && !updateDialogOpen.value && !noticeBoardShown.value && (!spotlight?.signal || signalUp.value));
+export const spotlightShown = computed(() => spotlightUnread.value && !updateDialogOpen.value && !noticeBoardShown.value
+  && (spotlight?.signal ? signalUp.value : !spotlightWaits.value));
 export const readSpotlight = () => { if (spotlight) readNotice(spotlight.id); };

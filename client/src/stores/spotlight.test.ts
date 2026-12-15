@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { signalUp, spotlight, spotlightAhead, spotlightOf, spotlightShown } from "./spotlight";
+import { nextTick } from "vue";
+import { exampleEconomy } from "../test/economy";
+import { economy, type Banner } from "./economy";
+import { signalUp, spotlight, spotlightAhead, spotlightOf, spotlightShown, spotlightWaits } from "./spotlight";
 
 describe("launch spotlight", () => {
   it("is the skins sharing the newest release, titled with their series", () => {
@@ -41,5 +44,31 @@ describe("launch spotlight", () => {
     signalUp.value = true;
     expect(spotlightShown.value).toBe(true);
     signalUp.value = false;
+  });
+
+  it("waits for the limited pool keeping its skins to start, then comes up before the update reward", async () => {
+    const at = Math.floor(Date.now() / 1000);
+    const items = spotlight!.skins.map((name) => `char:${name}`);
+    const pool = (start: number): Banner => ({ id: "circus", name: "好戏开场", start, end: start + 86400 * 21, items, rates: { skin: 0.3 }, share: 50 });
+    const told = (banners: Banner[]) => {
+      economy.value = { ...exampleEconomy, resonance: { ...exampleEconomy.resonance, held: items, banners } };
+    };
+    try {
+      // Told of an hour ahead (server/app/banners.py ANNOUNCE_SECONDS), or kept for a pool it has not been told of yet.
+      for (const banners of [[pool(at + 1800)], []]) {
+        told(banners);
+        await nextTick();
+        expect(spotlightWaits.value).toBe(true);
+        expect(spotlightShown.value).toBe(false);
+        expect(spotlightAhead.value).toBe(false);
+      }
+      told([pool(at - 60)]);
+      await nextTick();
+      expect(spotlightWaits.value).toBe(false);
+      expect(spotlightShown.value).toBe(true);
+      expect(spotlightAhead.value).toBe(true);
+    } finally {
+      economy.value = null;
+    }
   });
 });
