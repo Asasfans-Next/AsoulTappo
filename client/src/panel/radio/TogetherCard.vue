@@ -3,7 +3,7 @@
 // how far it is, the songs asked for after it and who is listening; a key to join or leave, and one to the radio to
 // ask for songs. Nobody steers: the progress is shown, not dragged.
 import { computed, onBeforeUnmount, ref } from "vue";
-import { formatPerformanceMembers } from "../../fm/asfm";
+import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { openRadioTab } from "../../radio/nav";
 import { fm } from "../../radio/remote";
@@ -50,7 +50,7 @@ function pickSongs() {
         <Cover :url="current.track ? fmCoverUrl(current.track) : null" size="sm" />
         <div class="what">
           <b>{{ current.track?.title ?? "这首歌暂时放不了" }}</b>
-          <span>{{ current.track ? formatPerformanceMembers(current.track) : "" }}</span>
+          <span v-if="current.track && !hasUncertainMembers(current.track)">{{ formatPerformanceMembers(current.track) }}</span>
           <div class="bar" role="progressbar" aria-label="播放进度" :aria-valuenow="Math.round(position)" :aria-valuemax="Math.round(length)">
             <i :style="{ width: `${length ? Math.min(100, (position / length) * 100) : 0}%` }"></i>
           </div>

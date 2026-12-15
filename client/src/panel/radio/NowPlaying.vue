@@ -4,7 +4,7 @@
 // the right, the line being sung kept a little above the middle. A click on a line plays from it; its ⋯ (or a right
 // click) finds the other versions that sing it. Volume, queue, settings and collapse sit in the top-right corner.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { formatPerformanceMembers, type PerformanceDTO } from "../../fm/asfm";
+import { formatPerformanceMembers, hasUncertainMembers, type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { lyrics } from "../../fm/lyrics-state";
@@ -157,7 +157,10 @@ const versionItems = computed<RadioMenuItem[]>(() => {
   const m = matches.value;
   if (m.state === "loading") return [{ label: "正在查找版本…", disabled: true, run: () => {} }];
   const out: RadioMenuItem[] = m.items.map((match) => ({
-    label: `${formatPerformanceMembers(match.track)} · ${match.track.date} · ${VERSION_TYPE_LABELS[match.track.versionType]}`,
+    label: [
+      !hasUncertainMembers(match.track) && formatPerformanceMembers(match.track),
+      match.track.date, VERSION_TYPE_LABELS[match.track.versionType],
+    ].filter(Boolean).join(" · "),
     icon: "play",
     run: () => { manual.value = false; void fm("playVersionAt", match.track, match.target, match.time); },
   }));
@@ -192,10 +195,8 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
       <div class="names">
         <div class="name-text">
           <h3>{{ track.title }}</h3>
-          <p class="members">{{ formatPerformanceMembers(track) }}</p>
-          <p v-if="track.originalArtist" class="original">
-            原唱 {{ track.originalArtist }}{{ track.artistConfidence === "unverified" ? "（待核验）" : "" }}
-          </p>
+          <p v-if="!hasUncertainMembers(track)" class="members">{{ formatPerformanceMembers(track) }}</p>
+          <p v-if="track.originalArtist" class="original">原唱 {{ track.originalArtist }}</p>
         </div>
         <button
           type="button" class="ui-btn small ghost key star" :class="{ on: favorite }" :title="favorite ? '取消收藏' : '收藏'"
@@ -204,6 +205,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
       </div>
 
       <div class="sources" role="group" aria-label="播放音源">
+        <span>音频来源</span>
         <button
           v-for="source in sourceKeys" :key="source.id" type="button" class="ui-btn small source-key"
           :class="{ on: sourceNow === source.id }" :aria-pressed="sourceNow === source.id"
@@ -297,7 +299,8 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 .names h3 { margin: 0; font-size: var(--fs-section); font-weight: 800; line-height: 1.3; }
 .members { margin: 4px 0 0; font-size: var(--fs-body); color: var(--ink-2); }
 .original { margin: 2px 0 0; font-size: var(--fs-label); color: var(--ink-3); }
-.sources { display: flex; flex-wrap: wrap; gap: 8px; }
+.sources { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--ink-3); white-space: nowrap; }
+.sources .source-key { padding: 0 6px; }
 .source-key.on:not(:disabled) { color: var(--coral-ink); }
 .videos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
 .next-row {
