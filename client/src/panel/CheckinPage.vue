@@ -275,9 +275,23 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   --paper: 1;
   box-shadow: var(--night-band-rim);
 }
+:root[data-theme="circus"] .head {
+  background: var(--velvet-band);
+  --paper: 1;
+  box-shadow: var(--velvet-band-rim);
+}
 :root[data-theme="aulos"] .head::after {
   background: var(--night-band-dots);
   opacity: 0.18;
+}
+:root[data-theme="circus"] .head::after {
+  background: var(--rose-gold-ink);
+  opacity: 0.18;
+}
+:root[data-theme="circus"] .eyebrow,
+:root[data-theme="circus"] .month small,
+:root[data-theme="circus"] .tally {
+  color: var(--on-ink);
 }
 :root[data-brand="aulos"] .head::after {
   -webkit-mask: var(--scan-lines), linear-gradient(90deg, transparent 34%, #000 72%);

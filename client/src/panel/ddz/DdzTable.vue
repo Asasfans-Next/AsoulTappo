@@ -919,6 +919,15 @@ onBeforeUnmount(() => {
     0 16px 24px -14px rgb(0 0 0 / 0.7),
     0 36px 52px -30px rgb(0 0 0 / 0.6);
 }
+:root[data-theme="circus"] .mat {
+  background: var(--velvet-band);
+  --paper: 1;
+  color: var(--on-ink);
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.4),
+    0 16px 24px -14px rgb(0 0 0 / 0.7),
+    0 36px 52px -30px rgb(0 0 0 / 0.6);
+}
 :root[data-theme="aulos"] .mat::before {
   box-shadow:
     inset 0 1.5px 0 rgb(255 178 122 / 0.3),
@@ -929,6 +938,10 @@ onBeforeUnmount(() => {
 }
 :root[data-theme="aulos"] .mat::after {
   background: var(--night-band-dots);
+  opacity: 0.2;
+}
+:root[data-theme="circus"] .mat::after {
+  background: var(--rose-gold-ink);
   opacity: 0.2;
 }
 :root[data-brand="aulos"] .mat::after {

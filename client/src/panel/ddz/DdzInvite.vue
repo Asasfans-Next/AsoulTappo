@@ -254,8 +254,15 @@ function send() {
   color: var(--ink-paper);
   box-shadow: var(--night-band-rim);
 }
+:root[data-theme="circus"] .strip {
+  background: var(--velvet-band);
+  --paper: 1;
+  color: var(--on-ink);
+  box-shadow: var(--velvet-band-rim);
+}
 :root[data-theme="aulos"] .strip::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
 :root[data-theme="aulos"] .strip::after { background: var(--night-band-dots); opacity: 0.2; }
+:root[data-theme="circus"] .strip::after { background: var(--rose-gold-ink); opacity: 0.2; }
 :root[data-theme="aulos"] .strip h3 { text-shadow: 0 2px 0 #000; }
 /* The full Aulos look: scan lines instead of the dots. */
 :root[data-brand="aulos"] .strip::after {
