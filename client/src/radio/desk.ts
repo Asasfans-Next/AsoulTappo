@@ -40,7 +40,8 @@ export function deskLyricsClockNow(): DeskLyricsClock {
   return { time: fmClock.currentTimeSec, at: Date.now(), playing: playerState.isPlaying && !playerState.isLoading };
 }
 
-function runLyricsOp(op: DeskLyricsOp): void {
+/** One of the lyrics keys, done here: from the lyrics window, or from the browser preview's stand-in for it. */
+export function runLyricsOp(op: DeskLyricsOp): void {
   switch (op) {
     // Through the op table: listening together, the room decides the song.
     case "toggle": void runFmOp("togglePlay", []); break;

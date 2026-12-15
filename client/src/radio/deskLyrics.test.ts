@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockTime, deskRows, lineAt, lineProgress, type DeskLyrics } from "./deskLyrics";
+import { clockTime, deskLine, lineAt, untilNextLine, type DeskLyrics } from "./deskLyrics";
 
 const lyrics: DeskLyrics = {
   has: true, title: "歌", artist: "嘉然",
@@ -20,21 +20,23 @@ describe("desk lyrics", () => {
     expect(lineAt([], 5)).toBe(-1);
   });
 
-  it("fills a line until the next starts, the last one for a few seconds", () => {
-    expect(lineProgress(lyrics.lines, 1, 6)).toBe(0.5);
-    expect(lineProgress(lyrics.lines, 2, 11)).toBe(0.5);
-    expect(lineProgress(lyrics.lines, 2, 30)).toBe(1);
+  it("counts down to the next line, the same lead early", () => {
+    expect(untilNextLine(lyrics.lines, 0)).toBeCloseTo(1.88);
+    expect(untilNextLine(lyrics.lines, 3)).toBeCloseTo(0.88);
+    expect(untilNextLine(lyrics.lines, 3.88)).toBeCloseTo(4);
+    expect(untilNextLine(lyrics.lines, 9)).toBeNull();
+    expect(untilNextLine([], 9)).toBeNull();
   });
 
-  it("takes turns between the rows", () => {
-    expect(deskRows(lyrics, 0)).toEqual([{ text: "歌 - 嘉然", fill: null }, { text: "一", fill: null }]);
-    expect(deskRows(lyrics, 3)).toEqual([{ text: "一", fill: 0.5 }, { text: "二", fill: null }]);
-    expect(deskRows(lyrics, 6)).toEqual([{ text: "三", fill: null }, { text: "二", fill: 0.5 }]);
-    expect(deskRows(lyrics, 9)[0]).toEqual({ text: "三", fill: 1 / 6 });
-    expect(deskRows(lyrics, 9)[1]).toEqual({ text: "", fill: null });
+  it("shows the line being sung, the title before the first", () => {
+    expect(deskLine(lyrics, 0)).toBe("歌 - 嘉然");
+    expect(deskLine(lyrics, 3)).toBe("一");
+    expect(deskLine(lyrics, 6)).toBe("二");
+    expect(deskLine(lyrics, 100)).toBe("三");
+    expect(deskLine({ ...lyrics, artist: "" }, 0)).toBe("歌");
   });
 
   it("shows the title alone without timed lines", () => {
-    expect(deskRows({ ...lyrics, lines: [] }, 5)).toEqual([{ text: "歌 - 嘉然", fill: null }, { text: "", fill: null }]);
+    expect(deskLine({ ...lyrics, lines: [] }, 5)).toBe("歌 - 嘉然");
   });
 });

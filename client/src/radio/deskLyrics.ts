@@ -1,6 +1,5 @@
-// What the desk sends the radio's lyrics window (LyricsApp.vue), and how that window lays the lines out: two rows,
-// the line being sung fills from left to right as it goes, and the rows take turns, the upper one left aligned and
-// the lower one right aligned, like the desktop lyrics of the common music players.
+// What the desk sends the radio's lyrics window (LyricsApp.vue), and what that window shows: one line, the one being
+// sung, switched to the next as it starts.
 
 /** A line of lyrics: when it starts, in seconds into the track, and its text. */
 export interface DeskLyricLine { t: number; text: string }
@@ -35,11 +34,11 @@ export function clockTime(clock: DeskLyricsClock, now: number): number {
   return clock.playing ? clock.time + Math.max(0, now - clock.at) / 1000 : clock.time;
 }
 
-/** A line lasts until the next starts; the last one at most this long. */
-const LAST_LINE_S = 6;
+/** A line starting this many seconds ahead counts already. */
+const LINE_LEAD = 0.12;
 
 /** The index of the line being sung at `time`, -1 before the first. A line starting slightly ahead counts already. */
-export function lineAt(lines: readonly DeskLyricLine[], time: number, lead = 0.12): number {
+export function lineAt(lines: readonly DeskLyricLine[], time: number, lead = LINE_LEAD): number {
   let lo = 0;
   let hi = lines.length - 1;
   let found = -1;
@@ -50,28 +49,15 @@ export function lineAt(lines: readonly DeskLyricLine[], time: number, lead = 0.1
   return found;
 }
 
-/** How far line `i` has been sung at `time`, from 0 to 1. */
-export function lineProgress(lines: readonly DeskLyricLine[], i: number, time: number): number {
-  const line = lines[i];
-  if (!line) return 0;
-  const span = Math.max(0.2, (lines[i + 1]?.t ?? line.t + LAST_LINE_S) - line.t);
-  return Math.min(1, Math.max(0, (time - line.t) / span));
+/** Seconds from `time` until the next line counts (`lineAt`), null after the last line has. */
+export function untilNextLine(lines: readonly DeskLyricLine[], time: number, lead = LINE_LEAD): number | null {
+  const next = lines[lineAt(lines, time, lead) + 1];
+  return next ? Math.max(0, next.t - lead - time) : null;
 }
 
-/** One of the two rows: its text, and how far it is filled (null: the row waits for its turn). */
-export interface DeskLyricRow { text: string; fill: number | null }
-
-/**
- * The two rows at `time`. Line i sits in the upper row when i is even and in the lower one when odd; the other row
- * shows the line after it. Before the first line the upper row has the title and the lower one the first line.
- */
-export function deskRows(lyrics: DeskLyrics, time: number): [DeskLyricRow, DeskLyricRow] {
-  const { lines } = lyrics;
-  const heading = lyrics.artist ? `${lyrics.title} - ${lyrics.artist}` : lyrics.title;
-  if (!lines.length) return [{ text: heading, fill: null }, { text: "", fill: null }];
-  const i = lineAt(lines, time);
-  if (i < 0) return [{ text: heading, fill: null }, { text: lines[0]!.text, fill: null }];
-  const sung: DeskLyricRow = { text: lines[i]!.text, fill: lineProgress(lines, i, time) };
-  const next: DeskLyricRow = { text: lines[i + 1]?.text ?? "", fill: null };
-  return i % 2 === 0 ? [sung, next] : [next, sung];
+/** What the window shows at `time`: the line being sung; before the first line, or without timed lines, the title. */
+export function deskLine(lyrics: DeskLyrics, time: number): string {
+  const i = lineAt(lyrics.lines, time);
+  if (i >= 0) return lyrics.lines[i]!.text;
+  return lyrics.artist ? `${lyrics.title} - ${lyrics.artist}` : lyrics.title;
 }

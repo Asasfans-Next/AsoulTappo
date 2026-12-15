@@ -1,55 +1,47 @@
 <script setup lang="ts">
-// Desktop lyrics for the development browser preview only. The browser has no separate Tauri lyrics window,
-// so the desk draws the two alternating rows from its own playback clock.
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { FM_DESK_LYRICS_SIZES, settings } from "../stores/settings";
-import { deskLyricsClockNow, deskLyricsNow } from "./desk";
-import { clockTime, deskRows } from "./deskLyrics";
+// Desktop lyrics for the development browser preview only. The browser has no separate Tauri lyrics window, so the
+// desk draws the line from its own playback clock at the bottom of the page; its grip moves it within the page.
+import { computed, ref } from "vue";
+import { settings } from "../stores/settings";
+import DeskLyricsView from "./DeskLyricsView.vue";
+import { deskLyricsClockNow, deskLyricsNow, runLyricsOp } from "./desk";
+import { useDeskLine } from "./useDeskLine";
 
 const clock = computed(deskLyricsClockNow);
-const now = ref(Date.now());
-let frame = 0;
-function tick() {
-  now.value = Date.now();
-  frame = requestAnimationFrame(tick);
-}
-watch(() => clock.value.playing, (playing) => {
-  cancelAnimationFrame(frame);
-  now.value = Date.now();
-  if (playing) frame = requestAnimationFrame(tick);
-}, { immediate: true });
-onBeforeUnmount(() => cancelAnimationFrame(frame));
+const line = useDeskLine(deskLyricsNow, clock, "AsoulTappo 电台");
 
-const rows = computed(() => deskRows(deskLyricsNow.value, clockTime(clock.value, now.value)));
-const current = computed(() => rows.value[1].fill !== null ? 1 : 0);
-const fontPx = computed(() => FM_DESK_LYRICS_SIZES[settings.fmDeskLyricsSize] ?? FM_DESK_LYRICS_SIZES[1]);
+const offset = ref({ x: 0, y: 0 });
+function grip(e: PointerEvent) {
+  if (e.button !== 0) return;
+  const key = e.currentTarget as HTMLElement;
+  const from = { x: e.clientX - offset.value.x, y: e.clientY - offset.value.y };
+  key.setPointerCapture(e.pointerId);
+  const move = (m: PointerEvent) => { offset.value = { x: m.clientX - from.x, y: m.clientY - from.y }; };
+  const done = () => {
+    key.removeEventListener("pointermove", move);
+    key.removeEventListener("pointerup", done);
+    key.removeEventListener("pointercancel", done);
+  };
+  key.addEventListener("pointermove", move);
+  key.addEventListener("pointerup", done);
+  key.addEventListener("pointercancel", done);
+}
 </script>
 
 <template>
-  <div class="web-desk-lyrics" :style="{ fontSize: `${fontPx}px` }" aria-live="off">
-    <p v-for="(row, i) in rows" :key="i" class="row" :class="{ current: i === current }">
-      <span class="line">
-        <span class="base">{{ row.text || "&nbsp;" }}</span>
-        <span
-          v-if="row.fill !== null" class="fill" aria-hidden="true"
-          :style="{ clipPath: `inset(-20% ${(100 - row.fill * 100).toFixed(2)}% -20% 0)` }"
-        >{{ row.text }}</span>
-      </span>
-    </p>
+  <div class="web-desk-lyrics" :style="{ translate: `${offset.x}px ${offset.y}px` }" aria-live="off">
+    <DeskLyricsView
+      :text="line" :playing="clock.playing" :size="settings.fmDeskLyricsSize" :locked="settings.fmDeskLyricsLocked"
+      @op="runLyricsOp" @grip="grip"
+    />
   </div>
 </template>
 
 <style scoped>
 .desk > .web-desk-lyrics {
   position: fixed; inset: auto 18px 16px; max-width: 760px; margin-inline: auto; z-index: 41;
-  pointer-events: none; user-select: none; font-family: var(--font); font-weight: 700; line-height: 1.32;
-  letter-spacing: 0.02em; color: var(--c-50);
-  text-shadow: 0 0 2px rgba(var(--shadow-rgb), 0.6), 0 1px 4px rgba(var(--shadow-rgb), 0.45);
+  pointer-events: none;
 }
-.row { margin: 0; font-size: 0.75em; }
-.row.current { font-size: 1em; }
-.row:last-child { text-align: right; }
-.line { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
-.base, .fill { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fill { position: absolute; inset: 0; color: var(--c-400); }
+.web-desk-lyrics > :deep(.desk-lyrics) { pointer-events: auto; }
+.web-desk-lyrics > :deep(.desk-lyrics.locked) { pointer-events: none; }
 </style>
