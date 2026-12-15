@@ -3,6 +3,7 @@
 // synthesized.
 // settings.sfx turns them all off except the timer's, which has its own switch.
 import { watch } from "vue";
+import { duckRadioFor } from "../radio/hush";
 import { settings } from "../stores/settings";
 
 type Wave = OscillatorType;
@@ -39,8 +40,24 @@ export function audio(): { ac: AudioContext; out: GainNode } | null {
 
 watch(() => settings.volume, (v) => { if (output) output.gain.value = v; });
 
-/** The level each boosted element plays through, for fadeBoost. */
-const levels = new WeakMap<HTMLMediaElement, GainNode>();
+/** A first press can schedule a sound before the context has finished waking up. */
+function duckUntil(ac: BaseAudioContext, end: number): ReturnType<typeof duckRadioFor> {
+  const start = () => {
+    const ms = (end - ac.currentTime) * 1000;
+    if (ac.state === "running" && settings.volume > 0 && ms > 0) return duckRadioFor(ms);
+  };
+  if (ac.state !== "suspended") return start();
+  let finish: ReturnType<typeof duckRadioFor>;
+  const awake = () => { finish = start(); };
+  ac.addEventListener("statechange", awake, { once: true });
+  return (remainingMs) => {
+    ac.removeEventListener("statechange", awake);
+    finish?.(remainingMs);
+  };
+}
+
+/** How to fade each boosted element, for fadeBoost. */
+const fades = new WeakMap<HTMLMediaElement, (to: number, ms: number) => void>();
 
 /**
  * Plays [media] [gain] times louder than its own full volume, which an element cannot do alone, coming up from silence
@@ -56,9 +73,32 @@ export function boost(media: HTMLMediaElement, gain: number, fadeInMs = 0): (() 
     if (fadeInMs > 0) level.gain.linearRampToValueAtTime(gain, ac.currentTime + fadeInMs / 1000);
     const source = ac.createMediaElementSource(media);
     source.connect(level).connect(output);
-    levels.set(media, level);
+    // Routing usually happens before play. Follow the audible part of each pass, including a fade out.
+    let quietAt = gain > 0 ? Infinity : 0;
+    let finish: ReturnType<typeof duckRadioFor>;
+    const sync = () => {
+      finish?.();
+      finish = undefined;
+      if (media.paused || media.ended || media.muted || !media.volume || !media.playbackRate) return;
+      const left = (media.duration - media.currentTime) / media.playbackRate;
+      finish = duckUntil(ac, Math.min(ac.currentTime + left, quietAt));
+    };
+    const events = ["playing", "pause", "ended", "emptied", "volumechange", "seeked", "ratechange"];
+    for (const event of events) media.addEventListener(event, sync);
+    sync();
+    fades.set(media, (to, ms) => {
+      const now = ac.currentTime;
+      level.gain.cancelScheduledValues(now);
+      level.gain.setValueAtTime(level.gain.value, now);
+      level.gain.linearRampToValueAtTime(to, now + ms / 1000);
+      if (to > 0) quietAt = Infinity;
+      else if (quietAt > now) quietAt = now + ms / 1000;
+      sync();
+    });
     return () => {
-      levels.delete(media);
+      for (const event of events) media.removeEventListener(event, sync);
+      finish?.();
+      fades.delete(media);
       source.disconnect();
       level.disconnect();
     };
@@ -67,12 +107,9 @@ export function boost(media: HTMLMediaElement, gain: number, fadeInMs = 0): (() 
 
 /** Turns a boosted [media] (boost) to [to] times its own volume over [ms]; false where it was not boosted. */
 export function fadeBoost(media: HTMLMediaElement, to: number, ms: number): boolean {
-  const level = levels.get(media);
-  if (!level || !ctx) return false;
-  const now = ctx.currentTime;
-  level.gain.cancelScheduledValues(now);
-  level.gain.setValueAtTime(level.gain.value, now);
-  level.gain.linearRampToValueAtTime(to, now + ms / 1000);
+  const fade = fades.get(media);
+  if (!fade) return false;
+  fade(to, ms);
   return true;
 }
 
@@ -104,7 +141,9 @@ function tone(a: { ac: AudioContext; out: AudioNode }, freq: number, at: number,
   }
   osc.connect(envelope(ac, at, dur, o.gain ?? 0.3, o.attack)).connect(out);
   osc.start(at);
-  osc.stop(at + dur + 0.02);
+  const end = at + dur + 0.02;
+  osc.stop(end);
+  duckUntil(ac, end);
 }
 
 const jitter = (value: number, spread = 0.06) => value * (1 + (Math.random() * 2 - 1) * spread);
@@ -142,19 +181,25 @@ export function prime(): void {
   if (a) for (const name of Object.keys(URLS)) void decoded(a.ac, name);
 }
 
+/** A later note in a cue and a retuned recording both change when the radio can come back. */
+function startRecording(src: AudioBufferSourceNode, at = src.context.currentTime) {
+  src.start(at);
+  return duckUntil(src.context, at + src.buffer!.duration / src.playbackRate.value);
+}
+
 function sample(name: string, gain: number, rate = 1): void {
   const a = audio();
   if (!a || !URLS[name]) return;
   const asked = a.ac.currentTime;
   void decoded(a.ac, name).then((buffer) => {
-    if (!buffer || a.ac.currentTime - asked > LATE_S) return;
+    if (!settings.sfx || !buffer || a.ac.currentTime - asked > LATE_S) return;
     const src = a.ac.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = rate;
     const level = a.ac.createGain();
     level.gain.value = gain;
     src.connect(level).connect(a.out);
-    src.start();
+    startRecording(src);
   });
 }
 
@@ -170,7 +215,7 @@ export function flip(soft = false): void {
   sample(anyOf("flip", 4), soft ? 0.56 : 0.98, jitter(1, 0.04));
 }
 
-let theme: { ac: AudioContext; src: AudioBufferSourceNode; level: GainNode } | null = null;
+let theme: { ac: AudioContext; src: AudioBufferSourceNode; level: GainNode; finish: ReturnType<typeof duckRadioFor> } | null = null;
 let themeRound = 0;
 
 /** A skin brings no sound of its own to the spotlight, so it gets the closing phrase of Quiet. */
@@ -181,28 +226,29 @@ export function startTheme(): void {
   const mine = ++themeRound;
   const asked = a.ac.currentTime;
   void decoded(a.ac, "skin-theme").then((buffer) => {
-    if (!buffer || mine !== themeRound || a.ac.currentTime - asked > LATE_S) return;
+    if (!settings.sfx || !buffer || mine !== themeRound || a.ac.currentTime - asked > LATE_S) return;
     const src = a.ac.createBufferSource();
     src.buffer = buffer;
     const level = a.ac.createGain();
     level.gain.value = 1;
     src.connect(level).connect(a.out);
     src.onended = () => { if (theme?.src === src) theme = null; };
-    src.start();
-    theme = { ac: a.ac, src, level };
+    const finish = startRecording(src);
+    theme = { ac: a.ac, src, level, finish };
   });
 }
 
 export function stopTheme(fade = 0.5): void {
   themeRound++;
   if (!theme) return;
-  const { ac, src, level } = theme;
+  const { ac, src, level, finish } = theme;
   theme = null;
   const t = ac.currentTime;
   level.gain.cancelScheduledValues(t);
   level.gain.setValueAtTime(level.gain.value, t);
   level.gain.linearRampToValueAtTime(0.0001, t + fade);
   src.stop(t + fade + 0.05);
+  finish?.(fade * 1000);
 }
 
 /**
@@ -225,7 +271,7 @@ export function pomodoroTune(kind: "rest" | "focus"): void {
     const level = ac.createGain();
     level.gain.value = tune.gain;
     src.connect(level).connect(out);
-    src.start();
+    startRecording(src);
   });
 }
 
@@ -256,7 +302,7 @@ export function tableCue(): void {
   const takes = [anyOf("slide", 3), anyOf("slide", 3)];
   const awake = ac.state === "running" ? Promise.resolve() : Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 500))]);
   void Promise.all([...takes.map((name) => decoded(ac, name)), awake.catch(() => {})]).then((got) => {
-    if (ac.state !== "running") return;
+    if (!settings.sfx || ac.state !== "running") return;
     const at = ac.currentTime;
     takes.forEach((_, i) => {
       const buffer = got[i] as AudioBuffer | null;
@@ -267,7 +313,7 @@ export function tableCue(): void {
       const level = ac.createGain();
       level.gain.value = 0.9;
       src.connect(level).connect(out);
-      src.start(at + i * 0.14);
+      startRecording(src, at + i * 0.14);
     });
   });
 }

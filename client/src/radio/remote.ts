@@ -13,6 +13,7 @@ import { retryLyrics } from "../fm/lyrics-state";
 import { updateSettings } from "../fm/settings-store";
 import type { DeskLyricsOp } from "./deskLyrics";
 import { setPanelLyrics, setRadioHush } from "./focus";
+import { setRadioDuck } from "./focus";
 import { joinTogether, leaveTogether, requestTogether, withdrawTogether } from "./listen";
 import { together } from "./together";
 
@@ -62,6 +63,7 @@ const OPS = {
   dismissNotice: dismissFmNotice,
   lyricsOp: (op: DeskLyricsOp) => lyricsOp(op),
   hush: setRadioHush,
+  duck: setRadioDuck,
   panelLyrics: setPanelLyrics,
   listenJoin: joinTogether,
   listenLeave: leaveTogether,

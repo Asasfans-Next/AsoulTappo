@@ -1,7 +1,28 @@
 // The panel's side of the radio making way (radio/focus.ts): a video that plays with its sound holds the radio quiet
 // from the moment it is heard until it is paused, muted, ended or taken away.
+import { windowLabel } from "../composables/tauri";
+import { requestDesktop } from "../desktop/transport";
 import { STANDALONE } from "../edition";
 import { fm } from "./remote";
+
+let soundId = 0;
+
+/** The desk times sounds from all windows together. A sound cut short can report its earlier end. */
+export function duckRadioFor(ms: number): ((remainingMs?: number) => void) | undefined {
+  if (STANDALONE) return;
+  const id = `${windowLabel}:${++soundId}`;
+  const end = Date.now() + ms;
+  const send = (endsAt: number) => {
+    // The todo window plays reminder previews but does not mirror the player.
+    const request = windowLabel === "todo" ? requestDesktop("fm", "duck", id, endsAt) : fm("duck", id, endsAt);
+    void request.catch(() => {});
+  };
+  send(end);
+  return (remainingMs = 0) => {
+    const earlier = Date.now() + remainingMs;
+    if (earlier < end) send(earlier);
+  };
+}
 
 let holds = 0;
 const held = new WeakMap<HTMLMediaElement, () => void>();
