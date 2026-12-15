@@ -842,12 +842,15 @@ function filmStart(): boolean {
   window.addEventListener("pointerdown", onOpeningPress, true);
   return true;
 }
-function filmPlaying() {
+/** An event of the player of this run, not of one taken away before it (still loading off the page). */
+const ofFilm = (e: Event) => e.target === filmEl.value;
+function filmPlaying(e: Event) {
+  if (!ofFilm(e)) return;
   window.clearTimeout(filmStall);
   filmStall = 0;
 }
-function filmTime() {
-  filmUnlocked();
+function filmTime(e: Event) {
+  if (ofFilm(e)) filmUnlocked();
 }
 /** It may be cut short: seen before, or played FILM_SKIP_S into now (read off the player, not its last time update). */
 function filmUnlocked(): boolean {
@@ -862,9 +865,13 @@ function wideFilmSeen() {
   const skin = wideSkin.value?.name;
   if (skin && !settings.openingsSeen.includes(skin)) settings.openingsSeen = [...settings.openingsSeen, skin];
 }
-function filmEnded() {
+function filmEnded(e: Event) {
+  if (!ofFilm(e)) return;
   wideFilmSeen();
   filmDone();
+}
+function filmFailed(e: Event) {
+  if (ofFilm(e)) filmDone();
 }
 /** The PV is over, played through or cut short: the cut under it is the same picture. */
 function filmDone() {
@@ -895,6 +902,9 @@ function openStart() {
   if (!wide.value || !developReady.value || developed.has(props.banner.id)) return;
   developed.add(props.banner.id);
   opening = props.banner.id;
+  // Cut short a moment ago, the dark it left in may still be clearing.
+  window.clearTimeout(leaveTimer);
+  leaving.value = false;
   if (filmStart()) return;
   whole.value = developing.value = titleUnlit.value = true;
   cue(OPENING.title, () => {
@@ -1149,7 +1159,7 @@ onBeforeUnmount(() => {
                     <img :src="wholeArt" alt="" draggable="false" />
                     <video
                       v-if="wideFilming && wideFilmSrc && filmRolling" ref="filmEl" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
-                      disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmDone"
+                      disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmFailed"
                     ></video>
                     <i class="leak violet"></i>
                     <i class="leak milk"></i>
