@@ -22,7 +22,7 @@ function set(patch: Partial<AppSettings>) {
 </script>
 
 <template>
-  <Modal title="播放器设置" heading wide @close="emit('close')">
+  <Modal title="播放器设置" heading wide well @close="emit('close')">
     <div class="sheet">
       <h4 class="ui-label"><span>播放</span></h4>
       <div class="ui-group ui-frame">

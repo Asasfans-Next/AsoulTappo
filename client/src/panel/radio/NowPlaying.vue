@@ -1,35 +1,32 @@
 <script setup lang="ts">
-// Now playing (design section 7.1), over the radio page's content with the player bar left showing: the track, its
-// sources, videos, facts, other versions and what comes next on the left; its lyrics on the right, the line being sung
-// kept a little above the middle. A click on a line plays from it; its ⋯ (or a right click) finds the other versions
-// that sing it.
+// Now playing, over the radio page's content with the player bar left showing: the tilted cover card, title, source
+// keycaps, video links, performance ticket with stacked other versions and a single up-next row on the left; lyrics on
+// the right, the line being sung kept a little above the middle. A click on a line plays from it; its ⋯ (or a right
+// click) finds the other versions that sing it. Volume, queue, settings and collapse sit in the top-right corner.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { formatPerformanceMembers, isPerformanceAudioPlayable, type PerformanceDTO, type SourceKind, type VerificationState } from "../../fm/asfm";
+import { formatPerformanceMembers, type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { lyrics } from "../../fm/lyrics-state";
 import { currentTrack, hasPerformanceVideo, SOURCE_LABELS } from "../../fm/playback";
 import {
-  getPlaybackSourceTargets, performanceVideoBvid, playbackSource, playerState, resolveCurrentAudioTarget, selectPrimaryReplayAnchor,
+  getPlaybackSourceTargets, performanceVideoBvid, playbackSource, playerState, resolveCurrentAudioTarget,
+  selectPrimaryReplayAnchor, type AudioPlaybackTarget, type PlaybackSource,
 } from "../../fm/player-store";
 import { settings as fmSettings } from "../../fm/settings-store";
 import { findLyricVersions, workPerformances, type LyricVersion } from "../../fm/versions";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
-import { sessionLabel, VERSION_TYPE_LABELS } from "../../radio/trackText";
+import { VERSION_TYPE_LABELS } from "../../radio/trackText";
 import { openTrackVideo } from "../../radio/video";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
-import SegTabs from "../../ui/SegTabs.vue";
 import Cover from "./Cover.vue";
+import CoverCard from "./CoverCard.vue";
+import NowTicketStack from "./NowTicketStack.vue";
+import NowVolume from "./NowVolume.vue";
 import RadioMenu, { type RadioMenuItem } from "./RadioMenu.vue";
-
-const CATALOG_LABELS: Record<SourceKind, string> = {
-  asoul_csv: "曲库档案", vtb_studio: "VTB-STUDIO", netease_radio: "网易云电台",
-  netease_studio: "网易云精修", bili_official: "B 站官方", bili_studio: "B 站工作室", bili_clip: "B 站切片",
-};
-const VERIFICATION_LABELS: Record<VerificationState, string> = { verified: "已核验", probable: "待核验", conflict: "资料有冲突" };
 
 const track = computed(() => currentTrack.value);
 const following = computed(() => together.joined);
@@ -37,23 +34,35 @@ const following = computed(() => together.joined);
 onMounted(() => void fm("panelLyrics", true));
 onBeforeUnmount(() => void fm("panelLyrics", false));
 
-// ---- sources
+// ---- sources: three keycaps (netease, bilibili, replay), plus studio when both netease targets exist
 const targets = computed(() => (track.value ? getPlaybackSourceTargets(track.value) : []));
-const sourceTabs = computed(() => targets.value.map((target) => {
-  const source = playbackSource(target);
-  return { id: source as string, label: source === "replay" ? "录播" : source === "netease_studio" ? "网易云精修" : SOURCE_LABELS[source] };
-}));
+const sourceKeys = computed(() => {
+  const byId = new Map(targets.value.map((target) => [playbackSource(target), target] as const));
+  const studio = byId.get("netease_studio");
+  const netease = byId.get("netease");
+  const out: { id: PlaybackSource; label: string; target?: AudioPlaybackTarget }[] = [];
+  if (studio && netease) {
+    out.push({ id: "netease_studio", label: "网易云精修", target: studio });
+    out.push({ id: "netease", label: SOURCE_LABELS.netease, target: netease });
+  } else if (studio) {
+    out.push({ id: "netease_studio", label: "网易云精修", target: studio });
+  } else {
+    out.push({ id: "netease", label: SOURCE_LABELS.netease, target: netease });
+  }
+  out.push({ id: "bilibili", label: SOURCE_LABELS.bilibili, target: byId.get("bilibili") });
+  out.push({ id: "replay", label: "录播", target: byId.get("replay") });
+  return out;
+});
 const sourceNow = computed(() => {
   const t = track.value;
   const target = t ? resolveCurrentAudioTarget(t) : null;
-  return target ? (playbackSource(target) as string) : "";
+  return target ? playbackSource(target) : null;
 });
-function pickSource(id: string) {
-  const target = targets.value.find((candidate) => playbackSource(candidate) === id);
+function pickSource(target?: AudioPlaybackTarget) {
   if (target) void fm("choosePlaybackSource", target);
 }
 
-// ---- other versions and what comes next
+// ---- other versions and next track
 const versions = ref<{ id: string; state: "loading" | "error" | "ready"; items: PerformanceDTO[] }>({ id: "", state: "loading", items: [] });
 async function loadVersions() {
   const t = track.value;
@@ -67,9 +76,10 @@ async function loadVersions() {
   }
 }
 watch(() => track.value?.workId, (id) => { if (id && id !== versions.value.id) void loadVersions(); }, { immediate: true });
-const otherVersions = computed(() => versions.value.items
-  .filter((version) => version.id !== track.value?.id && isPerformanceAudioPlayable(version)).slice(0, 3));
-const upcoming = computed(() => playerState.queue.slice(playerState.currentIndex + 1, playerState.currentIndex + 4));
+function pickVersion(version: PerformanceDTO) {
+  void fm("playPerformance", version, { from: playerState.playFrom });
+}
+const nextTrack = computed(() => (following.value ? null : playerState.queue[playerState.currentIndex + 1] ?? null));
 
 // ---- lyrics
 const mode = computed(() => lyrics.mode.value);
@@ -162,21 +172,25 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 <template>
   <section v-if="track" class="now" aria-label="正在播放">
     <div class="head-keys">
-      <button type="button" class="ui-btn small ghost key" title="播放队列" aria-label="播放队列" @click="radioLayers.queue = true">
-        <Icon name="queue" :size="16" />
-      </button>
+      <NowVolume />
+      <button
+        type="button" class="ui-btn small ghost key" :class="{ on: radioLayers.queue }"
+        title="播放队列" aria-label="播放队列" :aria-pressed="radioLayers.queue"
+        @click="radioLayers.queue = true"
+      ><Icon name="queue" :size="16" /></button>
       <button type="button" class="ui-btn small ghost key" title="播放器设置" aria-label="播放器设置" @click="radioLayers.settings = true">
         <Icon name="gear" :size="16" />
       </button>
-      <button type="button" class="ui-btn small ghost key" title="关闭" aria-label="关闭" @click="radioLayers.nowPlaying = false">
+      <button type="button" class="ui-btn small ghost key" title="收起" aria-label="收起" @click="radioLayers.nowPlaying = false">
         <Icon name="down" :size="16" />
       </button>
     </div>
 
     <div class="side ui-scroll">
-      <Cover class="art" :url="fmCoverUrl(track)" size="lg" />
+      <CoverCard class="art" :url="fmCoverUrl(track)" :seed="track.id" size="lg" :alt="track.title" />
+
       <div class="names">
-        <div>
+        <div class="name-text">
           <h3>{{ track.title }}</h3>
           <p class="members">{{ formatPerformanceMembers(track) }}</p>
           <p v-if="track.originalArtist" class="original">
@@ -189,70 +203,40 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
         ><Icon name="star5" :size="18" /></button>
       </div>
 
-      <section v-if="sourceTabs.length" class="block">
-        <h4>音源</h4>
-        <SegTabs :tabs="sourceTabs" :model-value="sourceNow" label="播放音源" :disabled="following" @update:model-value="pickSource" />
-      </section>
+      <div class="sources" role="group" aria-label="播放音源">
+        <button
+          v-for="source in sourceKeys" :key="source.id" type="button" class="ui-btn small source-key"
+          :class="{ on: sourceNow === source.id }" :aria-pressed="sourceNow === source.id"
+          :disabled="following || !source.target" @click="pickSource(source.target)"
+        >{{ source.label }}</button>
+      </div>
 
       <div v-if="performanceVideoBvid(track) || hasPerformanceVideo(track)" class="videos">
         <button
-          v-if="performanceVideoBvid(track) || !selectPrimaryReplayAnchor(track)" type="button" class="ui-btn small"
+          v-if="performanceVideoBvid(track) || !selectPrimaryReplayAnchor(track)" type="button" class="ui-btn small ghost"
           @click="openTrackVideo(track)"
         ><Icon name="external" :size="14" />看视频</button>
-        <button v-if="selectPrimaryReplayAnchor(track)" type="button" class="ui-btn small" @click="openTrackVideo(track, true)">
+        <button v-if="selectPrimaryReplayAnchor(track)" type="button" class="ui-btn small ghost" @click="openTrackVideo(track, true)">
           <Icon name="external" :size="14" />看录播
         </button>
       </div>
 
-      <section class="block">
-        <h4>演唱信息</h4>
-        <dl class="credits">
-          <dt>版本</dt><dd>{{ VERSION_TYPE_LABELS[track.versionType] }}</dd>
-          <dt>日期</dt><dd>{{ track.date }}</dd>
-          <template v-if="track.sessionId">
-            <dt>场次</dt>
-            <dd><button type="button" class="link" @click="openRadioDetail('session', track.sessionId)">
-              {{ track.replayTitle ? sessionLabel(track.replayTitle) : "查看场次" }}
-            </button></dd>
-          </template>
-          <dt>核验</dt><dd>{{ VERIFICATION_LABELS[track.verificationState ?? "probable"] }}</dd>
-          <template v-if="track.sources.length">
-            <dt>来源</dt><dd>{{ track.sources.map((s) => CATALOG_LABELS[s]).join("、") }}</dd>
-          </template>
-        </dl>
-      </section>
+      <NowTicketStack
+        :track="track"
+        :versions="versions"
+        :following="following"
+        @pick="pickVersion"
+        @retry="loadVersions"
+        @open-session="openRadioDetail('session', $event)"
+        @open-work="openRadioDetail('work', $event)"
+      />
 
-      <section v-if="versions.state !== 'ready' || versions.items.length > 1" class="block">
-        <div class="sub-head">
-          <h4>其他版本</h4>
-          <button v-if="versions.items.length > 1" type="button" class="link" @click="openRadioDetail('work', track.workId)">全部版本</button>
-        </div>
-        <p v-if="versions.state === 'error'" class="error">
-          其他版本加载失败<button type="button" class="ui-btn small" @click="loadVersions">重试</button>
-        </p>
-        <ul class="mini">
-          <li v-for="version in otherVersions" :key="version.id">
-            <button type="button" :disabled="following" @click="fm('playPerformance', version, { from: playerState.playFrom })">
-              <Cover :url="fmCoverUrl(version)" size="xs" />
-              <span><b>{{ formatPerformanceMembers(version) }}</b><small>{{ version.date }} · {{ VERSION_TYPE_LABELS[version.versionType] }}</small></span>
-              <Icon name="play" :size="14" />
-            </button>
-          </li>
-        </ul>
-      </section>
-
-      <section v-if="upcoming.length && !following" class="block">
-        <h4>接下来</h4>
-        <ul class="mini">
-          <li v-for="(next, i) in upcoming" :key="next.id">
-            <button type="button" @click="fm('playIndex', playerState.currentIndex + 1 + i)">
-              <Cover :url="fmCoverUrl(next)" size="xs" />
-              <span><b>{{ next.title }}</b><small>{{ formatPerformanceMembers(next) }}</small></span>
-              <Icon name="play" :size="14" />
-            </button>
-          </li>
-        </ul>
-      </section>
+      <button v-if="nextTrack" type="button" class="next-row" title="播放队列" @click="radioLayers.queue = true">
+        <Cover :url="fmCoverUrl(nextTrack)" size="xs" />
+        <span class="next-label">下一首</span>
+        <span class="next-title">{{ nextTrack.title }}</span>
+        <Icon name="forward" :size="14" class="next-arrow" />
+      </button>
     </div>
 
     <div class="lyrics" :class="[`size-${fmSettings.lyricsSize}`, `align-${fmSettings.lyricsAlign}`]">
@@ -297,47 +281,44 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 
 <style scoped>
 .now {
-  display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; padding: 20px 24px 0; box-sizing: border-box;
+  display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 20px; padding: 12px 24px 0 14px; box-sizing: border-box;
   background: var(--surface); --paper: 1; color: var(--ink);
 }
-.head-keys { position: absolute; top: 12px; right: 16px; z-index: 2; display: flex; gap: 4px; }
+.head-keys { position: absolute; top: 12px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 4px; }
 .key { width: 28px; padding: 0; }
+.key.on { color: var(--coral-ink); }
 .star.on { color: var(--coral-ink); }
 .star.on :deep(path) { fill: currentColor; }
-.side { min-height: 0; overflow-y: auto; padding-bottom: 20px; display: flex; flex-direction: column; gap: 14px; }
-.art { width: 300px; height: 168px; border-radius: var(--radius-m); }
+/* Extra padding keeps tilted collectibles and their drop shadows clear of the scroll edge. */
+.side { min-height: 0; overflow-y: auto; padding: 8px 10px 24px; display: flex; flex-direction: column; gap: 14px; }
+.art { width: 100%; }
 .names { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.names h3 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.3; }
-.members { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
-.original { margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
-.block { display: flex; flex-direction: column; gap: 8px; }
-.block h4 { margin: 0; font-size: 12px; font-weight: 800; color: var(--ink-3); letter-spacing: 0.04em; }
-.sub-head { display: flex; align-items: center; justify-content: space-between; }
-.videos { display: flex; gap: 8px; }
-.credits { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
-.credits dt { color: var(--ink-3); }
-.credits dd { margin: 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
-.link { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--coral-ink); cursor: pointer; text-align: left; }
-.credits .link { font-size: 13px; }
-.error { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--bad-ink); }
-.mini { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.mini button {
-  width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 6px;
-  border: 0; border-radius: var(--radius-s); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+.name-text { min-width: 0; }
+.names h3 { margin: 0; font-size: var(--fs-section); font-weight: 800; line-height: 1.3; }
+.members { margin: 4px 0 0; font-size: var(--fs-body); color: var(--ink-2); }
+.original { margin: 2px 0 0; font-size: var(--fs-label); color: var(--ink-3); }
+.sources { display: flex; flex-wrap: wrap; gap: 8px; }
+.source-key.on:not(:disabled) { color: var(--coral-ink); }
+.videos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+.next-row {
+  width: 100%; box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+  border: 0; border-radius: var(--radius-m);
+  background: var(--c-100); --paper: 1; color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: translate var(--dur-fast) var(--ease-out);
 }
-.mini button:hover:not(:disabled) { background: var(--c-50); }
-.mini button:disabled { cursor: default; opacity: 0.6; }
-.mini .radio-cover { width: 32px; height: 32px; }
-.mini span { min-width: 0; display: flex; flex-direction: column; }
-.mini b, .mini small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mini b { font-size: 13px; }
-.mini small { font-size: 11px; color: var(--ink-3); }
+.next-row:hover { translate: 0 -1px; }
+.next-row :deep(.radio-cover) { width: 28px; height: 28px; }
+.next-label { flex: none; font-size: var(--fs-caption); font-weight: 700; color: var(--ink-3); }
+.next-title { min-width: 0; flex: 1; font-size: var(--fs-body); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-arrow { flex: none; color: var(--ink-3); }
 .lyrics { position: relative; min-height: 0; display: flex; flex-direction: column; --lyric: 18px; }
 .lyrics.size-s { --lyric: 15px; }
 .lyrics.size-l { --lyric: 22px; }
 .lyrics.size-xl { --lyric: 26px; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 36px 8px 45%; outline: none; }
-.state { margin: 40px 0 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-3); }
+.state { margin: 40px 0 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-strong); color: var(--ink-3); }
 .state.error { color: var(--bad-ink); }
 .sync { margin-bottom: 14px; }
 .static p { margin: 0 0 10px; font-size: var(--lyric); line-height: 1.6; color: var(--ink-2); }
@@ -356,4 +337,8 @@ button.text:hover { color: var(--ink); }
 .align-center .line { justify-content: center; }
 .align-center .line .text, .align-center .static p { text-align: center; }
 .back-line { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) {
+  .next-row { transition: none; }
+  .next-row:hover { translate: none; }
+}
 </style>
