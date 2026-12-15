@@ -2,13 +2,30 @@
 // A paper bubble over a pet that takes the mouse, with click-through on too (src/hit.ts): the duel and its bets, a
 // reminder, an invitation. Centered over the pet with its point at the
 // head; [shift] moves the paper sideways to stay on screen, [below] puts it under the pet when there is no room above.
-withDefaults(defineProps<{ open: boolean; width: number; shift?: number; below?: boolean }>(), { shift: 0, below: false });
+// [passive]: a bubble only to be read (the radio's line), which the mouse goes through; it gives way to the others.
+import { onBeforeUnmount, watch } from "vue";
+import { openPetBubbles } from "./petBubbles";
+
+const props = withDefaults(defineProps<{ open: boolean; width: number; shift?: number; below?: boolean; passive?: boolean }>(),
+  { shift: 0, below: false, passive: false });
+
+let counted = false;
+function count(on: boolean) {
+  if (on === counted) return;
+  counted = on;
+  openPetBubbles.value += on ? 1 : -1;
+}
+watch(() => props.open && !props.passive, count, { immediate: true });
+onBeforeUnmount(() => count(false));
 </script>
 
 <template>
   <div class="anchor" :class="{ below }">
     <Transition name="pop">
-      <div v-if="open" class="bubble" data-hit="keep" data-no-drag :style="{ width: `${width}px`, '--shift': `${shift}px` }">
+      <div
+        v-if="open" class="bubble" :class="{ passive }" :data-hit="passive ? undefined : 'keep'" :data-no-drag="passive ? undefined : ''"
+        :style="{ width: `${width}px`, '--shift': `${shift}px` }"
+      >
         <slot />
       </div>
     </Transition>
@@ -25,6 +42,7 @@ withDefaults(defineProps<{ open: boolean; width: number; shift?: number; below?:
   box-shadow: 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4); color: var(--ink);
 }
 .below .bubble { bottom: auto; top: 8px; }
+.bubble.passive { pointer-events: none; }
 /* The point stays on the pet when the paper shifts. */
 .bubble::after {
   content: ""; position: absolute; left: calc(50% - var(--shift)); top: 100%; translate: -50% 0;

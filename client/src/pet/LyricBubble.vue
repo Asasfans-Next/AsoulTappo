@@ -22,7 +22,7 @@ const open = computed(() => !props.paused && playerState.isPlaying && !!line.val
 </script>
 
 <template>
-  <PetBubble :open="open" :width="LYRIC_WIDTH" :shift="shift" :below="below">
+  <PetBubble :open="open" :width="LYRIC_WIDTH" :shift="shift" :below="below" passive>
     <div class="lyric" aria-live="off">
       <Transition :name="reducedMotion ? '' : 'line'" mode="out-in">
         <p v-if="line" :key="line.i">{{ line.text }}</p>
@@ -32,11 +32,7 @@ const open = computed(() => !props.paused && playerState.isPlaying && !!line.val
 </template>
 
 <style scoped>
-.lyric {
-  min-height: 40px; display: grid; place-items: center; padding: 8px 14px; box-sizing: border-box;
-  border-radius: var(--radius-m); background: var(--surface); --paper: 1; box-shadow: var(--shadow-paper);
-  pointer-events: none;
-}
+.lyric { min-height: 22px; display: grid; place-items: center; padding: 0 4px; }
 p {
   margin: 0; font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--coral-ink); text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;

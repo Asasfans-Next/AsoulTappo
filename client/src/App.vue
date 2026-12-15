@@ -61,6 +61,7 @@ import RaceBubble, { RACE_HEIGHT, RACE_WIDTH } from "./pet/RaceBubble.vue";
 import LiveBubble, { LIVE_HEIGHT, LIVE_WIDTH } from "./pet/LiveBubble.vue";
 import TicketBubble, { TICKET_HEIGHT, TICKET_WIDTH } from "./pet/TicketBubble.vue";
 import { LYRIC_HEIGHT, LYRIC_WIDTH } from "./pet/lyricBubbleSize";
+import { openPetBubbles } from "./pet/petBubbles";
 import { radioOn } from "./radio/switch";
 import { ticketNotice, ticketsEnabled } from "./stores/tickets";
 import PomodoroChip from "./pet/PomodoroChip.vue";
@@ -562,7 +563,7 @@ const ticketBubbleShown = computed(() => ticketsEnabled.value && !!ticketNotice.
 // The radio's line over the pet: loaded with the radio only, and quiet while any other bubble is up.
 const LyricBubble = defineAsyncComponent(() => import("./pet/LyricBubble.vue"));
 const lyricPlace = ownBubble.place({ w: LYRIC_WIDTH, h: LYRIC_HEIGHT });
-const lyricPaused = computed(() => ticketBubblePaused.value || ticketBubbleShown.value || guideOn.value);
+const lyricPaused = computed(() => ticketBubblePaused.value || openPetBubbles.value > 0 || guideOn.value);
 const nudgePlace = ownBubble.place({ w: NUDGE_WIDTH, h: NUDGE_HEIGHT });
 const autoNotePlace = ownBubble.place({ w: AUTO_NOTE_WIDTH, h: AUTO_NOTE_HEIGHT });
 /** The own pet's middle and the screen's width, for the bubbles over it that size to their text (pet/centredShift.ts). */
