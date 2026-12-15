@@ -57,7 +57,7 @@ const posterTitles = import.meta.glob("./assets/characters/*/posterTitle.json", 
  *  WHOLE_CUT say what each number is). `look` names the light laid over it: without it, 锚定黎明's violet night. */
 export interface WideLayout {
   wide?: { ratio?: number; pic?: number; first?: number; clear?: number; tall?: number; deep?: number; foot?: number };
-  whole?: { left?: number; width?: number; ratio?: number; above?: number; fit?: "cover" | "contain" };
+  whole?: { left?: number; width?: number; top?: number; ratio?: number; above?: number; fit?: "cover" | "contain" };
   look?: "circus";
 }
 const pvs = import.meta.glob("./assets/characters/*/pv.mp4", { eager: true, query: "?url", import: "default" }) as

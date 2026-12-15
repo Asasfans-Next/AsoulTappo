@@ -618,9 +618,10 @@ const DAWN_WIDE = { ratio: 2000 / 789, pic: 2000 / 911, first: 0.235, clear: 120
 /** Another series' numbers where its posterWide.json gives them (characters.ts WideLayout). */
 const wideFit = computed(() => ({ ...DAWN_WIDE, ...wideLayout.value?.wide }));
 /** Seen by itself it fills the panel edge to edge with its cut posterWhole.webp, which lies on it in parts of its width
- *  (both are the 8K poster from its top to the same depth: docs/assets/dawn-poster/build_whole.py); a panel wider than
- *  the cut loses WHOLE_CUT.above of what is cut off from its top, the rest from its foot. 锚定黎明's. */
-const DAWN_WHOLE_CUT = { left: 1114 / 7680, width: 4800 / 7680, ratio: 2400 / 1515, above: 0.25, fit: "cover" as "cover" | "contain" };
+ *  (both are the 8K poster from its top to the same depth: docs/assets/dawn-poster/build_whole.py), and `top` of its
+ *  height down from the picture's top (好戏开场's PV and cut lose the strip the official watermark is in); a panel wider
+ *  than the cut loses WHOLE_CUT.above of what is cut off from its top, the rest from its foot. 锚定黎明's. */
+const DAWN_WHOLE_CUT = { left: 1114 / 7680, width: 4800 / 7680, top: 0, ratio: 2400 / 1515, above: 0.25, fit: "cover" as "cover" | "contain" };
 const wholeCut = computed(() => ({ ...DAWN_WHOLE_CUT, ...wideLayout.value?.whole }));
 /** Where the cut lies on the panel `g`: covering it, or with `fit` "contain" all of it on it (a PV's whole picture), the
  *  panel's ground in the bars. */
@@ -630,7 +631,7 @@ function cutOn(g: { width: number; height: number }, c: typeof DAWN_WHOLE_CUT) {
 }
 const wholeBox = computed(() => {
   const c = wholeCut.value;
-  return { left: `${c.left * 100}%`, width: `${c.width * 100}%`, aspectRatio: String(c.ratio) };
+  return { left: `${c.left * 100}%`, top: `${c.top * 100}%`, width: `${c.width * 100}%`, aspectRatio: String(c.ratio) };
 });
 const infoEl = ref<HTMLElement>();
 /** Where it lies on the page (`d` below the page's top), how high down to its lettering (`h`), where it has faded out
@@ -671,7 +672,7 @@ function placeWide() {
   // The cut covers the panel, or lies whole on it; the picture goes where the cut lies on it.
   const { cw, cx, cy } = cutOn(g, WHOLE_CUT), pw = cw / WHOLE_CUT.width;
   const s = Math.round(side - g.left), r = Math.round(info.getBoundingClientRect().left - g.left - s - TITLE_AT.clear - TITLE_AT.keys);
-  const at = { x, y, d, f, h: Math.round(h), w, s, r, wx: Math.round(cx - WHOLE_CUT.left * pw - x), wy: Math.round(cy - y), wk: Math.round((pw / w) * 10000) / 10000 };
+  const at = { x, y, d, f, h: Math.round(h), w, s, r, wx: Math.round(cx - WHOLE_CUT.left * pw - x), wy: Math.round(cy - WHOLE_CUT.top * (pw / WIDE.pic) - y), wk: Math.round((pw / w) * 10000) / 10000 };
   const was = wideAt.value;
   if (!was || (Object.keys(at) as (keyof typeof at)[]).some((k) => was[k] !== at[k])) wideAt.value = at;
 }
@@ -702,6 +703,7 @@ const wideStyle = computed(() => {
   const fade = { "--fade-in": `${Math.round(a.h * 0.08)}px`, "--fade-solid": `${a.f - Math.round(a.h * 0.36)}px`, "--fade-half": `${a.f - Math.round(a.h * 0.15)}px`, "--fade-end": `${a.f}px` };
   return {
     left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, aspectRatio: String(wideFit.value.pic), "--drop": `${a.d}px`, ...fade,
+    "--cut-top": `${wholeCut.value.top * 100}%`,
     "--wx": `${a.wx}px`, "--wy": `${a.wy}px`, "--wk": a.wk,
   };
 });
@@ -1744,6 +1746,18 @@ onBeforeUnmount(() => {
   inset: 0;
   transform-origin: 38% 30%;
   animation: wide-drift 26s ease-in-out infinite alternate;
+}
+/* While the cut is seen by itself, the picture above its top (`--cut-top`) stays off the panel; it comes down as the
+ * picture goes back to its place. */
+.wide-page {
+  transition: clip-path 700ms var(--ease-out) 200ms;
+}
+.wide-ground.whole .wide-page {
+  clip-path: inset(var(--cut-top, 0%) 0 0 0);
+  transition: none;
+}
+.calm .wide-page {
+  transition: none;
 }
 .wide-pic {
   position: absolute;

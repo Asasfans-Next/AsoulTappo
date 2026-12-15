@@ -35,9 +35,11 @@ describe("skins", () => {
     const c = characters["嘉然好戏开场"]!;
     expect(c.posterWide && c.posterWhole && c.wideFilm).toBeTruthy();
     expect(c.wideLayout?.look).toBe("circus");
-    // The PV ends on the cut, which is the whole 16:9 picture: the layout's cut and the picture's lettering say so.
+    // The PV ends on the cut: the 16:9 picture without its top 104 of 1080 rows, where the official watermark lies in
+    // the PV. The layout's cut and the picture's lettering say so.
     expect(c.wideLayout?.whole).toMatchObject({ left: 0, width: 1 });
-    expect(c.wideLayout!.whole!.ratio).toBeCloseTo(16 / 9, 3);
+    expect(c.wideLayout!.whole!.ratio).toBeCloseTo(1920 / 976, 3);
+    expect(c.wideLayout!.whole!.top).toBeCloseTo(104 / 1080, 3);
     expect(c.posterTitle?.whole).toHaveLength(3);
     expect(Object.values(characters).filter((c) => c.wideFilm).map((c) => c.name)).toEqual(["嘉然好戏开场"]);
     // Its members' skins lend nothing of it to their members.
