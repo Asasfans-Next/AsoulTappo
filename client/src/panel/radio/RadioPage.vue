@@ -183,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 .back { align-self: flex-start; width: 28px; padding: 0; justify-content: center; }
 .cover-layer { position: absolute; inset: 0; z-index: 5; }
 .side-layer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; }
-.toast { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 8; }
+.toast { position: absolute; left: 0; right: 0; bottom: 12px; width: max-content; max-width: 90%; margin: 0 auto; z-index: 8; }
 .radio-cover-enter-active, .radio-cover-leave-active { transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .radio-cover-enter-from, .radio-cover-leave-to { opacity: 0; transform: translateY(16px); }
 .radio-side-enter-active, .radio-side-leave-active { transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease; }
