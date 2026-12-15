@@ -52,6 +52,7 @@ import CardHand from "./CardHand.vue";
 import CollectionRows from "./CollectionRows.vue";
 import Standee from "./Standee.vue";
 import StageFilm from "./StageFilm.vue";
+import { dropStageSource, holdStageSource } from "./stageSource";
 import { playCardVideo, vCardSound } from "../audio/cardSound";
 import type { Plate } from "../pet/plates";
 import { JITTER_MS, JITTER_SLICES, jitterKeyframes } from "./titleJitter";
@@ -120,14 +121,20 @@ const titleCut = computed(() => {
 const titleArt = computed(() => titleCut.value?.src ?? "");
 /** The flames off a title drawn burning, played under it. */
 const titleFlame = computed(() => titleCut.value?.flame ?? "");
-/** The landscape key visual of a featured skin's series, where one has it: it lies over the whole panel. */
-const wideArt = computed(() => {
+/** The featured skin keeping its series' landscape key visual, where one has it. */
+const wideSkin = computed(() => {
   for (const item of items.value) {
-    const src = item.kind === "character" ? getCharacter(item.ref)?.posterWide : undefined;
-    if (src) return src;
+    const c = item.kind === "character" ? getCharacter(item.ref) : undefined;
+    if (c?.posterWide) return c;
   }
-  return "";
+  return undefined;
 });
+/** The landscape key visual of a featured skin's series, where one has it: it lies over the whole panel. */
+const wideArt = computed(() => wideSkin.value?.posterWide ?? "");
+/** How it lies there, where it is not 锚定黎明's. */
+const wideLayout = computed(() => wideSkin.value?.wideLayout);
+/** The series' PV, played where the cut lies as the pool opens. */
+const wideFilmArt = computed(() => wideSkin.value?.wideFilm ?? "");
 const wide = computed(() => !!wideArt.value);
 /** The cut of it that fills the whole panel while the pool opens on it, from the same skin. */
 const wholeArt = computed(() => {
@@ -143,8 +150,11 @@ const stacked = ref(false);
 const wideTitle = computed(() => wide.value && !stacked.value);
 /** What the pool keys stand on. */
 const keysGround = computed<"paper" | "poster" | "night">(() => (night.value ? "night" : wideTitle.value ? "poster" : "paper"));
-/** The key visual's night and mist, for the pool keys on it (`.on-poster`): 锚定黎明's. */
-const WIDE_TINT = { "--poster-dark": "rgb(16 16 42)", "--poster-mist": "rgb(192 178 242)" };
+/** The key visual's night and mist, for the pool keys on it (`.on-poster`): 锚定黎明's, or the circus' red velvet and
+ *  warm light (好戏开场). */
+const DAWN_TINT = { "--poster-dark": "rgb(16 16 42)", "--poster-mist": "rgb(192 178 242)" };
+const CIRCUS_TINT = { "--poster-dark": "rgb(46 9 14)", "--poster-mist": "rgb(255 214 170)" };
+const WIDE_TINT = computed(() => (wideLayout.value?.look === "circus" ? CIRCUS_TINT : DAWN_TINT));
 /** A stage's night and the light of its title's fire, for the pool keys on it: Aulos'. */
 const NIGHT_TINT = { "--poster-dark": "rgb(10 10 11)", "--poster-mist": "rgb(255 150 70)" };
 const washArt = computed(() => {
@@ -603,12 +613,24 @@ const groundBox = computed(() => {
 // middle of the item on show, by at most WIDE.deep of its height, and its night goes on above it (.wide-sky). The file
 // goes on below (WIDE.pic, build_poster.py) and fades into the paper just above 锚定黎明's desk, WIDE.foot of the way down
 // the item on show.
-const WIDE = { ratio: 2000 / 789, pic: 2000 / 911, first: 0.235, clear: 120, tall: 0.6, deep: 0.3, foot: 0.82 };
+const DAWN_WIDE = { ratio: 2000 / 789, pic: 2000 / 911, first: 0.235, clear: 120, tall: 0.6, deep: 0.3, foot: 0.82 };
+/** Another series' numbers where its posterWide.json gives them (characters.ts WideLayout). */
+const wideFit = computed(() => ({ ...DAWN_WIDE, ...wideLayout.value?.wide }));
 /** Seen by itself it fills the panel edge to edge with its cut posterWhole.webp, which lies on it in parts of its width
  *  (both are the 8K poster from its top to the same depth: docs/assets/dawn-poster/build_whole.py); a panel wider than
  *  the cut loses WHOLE_CUT.above of what is cut off from its top, the rest from its foot. 锚定黎明's. */
-const WHOLE_CUT = { left: 1114 / 7680, width: 4800 / 7680, ratio: 2400 / 1515, above: 0.25 };
-const wholeBox = { left: `${WHOLE_CUT.left * 100}%`, width: `${WHOLE_CUT.width * 100}%` };
+const DAWN_WHOLE_CUT = { left: 1114 / 7680, width: 4800 / 7680, ratio: 2400 / 1515, above: 0.25, fit: "cover" as "cover" | "contain" };
+const wholeCut = computed(() => ({ ...DAWN_WHOLE_CUT, ...wideLayout.value?.whole }));
+/** Where the cut lies on the panel `g`: covering it, or with `fit` "contain" all of it on it (a PV's whole picture), the
+ *  panel's ground in the bars. */
+function cutOn(g: { width: number; height: number }, c: typeof DAWN_WHOLE_CUT) {
+  const cw = c.fit === "contain" ? Math.min(g.width, g.height * c.ratio) : Math.max(g.width, g.height * c.ratio), ch = cw / c.ratio;
+  return { cw, ch, cx: (g.width - cw) / 2, cy: (g.height - ch) * c.above };
+}
+const wholeBox = computed(() => {
+  const c = wholeCut.value;
+  return { left: `${c.left * 100}%`, width: `${c.width * 100}%`, aspectRatio: String(c.ratio) };
+});
 const infoEl = ref<HTMLElement>();
 /** Where it lies on the page (`d` below the page's top), how high down to its lettering (`h`), where it has faded out
  *  (`f`, from its top), where the sidebar ends (`s`), how wide the title may be (`r`), and how it is moved and scaled from
@@ -625,8 +647,13 @@ function placeWide() {
   }
   const g = floor.getBoundingClientRect();
   if (!g.width || !g.height) return;
+  const WIDE = wideFit.value, WHOLE_CUT = wholeCut.value;
   stacked.value = getComputedStyle(stage).flexDirection !== "row";
-  const side = stage.closest(".face")?.querySelector(".side")?.getBoundingClientRect().right ?? stage.getBoundingClientRect().left;
+  // The sidebar's place on the page, not where it has slid to while the key visual is seen by itself (MainPanel.vue).
+  const sideEl = stage.closest(".face")?.querySelector<HTMLElement>(".side");
+  const side = sideEl
+    ? sideEl.getBoundingClientRect().right - new DOMMatrixReadOnly(getComputedStyle(sideEl).transform).m41
+    : stage.getBoundingClientRect().left;
   const face = side - g.left + WIDE.clear;
   const w = Math.round(Math.max(g.height * WIDE.tall * WIDE.ratio, (g.width - face) / (1 - WIDE.first)));
   const up = Math.round(scroller?.scrollTop ?? 0), h = w / WIDE.ratio, hero = plateEl.value;
@@ -639,9 +666,8 @@ function placeWide() {
   // Where it has faded into the paper, from its top.
   const f = at0 === null ? Math.round(h) : Math.round(Math.min(w / WIDE.pic, Math.max(h * 0.8, at0 + hero!.offsetHeight * WIDE.foot - d)));
   const x = Math.round(face - w * WIDE.first), y = d - up;
-  // The cut covers the panel; the picture goes where the cut lies on it.
-  const cw = Math.max(g.width, g.height * WHOLE_CUT.ratio), ch = cw / WHOLE_CUT.ratio, pw = cw / WHOLE_CUT.width;
-  const cx = (g.width - cw) / 2, cy = (g.height - ch) * WHOLE_CUT.above;
+  // The cut covers the panel, or lies whole on it; the picture goes where the cut lies on it.
+  const { cw, cx, cy } = cutOn(g, WHOLE_CUT), pw = cw / WHOLE_CUT.width;
   const s = Math.round(side - g.left), r = Math.round(info.getBoundingClientRect().left - g.left - s - TITLE_AT.clear - TITLE_AT.keys);
   const at = { x, y, d, f, h: Math.round(h), w, s, r, wx: Math.round(cx - WHOLE_CUT.left * pw - x), wy: Math.round(cy - y), wk: Math.round((pw / w) * 10000) / 10000 };
   const was = wideAt.value;
@@ -662,7 +688,7 @@ const TITLE_AT = { clear: 40, top: 30, keys: 24 };
 const titleStyle = computed(() => {
   const a = wideAt.value;
   return {
-    ...WIDE_TINT,
+    ...WIDE_TINT.value,
     "--title-ratio": String(titleCut.value?.ratio ?? 900 / 352),
     ...(a ? { left: `${a.s + TITLE_AT.clear}px`, top: `${a.y - a.d + TITLE_AT.top}px`, maxWidth: `${Math.max(0, a.r)}px` } : {}),
   };
@@ -672,9 +698,12 @@ const wideStyle = computed(() => {
   if (!a) return undefined;
   // It comes in over its top edge, and fades out over the last part of its height above `f`.
   const fade = { "--fade-in": `${Math.round(a.h * 0.08)}px`, "--fade-solid": `${a.f - Math.round(a.h * 0.36)}px`, "--fade-half": `${a.f - Math.round(a.h * 0.15)}px`, "--fade-end": `${a.f}px` };
-  return { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, "--drop": `${a.d}px`, ...fade, "--wx": `${a.wx}px`, "--wy": `${a.wy}px`, "--wk": a.wk };
+  return {
+    left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, aspectRatio: String(wideFit.value.pic), "--drop": `${a.d}px`, ...fade,
+    "--wx": `${a.wx}px`, "--wy": `${a.wy}px`, "--wk": a.wk,
+  };
 });
-const washStyle = computed(() => ({ ...WIDE_TINT, left: `${wideAt.value?.s ?? 0}px` }));
+const washStyle = computed(() => ({ ...WIDE_TINT.value, left: `${wideAt.value?.s ?? 0}px` }));
 /** Stars over the night above the picture's top edge, in parts of .wide-sky. */
 const SKY_STARS = [[14, 34, 7, 1.6], [41, 22, 6, 0.3], [58, 48, 8, 2.4], [77, 28, 6, 1.1], [90, 52, 7, 2.9]]
   .map(([x, y, size, at]) => ({ left: `${x}%`, top: `${y}%`, "--star": `${size}px`, "--at": `${at}s` }));
@@ -689,6 +718,13 @@ function placeTitle() {
   if (!slot || !floor) return;
   const r = slot.getBoundingClientRect(), g = floor.getBoundingClientRect();
   if (!r.width || !g.width) return;
+  const on = titleCut.value?.whole;
+  if (on) {
+    // Over its own lettering in the cut, where placeWide lays it: the PV ends on that picture.
+    const { cw, ch, cx, cy } = cutOn(g, wholeCut.value);
+    titleAway.value = { x: g.left + cx + on[0] * cw - r.left, y: g.top + cy + on[1] * ch - r.top, k: (on[2] * cw) / r.width };
+    return;
+  }
   const w = Math.min(Math.max(TITLE.wide, g.width * TITLE.part), g.width - 2 * TITLE.clear), k = w / r.width;
   titleAway.value = { x: g.left + (g.width - w) / 2 - r.left, y: g.bottom - g.height * TITLE.below - r.height * k - r.top, k };
 }
@@ -714,22 +750,96 @@ const titleUnlit = ref(false);
 const titleLighting = ref(false);
 let cues: number[] = [];
 const cue = (ms: number, fn: () => void) => { cues.push(window.setTimeout(fn, ms)); };
+/** The page is coming back from the key visual seen by itself (the dark around a whole cut clears: `.leaving`). */
+const leaving = ref(false);
+let leaveTimer = 0;
 function toPage() {
   for (const t of cues) window.clearTimeout(t);
   cues = [];
+  if (whole.value) {
+    leaving.value = true;
+    window.clearTimeout(leaveTimer);
+    leaveTimer = window.setTimeout(() => (leaving.value = false), LEAVE_MS);
+  }
   window.removeEventListener("keydown", onOpeningKey, true);
-  window.removeEventListener("pointerdown", toPage, true);
+  window.removeEventListener("pointerdown", onOpeningPress, true);
+  filmOff();
   developing.value = titleUnlit.value = titleLighting.value = whole.value = false;
 }
 function onOpeningKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift") return;
+  if (wideFilming.value && !filmSkip) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  toPage();
+  onOpeningPress();
+}
+function onOpeningPress() {
+  if (!wideFilming.value) toPage();
+  else if (filmSkip) filmDone();
+}
+
+// A series with a PV (characters.ts `wideFilm`) opens on it instead, where the cut lies over the whole panel, with its
+// sound: the first time ever (settings.openingsSeen) it may be cut short only from FILM_SKIP_S into it, later at once.
+// It ends on the cut itself, its lettering drawn in, so the title comes up over that lettering, and the page comes back
+// FILM_HOLD_MS later as it does after the picture develops. If it does not start playing within FILM_STALL_MS, or will
+// not play, the picture is there under it. With motion reduced, or the stage muted (settings.stageMuted, the Aulos
+// pool's key), the picture develops instead; hiding the page cuts it short as it does the picture's opening.
+const FILM_SKIP_S = 10;
+const FILM_HOLD_MS = 700;
+const FILM_STALL_MS = 10_000;
+/** How long the dark around a whole cut takes to clear as the page comes back. */
+const LEAVE_MS = 1200;
+/** The PV is up, and where it plays from (read whole first where the shell serves no byte ranges: stageSource.ts). */
+const wideFilming = ref(false);
+const wideFilmSrc = ref("");
+let filmHeld = "";
+let filmStall = 0;
+let filmSkip = false;
+function filmStart(): boolean {
+  const src = wideFilmArt.value, skin = wideSkin.value?.name;
+  if (!src || !skin || reducedMotion.value || settings.stageMuted) return false;
+  whole.value = titleUnlit.value = wideFilming.value = true;
+  filmSkip = settings.openingsSeen.includes(skin);
+  filmHeld = src;
+  const from = holdStageSource(src);
+  if (typeof from === "string") wideFilmSrc.value = from;
+  else void from.then((url) => { if (filmHeld === src) wideFilmSrc.value = url; }, filmDone);
+  filmStall = window.setTimeout(filmDone, FILM_STALL_MS);
+  window.addEventListener("keydown", onOpeningKey, true);
+  window.addEventListener("pointerdown", onOpeningPress, true);
+  return true;
+}
+function filmPlaying() {
+  window.clearTimeout(filmStall);
+  filmStall = 0;
+}
+function filmTime(e: Event) {
+  if ((e.target as HTMLVideoElement).currentTime >= FILM_SKIP_S) filmSkip = true;
+}
+function filmEnded() {
+  const skin = wideSkin.value?.name;
+  if (skin && !settings.openingsSeen.includes(skin)) settings.openingsSeen = [...settings.openingsSeen, skin];
+  filmDone();
+}
+/** The PV is over, played through or cut short: the cut under it is the same picture. */
+function filmDone() {
+  if (!wideFilming.value) return;
+  filmOff();
+  titleUnlit.value = false;
+  cue(FILM_HOLD_MS, toPage);
+}
+function filmOff() {
+  window.clearTimeout(filmStall);
+  filmStall = 0;
+  if (filmHeld) dropStageSource(filmHeld);
+  filmHeld = "";
+  wideFilming.value = false;
+  wideFilmSrc.value = "";
 }
 function openStart() {
   if (!wide.value || !developReady.value || developed.has(props.banner.id)) return;
   developed.add(props.banner.id);
+  if (filmStart()) return;
   whole.value = developing.value = titleUnlit.value = true;
   cue(OPENING.title, () => {
     titleUnlit.value = false;
@@ -738,7 +848,7 @@ function openStart() {
   cue(OPENING.clear, () => (developing.value = false));
   cue(OPENING.over, toPage);
   window.addEventListener("keydown", onOpeningKey, true);
-  window.addEventListener("pointerdown", toPage, true);
+  window.addEventListener("pointerdown", onOpeningPress, true);
 }
 watch([developReady, wide], ([ready]) => { if (ready) openStart(); else toPage(); }, { immediate: true });
 // The sidebar, the balance and the action bar go out of the way meanwhile (MainPanel.vue, ResonancePage.vue).
@@ -770,6 +880,7 @@ onBeforeUnmount(() => {
   if (wide.value || night.value) ground.banner = false;
 });
 onBeforeUnmount(toPage);
+onBeforeUnmount(() => window.clearTimeout(leaveTimer));
 
 // A title drawn for a digital jitter jolts with one now and then once it is lit and in its place: not while the pool
 // opens on the key visual, nor with motion reduced; it holds still while the stage does.
@@ -953,7 +1064,8 @@ onBeforeUnmount(() => {
         <Teleport defer to=".page-ground">
           <Transition name="ground" appear :css="!reducedMotion">
             <div
-              v-if="there" ref="spreadEl" class="wide-ground" :class="{ whole, halt: !playing, calm: reducedMotion }"
+              v-if="there" ref="spreadEl" class="wide-ground"
+              :class="[{ whole, leaving, halt: !playing, calm: reducedMotion }, wideLayout?.look ? `look-${wideLayout.look}` : '']"
               aria-hidden="true"
             >
               <div class="wide-art" :style="wideStyle">
@@ -969,6 +1081,10 @@ onBeforeUnmount(() => {
                   </div>
                   <div v-if="wholeArt" class="whole-art" :style="wholeBox">
                     <img :src="wholeArt" alt="" draggable="false" />
+                    <video
+                      v-if="wideFilming && wideFilmSrc" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
+                      disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmDone"
+                    ></video>
                     <i class="leak violet"></i>
                     <i class="leak milk"></i>
                   </div>
@@ -1632,6 +1748,59 @@ onBeforeUnmount(() => {
 .wide-ground.whole .whole-art {
   opacity: 1;
   transition: none;
+}
+/* The series' PV, over the cut and the same size: it ends on that picture. */
+.whole-film {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+/* 好戏开场's circus: over the picture's top edge the tent's red velvet instead of 锚定黎明's night (its top edge's colours,
+ * sampled from posterWide.webp, darkening upward), and none of that night's stars and violet light. The cut is the PV's
+ * last picture, so nothing lies over it, and it holds still while it is seen by itself, the title on its lettering. */
+.look-circus .star,
+.look-circus .leak {
+  display: none;
+}
+.look-circus .wide-sky {
+  background:
+    linear-gradient(180deg, rgb(30 4 7 / 0.92), rgb(30 4 7 / 0.35) 75%),
+    linear-gradient(90deg, rgb(60 3 3) 0%, rgb(76 8 7) 10%, rgb(39 9 8) 20%, rgb(176 74 45) 30%, rgb(197 86 49) 40%,
+      rgb(184 93 40) 50%, rgb(215 145 99) 60%, rgb(249 189 138) 70%, rgb(109 48 33) 80%, rgb(98 25 15) 90%, rgb(78 6 7) 100%);
+}
+.look-circus .whole-art::after {
+  content: none;
+}
+.look-circus.whole .wide-move {
+  animation: none;
+}
+/* Its PV and the cut lie whole on the panel (posterWide.json `fit`), in the dark of the tent above and below, which
+ * clears through the tent's red as the picture goes back to its place, not grey over the paper; its velvet over the
+ * picture's top edge comes back as it goes. */
+.look-circus.whole {
+  background-color: rgb(20 5 8);
+}
+.look-circus.leaving {
+  animation: curtain-out 1100ms var(--ease-out) both;
+}
+@keyframes curtain-out {
+  0% { background-color: rgb(20 5 8); }
+  35% { background-color: rgb(124 36 34 / 0.92); }
+  100% { background-color: rgb(124 36 34 / 0); }
+}
+.look-circus .wide-sky {
+  transition: opacity 600ms var(--ease-out) 400ms;
+}
+.look-circus.whole .wide-sky {
+  opacity: 0;
+  transition: none;
+}
+/* With the stage muted it develops instead, out of warm paper rather than 锚定黎明's violet. */
+.look-circus .develop {
+  background: radial-gradient(120% 90% at 40% 24%, rgb(255 228 204), var(--c-50) 72%);
 }
 .wide-art {
   transform-origin: 0 0;

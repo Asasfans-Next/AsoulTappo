@@ -14,7 +14,9 @@
 // skin's full-length picture, standing on the stage while the skin is on show.
 // posterWide.webp is a series' landscape key visual instead, spread over the whole stage of a limited pool featuring the
 // skin, behind the paper, and posterWhole.webp a cut of it that fills the whole panel while the pool opens on it; a
-// series keeps them in one of its skins' folders.
+// series keeps them in one of its skins' folders. posterWide.json lays out a key visual other than 锚定黎明's
+// (WideLayout), and wideFilm.mp4 is the series' PV, played where posterWhole lies as the pool opens and ending on that
+// picture (panel/BannerStage.vue).
 import { memberNameOf } from "./characterMeta";
 import type { StageCamera } from "./panel/stageCamera";
 
@@ -49,9 +51,21 @@ const loops = import.meta.glob("./assets/characters/*/formLoop.json", { eager: t
 /** What the lettering of the title cut out of a skin's poster (posterTitle.webp) reads, its width over its height, and
  *  whether it jitters. */
 const posterTitles = import.meta.glob("./assets/characters/*/posterTitle.json", { eager: true, import: "default" }) as
-  Record<string, { text: string; ratio?: number; jitter?: boolean }>;
+  Record<string, { text: string; ratio?: number; jitter?: boolean; whole?: [number, number, number] }>;
+
+/** How a series' key visual lies on its pool's stage, where it is not 锚定黎明's (panel/BannerStage.vue's WIDE and
+ *  WHOLE_CUT say what each number is). `look` names the light laid over it: without it, 锚定黎明's violet night. */
+export interface WideLayout {
+  wide?: { ratio?: number; pic?: number; first?: number; clear?: number; tall?: number; deep?: number; foot?: number };
+  whole?: { left?: number; width?: number; ratio?: number; above?: number; fit?: "cover" | "contain" };
+  look?: "circus";
+}
 const pvs = import.meta.glob("./assets/characters/*/pv.mp4", { eager: true, query: "?url", import: "default" }) as
   Record<string, string>;
+const wideFilms = import.meta.glob("./assets/characters/*/wideFilm.mp4", { eager: true, query: "?url", import: "default" }) as
+  Record<string, string>;
+const wideLayouts = import.meta.glob("./assets/characters/*/posterWide.json", { eager: true, import: "default" }) as
+  Record<string, WideLayout>;
 const stages = import.meta.glob("./assets/characters/*/stage.mp4", { eager: true, query: "?url", import: "default" }) as
   Record<string, string>;
 /** The cameras load when a stage first plays: each is a number per frame of its clip. */
@@ -80,8 +94,9 @@ export interface CharacterAssets {
   poster?: string;
   /** The title cut out of that poster, and what its lettering reads: a limited pool of that name shows it as its title.
    *  `jitter`: drawn for a digital jitter, it jolts with one now and then (panel/titleJitter.ts). `flame`: an animation
-   *  of the flames off its lines, the same size, played under it. */
-  posterTitle?: { src: string; text: string; ratio?: number; jitter?: boolean; flame?: string };
+   *  of the flames off its lines, the same size, played under it. `whole`: where the lettering lies on posterWhole.webp
+   *  (left, top and width in parts of it), drawn into that picture as its series' PV ends on it. */
+  posterTitle?: { src: string; text: string; ratio?: number; jitter?: boolean; flame?: string; whole?: readonly [number, number, number] };
   /** A clip of the skin's official PV, played where its poster spreads before the poster comes in. Its own folder only. */
   pv?: string;
   /** A whole stage video of its series: over the whole panel as its pool opens, then where its poster spreads, cut by
@@ -93,6 +108,10 @@ export interface CharacterAssets {
   posterWide?: string;
   /** A cut of that key visual filling the whole panel while the pool opens on it. Its own folder only. */
   posterWhole?: string;
+  /** How that key visual lies on the stage, where it is not 锚定黎明's. Its own folder only. */
+  wideLayout?: WideLayout;
+  /** The series' PV, played where the cut lies as the pool opens, with its sound, ending on the cut. Its own folder only. */
+  wideFilm?: string;
 }
 
 /** A member singing alone in a stage video, `from` to `to` seconds into it: the skin of hers whose standee is on show
@@ -128,6 +147,8 @@ function build(): Record<string, CharacterAssets> {
     const loop = loops[`./assets/characters/${name}/formLoop.json`];
     const title = posterTitles[`./assets/characters/${name}/posterTitle.json`];
     const pv = pvs[`./assets/characters/${name}/pv.mp4`];
+    const wideFilm = wideFilms[`./assets/characters/${name}/wideFilm.mp4`];
+    const wideLayout = wideLayouts[`./assets/characters/${name}/posterWide.json`];
     const stage = stages[`./assets/characters/${name}/stage.mp4`];
     const stageCamera = stageCameras[`./assets/characters/${name}/stage.json`];
     if (!f.bgImage || !f.keyboardImage || !f.mouseImage) continue;
@@ -142,12 +163,14 @@ function build(): Record<string, CharacterAssets> {
       leftClick: f.leftClickImage ?? f.mouseImage,
       rightClick: f.rightClickImage ?? f.mouseImage,
       ...(own.poster ? { poster: own.poster } : {}),
-      ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}) } } : {}),
+      ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}), ...(title.whole ? { whole: title.whole } : {}) } } : {}),
       ...(pv ? { pv } : {}),
       ...(stage && stageCamera ? { stage: { src: stage, camera: stageCamera, solos: STAGE_SOLOS[name] ?? [] } } : {}),
       ...(own.standee ? { standee: own.standee } : {}),
       ...(own.posterWide ? { posterWide: own.posterWide } : {}),
       ...(own.posterWhole ? { posterWhole: own.posterWhole } : {}),
+      ...(own.posterWide && wideLayout ? { wideLayout } : {}),
+      ...(own.posterWhole && wideFilm ? { wideFilm } : {}),
       ...(own.formImage ? {
         form: {
           bg: own.formImage,

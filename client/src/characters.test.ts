@@ -22,7 +22,7 @@ describe("skins", () => {
   });
   it("keep the poster's title lettering with what it reads", () => {
     expect(Object.values(characters).filter((c) => c.posterTitle).map((c) => [c.name, c.posterTitle!.text]))
-      .toEqual([["嘉然Aulos", "Aulos"], ["心宜2026生日", "心之轨迹"]]);
+      .toEqual([["嘉然Aulos", "Aulos"], ["嘉然好戏开场", "好戏开场"], ["心宜2026生日", "心之轨迹"]]);
     expect(characters["心宜2026生日"]!.posterTitle!.src).toBeTruthy();
     // The Aulos lettering is wider than the slot's default; it says how much. It is drawn for a digital jitter.
     expect(characters["嘉然Aulos"]!.posterTitle!.ratio).toBeGreaterThan(1);
@@ -30,8 +30,18 @@ describe("skins", () => {
     // It is drawn burning, its flames playing under it.
     expect(Object.values(characters).filter((c) => c.posterTitle?.flame).map((c) => c.name)).toEqual(["嘉然Aulos"]);
   });
-  it("keep no landscape key visual while the Aulos series' poster is still being drawn", () => {
-    expect(Object.values(characters).filter((c) => c.posterWide || c.posterWhole).map((c) => c.name)).toEqual([]);
+  it("keep 好戏开场's landscape key visual, its layout and its PV with the series' first skin", () => {
+    expect(Object.values(characters).filter((c) => c.posterWide || c.posterWhole).map((c) => c.name)).toEqual(["嘉然好戏开场"]);
+    const c = characters["嘉然好戏开场"]!;
+    expect(c.posterWide && c.posterWhole && c.wideFilm).toBeTruthy();
+    expect(c.wideLayout?.look).toBe("circus");
+    // The PV ends on the cut, which is the whole 16:9 picture: the layout's cut and the picture's lettering say so.
+    expect(c.wideLayout?.whole).toMatchObject({ left: 0, width: 1 });
+    expect(c.wideLayout!.whole!.ratio).toBeCloseTo(16 / 9, 3);
+    expect(c.posterTitle?.whole).toHaveLength(3);
+    expect(Object.values(characters).filter((c) => c.wideFilm).map((c) => c.name)).toEqual(["嘉然好戏开场"]);
+    // Its members' skins lend nothing of it to their members.
+    expect(characters["嘉然"]!.posterWide).toBeUndefined();
   });
   it("keep a clip of the official PV to the skin whose folder has one, and to no skin borrowing its member's", () => {
     expect(Object.values(characters).filter((c) => c.pv).map((c) => c.name)).toEqual(["心宜2026生日"]);
