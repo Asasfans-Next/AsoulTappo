@@ -11,7 +11,7 @@ from app.manifest import Manifest
 from app.park import POOL, Park
 from app.park_scratch import BLANK, ParkScratch, mean_return, roll, symbols, top_symbols
 from app.store import Store, day_of
-from fixtures import Clock, SeqRng, tiny_manifest
+from fixtures import Clock, SeqRng, assert_pong, tiny_manifest
 
 TOKEN = "park-scratch-token-00001"
 OTHER = "park-scratch-token-00002"
@@ -660,7 +660,7 @@ def test_the_room_sees_a_big_win_once(api):
         assert a.receive_json() == expected and b.receive_json() == expected
         for ws in (a, b):
             ws.send_json({"type": "ping"})
-            assert ws.receive_json() == {"type": "pong"}
+            assert_pong(ws.receive_json())
 
 
 # ----------------------------------------------------------------------- history

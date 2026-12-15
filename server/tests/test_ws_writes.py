@@ -12,6 +12,7 @@ from starlette.routing import WebSocketRoute
 from app import ws_writes
 from app.main import app as server_app
 from app.ws_writes import CoalesceWebSocketWrites, CoalescingTransport
+from fixtures import assert_pong
 
 
 class Transport:
@@ -193,7 +194,7 @@ def test_the_server_apps_websockets_reach_the_coalescing_with_uvicorns_own_send(
         try:
             async with websockets.connect(f"ws://127.0.0.1:{port}/ws") as client:
                 await client.send(json.dumps({"type": "ping"}))
-                assert json.loads(await client.recv()) == {"type": "pong"}
+                assert_pong(json.loads(await client.recv()))
         finally:
             server.should_exit = True
             await task

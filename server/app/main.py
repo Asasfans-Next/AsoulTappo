@@ -39,6 +39,7 @@ from . import feedback
 from .duel import Duels
 from . import guard as guard_file
 from .game import Game, GameError, PlayerId, player_id_for, showcase_size
+from .listen import Listen, server_ms
 from .manifest import Manifest, find_packs_dir
 from . import notice as notices
 from .notice import Notice, OUTDATED_MESSAGE, ReleasePolicy, version_key
@@ -47,6 +48,7 @@ from .models import (
     DdzCounterMsg, DdzEmoteMsg, DdzHelloMsg, DdzQueueMsg, DdzSitMsg, DdzWatchMsg,
     DndMsg, DuelAnswerMsg, DuelInviteMsg, DuelThrowMsg, EmoteBroadcast, EmoteMsg, ErrorMsg, JoinedMsg, JoinMsg,
     KickMsg, LeaveMsg, Member, MemberJoinedMsg, MotionMsg, PoseMsg, MotionSubscribeMsg, PingMsg, PokeMsg, DrinkMsg, PongMsg, ProfileMsg,
+    ListenJoinMsg, ListenLeaveMsg, ListenRequestMsg, ListenWithdrawMsg,
     ProfileReply, RoomInfo, RoomInfoMsg, ScratchBroadcast, SetPublicMsg, SetNameMsg, StateBroadcast, StateMsg, TapMsg, parse_client_text,
 )
 from .moderation import Blocklist
@@ -1238,6 +1240,9 @@ def api_info() -> dict:
     info = {"accountLogin": accounts is not None, "mainApi": MAIN_API_URL or None}
     if pack_base:
         info["packBase"] = pack_base
+    fm_api = os.environ.get("ASOULTAPPO_FM_API", "").strip().rstrip("/")
+    if fm_api:
+        info["fmApi"] = fm_api
     return info
 
 
@@ -1951,7 +1956,24 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 continue
 
             if isinstance(msg, PingMsg):  # keepalive, allowed before join
-                await send(PongMsg().model_dump())
+                await send(PongMsg(serverMs=server_ms()).model_dump())
+                continue
+
+            if isinstance(msg, (ListenJoinMsg, ListenLeaveMsg, ListenRequestMsg, ListenWithdrawMsg)):
+                if not peer or not peer.listen:
+                    continue
+                listen = manager.rooms[room_id].listen
+                code = None
+                if isinstance(msg, ListenJoinMsg):
+                    listen.join(peer.id)
+                elif isinstance(msg, ListenLeaveMsg):
+                    listen.leave(peer.id)
+                elif isinstance(msg, ListenRequestMsg):
+                    code = listen.request(peer.id, msg.performanceId, msg.durationMs)
+                else:
+                    code = listen.withdraw(peer.id, msg.entryId)
+                if code:
+                    await send({"type": "listen_error", "code": code})
                 continue
 
             if isinstance(msg, DdzHelloMsg):
@@ -2062,7 +2084,15 @@ async def ws_endpoint(ws: WebSocket) -> None:
                         joined["features"].append("ddz_watch")
                     # The newcomer's cheer bar starts as the room's stands.
                     joined["cheer"] = {k: v for k, v in manager.cheer_state(manager.rooms[room_id]).items() if k != "type"}
+                if msg.listen:
+                    joined.setdefault("features", []).append("listen")
                 await send(joined)
+                if msg.listen and peer.active:
+                    room = manager.rooms[room_id]
+                    if room.listen is None:
+                        room.listen = Listen(room.broadcast_listen)
+                    peer.listen = True
+                    peer.enqueue(room.listen.state())
                 await manager.broadcast(
                     room_id, MemberJoinedMsg(member=_member(peer)).model_dump(), exclude=peer.id)
                 if prior_info is not None and manager.rooms[room_id].info() != prior_info:

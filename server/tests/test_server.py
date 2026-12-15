@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app, manager
 from app.rooms import MAX_ROOM_SIZE, RoomManager, new_room_id
+from fixtures import assert_pong
 
 
 @pytest.fixture(autouse=True)
@@ -82,7 +83,7 @@ def test_malformed_frames_get_bad_message_and_keep_the_connection():
         ws.send_bytes(b"x")
         assert ws.receive_json()["code"] == "bad_message"
         ws.send_json({"type": "ping"})
-        assert ws.receive_json() == {"type": "pong"}
+        assert_pong(ws.receive_json())
 
 
 def test_room_full_over_websocket():
@@ -158,7 +159,7 @@ def test_ping_pong_even_before_join():
     c = TestClient(app).__enter__()  # single portal/loop for every socket
     with c.websocket_connect("/ws") as ws:
         ws.send_json({"type": "ping"})
-        assert ws.receive_json() == {"type": "pong"}
+        assert_pong(ws.receive_json())
 
 
 def test_tap_totals_accumulate_and_oversized_batch_rejected():

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 import app.main as app_main
 from app.main import app, manager
 from app.rooms import DRINK_INTERVAL, POKE_INTERVAL, POKE_SAME_INTERVAL, PokeRefused, RoomManager
+from fixtures import assert_pong
 
 
 class Sock:
@@ -137,7 +138,7 @@ def test_drinking_goes_over_the_socket_and_is_counted(monkeypatch):
             # The second inside the wait is dropped without an answer.
             b.send_json({'type': 'drink'})
             b.send_json({'type': 'ping'})
-            assert b.receive_json() == {'type': 'pong'}
+            assert_pong(b.receive_json())
             a.send_json({'type': 'ping'})
-            assert a.receive_json() == {'type': 'pong'}
+            assert_pong(a.receive_json())
     assert [k for k in counted if k in ('drink', 'poke')] == ['drink']

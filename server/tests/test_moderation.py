@@ -11,6 +11,7 @@ from app.game import Game
 from app.manifest import Manifest
 from app.moderation import Blocklist, fold, folded
 from app.store import Store
+from fixtures import assert_pong
 
 KEY = {"X-Admin-Key": "admin-secret"}
 TOKEN = "moderation-player-token-01"
@@ -136,7 +137,7 @@ def quiet(*sockets):
     """Nothing else is waiting: the next answer is the ping's."""
     for ws in sockets:
         ws.send_json({"type": "ping"})
-        assert ws.receive_json() == {"type": "pong"}
+        assert_pong(ws.receive_json())
 
 
 def test_admin_routes_need_the_key(api):

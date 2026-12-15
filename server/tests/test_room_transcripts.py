@@ -448,6 +448,7 @@ FRAMES = [
 def test_frames_clients_send_are_answered_as_before(monkeypatch):
     """A connection's frames as clients send them, good and bad: what it is answered, and what the room hears."""
     monkeypatch.setattr(main, "notice", main.Notice())
+    monkeypatch.setattr(main, "server_ms", lambda: 1_800_000_000_000)
 
     async def go():
         mate = main.manager.join("frames-check", "a", "嘉然", Recorder())

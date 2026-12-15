@@ -9,7 +9,7 @@ from app import scratch
 from app.game import DAY_OFFSET, Game, GameError
 from app.manifest import Manifest
 from app.store import Store
-from fixtures import Clock, SeqRng, tiny_manifest
+from fixtures import Clock, SeqRng, assert_pong, tiny_manifest
 
 TOKEN = "scratch-player-token-0001"
 OTHER = "scratch-player-token-0002"
@@ -322,7 +322,7 @@ def test_the_room_sees_a_big_win_once(api):
         # the next message either side gets is the ping's answer, not another announcement
         for ws in (a, b):
             ws.send_json({"type": "ping"})
-            assert ws.receive_json() == {"type": "pong"}
+            assert_pong(ws.receive_json())
 
 
 def test_the_room_hears_nothing_of_a_small_prize(api):
@@ -334,7 +334,7 @@ def test_the_room_hears_nothing_of_a_small_prize(api):
         card = c.post("/api/scratch", headers=H).json()["card"]
         assert c.post("/api/scratch/reveal", json={"card": card["id"]}, headers=H).json()["prize"]["shards"] == 1000
         a.send_json({"type": "ping"})
-        assert a.receive_json() == {"type": "pong"}
+        assert_pong(a.receive_json())
 
 
 def test_a_scratch_emote_can_be_sent_once_it_is_won(api):

@@ -40,6 +40,8 @@ class JoinMsg(_Msg):
     ddzMatch: bool = False
     # The client watches dou dizhu games (with ddzMatch); servers without watching ignore it.
     ddzWatch: bool = False
+    # Show this room's playlist. Becoming a listener takes a separate listen_join.
+    listen: bool = Field(default=False, strict=True)
     # Join only a room that has members now, refused as room_closed otherwise (a client going back to its room on
     # start); servers before it make the room as for any join.
     onlyOpen: bool = False
@@ -47,6 +49,26 @@ class JoinMsg(_Msg):
 
 class LeaveMsg(_Msg):
     type: Literal["leave"] = "leave"
+
+
+class ListenJoinMsg(_Msg):
+    type: Literal["listen_join"] = "listen_join"
+
+
+class ListenLeaveMsg(_Msg):
+    type: Literal["listen_leave"] = "listen_leave"
+
+
+class ListenRequestMsg(_Msg):
+    type: Literal["listen_request"] = "listen_request"
+    # Keep the JSON types intact. Listen checks these after negotiation and answers with listen_error.
+    performanceId: object = None
+    durationMs: object = None
+
+
+class ListenWithdrawMsg(_Msg):
+    type: Literal["listen_withdraw"] = "listen_withdraw"
+    entryId: object = None
 
 
 class TapMsg(_Msg):
@@ -305,6 +327,7 @@ class DdzWatchMsg(_Msg):
 
 ClientMessage = Annotated[
     Union[JoinMsg, LeaveMsg, TapMsg, MotionMsg, PoseMsg, MotionSubscribeMsg, PokeMsg, DrinkMsg, ProfileMsg, EmoteMsg, StateMsg, PingMsg,
+          ListenJoinMsg, ListenLeaveMsg, ListenRequestMsg, ListenWithdrawMsg,
           SetPublicMsg, SetNameMsg, KickMsg, DndMsg, DuelInviteMsg, DuelAnswerMsg, DuelThrowMsg,
           DdzInviteMsg, DdzAnswerMsg, DdzBidMsg, DdzPlayMsg, DdzAutoMsg, DdzAgainMsg, DdzLeaveMsg, DdzQueueMsg,
           DdzOpenMsg, DdzSitMsg, DdzCallMsg, DdzHelloMsg, DdzEmoteMsg, DdzCounterMsg, DdzWatchMsg],
@@ -474,6 +497,7 @@ class DuelOver(BaseModel):
 
 class PongMsg(BaseModel):
     type: Literal["pong"] = "pong"
+    serverMs: int
 
 
 class ErrorMsg(BaseModel):

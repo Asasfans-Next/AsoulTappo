@@ -299,7 +299,7 @@ export type DdzLinkMessage =
    */
   | { type: "ddz_ready"; you: string; base: number | null; waited?: number; table: string | null }
   | { type: "error"; code: string; message: string; reason?: string }
-  | { type: "pong" };
+  | { type: "pong"; serverMs?: number };
 
 /** GET /api/ddz/lobby: what the lobby shows the save. */
 export interface DdzLobby {
@@ -322,6 +322,37 @@ export interface DdzLobby {
   hallSame?: boolean;
 }
 
+/** One request. `by` is the room member id and `at` is the server's Unix time in milliseconds. */
+export interface ListenEntry {
+  id: string;
+  by: string;
+  performanceId: string;
+  durationMs: number;
+  at: number;
+}
+
+/** Sent after `joined` and on each change to everyone who negotiated "listen", including non-listeners. */
+export interface ListenState {
+  type: "listen_state";
+  listeners: string[];
+  /** Playback position is the estimated server time minus `startedAt`, both in Unix milliseconds. */
+  current: { entry: ListenEntry; startedAt: number } | null;
+  /** Waiting requests in order, excluding the current song. */
+  queue: ListenEntry[];
+  serverMs: number;
+}
+
+/** Only to servers that list "listen" in `joined.features`. */
+export type ListenClientMessage =
+  | { type: "listen_join" }
+  | { type: "listen_leave" }
+  /** Listener only. 1–64 ASCII letters, digits, "_" or "-". Duration is an integer from 1000 to 1200000 ms. */
+  | { type: "listen_request"; performanceId: string; durationMs: number }
+  /** The requester's own ListenEntry.id, playing or waiting. */
+  | { type: "listen_withdraw"; entryId: string };
+
+export type ListenErrorCode = "not_listener" | "full" | "too_fast" | "bad_request" | "not_yours";
+
 export type ClientMessage =
   | {
     type: "join"; room: string; nick: string; character: string; token?: string; accountToken?: string; plate?: string;
@@ -335,6 +366,8 @@ export type ClientMessage =
     ddzMatch?: boolean;
     /** This client watches dou dizhu tables and knows watchers; servers without watching ignore it. */
     ddzWatch?: boolean;
+    /** Receive the room playlist. Send listen_join separately to start listening. */
+    listen?: boolean;
     /**
      * Join only a room that has members now: the server refuses with `room_full`, reason `room_closed`, instead of
      * making it. Servers before it make the room as for any join.
@@ -343,6 +376,7 @@ export type ClientMessage =
     motionVersion?: number;
   }
   | { type: "leave" }
+  | ListenClientMessage
   | { type: "tap"; count: number }
   | ({ type: "motion" } & PetMotion)
   | ({ type: "pose" } & Partial<PackedMotion>)
@@ -406,12 +440,15 @@ export type ServerMessage =
   /** Cheer round [round] finished: the shards each paid member got (0 once that save's cheer for the day is used up). */
   | { type: "cheer_done"; round: number; rewards: Record<string, number> }
   | StateUpdate
+  | ListenState
+  | { type: "listen_error"; code: ListenErrorCode }
   | DuelMessage
   | DdzMessage
   /** A member wears emote [key] for `sec` more seconds: a duel's loser. */
   /** reason: why a room_full ends the session (kicked | banned | need_save). */
   | { type: "error"; code: string; message: string; reason?: string }
-  | { type: "pong" };
+  /** Server Unix time in milliseconds for clock synchronization. Older servers omit it. */
+  | { type: "pong"; serverMs?: number };
 
 /**
  * A room's cheer bar: members' paid taps toward `target` this round (a member who left keeps theirs in `total`), each

@@ -1185,14 +1185,14 @@
    "{\"type\":\"error\",\"code\":\"bad_message\",\"message\":\"invalid message\"}",
    "{\"type\":\"error\",\"code\":\"bad_message\",\"message\":\"invalid message\"}",
    "{\"type\":\"joined\",\"room\":\"frames-check\",\"you\":\"00000002\",\"members\":[{\"id\":\"00000001\",\"uid\":null,\"nick\":\"a\",\"character\":\"嘉然\",\"taps\":0,\"motion\":null,\"plate\":null,\"status\":null,\"ddz\":false,\"ddzMatch\":false},{\"id\":\"00000002\",\"uid\":null,\"nick\":\"b\",\"character\":\"嘉然\",\"taps\":0,\"motion\":null,\"plate\":null,\"status\":null,\"ddz\":false,\"ddzMatch\":false}],\"info\":{\"host\":\"00000001\",\"public\":false,\"name\":\"\"}}",
-   "{\"type\":\"pong\"}",
-   "{\"type\":\"pong\"}",
+   "{\"type\":\"pong\",\"serverMs\":1800000000000}",
+   "{\"type\":\"pong\",\"serverMs\":1800000000000}",
    "{\"type\":\"error\",\"code\":\"bad_message\",\"message\":\"invalid message\"}",
    "{\"type\":\"error\",\"code\":\"bad_message\",\"message\":\"invalid message\"}",
    "{\"type\":\"error\",\"code\":\"bad_message\",\"message\":\"invalid message\"}",
    "{\"type\":\"error\",\"code\":\"bad_message\",\"message\":\"invalid message\"}",
    "{\"type\":\"state\",\"id\":\"00000002\",\"character\":\"嘉然\",\"nick\":\"b2\",\"plate\":null,\"status\":null}",
-   "{\"type\":\"pong\"}"
+   "{\"type\":\"pong\",\"serverMs\":1800000000000}"
   ]
  },
  "room behind": {

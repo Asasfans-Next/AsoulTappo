@@ -8,6 +8,7 @@ from app.manifest import Manifest
 from app.moderation import Blocklist
 from app.rooms import ROOM_NAME_MAX, RoomManager, clean_room_name
 from app.store import Store
+from fixtures import assert_pong
 
 from test_room_host import Dummy, join, token
 
@@ -36,7 +37,7 @@ def quiet(*sockets):
     """Nothing else is waiting: the next answer is the ping's."""
     for ws in sockets:
         ws.send_json({"type": "ping"})
-        assert ws.receive_json() == {"type": "pong"}
+        assert_pong(ws.receive_json())
 
 
 @pytest.mark.parametrize("raw, clean", [

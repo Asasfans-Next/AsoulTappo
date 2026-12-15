@@ -12,6 +12,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Protocol
 
+from .listen import Listen
+
 MAX_ROOM_SIZE = 20
 MAX_OUTBOX = 256
 # Batches waiting in an outbox that a newer one of the same kind joins: positions keep each member's latest; edges and
@@ -158,6 +160,8 @@ class Peer:
     ddz_match: bool = False
     # the client watches dou dizhu games and shows who watches its own seat (app/ddz.py, watching)
     ddz_watch: bool = False
+    # The connection negotiated playlist messages, whether listening or just looking.
+    listen: bool = False
     # the table this connection watches, None for none; and the clock time of its last ddz_watch (Tables.watch)
     watching: str | None = None
     watch_at: float = float("-inf")
@@ -333,6 +337,13 @@ class Room:
     cheer_gone: dict[str, float] = field(default_factory=dict)
     cheer_rounds: int = 0
     cheer_timer: asyncio.TimerHandle | None = None
+    listen: Listen | None = None
+
+    def broadcast_listen(self, state: dict) -> None:
+        message = _Broadcast(state)
+        for peer in self.peers.values():
+            if peer.listen:
+                peer.enqueue(message)
 
     def info(self) -> dict:
         """Room-wide state sent in `joined` and `room_info`."""
@@ -521,6 +532,8 @@ class RoomManager:
         if peer is None:
             return False
         peer.active = False
+        if room.listen is not None:
+            room.listen.leave(peer_id, departed=True)
         if peer.token:
             by_room = self.by_save.get(peer.token)
             if by_room is not None:

@@ -311,6 +311,8 @@ def test_frames_are_read_and_checked_in_one_pass_as_before():
 
 def test_the_handler_stops_reading_once_the_server_closed_the_connection(monkeypatch):
     monkeypatch.setattr(main, "notice", main.Notice())
+    monkeypatch.setattr(main, "server_ms", lambda: 1_800_000_000_000)
+    pong = '{"type":"pong","serverMs":1800000000000}'
 
     async def go():
         inbox = [{"type": "websocket.connect"}, {"type": "websocket.receive", "text": '{"type":"ping"}'},
@@ -323,7 +325,7 @@ def test_the_handler_stops_reading_once_the_server_closed_the_connection(monkeyp
 
         async def send(message):
             sent.append(message.get("text") or message["type"])
-            if message.get("text") == '{"type":"pong"}':
+            if message.get("text") == pong:
                 # A kick or a failed writer closed the connection meanwhile.
                 ws.application_state = WebSocketState.DISCONNECTED
 
@@ -334,8 +336,8 @@ def test_the_handler_stops_reading_once_the_server_closed_the_connection(monkeyp
         return sent, inbox
 
     sent, inbox = asyncio.run(go())
-    assert sent[:2] == ["websocket.accept", '{"type":"pong"}']
-    assert '{"type":"pong"}' not in sent[2:]
+    assert sent[:2] == ["websocket.accept", pong]
+    assert pong not in sent[2:]
     assert [m.get("text") for m in inbox[:1]] == ['{"type":"ping"}']
 
 

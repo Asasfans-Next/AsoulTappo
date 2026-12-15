@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app, manager
 from app.rooms import EMPTY_SECONDS, Banned, NeedSave, RoomManager
+from fixtures import assert_pong
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +62,7 @@ def test_first_member_hosts_and_the_earliest_remaining_member_takes_over():
         d.send_json({"type": "leave"})
         assert b.receive_json() == {"type": "member_left", "id": jd["you"]}
         b.send_json({"type": "ping"})
-        assert b.receive_json() == {"type": "pong"}
+        assert_pong(b.receive_json())
 
 
 def test_host_passes_on_when_the_host_connection_fails():
@@ -270,7 +271,7 @@ def test_setting_the_same_public_flag_again_answers_only_the_host():
         # b heard the one change only
         assert b.receive_json() == {"type": "room_info", "host": ja["you"], "public": True, "name": ""}
         b.send_json({"type": "ping"})
-        assert b.receive_json() == {"type": "pong"}
+        assert_pong(b.receive_json())
 
 
 def test_a_connection_whose_member_was_removed_counts_as_not_joined(monkeypatch):
@@ -330,4 +331,4 @@ def test_the_leave_a_removed_client_sends_on_its_way_out_is_dropped_quietly():
         assert b.receive()["type"] == "websocket.close"
         a.send_json({"type": "ping"})
         assert a.receive_json()["type"] == "member_left"
-        assert a.receive_json() == {"type": "pong"}
+        assert_pong(a.receive_json())

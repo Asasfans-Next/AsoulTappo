@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, manager
+from fixtures import assert_pong
 
 
 def test_motion_is_scoped_to_the_room_and_leaves_taps_unchanged():
@@ -19,9 +20,9 @@ def test_motion_is_scoped_to_the_room_and_leaves_taps_unchanged():
             a.send_json(pose)
             assert b.receive_json() == {**pose, 'id': sender}
             a.send_json({'type': 'ping'})
-            assert a.receive_json() == {'type': 'pong'}  # motion is not echoed
+            assert_pong(a.receive_json())  # motion is not echoed
             other.send_json({'type': 'ping'})
-            assert other.receive_json() == {'type': 'pong'}
+            assert_pong(other.receive_json())
             assert manager.members('motion')[0].taps == 0
             with client.websocket_connect('/ws') as late:
                 late.send_json({'type': 'join', 'room': 'motion', 'nick': 'late'})

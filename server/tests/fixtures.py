@@ -4,6 +4,13 @@ from __future__ import annotations
 from app.manifest import Manifest
 
 
+def assert_pong(message):
+    """Match the whole reply, including its variable Unix timestamp in milliseconds."""
+    ms = message["serverMs"]
+    assert type(ms) is int and 1_000_000_000_000 <= ms < 10_000_000_000_000
+    assert message == {"type": "pong", "serverMs": ms}
+
+
 def _card(cid, rarity, series="s1", chars=("嘉然",)):
     return {"id": cid, "name": cid, "series": series, "sub": None, "characters": list(chars),
             "rarity": rarity, "thumb": f"bundle:cards/thumb/{cid}.webp",

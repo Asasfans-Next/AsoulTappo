@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app import main
 from app.game import player_id_for
 from app.main import app, manager
+from fixtures import assert_pong
 
 TOKEN = "hidden-member-token-0001"
 OTHER = "hidden-member-token-0002"
@@ -31,8 +32,9 @@ def synced(ws):
     """Everything sent before this has been handled once the pong is back."""
     ws.send_json({"type": "ping"})
     got = []
-    while (msg := ws.receive_json()) != {"type": "pong"}:
+    while (msg := ws.receive_json())["type"] != "pong":
         got.append(msg)
+    assert_pong(msg)
     return got
 
 
