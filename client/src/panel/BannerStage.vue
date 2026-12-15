@@ -803,15 +803,20 @@ function onOpeningPress() {
 // sound: the first time ever (settings.openingsSeen) it may be cut short only from FILM_SKIP_S into it, which counts as
 // seeing it, later at once.
 // It ends on the cut itself, its lettering drawn in, so the title comes up over that lettering, and the page comes back
-// FILM_HOLD_MS later as it does after the picture develops. Its file runs FILM_TAIL_S past that end, the last frame held
-// under its music fading out: from the picture's end the player is hidden and the music plays out under the page coming
-// back; cut short, its sound fades out over as long. If it does not start playing within FILM_STALL_MS, or will not
-// play, the picture is there under it. With motion reduced, or the stage muted (settings.stageMuted, the Aulos
+// FILM_HOLD_MS later as it does after the picture develops, the picture and the title flying home over TITLE_HOME_MS.
+// Its file runs FILM_TAIL_S past that end, the last frame held under its music, which stays up until the title is home
+// and then fades out over FILM_FADE_S: from the picture's end the player is hidden and the music plays out under the
+// page coming back. Cut short, its sound does the same, faded here. If it does not start playing within FILM_STALL_MS,
+// or will not play, the picture is there under it. With motion reduced, or the stage muted (settings.stageMuted, the Aulos
 // pool's key), the picture develops instead; hiding the page cuts it short as it does the picture's opening.
 const FILM_SKIP_S = 10;
 const FILM_HOLD_MS = 300;
 const FILM_STALL_MS = 10_000;
-const FILM_TAIL_S = 1.5;
+/** How long the picture and the title take to fly home from the whole cut to their places (.wide-art, .title-fly). */
+const TITLE_HOME_MS = 920;
+const FILM_FADE_S = 1.5;
+/** 82 frames at 30 fps: the music at full level for FILM_HOLD_MS + TITLE_HOME_MS, then its FILM_FADE_S fade. */
+const FILM_TAIL_S = 82 / 30;
 /** How long the dark around a whole cut takes to clear as the page comes back. */
 const LEAVE_MS = 1200;
 /** Before a 好戏开场 PV the panel goes dark, the tent's, until the PV plays; then the PV comes up out of it over `up` ms. */
@@ -828,9 +833,10 @@ let filmHeld = "";
 let filmStall = 0;
 /** The PV's picture is over and its sound plays out, the player hidden (`.tail`). */
 const filmTail = ref(false);
-/** The moment the picture ends, set close to it; the fade of a sound cut short. */
+/** The moment the picture ends, set close to it; the fade of a sound cut short, and when it starts. */
 let filmEndTimer = 0;
 let filmFade = 0;
+let filmFadeAt = 0;
 let filmSkip = false;
 /** Counts the PV's runs: what a run asked for that comes after it is over is dropped. */
 let filmRun = 0;
@@ -915,17 +921,21 @@ function filmPlayOut(film: HTMLVideoElement, fade: boolean) {
   wideFilming.value = false;
   filmTail.value = true;
   window.clearTimeout(filmStall);
-  // Taken over by the file's own fade, or by this one, where the player's volume follows the settings' (cardSound.ts).
+  // Taken over by the file's own fade, or by this one once the title is home, where the player's volume follows the
+  // settings' (cardSound.ts).
   filmStall = window.setTimeout(filmOff, FILM_TAIL_S * 1000 + 600);
   if (!fade) return;
-  const from = film.volume, start = performance.now();
-  const step = (now: number) => {
-    const k = Math.min(1, (now - start) / (FILM_TAIL_S * 1000));
-    film.volume = from * 0.5 * (1 + Math.cos(k * Math.PI));
-    if (k < 1) filmFade = requestAnimationFrame(step);
-    else filmOff();
-  };
-  filmFade = requestAnimationFrame(step);
+  filmFadeAt = window.setTimeout(() => {
+    filmFadeAt = 0;
+    const from = film.volume, start = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / (FILM_FADE_S * 1000));
+      film.volume = from * 0.5 * (1 + Math.cos(k * Math.PI));
+      if (k < 1) filmFade = requestAnimationFrame(step);
+      else filmOff();
+    };
+    filmFade = requestAnimationFrame(step);
+  }, FILM_HOLD_MS + TITLE_HOME_MS);
 }
 function filmOff() {
   filmRun++;
@@ -933,6 +943,8 @@ function filmOff() {
   filmStall = 0;
   window.clearTimeout(filmEndTimer);
   filmEndTimer = 0;
+  window.clearTimeout(filmFadeAt);
+  filmFadeAt = 0;
   cancelAnimationFrame(filmFade);
   filmFade = 0;
   filmTail.value = false;
@@ -1193,6 +1205,7 @@ onBeforeUnmount(() => {
             <div
               v-if="there" ref="spreadEl" class="wide-ground"
               :class="[{ whole, leaving, halt: !playing, calm: reducedMotion }, wideLayout?.look ? `look-${wideLayout.look}` : '']"
+              :style="{ '--home-ms': `${TITLE_HOME_MS}ms` }"
               aria-hidden="true"
             >
               <div class="wide-art" :style="wideStyle">
@@ -1984,7 +1997,7 @@ onBeforeUnmount(() => {
 }
 .wide-art {
   transform-origin: 0 0;
-  transition: transform 920ms cubic-bezier(0.58, 0.02, 0.16, 1);
+  transition: transform var(--home-ms) cubic-bezier(0.58, 0.02, 0.16, 1);
 }
 .wide-ground.whole .wide-art {
   transform: translate(var(--wx), var(--wy)) scale(var(--wk));
@@ -2075,7 +2088,7 @@ onBeforeUnmount(() => {
   transform-origin: 0 0;
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark) 90%, transparent))
     drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-dark) 70%, transparent));
-  transition: transform 920ms cubic-bezier(0.58, 0.02, 0.16, 1);
+  transition: transform var(--home-ms) cubic-bezier(0.58, 0.02, 0.16, 1);
 }
 .title-fly img {
   display: block;

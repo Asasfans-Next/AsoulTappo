@@ -18,7 +18,7 @@
 // skin, behind the paper, and posterWhole.webp a cut of it that fills the whole panel while the pool opens on it; a
 // series keeps them in one of its skins' folders. posterWide.json lays out a key visual other than 锚定黎明's
 // (WideLayout), and wideFilm.mp4 is the series' PV, played where posterWhole lies as the pool opens and ending on that
-// picture, which it then holds a moment longer under its music fading out (panel/BannerStage.vue, FILM_TAIL_S).
+// picture, which it then holds under its music until the title is home and the music has faded out (panel/BannerStage.vue, FILM_TAIL_S).
 import { memberNameOf } from "./characterMeta";
 import type { StageCamera } from "./panel/stageCamera";
 
