@@ -74,6 +74,24 @@ it("moves back to the room's position after drifting a second or more", async ()
   player.setPlayerState({ currentTimeSec: 10 });
   vi.advanceTimersByTime(3000);
   expect(player.fmClock.currentTimeSec).toBeCloseTo(6, 0);
+  // Left alone while the stream loads.
+  player.setPlayerState({ currentTimeSec: 20, isLoading: true });
+  vi.advanceTimersByTime(3000);
+  expect(player.fmClock.currentTimeSec).toBe(20);
+});
+
+it("plays the same recording of the room's song for every listener, whatever their own default source", async () => {
+  const { room, player, listen, state } = await desk();
+  const { updateSettings } = await import("../fm/settings-store");
+  updateSettings({ sourcePreference: "studio" });
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  const both = { ...(track("dual") as object), neteaseSongId: "1", studioNeteaseSongId: "2" };
+  const { together } = await import("./together");
+  together.tracks.dual = both as never;
+  state({ current: { entry: entry("e1", "other", "dual"), startedAt: Date.now() } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("dual"));
+  expect(player.playerState.preferredAudioSource).toBe("netease");
 });
 
 it("asks for songs, at most two of one's own at a time, and tells when one got in", async () => {

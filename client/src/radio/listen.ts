@@ -5,11 +5,12 @@
 // answers every listener with the new list.
 import { watch } from "vue";
 import { lookupSongs } from "../fm/api";
-import type { PerformanceDTO } from "../fm/asfm";
+import type { AudioSourceKind, PerformanceDTO } from "../fm/asfm";
 import { fmNotify } from "../fm/notify";
 import { fmEndHold } from "../fm/output-level";
 import {
-  clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, seekTo, setPlayerState, type PlayFrom,
+  clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, resolveAudioTarget, seekTo, setPlayerState,
+  type PlayFrom,
 } from "../fm/player-store";
 import type { ListenErrorCode, ListenState } from "../net/protocol";
 import { conn, lastListenState, listenHooks, listenOn, readRoomClock, roomId, sendListen, youId } from "../stores/room";
@@ -23,6 +24,15 @@ const CHECK_MS = 3000;
 const CLOCK_SAMPLES = 6;
 /** Catalog ids look like `bili:BV…` or `sweep:BV…:p1:1848000`; the server takes the same characters. */
 const PERFORMANCE_ID = /^[A-Za-z0-9_:.-]{1,128}$/;
+/**
+ * The recording every listener plays of the room's song, whatever their own 默认音源: the live sound first, as the
+ * performance was sung. Different recordings of one performance do not line up second by second.
+ */
+const ROOM_SOURCES: readonly AudioSourceKind[] = ["netease", "bilibili", "netease_studio"];
+
+function roomSource(track: PerformanceDTO): AudioSourceKind | "auto" {
+  return ROOM_SOURCES.find((kind) => resolveAudioTarget(track, kind, "auto")?.kind === kind) ?? "auto";
+}
 
 const ERRORS: Record<ListenErrorCode, string> = {
   full: "歌单已满，等前面的歌播完再点",
@@ -109,10 +119,15 @@ function sync() {
     lastEntry = current.entry.id;
     fmEndHold.ended = false;
     playQueue([track], 0);
-    setPlayerState({ currentTimeSec: position });
+    const source = roomSource(track);
+    setPlayerState({
+      currentTimeSec: position, preferredAudioSource: source,
+      ...(source === "auto" ? {} : { activeAudioSource: source }),
+    });
     return;
   }
-  if (!playerState.isPlaying || fmEndHold.ended) return;
+  // A stream still loading is behind by its loading time: moving it would only start the loading over.
+  if (!playerState.isPlaying || playerState.isLoading || fmEndHold.ended) return;
   if (Math.abs(fmClock.currentTimeSec - position) >= DRIFT_SEC) seekTo(position);
 }
 
