@@ -122,6 +122,14 @@ const titleCut = computed(() => {
 const titleArt = computed(() => titleCut.value?.src ?? "");
 /** The flames off a title drawn burning, played under it. */
 const titleFlame = computed(() => titleCut.value?.flame ?? "");
+/** The title as its series' PV animates it, where it has that, on the key visual's stage instead of the still cut: its
+ *  canvas runs past the lettering's box (characters.ts `posterTitle.motion`). While the stage holds still, its quiet
+ *  frame. */
+const titleMotion = computed(() => (wideTitle.value ? titleCut.value?.motion : undefined));
+const titleMotionStyle = computed(() => {
+  const b = titleMotion.value?.box;
+  return b ? { left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` } : undefined;
+});
 /** The featured skin keeping its series' landscape key visual, where one has it. */
 const wideSkin = computed(() => {
   for (const item of items.value) {
@@ -1175,11 +1183,15 @@ onBeforeUnmount(() => {
               </span>
               <div v-if="wideTitle && titleArt" ref="titleSlot" class="title-slot" :style="titleStyle">
                 <span
-                  ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting }"
+                  ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting, moving: !!titleMotion }"
                   :style="{ '--tx': `${titleAway.x}px`, '--ty': `${titleAway.y}px`, '--tk': titleAway.k, '--art': `url(${titleArt})` }"
                 >
                   <span v-if="titleJitters" class="jolt" aria-hidden="true"><i class="jolt-ghost cyan"></i><i class="jolt-ghost magenta"></i></span>
-                  <img class="word" :src="titleArt" alt="" draggable="false" />
+                  <img
+                    v-if="titleMotion" class="word motion" :src="playing ? titleMotion.src : titleMotion.still" :style="titleMotionStyle"
+                    alt="" draggable="false"
+                  />
+                  <img v-else class="word" :src="titleArt" alt="" draggable="false" />
                   <span v-if="titleJitters" class="jolt" aria-hidden="true">
                     <i v-for="n in JITTER_SLICES" :key="n" class="jolt-slice"><i class="cy"></i><i class="mg"></i><i class="art"></i></i>
                   </span>
@@ -2047,6 +2059,14 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
+}
+/* A title the PV animates has its shade drawn in, and its canvas, placed by titleMotionStyle, runs past the box. */
+.title-fly.moving {
+  filter: none;
+}
+.title-fly img.motion {
+  position: absolute;
+  max-width: none;
 }
 /* Its jitter (titleJitter.ts): cyan and magenta copies of the word behind it, and slices of it that slip over copies of
  * their own, out of sight but while a burst plays. */

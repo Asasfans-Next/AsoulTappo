@@ -41,6 +41,15 @@ describe("skins", () => {
     expect(c.wideLayout!.whole!.ratio).toBeCloseTo(1920 / 976, 3);
     expect(c.wideLayout!.whole!.top).toBeCloseTo(104 / 1080, 3);
     expect(c.posterTitle?.whole).toHaveLength(3);
+    // Its title as the PV animates it, with a quiet frame, on a canvas around the lettering's that takes in the film
+    // strips behind it.
+    expect(Object.values(characters).filter((c) => c.posterTitle?.motion).map((c) => c.name)).toEqual(["嘉然好戏开场"]);
+    const box = c.posterTitle!.motion!.box;
+    expect(c.posterTitle!.motion!.src && c.posterTitle!.motion!.still).toBeTruthy();
+    expect(box[0]).toBeLessThan(0);
+    expect(box[1]).toBeLessThan(0);
+    expect(box[0] + box[2]).toBeGreaterThan(1);
+    expect(box[1] + box[3]).toBeGreaterThan(1);
     expect(Object.values(characters).filter((c) => c.wideFilm).map((c) => c.name)).toEqual(["嘉然好戏开场"]);
     // Its members' skins lend nothing of it to their members.
     expect(characters["嘉然"]!.posterWide).toBeUndefined();

@@ -7,7 +7,9 @@
 // A skin may also have poster.webp, its official poster cut to spread over the left of a limited pool's stage,
 // posterTitle.webp, the poster's title cut out (its lettering with the domes, rings and English line around it), with
 // posterTitle.json saying what the lettering reads (and whether it jolts with a digital jitter now and then), with
-// posterFlame.webp, the flames off its lines (an animation under it) where it is drawn burning, and pv.mp4, a clip
+// posterFlame.webp, the flames off its lines (an animation under it) where it is drawn burning, posterTitleMotion.webp
+// and posterTitleMotionStill.webp, the title as its series' PV animates it (a loop) and one quiet frame of that, on a
+// larger canvas than posterTitle.webp (posterTitle.json `motion` says where), and pv.mp4, a clip
 // of its official PV cut to the poster's shape, played there before the poster comes in (panel/BannerStage.vue).
 // stage.mp4 is a whole stage video of its series, played over the whole panel as its pool opens and then on the left of
 // the stage with its sound, cut there by the camera in stage.json (panel/stageCamera.ts), and standee.webp is the
@@ -51,7 +53,7 @@ const loops = import.meta.glob("./assets/characters/*/formLoop.json", { eager: t
 /** What the lettering of the title cut out of a skin's poster (posterTitle.webp) reads, its width over its height, and
  *  whether it jitters. */
 const posterTitles = import.meta.glob("./assets/characters/*/posterTitle.json", { eager: true, import: "default" }) as
-  Record<string, { text: string; ratio?: number; jitter?: boolean; whole?: [number, number, number] }>;
+  Record<string, { text: string; ratio?: number; jitter?: boolean; whole?: [number, number, number]; motion?: [number, number, number, number] }>;
 
 /** How a series' key visual lies on its pool's stage, where it is not 锚定黎明's (panel/BannerStage.vue's WIDE and
  *  WHOLE_CUT say what each number is). `look` names the light laid over it: without it, 锚定黎明's violet night. */
@@ -95,8 +97,13 @@ export interface CharacterAssets {
   /** The title cut out of that poster, and what its lettering reads: a limited pool of that name shows it as its title.
    *  `jitter`: drawn for a digital jitter, it jolts with one now and then (panel/titleJitter.ts). `flame`: an animation
    *  of the flames off its lines, the same size, played under it. `whole`: where the lettering lies on posterWhole.webp
-   *  (left, top and width in parts of it), drawn into that picture as its series' PV ends on it. */
-  posterTitle?: { src: string; text: string; ratio?: number; jitter?: boolean; flame?: string; whole?: readonly [number, number, number] };
+   *  (left, top and width in parts of it), drawn into that picture as its series' PV ends on it. `motion`: the title as
+   *  its series' PV animates it, a loop (`src`) and one quiet frame of it (`still`), and where their canvas lies around
+   *  the lettering's (left, top, width and height in parts of the lettering's width and height). */
+  posterTitle?: {
+    src: string; text: string; ratio?: number; jitter?: boolean; flame?: string; whole?: readonly [number, number, number];
+    motion?: { src: string; still: string; box: readonly [number, number, number, number] };
+  };
   /** A clip of the skin's official PV, played where its poster spreads before the poster comes in. Its own folder only. */
   pv?: string;
   /** A whole stage video of its series: over the whole panel as its pool opens, then where its poster spreads, cut by
@@ -163,7 +170,7 @@ function build(): Record<string, CharacterAssets> {
       leftClick: f.leftClickImage ?? f.mouseImage,
       rightClick: f.rightClickImage ?? f.mouseImage,
       ...(own.poster ? { poster: own.poster } : {}),
-      ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}), ...(title.whole ? { whole: title.whole } : {}) } } : {}),
+      ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}), ...(title.whole ? { whole: title.whole } : {}), ...(own.posterTitleMotion && own.posterTitleMotionStill && title.motion ? { motion: { src: own.posterTitleMotion, still: own.posterTitleMotionStill, box: title.motion } } : {}) } } : {}),
       ...(pv ? { pv } : {}),
       ...(stage && stageCamera ? { stage: { src: stage, camera: stageCamera, solos: STAGE_SOLOS[name] ?? [] } } : {}),
       ...(own.standee ? { standee: own.standee } : {}),
