@@ -1256,7 +1256,7 @@ nav button.on .pip {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 136px;
+  width: calc(136 / 120 * 100%);
   aspect-ratio: 2.009;
   translate: -50% -50%;
   pointer-events: none;
