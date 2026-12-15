@@ -1,13 +1,23 @@
 <script setup lang="ts">
 // The line of the radio's song being sung, over the own pet (the setting 桌宠显示歌词): only while the radio plays a
-// song with timed lyrics, and not while another bubble of the pet has something to say. Desk only; loaded with the
-// radio (radio/desk.ts keeps the lyrics loaded while the setting is on).
-import { computed } from "vue";
+// song with timed lyrics, and not while another bubble of the pet has something to say. A click on the line opens the
+// bubble upward into a small player (lyricMenu.ts): the song, play keys, the desktop lyrics, the radio and a key that
+// turns the bubble off. With click-through on, the mouse goes through it and it stays a line. Desk only; loaded with
+// the radio (radio/desk.ts keeps the lyrics loaded while the setting is on).
+import { computed, onBeforeUnmount, watch } from "vue";
+import { formatPerformanceMembers } from "../fm/asfm";
+import { currentTrack } from "../fm/playback";
 import { fmClock, playerState } from "../fm/player-store";
 import { deskLyricsNow } from "../radio/desk";
 import { lineAt } from "../radio/deskLyrics";
+import { fm } from "../radio/remote";
+import { together } from "../radio/together";
+import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
+import { openPanel } from "../stores/ui";
+import Icon from "../ui/Icon.vue";
 import { LYRIC_WIDTH } from "./lyricBubbleSize";
+import { LYRIC_MENU_IDLE_MS, lyricMenu, lyricShown } from "./lyricMenu";
 import PetBubble from "./PetBubble.vue";
 
 const props = defineProps<{ shift: number; below: boolean; paused?: boolean }>();
@@ -18,25 +28,119 @@ const line = computed(() => {
   const i = lineAt(lines, fmClock.currentTimeSec);
   return i >= 0 ? { i, text: lines[i]!.text } : null;
 });
-const open = computed(() => !props.paused && playerState.isPlaying && !!line.value);
+const track = computed(() => currentTrack.value);
+const members = computed(() => (track.value ? formatPerformanceMembers(track.value) : ""));
+const passive = computed(() => settings.clickThrough);
+const open = computed(() => lyricShown(
+  { paused: !!props.paused, playing: playerState.isPlaying, line: !!line.value, track: !!track.value }, lyricMenu.open,
+));
+
+let idle: ReturnType<typeof setTimeout> | undefined;
+function close() {
+  clearTimeout(idle);
+  lyricMenu.open = false;
+}
+function toggle() {
+  if (passive.value) return;
+  if (lyricMenu.open) close();
+  else lyricMenu.open = true;
+}
+function hold() {
+  clearTimeout(idle);
+}
+function letGo() {
+  if (!lyricMenu.open) return;
+  clearTimeout(idle);
+  idle = setTimeout(close, LYRIC_MENU_IDLE_MS);
+}
+watch([open, passive], ([shown, through]) => { if (!shown || through) close(); });
+onBeforeUnmount(close);
+
+function openRadio() {
+  close();
+  openPanel("fm");
+}
 </script>
 
 <template>
-  <PetBubble :open="open" :width="LYRIC_WIDTH" :shift="shift" :below="below" passive>
-    <div class="lyric" aria-live="off">
-      <Transition :name="reducedMotion ? '' : 'line'" mode="out-in">
-        <p v-if="line" :key="line.i">{{ line.text }}</p>
-      </Transition>
+  <PetBubble :open="open" :width="LYRIC_WIDTH" :shift="shift" :below="below" :passive="passive" yields>
+    <div class="lyric" :class="{ opened: lyricMenu.open }" @pointerenter="hold" @pointerleave="letGo">
+      <button
+        type="button" class="line" :disabled="passive" :aria-expanded="lyricMenu.open" aria-label="歌词" aria-live="off"
+        @click="toggle"
+      >
+        <Transition :name="reducedMotion ? '' : 'line'" mode="out-in">
+          <span v-if="line" :key="line.i" class="text">{{ line.text }}</span>
+          <span v-else key="rest" class="text rest">♪</span>
+        </Transition>
+      </button>
+      <div class="more" :inert="!lyricMenu.open">
+        <div class="inner">
+          <span v-if="track" class="song"><b>{{ track.title }}</b><template v-if="members"> · {{ members }}</template></span>
+          <div class="keys">
+            <button
+              v-if="!together.joined" type="button" class="ui-btn small ghost key" title="上一首" aria-label="上一首"
+              @click="fm('prevTrack')"
+            ><Icon name="prev" :size="14" /></button>
+            <button
+              type="button" class="ui-btn small primary key" :title="playerState.isPlaying ? '暂停' : '播放'"
+              :aria-label="playerState.isPlaying ? '暂停' : '播放'" @click="fm('togglePlay')"
+            ><Icon :name="playerState.isPlaying ? 'pause' : 'play'" :size="14" /></button>
+            <button
+              v-if="!together.joined" type="button" class="ui-btn small ghost key" title="下一首" aria-label="下一首"
+              @click="fm('nextTrack')"
+            ><Icon name="skip" :size="14" /></button>
+            <span v-else class="ui-tag">一起听</span>
+            <span class="gap"></span>
+            <button
+              type="button" class="ui-btn small ghost key word" :class="{ on: settings.fmDeskLyrics }" title="桌面歌词"
+              aria-label="桌面歌词" :aria-pressed="settings.fmDeskLyrics" @click="settings.fmDeskLyrics = !settings.fmDeskLyrics"
+            >词</button>
+            <button type="button" class="ui-btn small ghost key" title="打开电台" aria-label="打开电台" @click="openRadio">
+              <Icon name="radio" :size="14" />
+            </button>
+            <button
+              type="button" class="ui-btn small ghost key" title="关闭桌宠歌词" aria-label="关闭桌宠歌词"
+              @click="settings.fmPetLyrics = false"
+            ><Icon name="off" :size="14" /></button>
+          </div>
+        </div>
+      </div>
     </div>
   </PetBubble>
 </template>
 
 <style scoped>
-.lyric { min-height: 22px; display: grid; place-items: center; padding: 0 4px; }
-p {
-  margin: 0; font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--coral-ink); text-align: center;
+.lyric { display: flex; flex-direction: column; }
+.line {
+  display: grid; place-items: center; min-height: 22px; width: 100%; padding: 0 4px; border: 0; background: none;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.line:disabled { cursor: default; }
+.text {
+  font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--coral-ink); text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.rest { color: var(--ink-3); }
+/* The bubble's foot stays on the pet's head, so the added rows push the line up. */
+.more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-fast) var(--ease-out); }
+.opened .more { grid-template-rows: 1fr; }
+.inner {
+  min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; opacity: 0;
+  transition: opacity var(--dur-fast) ease;
+}
+.opened .inner { padding-top: 4px; opacity: 1; }
+.song {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; line-height: 1.4;
+  color: var(--ink-3);
+}
+.song b { color: var(--ink-2); }
+.keys { display: flex; align-items: center; gap: 2px; padding: 2px 0 1px; }
+.key { width: 28px; padding: 0; justify-content: center; }
+.key.on { color: var(--coral-ink); }
+.word { font-size: 13px; font-weight: 800; }
+.keys .ui-tag { margin-left: 4px; }
+.gap { flex: 1; }
 .line-enter-active, .line-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
 .line-enter-from { opacity: 0; transform: translateY(4px); }
 .line-leave-to { opacity: 0; transform: translateY(-4px); }

@@ -2,12 +2,15 @@
 // A paper bubble over a pet that takes the mouse, with click-through on too (src/hit.ts): the duel and its bets, a
 // reminder, an invitation. Centered over the pet with its point at the
 // head; [shift] moves the paper sideways to stay on screen, [below] puts it under the pet when there is no room above.
-// [passive]: a bubble only to be read (the radio's line), which the mouse goes through; it gives way to the others.
+// [passive]: a bubble only to be read, which the mouse goes through. [yields]: a bubble that gives way to the others
+// (the radio's line), so it is not counted among those that have something to say.
 import { onBeforeUnmount, watch } from "vue";
 import { openPetBubbles } from "./petBubbles";
 
-const props = withDefaults(defineProps<{ open: boolean; width: number; shift?: number; below?: boolean; passive?: boolean }>(),
-  { shift: 0, below: false, passive: false });
+const props = withDefaults(
+  defineProps<{ open: boolean; width: number; shift?: number; below?: boolean; passive?: boolean; yields?: boolean }>(),
+  { shift: 0, below: false, passive: false, yields: false },
+);
 
 let counted = false;
 function count(on: boolean) {
@@ -15,7 +18,7 @@ function count(on: boolean) {
   counted = on;
   openPetBubbles.value += on ? 1 : -1;
 }
-watch(() => props.open && !props.passive, count, { immediate: true });
+watch(() => props.open && !props.passive && !props.yields, count, { immediate: true });
 onBeforeUnmount(() => count(false));
 </script>
 
