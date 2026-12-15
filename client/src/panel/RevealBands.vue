@@ -18,6 +18,8 @@ const COVER_LAG_MS = 34;
 const LEAVE_LAG_MS = 38;
 const COVER_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const TITLE = [..."RESONANCE"];
+/** Top and bottom marquee bulb count under the circus look; hidden in all other looks. */
+const BULBS = 36;
 
 const root = ref<HTMLElement>();
 const under = ref<HTMLElement>();
@@ -67,6 +69,12 @@ defineExpose({ cover, leave });
     <div ref="mid" class="band mid"></div>
     <div ref="over" class="band over">
       <i :key="`g-${take}`" class="gleam"></i>
+      <span :key="`bt-${take}`" class="bulbs bulbs-top">
+        <i v-for="n in BULBS" :key="n" :style="{ '--b': n - 1 }"></i>
+      </span>
+      <span :key="`bb-${take}`" class="bulbs bulbs-bot">
+        <i v-for="n in BULBS" :key="n" :style="{ '--b': n - 1 }"></i>
+      </span>
       <i class="seam-top"></i>
       <i class="seam-bot"></i>
       <span :key="take" class="title">
@@ -143,6 +151,7 @@ defineExpose({ cover, leave });
 }
 .seam-top { top: 20%; }
 .seam-bot { bottom: 20%; }
+.bulbs { display: none; }
 
 .title {
   position: absolute;
@@ -228,6 +237,100 @@ defineExpose({ cover, leave });
 }
 .night .rule {
   background: rgb(255 150 70 / 0.5);
+}
+
+/* Under the circus look (outside an Aulos pool draw): red velvet pleats lined with top and bottom marquee bulb rows
+ * that chase left to right as the curtain enters, and rose-gold lettering. */
+:root[data-brand="circus"] .bands:not(.night) .under {
+  background: color-mix(in srgb, var(--velvet) 60%, #120205);
+  --paper: 0;
+}
+:root[data-brand="circus"] .bands:not(.night) .mid {
+  background: linear-gradient(108deg, color-mix(in srgb, var(--velvet) 82%, #180307), var(--velvet));
+  --paper: 0;
+}
+:root[data-brand="circus"] .bands:not(.night) .over {
+  background: var(--velvet-band);
+  box-shadow: var(--velvet-band-rim);
+}
+:root[data-brand="circus"] .bands:not(.night) .gleam {
+  background-image: linear-gradient(
+    108deg,
+    transparent 32%,
+    rgb(255 214 178 / 0.08) 41%,
+    rgb(255 224 196 / 0.24) 48%,
+    rgb(255 214 178 / 0.07) 54%,
+    transparent 63%
+  );
+}
+:root[data-brand="circus"] .bands:not(.night) .seam-top,
+:root[data-brand="circus"] .bands:not(.night) .seam-bot {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--rose-gold-edge) 55%, transparent) 25%,
+    color-mix(in srgb, var(--rose-gold-edge) 55%, transparent) 75%,
+    transparent
+  );
+}
+:root[data-brand="circus"] .bands:not(.night) .bulbs {
+  position: absolute;
+  z-index: 1;
+  left: 11.5%;
+  right: 11.5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 14px;
+}
+:root[data-brand="circus"] .bands:not(.night) .bulbs-top {
+  top: 12px;
+}
+:root[data-brand="circus"] .bands:not(.night) .bulbs-bot {
+  bottom: 12px;
+}
+:root[data-brand="circus"] .bands:not(.night) .bulbs i {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 10px;
+  background: var(--bulbs);
+  animation: bulb-on 110ms var(--ease-out) calc(56ms + var(--b) * 7ms) both;
+}
+:root[data-brand="circus"] .calm .bands:not(.night) .bulbs i,
+:root[data-brand="circus"] .bands.calm:not(.night) .bulbs i {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+:root[data-brand="circus"] .bands:not(.night) .letters {
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 rgb(30 2 8 / 0.45));
+}
+:root[data-brand="circus"] .bands:not(.night) .letters i {
+  padding: 0.04em 0;
+  background: var(--rose-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+:root[data-brand="circus"] .bands:not(.night) .sub {
+  background: rgb(30 2 8 / 0.34);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);
+  color: var(--rose-gold-ink);
+}
+:root[data-brand="circus"] .bands:not(.night) .sub :deep(svg) {
+  fill: var(--rose-gold-edge);
+}
+:root[data-brand="circus"] .bands:not(.night) .rule {
+  background: color-mix(in srgb, var(--rose-gold-edge) 60%, transparent);
+}
+
+@keyframes bulb-on {
+  0% { opacity: 0.14; transform: scale(0.72); }
+  60% { opacity: 1; transform: scale(1.16); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes gleam-sweep {
