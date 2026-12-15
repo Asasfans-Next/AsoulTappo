@@ -29,7 +29,7 @@ const developed = new Set<string>();
 // series as a row (CollectionRows.vue); under the sheet the 衣橱 cards pass by. A pool with more featured items than a
 // row of standees takes keeps a lineup under the hero.
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
-import { usePageActive } from "../composables/usePageActive";
+import { inShownPage, usePageActive } from "../composables/usePageActive";
 import { assetUrl } from "../asset";
 import { formReach, getCharacter, headAnchor, PET_BASE } from "../characters";
 import { cardLabel } from "../cards";
@@ -553,7 +553,7 @@ const SPREAD = { right: 140, foot: 10 };
 const stageEl = ref<HTMLElement>();
 const handEl = ref<HTMLElement>();
 /** The page is the one shown: under another page the ground is bare (KeepAlive leaves what is teleported there). */
-const there = ref(true);
+const there = ref(inShownPage());
 onActivated(() => { there.value = true; });
 onDeactivated(() => { there.value = false; });
 interface Box { left: number; top: number; width: number; height: number; groundW: number; groundH: number }
