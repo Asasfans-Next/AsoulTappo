@@ -641,6 +641,31 @@
   --face: rgb(255 255 255 / 0.05);
   color: var(--ink-paper-3);
 }
+/* The circus look: the coral grounds these keys stand on are velvet bands, so they are velvet keys a shade lighter,
+ * lettered in rose gold, picked in rose gold lettered in the velvet's dark. */
+:root[data-theme="circus"] .ui-tab.on-coral {
+  --face: linear-gradient(180deg, rgb(255 220 200 / 0.16), rgb(255 220 200 / 0.07));
+  --face-inset: inset 0 1px 0 rgb(255 214 170 / 0.22);
+  --veil: rgb(255 220 200 / 0.1);
+  --lip: #3E0810;
+  --lip-shadow: 0 4px 8px -3px rgb(30 2 8 / 0.55);
+  color: var(--rose-gold-ink);
+  text-shadow: none;
+}
+:root[data-theme="circus"] .ui-tab.on-coral:hover:not(:disabled):not(.on) {
+  color: #FFF3EA;
+}
+:root[data-theme="circus"] .ui-tab.on-coral.on:not(:disabled) {
+  --face: var(--rose-gold);
+  --face-inset: inset 0 1px 0 rgb(255 255 255 / 0.5);
+  --lip: #B9765C;
+  --lip-shadow: 0 3px 8px -3px rgb(30 2 8 / 0.5);
+  color: var(--c-900);
+}
+:root[data-theme="circus"] .ui-tab.on-coral:disabled {
+  --face: rgb(255 255 255 / 0.06);
+  color: rgb(246 201 174 / 0.5);
+}
 /* On a key visual: a faint light over a plate of the picture's own dark, so the lip below shows darker, lettered in
  * white; picked, white and lettered in that dark on a lip of its mist. No coral touches the picture. The page sets
  * --poster-dark and --poster-mist from the series' look. */
