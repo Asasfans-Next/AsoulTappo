@@ -17,10 +17,12 @@ import { isHeld, poolFor } from "../resonance";
 import { compareVersions } from "../semver";
 import { noticeBoardShown, noticeSeen, readNotice, updateDialogOpen } from "./update";
 
-export interface Spotlight { id: string; title: string; skins: string[]; signal?: true }
+export interface Spotlight { id: string; title: string; skins: string[]; signal?: true; invite?: true }
 
 /** Series whose new skins take the panel over. */
 export const SIGNAL_SERIES = new Set(["Aulos"]);
+/** Series whose new skins are an invitation to the show: its key visual over warm paper (SkinSpotlight.vue). */
+export const INVITE_SERIES = new Set(["好戏开场"]);
 
 export function spotlightOf(skins: readonly { name: string; series?: string; since?: string }[]): Spotlight | null {
   const newest = skins.reduce<string | undefined>(
@@ -30,7 +32,10 @@ export function spotlightOf(skins: readonly { name: string; series?: string; sin
   const seriesOf = (s: { name: string; series?: string }) => s.series ?? skinSeries(s.name);
   const series = new Set(batch.map(seriesOf));
   const title = series.size === 1 ? seriesOf(batch[0]!) : "新皮肤";
-  return { id: `skins:${newest}`, title, skins: batch.map((s) => s.name), ...(SIGNAL_SERIES.has(title) ? { signal: true as const } : {}) };
+  return {
+    id: `skins:${newest}`, title, skins: batch.map((s) => s.name),
+    ...(SIGNAL_SERIES.has(title) ? { signal: true as const } : {}), ...(INVITE_SERIES.has(title) ? { invite: true as const } : {}),
+  };
 }
 
 export const spotlight = spotlightOf(manifest.skins);

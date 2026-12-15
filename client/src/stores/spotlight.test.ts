@@ -10,6 +10,7 @@ describe("launch spotlight", () => {
       id: "skins:2.0.0",
       title: "好戏开场",
       skins: ["嘉然好戏开场", "乃琳好戏开场", "贝拉好戏开场"],
+      invite: true,
     });
   });
 
