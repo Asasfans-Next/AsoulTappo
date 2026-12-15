@@ -4,6 +4,7 @@
 // key visual its PV ends on across the top, the skins on warm paper under it. It waits under a draw's reveal, whose keys
 // would reach it there.
 import { computed } from "vue";
+import { usePageActive } from "../composables/usePageActive";
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
 import SkinArt from "./SkinArt.vue";
@@ -12,15 +13,19 @@ import { characterColor, memberOf, skinTitle } from "../manifest";
 import { readSpotlight, spotlight, spotlightShown } from "../stores/spotlight";
 import { ui } from "../stores/ui";
 import { panelQueue } from "../stores/guide";
-import { poolFor } from "../resonance";
+import { poolFor, poolNow, runningBanners } from "../resonance";
 
 const TILTS = [-3, 2.2, -1.4, 3.2];
 /** The invitation's picture: the series' key visual with its lettering (characters.ts posterWhole). */
 const inviteArt = computed(() =>
   spotlight?.invite ? spotlight.skins.map((name) => getCharacter(name)?.posterWhole).find(Boolean) ?? "" : "");
+// Not while the panel is put away: its overlay is out of the page then (Modal.vue).
+const active = usePageActive();
 function resonate() {
-  // The new skins may be a limited pool's: the page opens on it.
-  ui.pool = spotlight?.skins.map((name) => poolFor(`char:${name}`)).find(Boolean) ?? "";
+  // The new skins may be a limited pool's: the page opens on the pool that has them, else where any of them is.
+  const ids = spotlight?.skins.map((name) => `char:${name}`) ?? [];
+  ui.pool = runningBanners(poolNow.value).find((b) => ids.some((id) => b.items.includes(id)))?.id
+    ?? ids.map((id) => poolFor(id, poolNow.value)).find(Boolean) ?? "";
   ui.page = "resonance";
   readSpotlight();
 }
@@ -28,7 +33,7 @@ function resonate() {
 
 <template>
   <Modal
-    v-if="spotlight && !spotlight.signal && spotlightShown && !panelQueue.reveal" :key="spotlight.id" :title="spotlight.title" :heading="!inviteArt"
+    v-if="spotlight && !spotlight.signal && spotlightShown && !panelQueue.reveal && active" :key="spotlight.id" :title="spotlight.title" :heading="!inviteArt"
     :flush="!!inviteArt" wide @close="readSpotlight"
   >
     <div v-if="inviteArt" class="invite">

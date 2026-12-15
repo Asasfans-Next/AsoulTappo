@@ -20,6 +20,7 @@ import { compareVersions } from "../semver";
 import { STANDALONE } from "../edition";
 import { APP_VERSION } from "../version";
 import { economyVersion } from "./economy";
+import { agreed } from "../legal/consent";
 import { noticeBoardShown, noticeSeen, readNotice, updateDialogOpen } from "./update";
 
 export interface Spotlight { id: string; title: string; skins: string[]; signal?: true; invite?: true }
@@ -46,10 +47,16 @@ export function spotlightOf(skins: readonly { name: string; series?: string; sin
 export const spotlight = spotlightOf(manifest.skins);
 /** Not closed on this device yet. */
 export const spotlightUnread = computed(() => !!spotlight && !noticeSeen(spotlight.id));
-/** How long it waits for this version's economy before going by what is on hand (offline, say). */
-const ECONOMY_WAIT_MS = 12_000;
+/** How long it waits for this version's economy before going by what is on hand (offline, say), from when it is asked
+ *  for: the terms and the statement agreed to (the save's status first, then the economy: two requests' timeouts). */
+const ECONOMY_WAIT_MS = 20_000;
 const economyWaited = ref(false);
-setTimeout(() => (economyWaited.value = true), ECONOMY_WAIT_MS);
+let economyTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => !STANDALONE && spotlightUnread.value && agreed.value && economyVersion.value !== APP_VERSION && !economyWaited.value,
+  (waiting) => {
+    clearTimeout(economyTimer);
+    economyTimer = waiting ? setTimeout(() => (economyWaited.value = true), ECONOMY_WAIT_MS) : undefined;
+  }, { immediate: true });
 /** Whether the batch's skins are kept for a limited pool is known. */
 export const spotlightKnown = computed(() => STANDALONE || economyVersion.value === APP_VERSION || economyWaited.value);
 /** Ticks the pools' clock (the same as the resonance page's) to the half minute while the batch waits for its pool. */
@@ -64,7 +71,11 @@ export const spotlightWaits = computed(() => {
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 watch(() => spotlightUnread.value && spotlightWaits.value, (waiting) => {
   clearInterval(clockTimer);
-  clockTimer = waiting ? setInterval(() => (poolNow.value = Date.now()), CLOCK_MS) : undefined;
+  clockTimer = undefined;
+  if (!waiting) return;
+  // The clock may have stood still since the page last read it: the pool may be running already.
+  poolNow.value = Date.now();
+  clockTimer = setInterval(() => (poolNow.value = Date.now()), CLOCK_MS);
 }, { immediate: true });
 /** The takeover is on screen, from its first frame until the panel comes back on the pool's film. */
 export const signalUp = ref(false);

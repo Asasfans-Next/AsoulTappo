@@ -14,8 +14,9 @@ const total = computed(() => updateRewards.value.reduce((n, r) => n + r.shards, 
 const key = computed(() => updateRewards.value.map((r) => r.id).join(","));
 const putAway = ref("");
 const busy = ref(false);
-const shown = computed(() =>
-  total.value > 0 && !updateDialogOpen.value && !noticeBoardShown.value && !spotlightAhead.value && !signalUp.value && putAway.value !== key.value);
+// Not under a draw's reveal either, whose keys would reach it there.
+const shown = computed(() => total.value > 0 && !updateDialogOpen.value && !noticeBoardShown.value && !spotlightAhead.value
+  && !signalUp.value && !panelQueue.reveal && putAway.value !== key.value);
 // The guide waits for it (stores/guide.ts). At once: the pool's opening must see it come up as the spotlight before it
 // goes (BannerStage.vue), not a moment later.
 watch(shown, (up) => { panelQueue.reward = up; }, { immediate: true, flush: "sync" });

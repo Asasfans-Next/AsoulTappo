@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { exampleEconomy } from "../test/economy";
 import { poolNow } from "../resonance";
 import { APP_VERSION } from "../version";
+import { agree } from "../legal/consent";
+import { settings } from "./settings";
 import { economy, economyVersion, setEconomy, type Banner } from "./economy";
 import { signalUp, spotlight, spotlightAhead, spotlightKnown, spotlightOf, spotlightShown, spotlightWaits } from "./spotlight";
 
@@ -101,6 +103,46 @@ describe("launch spotlight", () => {
       expect(spotlightAhead.value).toBe(true);
     } finally {
       poolNow.value = Date.now();
+      economy.value = null;
+      economyVersion.value = undefined;
+    }
+  });
+
+  it("reads the pools' clock afresh when it starts waiting: the pool may have opened while it stood still", async () => {
+    const at = Math.floor(Date.now() / 1000);
+    const items = spotlight!.skins.map((name) => `char:${name}`);
+    try {
+      poolNow.value = (at - 600) * 1000;
+      setEconomy({ ...exampleEconomy, resonance: { ...exampleEconomy.resonance, held: items,
+        banners: [{ id: "circus", name: "好戏开场", start: at - 60, end: at + 86400, items, rates: { skin: 0.3 }, share: 50 }] } });
+      await nextTick();
+      expect(spotlightWaits.value).toBe(false);
+      expect(spotlightShown.value).toBe(true);
+    } finally {
+      poolNow.value = Date.now();
+      economy.value = null;
+      economyVersion.value = undefined;
+    }
+  });
+
+  // Last: once over, the wait for this version's economy stays over.
+  it("goes by what it has a while after the terms are agreed to, when this version's economy does not come", async () => {
+    vi.useFakeTimers();
+    const { termsAgreed, statementSeen } = settings;
+    try {
+      setEconomy(exampleEconomy, undefined, undefined, "1.3.1");
+      await vi.advanceTimersByTimeAsync(60_000);
+      // Nothing is asked for before the terms and the statement are agreed to: no time is up yet.
+      expect(spotlightKnown.value).toBe(false);
+      agree();
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(spotlightKnown.value).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(spotlightKnown.value).toBe(true);
+      expect(spotlightShown.value).toBe(true);
+    } finally {
+      Object.assign(settings, { termsAgreed, statementSeen });
+      vi.useRealTimers();
       economy.value = null;
       economyVersion.value = undefined;
     }
