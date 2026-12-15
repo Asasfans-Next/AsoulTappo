@@ -154,6 +154,10 @@ function choose(version: PerformanceDTO) {
   box-shadow: 0 1px 1px rgba(var(--shadow-rgb), 0.1), 0 4px 8px rgba(var(--shadow-rgb), 0.08);
   transition: transform var(--dur-fast) var(--ease-out);
 }
+/* As dim as the ticket over them on the dark looks (RadioTicket.vue). */
+:root[data-theme="aulos"] .edge {
+  filter: brightness(0.8);
+}
 .deck.layers-1 .edge {
   bottom: 7px;
 }

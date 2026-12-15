@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A ticket of the radio, lying on its side: the face with what was sung where (the kind of recording, the title, the
 // members), a perforation, and the stub with the date in large figures. A real object, so it keeps its white paper in
-// every look (`theme-keep`), as the live tickets do. With a seed it slants a little and is set straight under the
-// pointer. The default slot adds to the face; the `stub` slot replaces the date.
+// every look (`theme-keep`), as the live tickets do, a shade dimmer on the dark looks, where full white glares. With a
+// seed it slants a little and is set straight under the pointer. The default slot adds to the face; the `stub` slot replaces the date.
 import { computed } from "vue";
 import { radioTilt } from "./tilt";
 
@@ -63,6 +63,9 @@ const tilt = computed(() => (props.seed == null ? "0deg" : radioTilt(props.seed)
     radial-gradient(circle at calc(100% - var(--stub-w)) 0, transparent var(--bite), #000 calc(var(--bite) + 0.5px)),
     radial-gradient(circle at calc(100% - var(--stub-w)) 100%, transparent var(--bite), #000 calc(var(--bite) + 0.5px));
   mask-composite: intersect;
+}
+:root[data-theme="aulos"] .radio-ticket {
+  filter: brightness(0.8) drop-shadow(0 1px 1px rgba(var(--shadow-rgb), 0.1)) drop-shadow(0 6px 9px rgba(var(--shadow-rgb), 0.09));
 }
 .radio-ticket.tilted {
   rotate: var(--tilt);
