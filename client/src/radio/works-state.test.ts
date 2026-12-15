@@ -23,16 +23,14 @@ it("orders versions by date and ID and breaks score and duration ties with the m
   expect(versions).toEqual([studio, a, c, b]);
 });
 
-it("formats the artist confidence, translation, date range and aliases", () => {
+it("formats the artist, translation, date range and aliases", () => {
   const work = {
     canonicalTitle: "Moon", chineseTitle: "月亮", originalArtist: "甲", adaptedFromArtist: "乙",
     language: "英语", performanceCount: 4, firstDate: a.date, lastDate: c.date, aliases: ["月", "Luna"],
   } as WorkDetailDTO;
   expect(workFacts(work)).toEqual([
-    "月亮", "原唱 甲（待确认）", "改编自 乙", "英语", "4 个版本", "2025-01-02 至 2026-01-01", "别名 月、Luna",
+    "月亮", "原唱 甲", "改编自 乙", "英语", "4 个版本", "2025-01-02 至 2026-01-01", "别名 月、Luna",
   ]);
-  expect(workFacts({ ...work, artistConfidence: "verified" })).toContain("原唱 甲");
-  expect(workFacts({ ...work, artistConfidence: "confirmed" })).toContain("原唱 甲");
   expect(workFacts({
     ...work, originalArtist: null, chineseTitle: "Moon", adaptedFromArtist: null, language: "未知", lastDate: a.date, aliases: [],
   })).toEqual(["原唱 未登记", "4 个版本", "2025-01-02"]);

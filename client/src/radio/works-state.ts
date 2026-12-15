@@ -35,8 +35,7 @@ export function workVersions(tracks: readonly PerformanceDTO[], type: VersionTyp
 export function workFacts(work: WorkDetailDTO): string[] {
   const facts = [];
   if (work.chineseTitle && work.chineseTitle !== work.canonicalTitle) facts.push(work.chineseTitle);
-  const pending = work.originalArtist && work.artistConfidence !== "verified" && work.artistConfidence !== "confirmed";
-  facts.push(`原唱 ${work.originalArtist || "未登记"}${pending ? "（待确认）" : ""}`);
+  facts.push(`原唱 ${work.originalArtist || "未登记"}`);
   if (work.adaptedFromArtist) facts.push(`改编自 ${work.adaptedFromArtist}`);
   if (work.language !== "未知") facts.push(work.language);
   facts.push(`${work.performanceCount} 个版本`);

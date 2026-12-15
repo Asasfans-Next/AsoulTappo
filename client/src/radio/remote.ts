@@ -12,8 +12,7 @@ import * as recent from "../fm/recent-store";
 import { retryLyrics } from "../fm/lyrics-state";
 import { updateSettings } from "../fm/settings-store";
 import type { DeskLyricsOp } from "./deskLyrics";
-import { setPanelLyrics, setRadioHush } from "./focus";
-import { setRadioDuck } from "./focus";
+import { setPanelLyrics, setRadioDuck, setRadioHush } from "./focus";
 import { joinTogether, leaveTogether, requestTogether, withdrawTogether } from "./listen";
 import { together } from "./together";
 
