@@ -4,6 +4,7 @@ import { settings } from "../stores/settings";
 import { draws, online, shards, status } from "../stores/player";
 import { noPark } from "../stores/park";
 import { radioOn } from "../radio/switch";
+import { playerState } from "../fm/player-store";
 import { activeLiveCount, noCalendar } from "../stores/liveCalendar";
 import { incomeTip } from "../income";
 import { inRoom, members } from "../stores/room";
@@ -59,6 +60,7 @@ const CheckinPage = defineAsyncComponent(PAGES.checkin);
 const SchedulePage = scheduleLoader ? defineAsyncComponent(scheduleLoader) : () => null;
 const ParkPage = defineAsyncComponent(PAGES.park);
 const RadioPage = defineAsyncComponent(PAGES.fm);
+const RadioCapsule = defineAsyncComponent(() => import("./radio/RadioCapsule.vue"));
 const OnlinePage = defineAsyncComponent(PAGES.room);
 const CheerPage = defineAsyncComponent(PAGES.cheer);
 const SettingsPage = defineAsyncComponent(PAGES.settings);
@@ -472,6 +474,7 @@ function badgeOf(id: Page): number {
         <div class="topbar" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
           <span v-if="!online && !STANDALONE" class="offline" role="status"><i aria-hidden="true"></i>未连接</span>
           <ParkChips v-if="!STANDALONE && agreed && shown === 'park' && status && !noPark" />
+          <RadioCapsule v-if="radioOn && agreed && shown !== 'fm' && playerState.queue.length" :inert="ground.whole" />
           <button
             v-if="!STANDALONE && agreed && updateOffer"
             type="button"
