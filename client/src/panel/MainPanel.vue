@@ -535,6 +535,7 @@ function badgeOf(id: Page): number {
             <span class="logo-mark aulos-mark" :class="{ gone: !aulosMark }" role="img" aria-label="AULOS" :aria-hidden="!aulosMark || undefined"></span>
           </span>
           <span class="logo-word">TAPPO</span>
+          <i class="circus-logo" aria-hidden="true"></i>
         </div>
 
         <nav ref="navEl" aria-label="主导航">
@@ -1231,6 +1232,49 @@ nav button.on .pip {
 .calm.aulos .marks,
 .calm.aulos .side::after {
   animation: none;
+}
+/* On the 好戏开场 pool, in every look, the alpaca wears a clown's nose and hat and a ringmaster's coat; its picture is
+ * taller by the hat, which rises over its box. */
+.face.circus .side-deco :deep(.alpaca-button),
+:root[data-brand="aulos"] .face.circus .side-deco :deep(.alpaca-button) {
+  top: calc(-120 / 620 * 100%);
+  height: auto;
+  background-image: url("../assets/brand/side-alpaca-circus.webp");
+  filter: var(--contour) drop-shadow(0 4px 7px rgba(var(--shadow-rgb), .3));
+}
+/* And A-SOUL TAPPO is drawn in the rose-gold lettering of the pool's CIRCUS ADVENTURE title, taking the place of the
+ * mark and the word, coming and going with the velvet. */
+.logo {
+  position: relative;
+}
+.marks,
+.logo-word,
+.circus-logo {
+  transition: opacity 520ms var(--ease-out);
+}
+.circus-logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 136px;
+  aspect-ratio: 2.009;
+  translate: -50% -50%;
+  pointer-events: none;
+  opacity: 0;
+  background: url("../assets/brand/logo-circus.webp") center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 rgb(70 8 16 / 0.6));
+}
+.face.circus .marks,
+.face.circus .logo-word {
+  opacity: 0;
+}
+.face.circus .circus-logo {
+  opacity: 1;
+}
+.calm .marks,
+.calm .logo-word,
+.calm .circus-logo {
+  transition: none;
 }
 
 /* Switched off like an old screen: the picture squeezes into a white-hot line, the line into a point, and the dark
