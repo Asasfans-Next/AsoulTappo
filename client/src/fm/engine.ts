@@ -296,9 +296,9 @@ function installEngine(audioEl: HTMLAudioElement): void {
 
     if (!loudnessEngine.isMediaElementBound()) {
       audioEl.muted = playerState.muted;
-      audioEl.volume = playerState.loudnessEnabled
-        ? computeNormalizedVolume(volume, trackGain)
-        : Math.max(0, Math.min(1, volume));
+      audioEl.volume = fmOutputLevel.scale * (playerState.loudnessEnabled
+        ? computeNormalizedVolume(playerState.volume, trackGain)
+        : Math.max(0, Math.min(1, playerState.volume)));
     }
   }
 
