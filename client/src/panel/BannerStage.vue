@@ -703,7 +703,7 @@ const wideStyle = computed(() => {
   const fade = { "--fade-in": `${Math.round(a.h * 0.08)}px`, "--fade-solid": `${a.f - Math.round(a.h * 0.36)}px`, "--fade-half": `${a.f - Math.round(a.h * 0.15)}px`, "--fade-end": `${a.f}px` };
   return {
     left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, aspectRatio: String(wideFit.value.pic), "--drop": `${a.d}px`, ...fade,
-    "--cut-top": `${wholeCut.value.top * 100}%`,
+    "--cut-top": `${wholeCut.value.top * 100}%`, "--sky-art": wideArt.value ? `url("${wideArt.value}")` : "none",
     "--wx": `${a.wx}px`, "--wy": `${a.wy}px`, "--wk": a.wk,
   };
 });
@@ -1851,18 +1851,39 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: fill;
 }
-/* 好戏开场's circus: over the picture's top edge the tent's red velvet instead of 锚定黎明's night (its top edge's colours,
- * sampled from posterWide.webp, darkening upward), and none of that night's stars and violet light. The cut is the PV's
- * last picture, so nothing lies over it, and it holds still while it is seen by itself, the title on its lettering. */
+/* 好戏开场's circus: over the picture's top edge, instead of 锚定黎明's night, the picture itself out of focus, mirrored
+ * at its top edge (::before) and going on under the edge's fade (::after), over its top edge's colours (sampled from
+ * posterWide.webp) where the two blurs meet; and none of that night's stars and violet light. The cut is the PV's last
+ * picture, so nothing lies over it, and it holds still while it is seen by itself, the title on its lettering. */
 .look-circus .star,
 .look-circus .leak {
   display: none;
 }
 .look-circus .wide-sky {
-  background:
-    linear-gradient(180deg, rgb(30 4 7 / 0.92), rgb(30 4 7 / 0.35) 75%),
-    linear-gradient(90deg, rgb(60 3 3) 0%, rgb(76 8 7) 10%, rgb(39 9 8) 20%, rgb(176 74 45) 30%, rgb(197 86 49) 40%,
-      rgb(184 93 40) 50%, rgb(215 145 99) 60%, rgb(249 189 138) 70%, rgb(109 48 33) 80%, rgb(98 25 15) 90%, rgb(78 6 7) 100%);
+  overflow: hidden;
+  background: linear-gradient(90deg, rgb(60 3 3) 0%, rgb(76 8 7) 10%, rgb(39 9 8) 20%, rgb(176 74 45) 30%,
+    rgb(197 86 49) 40%, rgb(184 93 40) 50%, rgb(215 145 99) 60%, rgb(249 189 138) 70%, rgb(109 48 33) 80%,
+    rgb(98 25 15) 90%, rgb(78 6 7) 100%);
+}
+/* Both are 48px wider than the sky on each side and run 48px past the picture's top edge, so the blur's soft rim falls
+ * outside; the picture's top row lies at that edge, `--drop` + 48px down the sky. */
+.look-circus .wide-sky::before,
+.look-circus .wide-sky::after {
+  content: "";
+  position: absolute;
+  left: -48px;
+  right: -48px;
+  background: var(--sky-art) 50% 48px / calc(100% - 96px) auto no-repeat;
+  filter: blur(18px);
+}
+.look-circus .wide-sky::before {
+  top: -48px;
+  height: calc(var(--drop, 0px) + 144px);
+  transform: scaleY(-1);
+}
+.look-circus .wide-sky::after {
+  top: var(--drop, 0px);
+  bottom: -48px;
 }
 .look-circus .whole-art::after {
   content: none;
