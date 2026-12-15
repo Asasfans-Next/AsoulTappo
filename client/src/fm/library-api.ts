@@ -22,7 +22,9 @@ async function call<T>(path: string, fallback: string, init?: RequestInit): Prom
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${token}`);
   try {
-    const response = await fetch(`${base}/api/fm${path}`, { ...init, headers, credentials: "omit" });
+    // The base is the server's mainApi (MAIN_API_URL, e.g. https://len5010.top/dynamics/api), which already ends at
+    // the main site's /api: the web radio's /api/fm/x is <base>/fm/x here.
+    const response = await fetch(`${base}/fm${path}`, { ...init, headers, credentials: "omit" });
     if (token !== libraryToken()) throw new AuthChangedError();
     if (!response.ok) {
       const { message, code } = response.status === 409 ? apiErrorFields(await response.json()) : {};

@@ -62,7 +62,7 @@ const track = (id: string, extra: Partial<PerformanceDTO> = {}) => ({
 let audio: FakeAudio;
 let stop: () => void;
 const fetchMock = vi.fn(async (input: string, init: RequestInit) => {
-  if (input.endsWith("/api/fm/recent")) {
+  if (input.endsWith("/fm/recent")) {
     return Response.json(init.method === "POST" ? { recorded: true } : { items: [], historyEnabled: true });
   }
   if (input.includes("/stream/netease/")) return Response.json({ gain: -6, br: 320000 });
@@ -184,7 +184,7 @@ test("连续有效播放满十秒只记一次最近播放", async () => {
   audio.tick(10);
   await flush();
   expect(records()).toHaveLength(1);
-  expect(records()[0][0]).toBe("https://main.example/api/fm/recent");
+  expect(records()[0][0]).toBe("https://main.example/fm/recent");
   expect(JSON.parse(String(records()[0][1].body))).toEqual({ performanceId: "listen" });
   expect(recentPlays.data.value?.items[0].performanceId).toBe("listen");
   audio.tick(25);

@@ -44,7 +44,7 @@ test("主站请求只用 Bearer，保留 409 错误码和提示", async () => {
   vi.stubGlobal("fetch", fetch);
   await recordRecentPlay("42");
   const [url, init] = fetch.mock.calls[0];
-  expect(url).toBe("https://main.example/api/fm/recent");
+  expect(url).toBe("https://main.example/fm/recent");
   expect(init.credentials).toBe("omit");
   expect(Object.fromEntries(new Headers(init.headers))).toEqual({
     authorization: "Bearer test-token", "content-type": "application/json",

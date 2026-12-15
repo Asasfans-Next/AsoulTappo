@@ -336,7 +336,7 @@ describe("账号模式", () => {
       await store.whenIdle();
       expect(store.favoritesStatus.value).toEqual({ source: "account", loaded: true, error: null });
       expect(store.favoriteItems.value.map(({ id }) => id)).toEqual(["a"]);
-      expect(requests.filter((url) => url.endsWith("/api/fm/favorites"))).toHaveLength(1);
+      expect(requests.filter((url) => url.endsWith("/fm/favorites"))).toHaveLength(1);
     } finally {
       token = null;
       vi.unstubAllGlobals();

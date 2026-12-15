@@ -38,23 +38,23 @@ function fakeServer(items: FmRecentDTO[], historyEnabled = true) {
   };
 
   function respond(method: string, path: string, body: unknown): Response {
-    if (path === "/api/fm/recent" && method === "GET") return Response.json(structuredClone(state));
-    if (path === "/api/fm/recent" && method === "POST") {
+    if (path === "/fm/recent" && method === "GET") return Response.json(structuredClone(state));
+    if (path === "/fm/recent" && method === "POST") {
       const { performanceId } = body as { performanceId: string };
       if (!state.historyEnabled) return Response.json({ recorded: false });
       state.items = [{ performanceId, playedAt: 9_000 }, ...state.items.filter((item) => item.performanceId !== performanceId)];
       return Response.json({ recorded: true });
     }
-    if (path === "/api/fm/recent" && method === "DELETE") {
+    if (path === "/fm/recent" && method === "DELETE") {
       state.items = [];
       return Response.json({ ok: true });
     }
-    if (path.startsWith("/api/fm/recent/") && method === "DELETE") {
-      const id = decodeURIComponent(path.slice("/api/fm/recent/".length));
+    if (path.startsWith("/fm/recent/") && method === "DELETE") {
+      const id = decodeURIComponent(path.slice("/fm/recent/".length));
       state.items = state.items.filter((item) => item.performanceId !== id);
       return Response.json({ ok: true });
     }
-    if (path === "/api/fm/preferences" && method === "PUT") {
+    if (path === "/fm/preferences" && method === "PUT") {
       state.historyEnabled = (body as { historyEnabled: boolean }).historyEnabled;
       return Response.json({ historyEnabled: state.historyEnabled });
     }
@@ -91,7 +91,7 @@ describe("最近播放存储", () => {
 
     await store.record("c");
     expect(ids(store)).toEqual(["c", "a", "b"]);
-    expect(server.calls.at(-1)).toEqual({ method: "POST", path: "/api/fm/recent", body: { performanceId: "c" } });
+    expect(server.calls.at(-1)).toEqual({ method: "POST", path: "/fm/recent", body: { performanceId: "c" } });
   });
 
   test("开关关着时不发记录请求、不更新列表；服务端说没记（别的设备关了开关）时同步开关", async () => {
@@ -352,7 +352,7 @@ describe("最近播放存储", () => {
     const server = fakeServer([recent("a", 1)]);
     const { store } = storeFor(signedIn("u1"));
     await store.load();
-    const slowPost = server.hold("POST", "/api/fm/recent");
+    const slowPost = server.hold("POST", "/fm/recent");
     const recording = store.record("b");
     const clearing = store.clear(store.accountEpoch.value);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -368,7 +368,7 @@ describe("最近播放存储", () => {
     const server = fakeServer([recent("a", 1)]);
     const { store } = storeFor(signedIn("u1"));
     await store.load();
-    const slowGet = server.hold("GET", "/api/fm/recent");
+    const slowGet = server.hold("GET", "/fm/recent");
     const reloading = store.load();
     const saving = store.setHistoryEnabled(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
