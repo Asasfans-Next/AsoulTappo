@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The room statuses as flat tiles on the paper, three to a row with the name under the icon, and "none" as a line
+// The room statuses as flat tiles on the paper, four to a row with the name under the icon, and "none" as a line
 // of its own below them; with `row`, all of them in one row that fills the width, "none" last. The chosen one is
 // tinted coral.
 import { ref } from "vue";
@@ -43,7 +43,7 @@ const root = ref<HTMLElement>();
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--c-100);
@@ -87,10 +87,10 @@ const root = ref<HTMLElement>();
   background: var(--c-200);
   --paper: 1;
 }
-/* One row of seven equal tiles; a hairline sets "none" apart. */
+/* One row of eight equal tiles; a hairline sets "none" apart. */
 .keys.row {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   width: auto;
 }
 .keys.row .grid {
