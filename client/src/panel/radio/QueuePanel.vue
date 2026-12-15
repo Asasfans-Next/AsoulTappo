@@ -54,9 +54,8 @@ const roomRows = computed(() => {
   return rows;
 });
 function requester(id: string) {
-  if (id === youId.value) return { nick: "我", character: "" };
   const m = members.get(id);
-  return { nick: m?.nick ?? "", character: m?.character ?? "" };
+  return { nick: id === youId.value ? "我" : (m?.nick ?? ""), character: m?.character ?? "" };
 }
 </script>
 

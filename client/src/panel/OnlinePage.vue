@@ -32,6 +32,9 @@ import { dropRoom } from "../recentRooms";
 import SegTabs from "../ui/SegTabs.vue";
 import { ddzCanWatch, ddzLive, ddzOn, ddzPlaying, ddzQueueOn, ddzWatchSeat, watchDdz } from "../stores/ddz";
 import DdzBanner from "./ddz/DdzBanner.vue";
+import { radioOn } from "../radio/switch";
+import { together } from "../radio/together";
+import TogetherCard from "./radio/TogetherCard.vue";
 
 const input = ref(settings.lastRoom);
 /** The own status keys: none, then the list. */
@@ -466,6 +469,8 @@ async function copy() {
         <p v-if="cheerNote" class="cheer-note">{{ cheerNote }}</p>
       </div>
     </section>
+
+    <TogetherCard v-if="inRoom && radioOn && together.available" />
 
     <section v-if="inRoom" data-rise>
       <header class="cap">
