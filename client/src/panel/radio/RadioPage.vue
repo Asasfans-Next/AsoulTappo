@@ -123,15 +123,17 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
             :tabindex="radioNav.tab === t.id ? 0 : -1" @click="openRadioTab(t.id)"
           ><span>{{ t.label }}</span></button>
         </div>
-        <form v-if="searching" class="search" role="search" @submit.prevent="submitSearch">
-          <input
-            ref="searchEl" v-model="query" class="ui-input" type="search" placeholder="搜索曲库" aria-label="搜索曲库"
-            @keydown.esc.stop.prevent="closeSearch" @blur="!query && closeSearch()"
-          />
-        </form>
-        <button v-else type="button" class="search-key ui-tab on-coral" title="搜索" aria-label="搜索" @click="openSearch">
-          <Icon name="search" :size="18" />
-        </button>
+        <template v-if="radioNav.tab === 'home' || radioNav.tab === 'mine'">
+          <form v-if="searching" class="search" role="search" @submit.prevent="submitSearch">
+            <input
+              ref="searchEl" v-model="query" class="ui-input" type="search" placeholder="搜索曲库" aria-label="搜索曲库"
+              @keydown.esc.stop.prevent="closeSearch" @blur="!query && closeSearch()"
+            />
+          </form>
+          <button v-else type="button" class="search-key ui-tab on-coral" title="搜索" aria-label="搜索" @click="openSearch">
+            <Icon name="search" :size="18" />
+          </button>
+        </template>
       </header>
 
       <div class="stage">
@@ -178,6 +180,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   user-select: none;
 }
 :root[data-theme="aulos"] .band { background: var(--night-band); --paper: 1; box-shadow: var(--night-band-rim); }
+:root[data-theme="circus"] .band { background: var(--velvet-band); --paper: 1; color: var(--on-ink); box-shadow: var(--velvet-band-rim); }
 .tabs { display: flex; gap: 6px; }
 .search-key { margin-left: auto; width: 36px; padding: 0; justify-content: center; }
 .search { margin-left: auto; width: 280px; }
