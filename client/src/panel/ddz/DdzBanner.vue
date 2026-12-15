@@ -177,8 +177,15 @@ const waited = useWaited(() => queued.value?.since);
   color: var(--ink-paper);
   box-shadow: 0 10px 22px -14px rgb(0 0 0 / 0.75), var(--night-band-rim);
 }
+:root[data-theme="circus"] .banner {
+  background: var(--velvet-band);
+  --paper: 1;
+  color: var(--on-ink);
+  box-shadow: 0 10px 22px -14px rgb(0 0 0 / 0.75), var(--velvet-band-rim);
+}
 :root[data-theme="aulos"] .banner::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
 :root[data-theme="aulos"] .banner::after { background: var(--night-band-dots); opacity: 0.2; }
+:root[data-theme="circus"] .banner::after { background: var(--rose-gold-ink); opacity: 0.2; }
 :root[data-theme="aulos"] .title h4 { text-shadow: 0 2px 0 #000; }
 /* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */
 :root[data-brand="aulos"] .banner::after {

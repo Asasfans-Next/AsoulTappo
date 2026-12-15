@@ -330,6 +330,13 @@ button.art-box {
     var(--night-band);
   --paper: 1;
 }
+:root[data-theme="circus"] .art-box.bare,
+:root[data-theme="circus"] .art-box.sweep {
+  background:
+    radial-gradient(circle, rgb(255 178 122 / 0.22) 1.1px, transparent 1.5px) 0 0 / 14px 14px,
+    var(--velvet-band);
+  --paper: 1;
+}
 /* The full Aulos look: still scan lines instead of the dots (a card can stand in a list of many). */
 :root[data-brand="aulos"] .art-box.bare,
 :root[data-brand="aulos"] .art-box.sweep {

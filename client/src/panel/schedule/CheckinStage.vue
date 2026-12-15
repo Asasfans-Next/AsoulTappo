@@ -515,8 +515,20 @@ onBeforeUnmount(() => {
   background-repeat: no-repeat;
   background-color: #19181D;
 }
+:root[data-theme="circus"] .head-layer {
+  background: var(--velvet-band);
+  background-position: 0 var(--pad-t);
+  background-size: 100% var(--head-h);
+  background-repeat: no-repeat;
+  background-color: #19181D;
+  --paper: 1;
+}
 :root[data-theme="aulos"] .head-layer::after {
   background: var(--night-band-dots);
+  opacity: 0.18;
+}
+:root[data-theme="circus"] .head-layer::after {
+  background: var(--rose-gold-ink);
   opacity: 0.18;
 }
 :root[data-brand="aulos"] .head-layer::after {
@@ -532,6 +544,14 @@ onBeforeUnmount(() => {
 }
 :root[data-theme="aulos"] .head {
   --paper: 1;
+}
+:root[data-theme="circus"] .head {
+  --paper: 1;
+}
+:root[data-theme="circus"] .eyebrow,
+:root[data-theme="circus"] .when small,
+:root[data-theme="circus"] .tally {
+  color: var(--on-ink);
 }
 .sheet-layer {
   z-index: 2;

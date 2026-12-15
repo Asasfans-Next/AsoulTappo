@@ -120,8 +120,17 @@ function onTabKey(e: KeyboardEvent) {
   --paper: 1;
   box-shadow: var(--night-band-rim);
 }
+:root[data-theme="circus"] .park-band {
+  background: var(--velvet-band);
+  --paper: 1;
+  box-shadow: var(--velvet-band-rim);
+}
 :root[data-theme="aulos"] .park-band::after {
   background: var(--night-band-dots);
+  opacity: 0.2;
+}
+:root[data-theme="circus"] .park-band::after {
+  background: var(--rose-gold-ink);
   opacity: 0.2;
 }
 /* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */

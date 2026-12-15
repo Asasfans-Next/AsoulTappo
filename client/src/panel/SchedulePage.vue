@@ -1220,9 +1220,22 @@ onBeforeUnmount(() => {
   --paper: 1;
   box-shadow: var(--night-band-rim);
 }
+:root[data-theme="circus"] .cal-head {
+  background: var(--velvet-band);
+  --paper: 1;
+  box-shadow: var(--velvet-band-rim);
+}
 :root[data-theme="aulos"] .cal-head::after {
   background: var(--night-band-dots);
   opacity: 0.18;
+}
+:root[data-theme="circus"] .cal-head::after {
+  background: var(--rose-gold-ink);
+  opacity: 0.18;
+}
+:root[data-theme="circus"] .cal-eyebrow,
+:root[data-theme="circus"] .cal-month small {
+  color: var(--on-ink);
 }
 /* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */
 :root[data-brand="aulos"] .cal-head::after {

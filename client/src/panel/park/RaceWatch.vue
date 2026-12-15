@@ -845,6 +845,16 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   color: var(--ink-paper);
   box-shadow: var(--night-band-rim), 0 1px 0 rgb(0 0 0 / 0.5);
 }
+:root[data-theme="circus"] .bar {
+  background: var(--velvet-band);
+  --paper: 1;
+  color: var(--on-ink);
+  box-shadow: var(--velvet-band-rim), 0 1px 0 rgb(0 0 0 / 0.5);
+}
+:root[data-theme="circus"] .bar h1,
+:root[data-theme="circus"] .bar .ghost:not(:hover, :active, .on) {
+  color: inherit;
+}
 :root[data-theme="aulos"] .mode:not(.live),
 :root[data-theme="aulos"] .round:not(.final) {
   background: rgb(255 255 255 / 0.1);
