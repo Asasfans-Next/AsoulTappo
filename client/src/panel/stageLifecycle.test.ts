@@ -8,6 +8,7 @@ import SignalSpotlight from "./SignalSpotlight.vue";
 import { ground, stageCue, ui } from "../stores/ui";
 import { settings } from "../stores/settings";
 import { signalUp, spotlightUnread } from "../stores/spotlight";
+import { panelQueue } from "../stores/guide";
 
 vi.mock("../stores/spotlight", async () => {
   const { ref } = await import("vue");
@@ -21,7 +22,8 @@ vi.mock("../composables/tauri", async (original) => ({
   ...await original<typeof import("../composables/tauri")>(), isPanelWindow: true,
 }));
 vi.mock("../stores/guide", async () => ({
-  panelQueue: { reveal: false, reward: false }, rewardKnown: (await import("vue")).ref(true),
+  panelQueue: (await import("vue")).reactive({ reveal: false, reward: false, firstMonth: false }),
+  rewardKnown: (await import("vue")).ref(true),
 }));
 vi.mock("../resonance", async (original) => ({
   ...await original<typeof import("../resonance")>(), poolFor: () => "aulos",
@@ -47,11 +49,11 @@ function frame() {
   for (const cb of callbacks) cb(performance.now());
 }
 const banner = { id: "aulos", name: "Aulos", start: 0, end: 1, items: ["char:嘉然Aulos"] };
-function mountStage(type: "banner" | "pool") {
+function mountStage(type: "banner" | "pool", pool = banner) {
   const stage: Component = type === "banner"
     ? { ...BannerStage, render: () => h("section", { ref: "stageEl" }, [h("div", { ref: "handEl" })]) }
     : { ...PoolStage, render: () => h("div", { ref: "sheetEl" }, [h("b", { ref: "titleEl" })]) };
-  const props = type === "banner" ? { banner, busy: false } : { busy: false };
+  const props = type === "banner" ? { banner: pool, busy: false } : { busy: false };
   const app = renderer.createApp(panelView({ render: () => h(stage, props) }));
   app.provide(ssrContextKey, { modules: new Set() });
   app.mount(host());
@@ -75,6 +77,8 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => { frames.set(++id, cb); return id; });
   vi.stubGlobal("cancelAnimationFrame", (key: number) => frames.delete(key));
   settings.stageMuted = false;
+  settings.openingsSeen = [];
+  Object.assign(panelQueue, { reveal: false, reward: false, firstMonth: false });
   mockUnread.value = false;
   ui.panelOpen = true;
 });
@@ -134,4 +138,43 @@ it("stops listening for the takeover film when closed between black and lights-u
   ground.film = true;
   await vi.advanceTimersByTimeAsync(500);
   expect(ground.cut).toBe("black");
+});
+
+it("plays the 好戏开场 PV again after a dialog cut it short, and not after the player did", async () => {
+  const circus = (id: string) => ({ id, name: "好戏开场", start: 0, end: 1, items: ["char:嘉然好戏开场"] });
+  const press = () => window.dispatchEvent(new Event("pointerdown"));
+  const app = mountStage("banner", circus("circus-cut"));
+  await nextTick();
+  expect(ground.whole).toBe(true);
+  // The update reward comes up over it: the PV goes, and comes back from its start once the reward is gone.
+  panelQueue.reward = true;
+  await nextTick();
+  expect(ground.whole).toBe(false);
+  panelQueue.reward = false;
+  await nextTick();
+  expect(ground.whole).toBe(true);
+  // The first time a press does nothing until it has played FILM_SKIP_S in.
+  press();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ground.whole).toBe(true);
+  app.unmount();
+  // Left by the page meanwhile, it plays again on the way back.
+  const back = mountStage("banner", circus("circus-cut"));
+  await nextTick();
+  expect(ground.whole).toBe(true);
+  back.unmount();
+
+  settings.openingsSeen = ["嘉然好戏开场"];
+  const seen = mountStage("banner", circus("circus-skipped"));
+  await nextTick();
+  expect(ground.whole).toBe(true);
+  press();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(ground.whole).toBe(false);
+  panelQueue.reward = true;
+  await nextTick();
+  panelQueue.reward = false;
+  await nextTick();
+  expect(ground.whole).toBe(false);
+  seen.unmount();
 });

@@ -44,6 +44,7 @@ import { reducedMotion } from "../stores/theme";
 import { ground, stageCue } from "../stores/ui";
 import { spotlightShown } from "../stores/spotlight";
 import { noticeBoardShown, updateDialogOpen } from "../stores/update";
+import { panelQueue } from "../stores/guide";
 import { arrowSelect } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
 import PetView from "../pet/PetView.vue";
@@ -735,11 +736,14 @@ const STARS = [
 
 // The first time the pool is seen after the app starts it opens on its key visual (see the top): the window's keys
 // over it, the rest out of the way. It waits while a dialog or a draw covers the stage; a key or a press anywhere brings
-// the page back at once. OPENING: when the title lights up, when the picture has come clear, and when the page comes
-// back, from the start.
+// the page back at once. Cut short by anything else (a dialog coming up, the page hidden or left), it has not been seen,
+// and opens again the next time. OPENING: when the title lights up, when the picture has come clear, and when the page
+// comes back, from the start.
 const OPENING = { title: 1150, clear: 1500, over: 2750 };
-/** A dialog over the whole panel hides the stage: an update, the notice board, the new skins' spotlight. */
-const panelCovered = computed(() => updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value);
+/** A dialog over the whole panel hides the stage: an update, the notice board, the new skins' spotlight, the update
+ *  reward, the first month's gift. */
+const panelCovered = computed(() => updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value
+  || panelQueue.reward || panelQueue.firstMonth);
 const developReady = computed(() => playing.value && !panelCovered.value);
 /** The key visual is seen by itself: the pool opens on it. */
 const whole = ref(false);
@@ -753,7 +757,12 @@ const cue = (ms: number, fn: () => void) => { cues.push(window.setTimeout(fn, ms
 /** The page is coming back from the key visual seen by itself (the dark around a whole cut clears: `.leaving`). */
 const leaving = ref(false);
 let leaveTimer = 0;
-function toPage() {
+/** The pool whose opening of this app start is under way, until it is over or the player cuts it short. */
+let opening = "";
+/** `cut`: something other than the player took the stage away. */
+function toPage(cut = false) {
+  if (cut && opening) developed.delete(opening);
+  opening = "";
   for (const t of cues) window.clearTimeout(t);
   cues = [];
   if (whole.value) {
@@ -768,14 +777,14 @@ function toPage() {
 }
 function onOpeningKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift") return;
-  if (wideFilming.value && !filmSkip) return;
+  if (wideFilming.value && !filmUnlocked()) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   onOpeningPress();
 }
 function onOpeningPress() {
   if (!wideFilming.value) toPage();
-  else if (filmSkip) filmDone();
+  else if (filmUnlocked()) filmDone();
 }
 
 // A series with a PV (characters.ts `wideFilm`) opens on it instead, where the cut lies over the whole panel, with its
@@ -799,12 +808,17 @@ const filmRolling = ref(false);
 /** The PV is up, and where it plays from (read whole first where the shell serves no byte ranges: stageSource.ts). */
 const wideFilming = ref(false);
 const wideFilmSrc = ref("");
+const filmEl = ref<HTMLVideoElement>();
 let filmHeld = "";
 let filmStall = 0;
 let filmSkip = false;
+/** Counts the PV's runs: what a run asked for that comes after it is over is dropped. */
+let filmRun = 0;
 function filmStart(): boolean {
   const src = wideFilmArt.value, skin = wideSkin.value?.name;
   if (!src || !skin || reducedMotion.value || settings.stageMuted) return false;
+  if (wideFilming.value) return true;
+  const run = ++filmRun;
   whole.value = titleUnlit.value = wideFilming.value = true;
   filmSkip = settings.openingsSeen.includes(skin);
   if (wideLayout.value?.look === "circus") {
@@ -821,7 +835,7 @@ function filmStart(): boolean {
   filmHeld = src;
   const from = holdStageSource(src);
   if (typeof from === "string") wideFilmSrc.value = from;
-  else void from.then((url) => { if (filmHeld === src) wideFilmSrc.value = url; }, filmDone);
+  else void from.then((url) => { if (run === filmRun) wideFilmSrc.value = url; }, () => { if (run === filmRun) filmDone(); });
   filmStall = window.setTimeout(filmDone, FILM_STALL_MS);
   window.addEventListener("keydown", onOpeningKey, true);
   window.addEventListener("pointerdown", onOpeningPress, true);
@@ -831,10 +845,16 @@ function filmPlaying() {
   window.clearTimeout(filmStall);
   filmStall = 0;
 }
-function filmTime(e: Event) {
-  if (filmSkip || (e.target as HTMLVideoElement).currentTime < FILM_SKIP_S) return;
-  filmSkip = true;
-  wideFilmSeen();
+function filmTime() {
+  filmUnlocked();
+}
+/** It may be cut short: seen before, or played FILM_SKIP_S into now (read off the player, not its last time update). */
+function filmUnlocked(): boolean {
+  if (!filmSkip && (filmEl.value?.currentTime ?? 0) >= FILM_SKIP_S) {
+    filmSkip = true;
+    wideFilmSeen();
+  }
+  return filmSkip;
 }
 /** It has played as far as it must the first time: from now on it may be cut short at once. */
 function wideFilmSeen() {
@@ -848,11 +868,13 @@ function filmEnded() {
 /** The PV is over, played through or cut short: the cut under it is the same picture. */
 function filmDone() {
   if (!wideFilming.value) return;
+  opening = "";
   filmOff();
   titleUnlit.value = false;
   cue(FILM_HOLD_MS, toPage);
 }
 function filmOff() {
+  filmRun++;
   window.clearTimeout(filmStall);
   filmStall = 0;
   if (filmHeld) dropStageSource(filmHeld);
@@ -863,7 +885,7 @@ function filmOff() {
 }
 /** A press on the stage where nothing else is plays the PV again, the curtain and all, once the page is back. */
 function onStagePress(e: MouseEvent) {
-  if (!wideFilmArt.value || whole.value || leaving.value || props.busy) return;
+  if (gone || !wideFilmArt.value || !developReady.value || whole.value || leaving.value) return;
   const t = e.target as Element;
   if (t !== e.currentTarget && !t.classList.contains("feature-hand") && !t.classList.contains("info")) return;
   filmStart();
@@ -871,6 +893,7 @@ function onStagePress(e: MouseEvent) {
 function openStart() {
   if (!wide.value || !developReady.value || developed.has(props.banner.id)) return;
   developed.add(props.banner.id);
+  opening = props.banner.id;
   if (filmStart()) return;
   whole.value = developing.value = titleUnlit.value = true;
   cue(OPENING.title, () => {
@@ -882,7 +905,7 @@ function openStart() {
   window.addEventListener("keydown", onOpeningKey, true);
   window.addEventListener("pointerdown", onOpeningPress, true);
 }
-watch([developReady, wide], ([ready]) => { if (ready) openStart(); else toPage(); }, { immediate: true });
+watch([developReady, wide], ([ready, w]) => { if (ready && w) openStart(); else toPage(true); }, { immediate: true });
 // The sidebar, the balance and the action bar go out of the way meanwhile (MainPanel.vue, ResonancePage.vue).
 watch([whole, filming, there], ([w, f, t]) => { ground.whole = (w || f) && t; }, { immediate: true });
 // The film is up at once: the page is gone in the same frame, and comes back as the film pushes into the stage.
@@ -915,7 +938,12 @@ onBeforeUnmount(() => {
   if (circusLook.value) ground.circus = false;
   if (wide.value || night.value) ground.banner = false;
 });
-onBeforeUnmount(toPage);
+// The stage leaving fades out a moment under the next one (ResonancePage.vue): a press on it then plays nothing.
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+  toPage(true);
+});
 onBeforeUnmount(() => window.clearTimeout(leaveTimer));
 
 // A title drawn for a digital jitter jolts with one now and then once it is lit and in its place: not while the pool
@@ -1119,7 +1147,7 @@ onBeforeUnmount(() => {
                   <div v-if="wholeArt" class="whole-art" :style="wholeBox">
                     <img :src="wholeArt" alt="" draggable="false" />
                     <video
-                      v-if="wideFilming && wideFilmSrc && filmRolling" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
+                      v-if="wideFilming && wideFilmSrc && filmRolling" ref="filmEl" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
                       disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmDone"
                     ></video>
                     <i class="leak violet"></i>
