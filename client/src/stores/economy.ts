@@ -8,6 +8,7 @@ import { toHttpBase } from "../net/protocol";
 import { isTauri, windowLabel } from "../composables/tauri";
 import { settings } from "./settings";
 import { STANDALONE } from "../edition";
+import { APP_VERSION } from "../version";
 
 /** The client's own input guard (src/pet/TapGuard.ts): a fast second, a streak of them, and the cooldown that follows. */
 export interface TapGuardRules { fastPerSecond: number; fastStreakSec: number; cooldownSec: number }
@@ -166,7 +167,8 @@ const KEY = "asoultappo.economy.v1";
 export const ECONOMY_MAX_AGE_MS = 30 * 60_000;
 const BANNER_RECHECK_MS = 60_000;
 
-interface Cached { server: string; at: number; data: Economy }
+/** `version`: the client that asked; the server answers each version with what it can show (its limited pools). */
+interface Cached { server: string; at: number; data: Economy; version?: string }
 
 function read(server: string): Cached | null {
   try {
@@ -194,16 +196,16 @@ const canPersist = !isTauri || windowLabel === "main";
 /** The server's answer (or the desk's, relayed to the panel). */
 export function setEconomy(data: Economy, from = server(), at = Date.now()): void {
   if (STANDALONE || from !== server() || !isEconomy(data)) return;
-  cached = { server: from, at, data };
+  cached = { server: from, at, data, version: APP_VERSION };
   economy.value = data;
   if (!canPersist) return;
   try { localStorage.setItem(KEY, JSON.stringify(cached)); } catch { /* storage unavailable */ }
 }
 
-/** Whether it is time to ask the server again. */
+/** Whether it is time to ask the server again: also at once after an update, whose pools the old copy leaves out. */
 export function economyDue(now = Date.now()): boolean {
   const current = cached;
-  if (!current || current.server !== server() || now - current.at >= ECONOMY_MAX_AGE_MS) return true;
+  if (!current || current.server !== server() || current.version !== APP_VERSION || now - current.at >= ECONOMY_MAX_AGE_MS) return true;
   return !!current.data.resonance.banners?.some((b) => {
     const end = b.end * 1000;
     return end <= now && (current.at < end || now - current.at >= BANNER_RECHECK_MS);

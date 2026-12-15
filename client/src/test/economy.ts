@@ -3,6 +3,7 @@
 import example from "../../../server/economy.example.json";
 import { toHttpBase } from "../net/protocol";
 import type { Economy } from "../stores/economy";
+import { APP_VERSION } from "../version";
 
 export const ECONOMY_KEY = "asoultappo.economy.v1";
 const { antiCheat: _server, _note: _about, ...data } = example;
@@ -12,8 +13,8 @@ export const exampleEconomy = { ...data, resonance } as unknown as Economy;
 /** The default server of src/stores/settings.ts. */
 const DEFAULT_SERVER = "https://len5010.top/tappo";
 
-export const economyEntry = (serverUrl = DEFAULT_SERVER) =>
-  JSON.stringify({ server: toHttpBase(serverUrl), at: Date.now(), data: exampleEconomy });
+export const economyEntry = (serverUrl = DEFAULT_SERVER, version = APP_VERSION) =>
+  JSON.stringify({ server: toHttpBase(serverUrl), at: Date.now(), data: exampleEconomy, version });
 
 /** A stubbed getItem that also has the example economy for [serverUrl]. */
 export const withEconomy = (get: (k: string) => string | null, serverUrl?: string) =>

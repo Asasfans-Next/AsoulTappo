@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ECONOMY_KEY, exampleEconomy, withEconomy } from "../test/economy";
+import { ECONOMY_KEY, economyEntry, exampleEconomy, withEconomy } from "../test/economy";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,6 +38,14 @@ describe("economy", () => {
     expect(store.economy.value?.income.dailyCap).toBe(exampleEconomy.income.dailyCap);
     expect(store.economyDue()).toBe(false);
     expect(store.economyDue(Date.now() + store.ECONOMY_MAX_AGE_MS)).toBe(true);
+  });
+
+  it("uses a copy an older client kept, and asks again at once", async () => {
+    const { store } = await fresh({ [ECONOMY_KEY]: economyEntry(undefined, "1.3.2-old") });
+    expect(store.economy.value?.income.dailyCap).toBe(exampleEconomy.income.dailyCap);
+    expect(store.economyDue()).toBe(true);
+    store.setEconomy(exampleEconomy);
+    expect(store.economyDue()).toBe(false);
   });
 
   it("ignores an answer that is not an economy", async () => {
