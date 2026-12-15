@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// The rows of tracks every list of the radio shows (design section 3): a click plays the list from that row, the
-// row being played has a coral title and bars over its cover, a star and a ⋯ menu on the right. Rows of tracks that
-// cannot be played are grey; rows of removed tracks say why.
+// Shared radio tracks with a cover or number, one title tag and trailing actions. Full rows show a subtitle and
+// aligned times; compact rows keep just the title and actions. Bars mark the current track in either layout.
 import { computed, ref } from "vue";
 import { formatDurationMs, formatPerformanceMembers, isPerformanceAudioPlayable, PERFORMANCE_REMOVAL_REASON_LABELS,
   type PerformanceDTO } from "../../fm/asfm";
@@ -51,7 +50,10 @@ const playingId = computed(() => (playerState.isPlaying ? activeId.value : undef
 
 const playable = (item: TrackListItem) => isLiveTrack(item) && isPerformanceAudioPlayable(item);
 const removedReason = (item: TrackListItem) => (isLiveTrack(item) ? "" : item.reason || PERFORMANCE_REMOVAL_REASON_LABELS[item.reasonCode]);
-const tagOf = (item: TrackListItem) => (isLiveTrack(item) ? VERSION_TAGS[item.versionType] : undefined);
+function tagOf(item: TrackListItem) {
+  if (!isLiveTrack(item)) return;
+  return item.isOriginal ? "原创" : VERSION_TAGS[item.versionType];
+}
 const startOf = (item: TrackListItem) => (isLiveTrack(item) ? selectPrimaryReplayAnchor(item)?.targetStartMs : undefined);
 
 function secondLine(item: TrackListItem): string {
@@ -138,7 +140,7 @@ function onKey(e: KeyboardEvent, item: TrackListItem) {
 </script>
 
 <template>
-  <div class="track-list" :class="{ compact, index: lead === 'index' }" role="list" :aria-label="label">
+  <div class="track-list" :class="{ compact, index: lead === 'index', replay: replayStart }" role="list" :aria-label="label">
     <div
       v-for="(item, i) in items" :key="item.id" role="listitem" tabindex="0" class="track"
       :class="{ active: item.id === activeId, off: !playable(item) }"
@@ -146,31 +148,30 @@ function onKey(e: KeyboardEvent, item: TrackListItem) {
     >
       <span class="lead">
         <Cover v-if="lead === 'cover'" :url="isLiveTrack(item) ? fmCoverUrl(item) : null" size="sm" />
-        <span v-else class="num">{{ isLiveTrack(item) && numberOf ? numberOf(item, i) : i + 1 }}</span>
-        <span v-if="item.id === activeId" class="bars"><PlayingBars :playing="item.id === playingId" /></span>
+        <span v-else-if="item.id !== activeId" class="num">{{ isLiveTrack(item) && numberOf ? numberOf(item, i) : i + 1 }}</span>
+        <span v-if="item.id === activeId" class="play-state"><PlayingBars :playing="item.id === playingId" /></span>
       </span>
       <span class="main">
         <span class="title-line">
           <b class="title">{{ primary === "members" ? formatPerformanceMembers(item as PerformanceDTO) || item.title : item.title }}</b>
-          <span v-if="isLiveTrack(item) && item.isOriginal" class="ui-tag">原创</span>
-          <span v-if="tagOf(item)" class="ui-tag">{{ tagOf(item) }}</span>
+          <span v-if="tagOf(item)" class="tag">{{ tagOf(item) }}</span>
         </span>
         <span v-if="!compact && secondLine(item)" class="sub" :class="{ removed: !isLiveTrack(item) }">{{ secondLine(item) }}</span>
       </span>
       <span v-if="!compact" class="meta">
-        <template v-if="primary === 'title'">{{ item.members.join("、") }}</template>
-        <template v-if="showDate"><template v-if="primary === 'title' && item.members.length"> · </template>{{ item.date }}</template>
+        <span v-if="primary === 'title'" class="members">{{ item.members.join("、") }}</span>
+        <span v-if="showDate" class="date num">{{ item.date }}</span>
       </span>
       <span v-if="replayStart && !compact" class="start num">{{ startOf(item) == null ? "—" : formatClock(startOf(item)! / 1000) }}</span>
       <span v-if="!compact" class="duration num">{{ isLiveTrack(item) ? formatDurationMs(item.durationMs) : "" }}</span>
       <span class="actions" @click.stop>
         <button
-          v-if="isLiveTrack(item)" type="button" class="act" :class="{ on: isFavorite(item.id) }"
+          v-if="isLiveTrack(item)" type="button" class="ui-btn ghost small act" :class="{ on: isFavorite(item.id) }"
           :title="isFavorite(item.id) ? '取消收藏' : '收藏'" :aria-label="isFavorite(item.id) ? '取消收藏' : '收藏'"
           :aria-pressed="isFavorite(item.id)" @click="toggleFavorite(item)"
         ><Icon name="star5" :size="16" /></button>
         <button
-          v-if="isLiveTrack(item) || removedMenu" type="button" class="act" title="更多" aria-label="更多" aria-haspopup="menu"
+          v-if="isLiveTrack(item) || removedMenu" type="button" class="ui-btn ghost small act" title="更多" aria-label="更多" aria-haspopup="menu"
           :aria-expanded="menu?.item.id === item.id" @click="openMenu(item, $event)"
         ><Icon name="menu" :size="16" /></button>
       </span>
@@ -180,49 +181,54 @@ function onKey(e: KeyboardEvent, item: TrackListItem) {
 </template>
 
 <style scoped>
-/* The list lies in a well one step darker than the sheet; the row under the pointer lifts to white. */
 .track-list {
+  --lead-width: 36px;
   display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--radius-l);
-  background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor);
+  background: var(--c-100); --paper: 1; color: var(--ink);
 }
-.track-list.compact { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+.track-list.index { --lead-width: 28px; }
+.track-list.compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
 .track {
-  display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, auto) auto auto auto; align-items: center; gap: 12px;
-  min-height: 52px; padding: 6px 8px; border-radius: var(--radius-m); cursor: pointer; color: var(--ink);
-  transition: background-color 0.15s ease;
+  display: grid; grid-template-columns: var(--lead-width) minmax(0, 1fr) auto 40px 58px; align-items: center; gap: 12px;
+  box-sizing: border-box; min-height: 52px; padding: 6px 8px; border-radius: var(--radius-m); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
-.compact .track { grid-template-columns: 36px minmax(0, 1fr) auto; min-height: 48px; }
-.index .track { grid-template-columns: 28px minmax(0, 1fr) minmax(0, auto) auto auto auto; }
+.replay .track { grid-template-columns: var(--lead-width) minmax(0, 1fr) auto 56px 40px 58px; }
+.compact .track { grid-template-columns: var(--lead-width) minmax(0, 1fr) 58px; min-height: 48px; }
 .track:hover, .track:focus-visible { background: var(--surface); outline: none; }
 .track.off { cursor: default; color: var(--ink-3); }
 .track.off .lead { opacity: 0.5; }
-.lead { position: relative; width: 36px; height: 36px; display: grid; place-items: center; }
-.index .lead { width: 28px; }
+.lead { position: relative; height: 36px; display: grid; align-items: center; }
 .lead .radio-cover { width: 36px; height: 36px; }
-.num { font: 700 14px/1 var(--font-latin); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.bars {
-  position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--radius-s);
-  background: rgba(var(--c-900-rgb), 0.42); color: #fff;
+.num {
+  font: 700 var(--fs-body)/1 var(--font-latin); font-variant-numeric: tabular-nums;
+  text-align: right; white-space: nowrap; color: var(--ink-3);
 }
-.index .bars { background: var(--surface); color: var(--coral-ink); }
+.lead .num { font-size: var(--fs-strong); }
+.play-state {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--ink) 72%, transparent); color: var(--surface);
+}
+.index .play-state { background: none; color: var(--coral-ink); justify-items: end; }
 .main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.title, .sub, .members { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title { font-size: var(--fs-strong); font-weight: 700; line-height: 18px; }
 .active .title { color: var(--coral-ink); }
-.title-line .ui-tag { flex: none; }
-.sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-3); }
-.sub.removed { color: var(--bad-ink); }
-.meta { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-2); }
-.start, .duration { font: 700 13px/1 var(--font-latin); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.duration { min-width: 40px; text-align: right; }
-.actions { display: flex; gap: 2px; }
-.act {
-  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
-  background: transparent; color: var(--ink-3); cursor: pointer; opacity: 0;
-  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+.tag { flex: none; font: 800 var(--fs-caption)/1 var(--font); color: var(--coral-ink); }
+.sub { font-size: var(--fs-label); line-height: 16px; color: var(--ink-3); }
+.sub.removed { color: var(--coral-ink); }
+.meta { display: flex; align-items: center; gap: 12px; max-width: 220px; font-size: var(--fs-label); color: var(--ink-2); }
+.date { flex: none; min-width: 64px; }
+.actions { display: flex; justify-content: flex-end; gap: 2px; }
+.actions .act {
+  width: 28px; padding: 0; opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .track:hover .act, .track:focus-within .act, .act.on, .act[aria-expanded="true"] { opacity: 1; }
-.act:hover { background: var(--c-100); color: var(--coral-ink); }
-.act.on { color: var(--c-500); }
+.actions .act.on:not(:disabled) { color: var(--coral-ink); }
 .act.on :deep(path) { fill: currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .act { transform: none; }
+}
 </style>

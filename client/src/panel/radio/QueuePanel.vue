@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// The queue (design section 7.2), a sheet slid in from the right over the radio page: the track playing, the ones
-// coming (dragged, or moved with Alt and the arrow keys, into another order) and the ones this queue has played.
-// Listening together it is the room's list instead, as it stands: who asked for each song, and a key to take back one's
-// own that has not started.
+// The queue on a right-hand sheet highlights the current track above upcoming tracks and playback history.
+// Upcoming tracks can be reordered by dragging or with Alt and the arrow keys. The shared queue shows each
+// requester and a withdrawal key for the listener's own pending songs.
 import { computed, ref } from "vue";
 import { formatDurationMs, formatPerformanceMembers, isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
@@ -72,7 +71,7 @@ function requester(id: string) {
         <ul class="rows">
           <li v-for="row in roomRows" :key="row.entry.id" class="row" :class="{ current: row.playing }">
             <span class="cover"><Cover :url="row.track ? fmCoverUrl(row.track) : null" size="xs" />
-              <span v-if="row.playing" class="bars"><PlayingBars :playing="playerState.isPlaying" /></span></span>
+              <span v-if="row.playing" class="play-state"><PlayingBars :playing="playerState.isPlaying" /></span></span>
             <span class="meta">
               <b>{{ row.track?.title ?? "这首歌暂时放不了" }}</b>
               <small>{{ row.track ? formatPerformanceMembers(row.track) : "" }}</small>
@@ -94,9 +93,9 @@ function requester(id: string) {
           <h4>正在播放</h4>
           <ul class="rows">
             <li class="row current">
-              <button type="button" class="cover" :aria-label="playerState.isPlaying ? '暂停' : '播放'" @click="fm('playIndex', playerState.currentIndex)">
+              <button type="button" class="ui-btn ghost cover" :aria-label="playerState.isPlaying ? '暂停' : '播放'" @click="fm('playIndex', playerState.currentIndex)">
                 <Cover :url="fmCoverUrl(current)" size="xs" />
-                <span class="bars"><PlayingBars :playing="playerState.isPlaying" /></span>
+                <span class="play-state"><PlayingBars :playing="playerState.isPlaying" /></span>
               </button>
               <span class="meta"><b>{{ current.title }}</b><small>{{ formatPerformanceMembers(current) }}</small></span>
               <time>{{ formatDurationMs(current.durationMs) }}</time>
@@ -116,7 +115,7 @@ function requester(id: string) {
               @keydown="onRowKey($event, index)"
             >
               <button
-                type="button" class="cover" :aria-label="`播放 ${track.title}`" :disabled="!isPerformanceAudioPlayable(track)"
+                type="button" class="ui-btn ghost cover" :aria-label="`播放 ${track.title}`" :disabled="!isPerformanceAudioPlayable(track)"
                 @click="fm('playIndex', index)"
               ><Cover :url="fmCoverUrl(track)" size="xs" /><span class="hover-play"><Icon name="play" :size="14" /></span></button>
               <span class="meta"><b>{{ track.title }}</b><small>{{ formatPerformanceMembers(track) }}</small></span>
@@ -132,7 +131,7 @@ function requester(id: string) {
           <h4>播放历史</h4>
           <ul class="rows">
             <li v-for="{ track, index } in history" :key="track.id" class="row">
-              <button type="button" class="cover" :aria-label="`播放 ${track.title}`" :disabled="!isPerformanceAudioPlayable(track)" @click="fm('playIndex', index)">
+              <button type="button" class="ui-btn ghost cover" :aria-label="`播放 ${track.title}`" :disabled="!isPerformanceAudioPlayable(track)" @click="fm('playIndex', index)">
                 <Cover :url="fmCoverUrl(track)" size="xs" /><span class="hover-play"><Icon name="play" :size="14" /></span>
               </button>
               <span class="meta"><b>{{ track.title }}</b><small>{{ formatPerformanceMembers(track) }}</small></span>
@@ -155,35 +154,41 @@ function requester(id: string) {
   box-shadow: -10px 0 28px -18px rgba(var(--shadow-rgb), 0.5);
 }
 .head { display: flex; align-items: center; gap: 6px; padding: 14px 12px 8px 18px; }
-.head h3 { margin: 0 auto 0 0; font-size: 15px; font-weight: 800; }
-.key { width: 28px; padding: 0; }
+.head h3 { margin: 0 auto 0 0; font-size: var(--fs-number); font-weight: 800; }
+.ui-btn.key { width: 28px; padding: 0; }
 .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 16px; }
-section + section { margin-top: 12px; }
-h4 { margin: 6px 8px; font-size: 12px; font-weight: 800; color: var(--ink-3); }
+section + section { margin-top: 16px; }
+h4 { margin: 6px 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink-3); }
 .rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .row {
-  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
-  min-height: 48px; padding: 4px 6px; border-radius: var(--radius-s); outline: none;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) 40px 28px; align-items: center; gap: 8px;
+  box-sizing: border-box; min-height: 48px; padding: 6px 8px; border-radius: var(--radius-s);
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
-.row:hover, .row:focus-visible { background: var(--c-50); }
+.row:has(.by) { grid-template-columns: 36px minmax(0, 1fr) auto auto; }
+.row:focus-visible { outline: 2px solid var(--c-400); outline-offset: -2px; }
+.row.current { background: var(--c-100); }
 .row.drop { box-shadow: inset 0 2px 0 var(--c-500); }
 .row[draggable="true"] { cursor: grab; }
-.cover { position: relative; width: 36px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.row .cover { position: relative; width: 36px; height: 36px; padding: 0; display: block; border-radius: var(--radius-s); }
 .cover .radio-cover { width: 36px; height: 36px; }
 .cover:disabled { cursor: default; opacity: 0.5; }
-.bars, .hover-play {
+.play-state, .hover-play {
   position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--radius-s);
-  background: rgba(var(--c-900-rgb), 0.42); color: #fff;
+  background: color-mix(in srgb, var(--ink) 72%, transparent); color: var(--surface);
 }
-.hover-play { opacity: 0; transition: opacity 0.15s ease; }
-.cover:hover:not(:disabled) .hover-play { opacity: 1; }
+.hover-play { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.cover:is(:hover, :focus-visible):not(:disabled) .hover-play { opacity: 1; }
 .meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .meta b, .meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta b { font-size: 13px; }
+.meta b { font-size: var(--fs-body); line-height: 18px; }
 .current .meta b { color: var(--coral-ink); }
-.meta small { font-size: 11px; color: var(--ink-3); }
-time { font: 700 11px/1 var(--font-latin); color: var(--ink-3); }
+.meta small { font-size: var(--fs-caption); line-height: 15px; color: var(--ink-3); }
+time { font: 700 var(--fs-body)/1 var(--font-latin); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-3); }
 .by { display: flex; align-items: center; gap: 4px; max-width: 84px; }
-.by small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink-2); }
-.empty { padding: 14px 8px; font-size: 12px; color: var(--ink-3); }
+.by small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--ink-2); }
+.empty { padding: 14px 8px; font-size: var(--fs-label); color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn { transform: none; }
+}
 </style>
