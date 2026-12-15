@@ -783,7 +783,8 @@ function toPage(cut = false) {
   }
   window.removeEventListener("keydown", onOpeningKey, true);
   window.removeEventListener("pointerdown", onOpeningPress, true);
-  filmOff();
+  // Taken away, the PV's sound goes with it; the page coming back after it lets that sound play out.
+  if (cut || !filmTail.value) filmOff();
   developing.value = titleUnlit.value = titleLighting.value = whole.value = false;
 }
 function onOpeningKey(e: KeyboardEvent) {
@@ -802,12 +803,15 @@ function onOpeningPress() {
 // sound: the first time ever (settings.openingsSeen) it may be cut short only from FILM_SKIP_S into it, which counts as
 // seeing it, later at once.
 // It ends on the cut itself, its lettering drawn in, so the title comes up over that lettering, and the page comes back
-// FILM_HOLD_MS later as it does after the picture develops. If it does not start playing within FILM_STALL_MS, or will
-// not play, the picture is there under it. With motion reduced, or the stage muted (settings.stageMuted, the Aulos
+// FILM_HOLD_MS later as it does after the picture develops. Its file runs FILM_TAIL_S past that end, the last frame held
+// under its music fading out: from the picture's end the player is hidden and the music plays out under the page coming
+// back; cut short, its sound fades out over as long. If it does not start playing within FILM_STALL_MS, or will not
+// play, the picture is there under it. With motion reduced, or the stage muted (settings.stageMuted, the Aulos
 // pool's key), the picture develops instead; hiding the page cuts it short as it does the picture's opening.
 const FILM_SKIP_S = 10;
-const FILM_HOLD_MS = 700;
+const FILM_HOLD_MS = 300;
 const FILM_STALL_MS = 10_000;
+const FILM_TAIL_S = 1.5;
 /** How long the dark around a whole cut takes to clear as the page comes back. */
 const LEAVE_MS = 1200;
 /** Before a 好戏开场 PV the panel goes dark, the tent's, until the PV plays; then the PV comes up out of it over `up` ms. */
@@ -822,6 +826,11 @@ const wideFilmSrc = ref("");
 const filmEl = ref<HTMLVideoElement>();
 let filmHeld = "";
 let filmStall = 0;
+/** The PV's picture is over and its sound plays out, the player hidden (`.tail`). */
+const filmTail = ref(false);
+/** The moment the picture ends, set close to it; the fade of a sound cut short. */
+let filmEndTimer = 0;
+let filmFade = 0;
 let filmSkip = false;
 /** Counts the PV's runs: what a run asked for that comes after it is over is dropped. */
 let filmRun = 0;
@@ -829,6 +838,7 @@ function filmStart(): boolean {
   const src = wideFilmArt.value, skin = wideSkin.value?.name;
   if (!src || !skin || reducedMotion.value || settings.stageMuted) return false;
   if (wideFilming.value) return true;
+  if (filmTail.value) filmOff();
   const run = ++filmRun;
   whole.value = titleUnlit.value = wideFilming.value = true;
   filmSkip = settings.openingsSeen.includes(skin);
@@ -855,7 +865,18 @@ function filmPlaying(e: Event) {
   }
 }
 function filmTime(e: Event) {
-  if (ofFilm(e)) filmUnlocked();
+  if (!ofFilm(e)) return;
+  filmUnlocked();
+  // The time updates come a quarter of a second apart: the picture's end is met on a timer set when it is near.
+  const film = e.target as HTMLVideoElement;
+  const left = film.duration - FILM_TAIL_S - film.currentTime;
+  if (filmEndTimer || !wideFilming.value || !(left < 0.5)) return;
+  filmEndTimer = window.setTimeout(() => {
+    filmEndTimer = 0;
+    if (!wideFilming.value) return;
+    wideFilmSeen();
+    filmDone(false);
+  }, Math.max(0, left) * 1000);
 }
 /** It may be cut short: seen before, or played FILM_SKIP_S into now (read off the player, not its last time update). */
 function filmUnlocked(): boolean {
@@ -873,23 +894,48 @@ function wideFilmSeen() {
 function filmEnded(e: Event) {
   if (!ofFilm(e)) return;
   wideFilmSeen();
-  filmDone();
+  if (filmTail.value) filmOff();
+  else filmDone();
 }
 function filmFailed(e: Event) {
   if (ofFilm(e)) filmDone();
 }
-/** The PV is over, played through or cut short: the cut under it is the same picture. */
-function filmDone() {
+/** The PV's picture is over, played through or cut short: the cut under it is the same picture. Its sound plays out:
+ *  `fade`, faded here (cut short); otherwise the file's own fade (played through). */
+function filmDone(fade = true) {
   if (!wideFilming.value) return;
   opening = "";
-  filmOff();
+  const film = filmEl.value;
+  if (film && filmRolling.value && !film.paused && !film.ended) filmPlayOut(film, fade);
+  else filmOff();
   titleUnlit.value = false;
   cue(FILM_HOLD_MS, toPage);
+}
+function filmPlayOut(film: HTMLVideoElement, fade: boolean) {
+  wideFilming.value = false;
+  filmTail.value = true;
+  window.clearTimeout(filmStall);
+  // Taken over by the file's own fade, or by this one, where the player's volume follows the settings' (cardSound.ts).
+  filmStall = window.setTimeout(filmOff, FILM_TAIL_S * 1000 + 600);
+  if (!fade) return;
+  const from = film.volume, start = performance.now();
+  const step = (now: number) => {
+    const k = Math.min(1, (now - start) / (FILM_TAIL_S * 1000));
+    film.volume = from * 0.5 * (1 + Math.cos(k * Math.PI));
+    if (k < 1) filmFade = requestAnimationFrame(step);
+    else filmOff();
+  };
+  filmFade = requestAnimationFrame(step);
 }
 function filmOff() {
   filmRun++;
   window.clearTimeout(filmStall);
   filmStall = 0;
+  window.clearTimeout(filmEndTimer);
+  filmEndTimer = 0;
+  cancelAnimationFrame(filmFade);
+  filmFade = 0;
+  filmTail.value = false;
   if (filmHeld) dropStageSource(filmHeld);
   filmHeld = "";
   wideFilming.value = filmRolling.value = false;
@@ -1163,7 +1209,7 @@ onBeforeUnmount(() => {
                   <div v-if="wholeArt" class="whole-art" :style="wholeBox">
                     <img :src="wholeArt" alt="" draggable="false" />
                     <video
-                      v-if="wideFilming && wideFilmSrc && filmRolling" ref="filmEl" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
+                      v-if="wideFilmSrc && filmRolling" ref="filmEl" v-card-sound class="whole-film" :class="{ tail: filmTail }" :src="wideFilmSrc" playsinline
                       disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmFailed"
                     ></video>
                     <i class="leak violet"></i>
@@ -1855,6 +1901,9 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: fill;
+}
+.whole-film.tail {
+  visibility: hidden;
 }
 /* 好戏开场's circus: over the picture's top edge, instead of 锚定黎明's night, the picture itself out of focus, mirrored
  * at its top edge (::before) and going on under the edge's fade (::after), over its top edge's colours (sampled from
