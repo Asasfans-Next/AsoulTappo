@@ -474,7 +474,7 @@ function badgeOf(id: Page): number {
         <div class="topbar" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
           <span v-if="!online && !STANDALONE" class="offline" role="status"><i aria-hidden="true"></i>未连接</span>
           <ParkChips v-if="!STANDALONE && agreed && shown === 'park' && status && !noPark" />
-          <RadioCapsule v-if="radioOn && agreed && shown !== 'fm' && playerState.queue.length" :inert="ground.whole" />
+          <RadioCapsule v-if="radioOn && agreed && shown !== 'fm' && playerState.queue.length" class="radio-capsule" :inert="ground.whole" />
           <button
             v-if="!STANDALONE && agreed && updateOffer"
             type="button"
@@ -841,11 +841,14 @@ function badgeOf(id: Page): number {
   transform: translateX(calc(-100% - 12px));
   transition: transform 420ms cubic-bezier(0.5, 0, 0.75, 0.4);
 }
-.wallet {
+.wallet,
+.radio-capsule {
   transition: opacity 300ms var(--ease-out) 620ms;
 }
-.whole .wallet {
+.whole .wallet,
+.whole .radio-capsule {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 260ms var(--ease-out);
 }
 /* A pool's film is up over the whole panel, or a reveal over its stage (ground.drawNight): the page, the sidebar and the
@@ -857,13 +860,15 @@ function badgeOf(id: Page): number {
 .film .body,
 .film .side,
 .film .wallet,
-.film .update-pill {
+.film .update-pill,
+.film .radio-capsule {
   visibility: hidden;
   opacity: 0;
   transition: none;
 }
 .calm .side,
-.calm .wallet {
+.calm .wallet,
+.calm .radio-capsule {
   transition: none;
 }
 
