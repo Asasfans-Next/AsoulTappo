@@ -3,15 +3,16 @@
 // loads none of the desk's network stores.
 import { listen } from "@tauri-apps/api/event";
 import type { Settings } from "../stores/settings";
-import { setThemeUnlocked } from "../stores/uiTheme";
+import { setThemeUnlocks } from "../stores/uiTheme";
+import type { ThemeUnlocks } from "../uiTheme";
 import { syncSettings } from "./settingsSync";
 import { requestDesktop } from "./transport";
 
 export async function initRaceWindow(): Promise<() => void> {
-  const unTheme = await listen<boolean>("desktop:theme-unlocked", ({ payload }) => setThemeUnlocked(payload), { target: "race" });
+  const unTheme = await listen<ThemeUnlocks>("desktop:theme-unlocked", ({ payload }) => setThemeUnlocks(payload), { target: "race" });
   const synced = await syncSettings();
-  const initial = await requestDesktop<{ settings: Settings; themeUnlocked: boolean }>("raceSync");
+  const initial = await requestDesktop<{ settings: Settings; themeUnlocks: ThemeUnlocks }>("raceSync");
   synced.apply(initial.settings);
-  setThemeUnlocked(initial.themeUnlocked);
+  setThemeUnlocks(initial.themeUnlocks);
   return () => { unTheme(); synced.stop(); };
 }

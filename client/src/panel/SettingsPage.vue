@@ -28,8 +28,8 @@ import PanelStretchDialog from "./PanelStretchDialog.vue";
 import LegalDoc from "./LegalDoc.vue";
 import { DOC_TITLES, type DocName } from "../legal";
 import { STANDALONE } from "../edition";
-import { currentTheme, themeUnlocked } from "../stores/uiTheme";
-import { AULOS_THEME_SKINS, type UiTheme } from "../uiTheme";
+import { currentTheme, themeUnlocks } from "../stores/uiTheme";
+import { AULOS_THEME_SKINS, CIRCUS_THEME_SKINS, type UiTheme } from "../uiTheme";
 import { ownsCharacter } from "../items";
 
 const emit = defineEmits<{ resetPet: [] }>();
@@ -143,14 +143,17 @@ onBeforeUnmount(() => {
 /** The health reminders' own dialog; the row's key says how many are on. */
 const tipsOpen = ref(false);
 /** The looks, each a swatch of its sidebar; the one drawn is ringed. A locked look shows the skins that unlock it, the
- *  ones owned lit (Aulos: all three Aulos skins). The dark look is open to everyone. */
-const themes = computed<{ id: UiTheme; label: string; open: boolean; keys: { name: string; src?: string; own: boolean }[] }[]>(() => [
-  { id: "default", label: "默认", open: true, keys: [] },
-  { id: "dark", label: "暗色", open: true, keys: [] },
-  {
-    id: "aulos", label: "Aulos", open: themeUnlocked.value,
-    keys: themeUnlocked.value ? [] : AULOS_THEME_SKINS.map((name) => ({ name, src: getCharacter(name)?.bg, own: ownsCharacter(name, collection.owned) })),
-  },
+ *  ones owned lit (Aulos: all three Aulos skins; 好戏开场: all three 好戏开场 skins). The dark look is open to everyone. */
+type ThemeTile = { id: UiTheme; label: string; open: boolean; series: string; keys: { name: string; src?: string; own: boolean }[] };
+const lockedTile = (id: "aulos" | "circus", label: string, series: string, skins: readonly string[]): ThemeTile => ({
+  id, label, series, open: themeUnlocks.value[id],
+  keys: themeUnlocks.value[id] ? [] : skins.map((name) => ({ name, src: getCharacter(name)?.bg, own: ownsCharacter(name, collection.owned) })),
+});
+const themes = computed<ThemeTile[]>(() => [
+  { id: "default", label: "默认", open: true, series: "", keys: [] },
+  { id: "dark", label: "暗色", open: true, series: "", keys: [] },
+  lockedTile("aulos", "Aulos", "Aulos", AULOS_THEME_SKINS),
+  lockedTile("circus", "好戏开场", "好戏开场", CIRCUS_THEME_SKINS),
 ]);
 const pickTheme = (theme: UiTheme) => { settings.theme = theme; };
 const tipsLabel = computed(() => {
@@ -366,15 +369,16 @@ async function exportLogFile() {
         <button
           v-for="t in themes" :key="t.id" type="button" role="radio" class="theme ui-tile"
           :class="{ picked: t.id === currentTheme(), shut: !t.open }" :aria-checked="t.id === currentTheme()"
-          :aria-disabled="!t.open || undefined" :title="t.open ? undefined : '集齐三款 Aulos 皮肤解锁'" @click="t.open && pickTheme(t.id)"
+          :aria-disabled="!t.open || undefined" :title="t.open ? undefined : `集齐三款${t.series}皮肤解锁`" @click="t.open && pickTheme(t.id)"
         >
           <span class="ui-well look" :class="t.id">
-            <span class="logo" aria-hidden="true"><span class="mark"></span><span class="word">TAPPO</span></span>
+            <span v-if="t.id === 'circus'" class="logo circus-logo" aria-hidden="true"></span>
+            <span v-else class="logo" aria-hidden="true"><span class="mark"></span><span class="word">TAPPO</span></span>
             <span v-if="!t.open" class="lock"><Icon name="lock" :size="13" /></span>
           </span>
           <span class="foot">
             <b class="ui-tile-name">{{ t.label }}</b>
-            <span v-if="t.keys.length" class="keys" :aria-label="`Aulos 皮肤 ${t.keys.filter((k) => k.own).length}/${t.keys.length}`">
+            <span v-if="t.keys.length" class="keys" :aria-label="`${t.series} 皮肤 ${t.keys.filter((k) => k.own).length}/${t.keys.length}`">
               <span v-for="k in t.keys" :key="k.name" class="key" :class="{ own: k.own }"><PetBust v-if="k.src" class="head" :src="k.src" /></span>
             </span>
           </span>
@@ -779,6 +783,20 @@ async function exportLogFile() {
   background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
   --paper: 0;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+/* The circus look's sidebar: the tent's red velvet in soft folds (MainPanel.vue), under its rose-gold logo. */
+.look.circus {
+  background:
+    linear-gradient(180deg, rgb(255 196 150 / 0.12), transparent 40%, rgb(20 3 6 / 0.36)),
+    repeating-linear-gradient(90deg, rgb(30 2 8 / 0.3) 0, rgb(255 170 150 / 0.07) 9px, rgb(30 2 8 / 0.3) 19px),
+    linear-gradient(180deg, #8f1d27, #741520 52%, #530c15);
+  --paper: 0;
+}
+.circus-logo {
+  aspect-ratio: 2.009;
+  width: 104px;
+  background: url("../assets/brand/logo-circus.webp") center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 rgb(70 8 16 / 0.6));
 }
 .theme:not(.shut):hover .look {
   transform: translateY(-2px);

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
-import { AULOS_THEME_SKINS, aulosThemeUnlocked, cleanTheme, paintTheme, shownTheme, type ThemeRoot } from "./uiTheme";
+import { AULOS_THEME_SKINS, aulosThemeUnlocked, CIRCUS_THEME_SKINS, cleanTheme, paintTheme, shownTheme, type ThemeRoot, type ThemeUnlocks } from "./uiTheme";
 import { DEFAULT_SETTINGS, loadSettings, settings } from "./stores/settings";
 import { collection, status } from "./stores/player";
-import { setThemeUnlocked, startUiTheme, themeUnlocked } from "./stores/uiTheme";
-import { ownsAulosTheme, trackThemeUnlock } from "./stores/uiThemeUnlock";
+import { setThemeUnlocks, startUiTheme, themeUnlocks } from "./stores/uiTheme";
+import { ownedThemes, ownsAulosTheme, trackThemeUnlock } from "./stores/uiThemeUnlock";
 import type { PlayerStatus } from "./net/api";
 import { manifest } from "./manifest";
 
@@ -17,6 +17,8 @@ function fakeRoot(): ThemeRoot & { attrs: Map<string, string> } {
 }
 
 const ownedAll = Object.fromEntries(AULOS_THEME_SKINS.map((n) => [`char:${n}`, 1]));
+const ownedCircus = Object.fromEntries(CIRCUS_THEME_SKINS.map((n) => [`char:${n}`, 1]));
+const unlocks = (aulos: boolean, circus = false): ThemeUnlocks => ({ aulos, circus });
 
 describe("theme setting", () => {
   it("defaults to the default look and keeps a dark or an Aulos pick", () => {
@@ -24,7 +26,8 @@ describe("theme setting", () => {
     expect(loadSettings(store({})).theme).toBe("default");
     expect(loadSettings(store({ theme: "aulos" })).theme).toBe("aulos");
     expect(loadSettings(store({ theme: "dark" })).theme).toBe("dark");
-    for (const theme of ["default", "dark", "aulos"]) expect(cleanTheme(theme)).toBe(theme);
+    expect(loadSettings(store({ theme: "circus" })).theme).toBe("circus");
+    for (const theme of ["default", "dark", "aulos", "circus"]) expect(cleanTheme(theme)).toBe(theme);
   });
   it("takes anything else for the default", () => {
     for (const theme of ["DARK", "AULOS", "night", "", 1, null, ["aulos"], { theme: "dark" }]) {
@@ -51,14 +54,32 @@ describe("Aulos unlock", () => {
     expect(aulosThemeUnlocked(() => false, true)).toBe(true);
   });
   it("draws the default for an Aulos pick that is not unlocked", () => {
-    expect(shownTheme("aulos", true)).toBe("aulos");
-    expect(shownTheme("aulos", false)).toBe("default");
-    expect(shownTheme("default", true)).toBe("default");
-    expect(shownTheme("default", false)).toBe("default");
+    expect(shownTheme("aulos", unlocks(true))).toBe("aulos");
+    expect(shownTheme("aulos", unlocks(false))).toBe("default");
+    expect(shownTheme("aulos", unlocks(false, true))).toBe("default");
+    expect(shownTheme("default", unlocks(true))).toBe("default");
+    expect(shownTheme("default", unlocks(false))).toBe("default");
   });
   it("draws the dark look whatever the unlock", () => {
-    expect(shownTheme("dark", false)).toBe("dark");
-    expect(shownTheme("dark", true)).toBe("dark");
+    expect(shownTheme("dark", unlocks(false))).toBe("dark");
+    expect(shownTheme("dark", unlocks(true, true))).toBe("dark");
+  });
+});
+
+describe("circus unlock", () => {
+  it("names skins the manifest has", () => {
+    for (const name of CIRCUS_THEME_SKINS) expect(manifest.skins.some((s) => s.name === name)).toBe(true);
+  });
+  it("needs all three 好戏开场 skins, apart from the Aulos ones", () => {
+    expect(ownedThemes(ownedCircus, false)).toEqual({ aulos: false, circus: true });
+    expect(ownedThemes(ownedAll, false)).toEqual({ aulos: true, circus: false });
+    expect(ownedThemes({ ...ownedAll, ...ownedCircus }, false)).toEqual({ aulos: true, circus: true });
+    for (const name of CIRCUS_THEME_SKINS) expect(ownedThemes({ ...ownedCircus, [`char:${name}`]: 0 }, false).circus).toBe(false);
+    expect(ownedThemes({}, true)).toEqual({ aulos: true, circus: true });
+  });
+  it("draws a circus pick only while it is unlocked", () => {
+    expect(shownTheme("circus", unlocks(false, true))).toBe("circus");
+    expect(shownTheme("circus", unlocks(true, false))).toBe("default");
   });
 });
 
@@ -69,7 +90,7 @@ describe("root attribute", () => {
     settings.theme = "default";
     status.value = null;
     collection.owned = {};
-    setThemeUnlocked(false);
+    setThemeUnlocks(unlocks(false));
   });
 
   it("writes the night palette for the dark and the Aulos look, and the brand for the Aulos look only", () => {
@@ -86,6 +107,11 @@ describe("root attribute", () => {
     expect(root.attrs.has("data-brand")).toBe(false);
     paintTheme(root, "dark");
     expect([...root.attrs]).toEqual([["data-theme", "aulos"]]);
+    paintTheme(root, "circus");
+    expect(root.attrs.get("data-theme")).toBe("circus");
+    expect(root.attrs.get("data-brand")).toBe("circus");
+    paintTheme(root, "default");
+    expect(root.attrs.size).toBe(0);
   });
 
   it("draws a dark pick at once, locked or not", async () => {
@@ -93,10 +119,10 @@ describe("root attribute", () => {
     stops.push(startUiTheme(root));
     settings.theme = "dark";
     await nextTick();
-    expect(themeUnlocked.value).toBe(false);
+    expect(themeUnlocks.value.aulos).toBe(false);
     expect(root.attrs.get("data-theme")).toBe("aulos");
     expect(root.attrs.has("data-brand")).toBe(false);
-    setThemeUnlocked(true);
+    setThemeUnlocks(unlocks(true));
     await nextTick();
     expect(root.attrs.get("data-theme")).toBe("aulos");
     expect(root.attrs.has("data-brand")).toBe(false);
@@ -119,7 +145,7 @@ describe("root attribute", () => {
     expect(root.attrs.has("data-theme")).toBe(false);
     expect(root.attrs.has("data-brand")).toBe(false);
     expect(settings.theme).toBe("aulos");
-    setThemeUnlocked(true);
+    setThemeUnlocks(unlocks(true));
     await nextTick();
     expect(root.attrs.get("data-theme")).toBe("aulos");
     expect(root.attrs.get("data-brand")).toBe("aulos");
@@ -133,7 +159,7 @@ describe("root attribute", () => {
     const root = fakeRoot();
     stops.push(startUiTheme(root), trackThemeUnlock());
     settings.theme = "aulos";
-    setThemeUnlocked(true);
+    setThemeUnlocks(unlocks(true));
     collection.owned = {};
     await nextTick();
     // No status yet: the remembered unlock stands.
@@ -141,7 +167,7 @@ describe("root attribute", () => {
     status.value = { player: "p" } as unknown as PlayerStatus;
     await nextTick();
     await nextTick();
-    expect(themeUnlocked.value).toBe(false);
+    expect(themeUnlocks.value.aulos).toBe(false);
     expect(root.attrs.has("data-theme")).toBe(false);
     expect(root.attrs.has("data-brand")).toBe(false);
     collection.owned = { ...ownedAll };

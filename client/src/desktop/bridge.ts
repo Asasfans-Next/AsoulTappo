@@ -19,7 +19,7 @@ import { windowVisible } from "../stores/activity";
 import { counter } from "../stores/counter";
 import { tidyRemotes } from "../stores/desk";
 import { ui } from "../stores/ui";
-import { themeUnlocked } from "../stores/uiTheme";
+import { themeUnlocks } from "../stores/uiTheme";
 import { guideLink } from "../stores/guide";
 import * as feedbackStore from "../stores/feedback";
 import * as liveCalendarStore from "../stores/liveCalendar";
@@ -396,8 +396,8 @@ export async function initDesktop(): Promise<() => void> {
   // The todos' window (desktop/todoBridge.ts) gets the list on every change, also while it is hidden: it is small.
   const stopTodos = watch(() => todoStore.todos.value, (list) => { void emitTo("todo", "desktop:todos", list); });
   // The todos', the race's and the radio lyrics' windows hold no collection: they are told whether the Aulos look is unlocked.
-  const stopTheme = watch(themeUnlocked, (unlocked) => {
-    for (const label of ["todo", "race", "lyrics"] as const) void emitTo(label, "desktop:theme-unlocked", unlocked);
+  const stopTheme = watch(themeUnlocks, (unlocks) => {
+    for (const label of ["todo", "race", "lyrics"] as const) void emitTo(label, "desktop:theme-unlocked", unlocks);
   });
   const unlisten = await listen<DesktopRequest>("desktop:request", async ({ payload: { id, action, args, from = "panel" } }) => {
     try {
@@ -454,14 +454,14 @@ export async function initDesktop(): Promise<() => void> {
         case "endPomodoro": pomodoroStore.endPomodoro(); break;
         case "tryReminder": nudgeStore.tryReminder(args[0] as Reminder); break;
         case "todo": todoStore.todoRequest(args[0] as todoStore.TodoMethod, args[1]); break;
-        case "todoSync": result = { settings, todos: todoStore.todos.value, themeUnlocked: themeUnlocked.value }; break;
-        case "raceSync": result = { settings, themeUnlocked: themeUnlocked.value }; break;
+        case "todoSync": result = { settings, todos: todoStore.todos.value, themeUnlocks: themeUnlocks.value }; break;
+        case "raceSync": result = { settings, themeUnlocks: themeUnlocks.value }; break;
         case "ddz": ddzStore.ddzRequest(args[0] as ddzStore.DdzOp, ...args.slice(1)); break;
         case "feedback": result = await feedbackStore.sendFeedback(args[0] as feedbackStore.FeedbackDraft); break;
         case "loadCalendar": result = await liveCalendarStore.loadLiveCalendar((args[0] as { force?: boolean; from?: string; until?: string } | null) ?? undefined); break;
         case "loadCalendarReactions": result = await loadCalendarReactions(String(args[0] ?? "")); break;
         case "fm": result = await runFmOp(args[0], args.slice(1)); break;
-        case "lyricsSync": result = { settings, themeUnlocked: themeUnlocked.value, lyrics: deskLyricsNow.value, clock: deskLyricsClockNow() }; break;
+        case "lyricsSync": result = { settings, themeUnlocks: themeUnlocks.value, lyrics: deskLyricsNow.value, clock: deskLyricsClockNow() }; break;
         case "dismissLiveAlert": liveCalendarClock.dismissLiveAlert((args[0] as boolean | undefined) ?? true); break;
       }
       if (action !== "sync") {

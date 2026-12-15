@@ -241,6 +241,42 @@
 }
 
 /*
+ * The 好戏开场 circus look (src/uiTheme.ts writes data-theme="circus" and data-brand="circus"): the paper stays light,
+ * warmed to ivory, and the ramp turns from coral to the rose gold of the pool's CIRCUS ADVENTURE lettering, so keys,
+ * tags and tints are rose gold; coral text deepens to the tent's red. Ink, gold, cards and the stages are not touched.
+ * The large coral bands turn to the tent's red velvet (--velvet-band, set per band beside its --night-band rule) with
+ * a rose-gold edge (--velvet-band-rim); words on velvet are white or rose gold (--rose-gold-ink, --rose-gold for
+ * lettering); a strip with room carries a row of marquee bulbs (--bulbs, a background layer drawn across it).
+ */
+:root[data-theme="circus"] {
+  --c-50: #FFF8F1;
+  --c-100: #FCEEE4;
+  --c-200: #F6DCCD;
+  --c-300: #EEC3AC;
+  --c-400: #E8AC8E;
+  --c-500: #DB9175;
+  --c-600: #C87760;
+  --c-700: #A8383A;
+  --c-800: #8C2533;
+  --c-900: #5A1622;
+  --c-500-rgb: 219, 145, 117;
+  --c-900-rgb: 90, 22, 34;
+  --key-white-shade: #FFFAF4;
+}
+:root[data-brand="circus"] {
+  --velvet: #7C1722;
+  --velvet-band:
+    linear-gradient(180deg, rgb(255 196 150 / 0.14), transparent 32%, transparent 68%, rgb(20 3 6 / 0.32)),
+    repeating-linear-gradient(90deg, rgb(30 2 8 / 0.28) 0, rgb(255 170 150 / 0.08) 13px, rgb(30 2 8 / 0.28) 28px),
+    linear-gradient(180deg, #8F1D27, #741520 52%, #5E0F19);
+  --velvet-band-rim: inset 0 1px 0 rgb(255 214 170 / 0.38), inset 0 -1px 0 rgb(0 0 0 / 0.22);
+  --rose-gold: linear-gradient(180deg, #FFF3EA 0%, #F8D3BD 36%, #E0A387 58%, #F5C8AD 78%, #FFF0E4 100%);
+  --rose-gold-ink: #F6C9AE;
+  --rose-gold-edge: #E2A98C;
+  --bulbs: radial-gradient(circle, #FFF8E8 0 2px, rgb(255 214 150 / 0.55) 2.6px, transparent 4.6px) 0 50% / 16px 10px repeat-x;
+}
+
+/*
  * Keycap. The face is a vertical gradient (--key-top to --key-bottom); the lip is a hard shadow
  * --key-lip-h tall. Pressing moves the face down by the lip's height while the lip shrinks to
  * nothing, so the bottom edge of the key never moves. Press is quick, release springs back.

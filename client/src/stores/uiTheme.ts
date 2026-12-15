@@ -1,40 +1,41 @@
-// The look drawn in this window (src/uiTheme.ts): the `theme` setting, an Aulos pick shown only while the Aulos look is
-// unlocked.
+// The look drawn in this window (src/uiTheme.ts): the `theme` setting, an Aulos or a circus pick shown only while that
+// look is unlocked.
 // The desk and the windows mirroring its state (the panel, the dou dizhu table's) work the unlock out from the save's
 // collection (stores/uiThemeUnlock.ts); the todos' and the race's windows hold no collection and are told it by the
 // desk (desktop/bridge.ts). Until a collection is in, the last unlock worked out on this device stands, so an unlocked
 // look does not flash the default while the app starts.
 import { ref, watchEffect } from "vue";
 import { STANDALONE } from "../edition";
-import { paintTheme, shownTheme, type ThemeRoot, type UiTheme } from "../uiTheme";
+import { paintTheme, shownTheme, type ThemeRoot, type ThemeUnlocks, type UiTheme } from "../uiTheme";
 import { settings } from "./settings";
 
-const UNLOCK_KEY = "asoultappo.aulosTheme.v1";
+/** Where each look's unlock is remembered on this device. */
+const UNLOCK_KEYS: Record<keyof ThemeUnlocks, string> = { aulos: "asoultappo.aulosTheme.v1", circus: "asoultappo.circusTheme.v1" };
 
-function readUnlock(): boolean {
+function readUnlock(look: keyof ThemeUnlocks): boolean {
   try {
-    return globalThis.localStorage?.getItem(UNLOCK_KEY) === "1";
+    return globalThis.localStorage?.getItem(UNLOCK_KEYS[look]) === "1";
   } catch {
     return false;
   }
 }
 
-/** The Aulos look is unlocked for the save in use. */
-export const themeUnlocked = ref(STANDALONE || readUnlock());
+/** The looks unlocked for the save in use. */
+export const themeUnlocks = ref<ThemeUnlocks>({ aulos: STANDALONE || readUnlock("aulos"), circus: STANDALONE || readUnlock("circus") });
 
-/** Sets the unlock as worked out or told; [keep] also remembers it on this device for the next start. */
-export function setThemeUnlocked(unlocked: boolean, keep = false): void {
-  themeUnlocked.value = STANDALONE || unlocked;
+/** Sets the unlocks as worked out or told; [keep] also remembers them on this device for the next start. */
+export function setThemeUnlocks(unlocks: ThemeUnlocks, keep = false): void {
+  themeUnlocks.value = { aulos: STANDALONE || unlocks.aulos, circus: STANDALONE || unlocks.circus };
   if (!keep || STANDALONE) return;
   try {
-    globalThis.localStorage?.setItem(UNLOCK_KEY, unlocked ? "1" : "0");
+    for (const look of ["aulos", "circus"] as const) globalThis.localStorage?.setItem(UNLOCK_KEYS[look], unlocks[look] ? "1" : "0");
   } catch {
     /* storage unavailable */
   }
 }
 
 /** The look drawn now. */
-export const currentTheme = (): UiTheme => shownTheme(settings.theme, themeUnlocked.value);
+export const currentTheme = (): UiTheme => shownTheme(settings.theme, themeUnlocks.value);
 
 /** Keeps [root] on the look drawn, at once and on every change of the setting or the unlock; returns the stop. */
 export function startUiTheme(root: ThemeRoot | undefined = globalThis.document?.documentElement): () => void {

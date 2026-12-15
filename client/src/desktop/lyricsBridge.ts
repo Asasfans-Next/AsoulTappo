@@ -5,7 +5,8 @@ import { listen } from "@tauri-apps/api/event";
 import { shallowRef } from "vue";
 import { EMPTY_DESK_LYRICS, type DeskLyrics, type DeskLyricsClock, type DeskLyricsOp } from "../radio/deskLyrics";
 import type { Settings } from "../stores/settings";
-import { setThemeUnlocked } from "../stores/uiTheme";
+import { setThemeUnlocks } from "../stores/uiTheme";
+import type { ThemeUnlocks } from "../uiTheme";
 import { syncSettings } from "./settingsSync";
 import { requestDesktop } from "./transport";
 
@@ -22,12 +23,12 @@ export async function initLyricsWindow(): Promise<() => void> {
   // The windows share the machine's clock: the desk's `at` holds here as it is.
   const unClock = await listen<DeskLyricsClock>("fm:lyrics-clock", ({ payload }) => { deskLyricsClock.value = payload; },
     { target: "lyrics" });
-  const unTheme = await listen<boolean>("desktop:theme-unlocked", ({ payload }) => setThemeUnlocked(payload), { target: "lyrics" });
+  const unTheme = await listen<ThemeUnlocks>("desktop:theme-unlocked", ({ payload }) => setThemeUnlocks(payload), { target: "lyrics" });
   const synced = await syncSettings();
-  const initial = await requestDesktop<{ settings: Settings; themeUnlocked: boolean; lyrics: DeskLyrics; clock: DeskLyricsClock }>(
+  const initial = await requestDesktop<{ settings: Settings; themeUnlocks: ThemeUnlocks; lyrics: DeskLyrics; clock: DeskLyricsClock }>(
     "lyricsSync");
   synced.apply(initial.settings);
-  setThemeUnlocked(initial.themeUnlocked);
+  setThemeUnlocks(initial.themeUnlocks);
   deskLyrics.value = initial.lyrics;
   deskLyricsClock.value = initial.clock;
   return () => { unLyrics(); unClock(); unTheme(); synced.stop(); };
