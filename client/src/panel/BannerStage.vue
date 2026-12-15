@@ -1176,7 +1176,7 @@ onBeforeUnmount(() => {
               <span v-if="curtain" class="curtain" :class="curtain" :style="{ '--up-ms': `${CURTAIN.up}ms` }"></span>
               <div v-if="wideTitle && titleArt" ref="titleSlot" class="title-slot" :style="titleStyle">
                 <span
-                  ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting, moving: !!titleMotion }"
+                  ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting }"
                   :style="{ '--tx': `${titleAway.x}px`, '--ty': `${titleAway.y}px`, '--tk': titleAway.k, '--art': `url(${titleArt})` }"
                 >
                   <span v-if="titleJitters" class="jolt" aria-hidden="true"><i class="jolt-ghost cyan"></i><i class="jolt-ghost magenta"></i></span>
@@ -2012,8 +2012,13 @@ onBeforeUnmount(() => {
 .title-slot {
   position: absolute;
   z-index: 2;
-  width: clamp(220px, 36cqw, 350px);
+  width: calc(clamp(220px, 36cqw, 350px) * var(--title-scale, 1));
   aspect-ratio: var(--title-ratio);
+}
+/* 好戏开场's key visual lies higher, its three's heads nearer the top: its title is smaller and a little up and left. */
+.look-circus .title-slot {
+  --title-scale: 0.74;
+  translate: -16px -8px;
 }
 .title-fly {
   position: absolute;
@@ -2028,10 +2033,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
 }
-/* A title the PV animates has its shade drawn in, and its canvas, placed by titleMotionStyle, runs past the box. */
-.title-fly.moving {
-  filter: none;
-}
+/* A title the PV animates: its canvas, placed by titleMotionStyle, runs past the box. */
 .title-fly img.motion {
   position: absolute;
   max-width: none;
