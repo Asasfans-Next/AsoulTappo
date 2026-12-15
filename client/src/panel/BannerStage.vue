@@ -656,7 +656,8 @@ function placeWide() {
     ? sideEl.getBoundingClientRect().right - new DOMMatrixReadOnly(getComputedStyle(sideEl).transform).m41
     : stage.getBoundingClientRect().left;
   const face = side - g.left + WIDE.clear;
-  const w = Math.round(Math.max(g.height * WIDE.tall * WIDE.ratio, (g.width - face) / (1 - WIDE.first)));
+  // Tall enough, out to the panel's right edge, and back to the sidebar however narrow the panel is.
+  const w = Math.round(Math.max(g.height * WIDE.tall * WIDE.ratio, (g.width - face) / (1 - WIDE.first), WIDE.clear / WIDE.first));
   const up = Math.round(scroller?.scrollTop ?? 0), h = w / WIDE.ratio, hero = plateEl.value;
   // By layout: the stage comes in from a little below (ResonancePage.vue), and the opening moves the item on show out of
   // the way meanwhile.
@@ -1055,7 +1056,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn, wide, opening: whole || filming, night, soloing: !!solo }"
+    ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn, wide, opening: whole || filming, night, soloing: !!solo, circus: circusLook }"
     @click="onStagePress"
     @pointerleave="unpoint"
   >
@@ -3475,9 +3476,9 @@ h3 {
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }
-/* Over a key visual the paper takes the picture's violet for the coral (it is drawn from 锚定黎明's mist, --poster-mist),
- * and a cooler ink: the two do not mix. */
-.banner-stage.wide .sheet {
+/* Over 锚定黎明's key visual the paper takes the picture's violet for the coral (it is drawn from its mist,
+ * --poster-mist), and on the light paper a cooler ink: the two do not mix. 好戏开场's red keeps the coral. */
+.banner-stage.wide:not(.circus) .sheet {
   --c-50: #F6F3FF;
   --c-100: #ECE7FF;
   --c-200: #DCD3FC;
@@ -3490,10 +3491,12 @@ h3 {
   --c-900: #2B2459;
   --c-500-rgb: 150, 130, 230;
   --c-900-rgb: 43, 36, 89;
+  --key-white-shade: #F8F6FF;
+}
+:root:not([data-theme]) .banner-stage.wide:not(.circus) .sheet {
   --ink: #29223F;
   --ink-2: #574F73;
   --ink-3: #6F688C;
-  --key-white-shade: #F8F6FF;
   color: var(--ink);
 }
 .sheet.roomy .feature-slot {

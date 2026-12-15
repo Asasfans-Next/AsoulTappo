@@ -33,7 +33,7 @@ function resonate() {
   >
     <div v-if="inviteArt" class="invite">
       <div class="invite-art"><img :src="inviteArt" alt="" draggable="false" /></div>
-      <div class="invite-paper">
+      <div class="invite-paper theme-keep">
         <ul class="lineup">
           <li v-for="(name, i) in spotlight.skins" :key="name" :style="{ '--tilt': `${TILTS[i % TILTS.length]}deg`, '--i': i }">
             <SkinArt :name="name" owned />
@@ -122,9 +122,14 @@ function resonate() {
   position: relative;
   padding: 6px 26px 20px;
   background: radial-gradient(130% 90% at 50% 0%, #fffaf2, #f8ecdb);
+  /* Printed paper in every look (theme-keep): its warm ink, also where the dark looks work ink out per element. */
   --paper: 1;
   --ink: #3a2a24;
   --ink-2: #6e5a50;
+  --ink-solid: #3a2a24;
+  --ink-solid-2: #6e5a50;
+  --ink-paper: #3a2a24;
+  --ink-paper-2: #6e5a50;
   color: var(--ink);
 }
 .invite-paper::before {
