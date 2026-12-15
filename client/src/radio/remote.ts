@@ -11,6 +11,7 @@ import * as player from "../fm/player-store";
 import * as recent from "../fm/recent-store";
 import { updateSettings } from "../fm/settings-store";
 import type { DeskLyricsOp } from "./deskLyrics";
+import { setPanelLyrics, setRadioHush } from "./focus";
 
 /** What the lyrics window's keys do, set by the desk (radio/desk.ts). */
 let lyricsOp: (op: DeskLyricsOp) => void = () => {};
@@ -56,6 +57,8 @@ const OPS = {
   notify: fmNotify,
   dismissNotice: dismissFmNotice,
   lyricsOp: (op: DeskLyricsOp) => lyricsOp(op),
+  hush: setRadioHush,
+  panelLyrics: setPanelLyrics,
 };
 export type FmOp = keyof typeof OPS;
 type Op<K extends FmOp> = (typeof OPS)[K];

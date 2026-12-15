@@ -594,6 +594,8 @@ let stopPomodoro: (() => void) | undefined;
 let stopTodos: (() => void) | undefined;
 let stopLiveCalendar: (() => void) | undefined;
 let stopLiveCalendarClock: (() => void) | undefined;
+let stopRadio: (() => void) | undefined;
+let unmounted = false;
 let unTodoMoved: (() => void) | undefined;
 let unPanelPage: (() => void) | undefined;
 // The desk window watches the server's minimum version itself; the panel, which holds the dialog, may never be opened.
@@ -681,6 +683,10 @@ onMounted(async () => {
     if (!STANDALONE) {
       stopLiveCalendar = startLiveCalendarSync();
       stopLiveCalendarClock = startLiveCalendarClock({ isAway: playerAway });
+      void import("./radio/desk").then(({ startRadioDesk }) => startRadioDesk()).then((stop) => {
+        if (unmounted) stop();
+        else stopRadio = stop;
+      });
     }
     unInput = await listenInput((e) => {
       onInput(e);
@@ -767,6 +773,8 @@ onBeforeUnmount(() => {
   stopTodos?.();
   stopLiveCalendar?.();
   stopLiveCalendarClock?.();
+  unmounted = true;
+  stopRadio?.();
   unTodoMoved?.();
   unPanelPage?.();
   clearTimeout(todoMoved);

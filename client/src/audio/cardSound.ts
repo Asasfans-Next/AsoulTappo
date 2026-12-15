@@ -1,6 +1,7 @@
 // Card videos play with their own sound when settings.cardAudio is on, at settings.volume.
 import type { Directive } from "vue";
 import { settings } from "../stores/settings";
+import { hushRadioFor } from "../radio/hush";
 import { boost, fadeBoost } from "./sfx";
 
 /**
@@ -9,6 +10,8 @@ import { boost, fadeBoost } from "./sfx";
  * [routed] is set for a video that plays through the shared output, which applies the volume itself.
  */
 export function playCardVideo(video: HTMLVideoElement, onMuted?: () => void, routed = false): void {
+  // While it is heard, the radio makes way.
+  hushRadioFor(video);
   video.muted = !settings.cardAudio;
   if (!routed) video.volume = settings.volume;
   video.play().catch((error: unknown) => {

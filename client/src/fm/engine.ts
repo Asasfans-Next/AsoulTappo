@@ -1,4 +1,5 @@
 import { assert } from "./api-core";
+import { fmOutputLevel } from "./output-level";
 import { formatPerformanceMembers, optimizeCoverUrl, type PerformanceDTO } from "./asfm";
 import { computed, effectScope, onScopeDispose, ref, shallowRef, watch } from "vue";
 import {
@@ -290,13 +291,14 @@ function installEngine(audioEl: HTMLAudioElement): void {
 
     loudnessEngine.setEnabled(playerState.loudnessEnabled);
     loudnessEngine.setTrackConfig({ mode, gainDb: trackGain });
-    loudnessEngine.setVolume(playerState.volume, playerState.muted);
+    const volume = playerState.volume * fmOutputLevel.scale;
+    loudnessEngine.setVolume(volume, playerState.muted);
 
     if (!loudnessEngine.isMediaElementBound()) {
       audioEl.muted = playerState.muted;
       audioEl.volume = playerState.loudnessEnabled
-        ? computeNormalizedVolume(playerState.volume, trackGain)
-        : Math.max(0, Math.min(1, playerState.volume));
+        ? computeNormalizedVolume(volume, trackGain)
+        : Math.max(0, Math.min(1, volume));
     }
   }
 
@@ -445,7 +447,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
   }, { immediate: true });
 
   watch(() => [playerState.volume, playerState.muted, playerState.gainDb, playerState.loudnessEnabled,
-    playerState.activeAudioSource], applyAudioVolume, { immediate: true });
+    playerState.activeAudioSource, fmOutputLevel.scale], applyAudioVolume, { immediate: true });
 
   watch(resolveFmApiBase, () => {
     if (loadedSourceKey !== null) resetAudioElement();

@@ -27,6 +27,11 @@ import * as liveCalendarClock from "../stores/liveCalendarClock";
 import { loadCalendarReactions } from "../stores/calendarReactions";
 import { joinTicketRun, purchaseTicket, readTicketFolder, ticketRunStarted } from "../stores/tickets";
 import { requestDesktop, type DesktopRequest } from "./transport";
+import { setFmApiBase } from "../fm/api";
+import { fmClock } from "../fm/player-store";
+import { deskLyricsClockNow, deskLyricsNow } from "../radio/desk";
+import { applyFmClock, applyFmMirror, fmClockMessage, fmMirrorSources, type FmClockMessage } from "../radio/mirror";
+import { runFmOp } from "../radio/remote";
 
 const groupSources = {
   player: () => ({ status: player.status.value, online: player.online.value, error: player.error.value }),
@@ -53,6 +58,7 @@ const groupSources = {
     hall: player.ddzHallOn.value }),
   members: () => [...room.members.values()].map(({ id, uid, nick, character, plate, ddz, ddzMatch }) =>
     ({ id, uid, nick, character, plate, ddz, ddzMatch })),
+  ...fmMirrorSources,
 };
 type GroupKey = keyof typeof groupSources;
 type Groups = { [K in GroupKey]: ReturnType<(typeof groupSources)[K]> };
@@ -87,7 +93,9 @@ function applyGroups(s: Partial<Groups>) {
   if (s.radio) {
     player.serverFmApi.value = s.radio.api;
     player.serverMainApi.value = s.radio.main;
+    setFmApiBase(s.radio.api);
   }
+  applyFmMirror(s);
   if (s.collection) Object.assign(player.collection, s.collection);
   if (s.checkins !== undefined) player.checkins.value = s.checkins;
   if (s.scratchCard !== undefined) player.scratchCard.value = s.scratchCard;
@@ -189,13 +197,15 @@ export async function initDesktop(): Promise<() => void> {
     const unState = await listen<Partial<Groups>>("desktop:state", ({ payload }) => applyGroups(payload), { target });
     const unMotion = await listen<{ members: Runtime[]; local: LocalPet }>("desktop:motion",
       ({ payload }) => applyRuntime(payload.members, payload.local), { target });
+    const unClock = await listen<FmClockMessage>("desktop:fm-clock", ({ payload }) => applyFmClock(payload), { target });
     const syncedSettings = await syncSettings();
     const initial = await requestDesktop<{
       settings: Settings; page: typeof ui.page; craftTarget: string; view?: typeof ui.scheduleView; state: Partial<Groups>;
-      runStarted?: number;
+      runStarted?: number; fmClock?: FmClockMessage;
     }>("sync");
     syncedSettings.apply(initial.settings);
     applyGroups(initial.state);
+    if (initial.fmClock) applyFmClock(initial.fmClock);
     if (typeof initial.runStarted === "number") joinTicketRun(initial.runStarted);
     if (isPanelWindow) {
       ui.page = initial.page;
@@ -215,7 +225,7 @@ export async function initDesktop(): Promise<() => void> {
         guide: { busy: guideLink.panelBusy } };
     };
     const stop = watch(interest, (payload) => { void emitTo("main", "desktop:interest", payload); }, { immediate: true, deep: true });
-    return () => { unState(); unMotion(); stop(); stopInterest(); syncedSettings.stop(); };
+    return () => { unState(); unMotion(); unClock(); stop(); stopInterest(); syncedSettings.stop(); };
   }
 
   /** Each mirror window's interest; a window not listed (or closed) wants nothing. */
@@ -364,9 +374,19 @@ export async function initDesktop(): Promise<() => void> {
       if (!firstVisible) for (const key of WINDOW_GROUPS[from]) pendingKeys[from].add(key);
       await nextTick();
       await publish(from);
+      if (from === "panel") void emitTo("panel", "desktop:fm-clock", fmClockMessage());
     }
   }
   const unInterest = await listen<Interest>("desktop:interest", ({ payload }) => setInterest(payload), { target: "main" });
+  // The radio's clock goes to the panel on its own, at most ten times a second, while the panel is up.
+  let clockTimer: ReturnType<typeof setTimeout> | undefined;
+  const sendClock = () => {
+    clockTimer = undefined;
+    if (subs.get("panel")?.visible) void emitTo("panel", "desktop:fm-clock", fmClockMessage());
+  };
+  const stopClock = watch(() => [fmClock.currentTimeSec, fmClock.bufferedSec], () => {
+    clockTimer ??= setTimeout(sendClock, 100);
+  });
   // The table's window closed (src-tauri/src/lib.rs): it wants nothing more, and the game goes on without it.
   const unDdzClosed = await listen("ddz:closed", () => {
     awaitingVisible.delete("ddz");
@@ -375,9 +395,9 @@ export async function initDesktop(): Promise<() => void> {
   }, { target: "main" });
   // The todos' window (desktop/todoBridge.ts) gets the list on every change, also while it is hidden: it is small.
   const stopTodos = watch(() => todoStore.todos.value, (list) => { void emitTo("todo", "desktop:todos", list); });
-  // The todos' and the race's windows hold no collection: they are told whether the Aulos look is unlocked.
+  // The todos', the race's and the radio lyrics' windows hold no collection: they are told whether the Aulos look is unlocked.
   const stopTheme = watch(themeUnlocked, (unlocked) => {
-    for (const label of ["todo", "race"] as const) void emitTo(label, "desktop:theme-unlocked", unlocked);
+    for (const label of ["todo", "race", "lyrics"] as const) void emitTo(label, "desktop:theme-unlocked", unlocked);
   });
   const unlisten = await listen<DesktopRequest>("desktop:request", async ({ payload: { id, action, args, from = "panel" } }) => {
     try {
@@ -392,7 +412,7 @@ export async function initDesktop(): Promise<() => void> {
           pendingKeys[target].clear();
           result = {
             settings, page: ui.page, craftTarget: ui.craftTarget, view: ui.scheduleView, state: groupsForWindow(target),
-            runStarted: ticketRunStarted(),
+            runStarted: ticketRunStarted(), fmClock: fmClockMessage(),
           };
           // The view a panel opened on is the panel's now (stores/ui.ts openPanel).
           if (target === "panel") ui.scheduleView = "";
@@ -440,6 +460,8 @@ export async function initDesktop(): Promise<() => void> {
         case "feedback": result = await feedbackStore.sendFeedback(args[0] as feedbackStore.FeedbackDraft); break;
         case "loadCalendar": result = await liveCalendarStore.loadLiveCalendar((args[0] as { force?: boolean; from?: string; until?: string } | null) ?? undefined); break;
         case "loadCalendarReactions": result = await loadCalendarReactions(String(args[0] ?? "")); break;
+        case "fm": result = await runFmOp(args[0], args.slice(1)); break;
+        case "lyricsSync": result = { settings, themeUnlocked: themeUnlocked.value, lyrics: deskLyricsNow.value, clock: deskLyricsClockNow() }; break;
         case "dismissLiveAlert": liveCalendarClock.dismissLiveAlert((args[0] as boolean | undefined) ?? true); break;
       }
       if (action !== "sync") {
@@ -456,6 +478,7 @@ export async function initDesktop(): Promise<() => void> {
     stopped = true;
     edgeScheduled = false;
     unlisten(); unInterest(); unDdzClosed(); stops.forEach((stop) => stop()); stopMembers(); stopEmote(); stopMotion(); stopTodos(); stopTheme();
+    stopClock(); clearTimeout(clockTimer);
     room.setPanelMotionInterest([]);
     memberStops.forEach((stop) => stop()); clearTimeout(motionTimer); clearTimeout(stateTimer); syncedSettings.stop();
   };

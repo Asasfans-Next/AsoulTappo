@@ -1,5 +1,5 @@
 // Settings travel between the app's windows as patches, so activity updates preserve edits in another window. The
-// panel, the todos' window, the race's and the dou dizhu table's send theirs to the desk; the desk takes each in turn
+// panel, the todos' window, the race's, the dou dizhu table's and the radio lyrics' send theirs to the desk; the desk takes each in turn
 // and sends it on to every side window, the one it came from too, so all of them end on the order the desk took them
 // in. The desk sends its own the same way.
 import { emitTo, listen } from "@tauri-apps/api/event";
@@ -18,7 +18,7 @@ interface SettingsMessage {
   origin?: WindowLabel;
   seq?: number;
 }
-const SIDE_WINDOWS: WindowLabel[] = ["panel", "todo", "race", "ddz"];
+const SIDE_WINDOWS: WindowLabel[] = ["panel", "todo", "race", "ddz", "lyrics"];
 
 const SETTINGS_KEYS = Object.keys(settings) as (keyof Settings)[];
 

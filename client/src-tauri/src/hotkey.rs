@@ -1,4 +1,5 @@
-//! Global shortcuts: the hide key hides the pet, panel, todos, race, dou dizhu and capture windows and restores them,
+//! Global shortcuts: the hide key hides the pet, panel, todos, race, dou dizhu, radio lyrics and capture windows and
+//! restores them (and tells the desk, which pauses the radio),
 //! the click-through key, which flips click-through, the monitor key, which moves the pet to the next monitor as the
 //! tray does, and the emote keys, which play a quick emote each. Registered with the system, so they need no input
 //! permission and do not go through the hook.
@@ -18,6 +19,8 @@ static TODO_WAS_SHOWN: AtomicBool = AtomicBool::new(false);
 static RACE_WAS_SHOWN: AtomicBool = AtomicBool::new(false);
 /// The same for the dou dizhu table's window.
 static DDZ_WAS_SHOWN: AtomicBool = AtomicBool::new(false);
+/// The same for the radio's lyrics window.
+static LYRICS_WAS_SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// What a shortcut does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -73,6 +76,7 @@ fn toggle(app: &AppHandle) {
     let todo = app.get_webview_window("todo");
     let race = app.get_webview_window("race");
     let ddz = app.get_webview_window("ddz");
+    let lyrics = app.get_webview_window("lyrics");
     if main.is_visible().unwrap_or(true) {
         applog!("hotkey", "hide");
         let shown = panel.as_ref().is_some_and(|p| p.is_visible().unwrap_or(false));
@@ -108,6 +112,13 @@ fn toggle(app: &AppHandle) {
                 crate::DDZ_OPEN.store(false, Ordering::Relaxed);
             }
         }
+        let shown = lyrics.as_ref().is_some_and(|l| l.is_visible().unwrap_or(false));
+        LYRICS_WAS_SHOWN.store(shown, Ordering::Relaxed);
+        if let Some(l) = lyrics.filter(|_| shown) {
+            let _ = l.hide();
+        }
+        // The desk pauses the radio; it does not play again when the pet comes back.
+        let _ = app.emit_to("main", "boss-key", true);
         // The hit test reads the pet window's visibility from the overlay state, as after the tray's hide.
         let overlay = app.try_state::<Arc<crate::Overlay>>();
         if main.hide().is_ok() {
@@ -149,6 +160,10 @@ fn toggle(app: &AppHandle) {
                 crate::DDZ_OPEN.store(true, Ordering::Relaxed);
             }
         }
+        if let Some(l) = lyrics.filter(|_| LYRICS_WAS_SHOWN.swap(false, Ordering::Relaxed)) {
+            let _ = l.show();
+        }
+        let _ = app.emit_to("main", "boss-key", false);
         // The panel is a regular window: shown alone it stays where it was, under the window in front. The key press
         // lets this process take the foreground, so the panel comes to the front as when it is opened by hand.
         if let Some(p) = panel {

@@ -64,7 +64,7 @@ it("hands the desk's own change to every side window", async () => {
   await nextTick();
   w.flush();
   expect(w.every.map((x) => x.settings.petX)).toEqual([300, 300, 300, 300, 300]);
-  expect(w.sent.map((m) => m.target).sort()).toEqual(["ddz", "panel", "race", "todo"]);
+  expect(w.sent.map((m) => m.target).sort()).toEqual(["ddz", "lyrics", "panel", "race", "todo"]);
   w.every.forEach((x) => x.stop());
 });
 
@@ -170,7 +170,7 @@ describe("keeping the settings", () => {
     desk.settings.petX = 40;
     await vi.advanceTimersByTimeAsync(200);
     expect(desk.setItem).toHaveBeenCalledTimes(1);
-    for (const side of ["panel", "todo", "race", "ddz"]) {
+    for (const side of ["panel", "todo", "race", "ddz", "lyrics"]) {
       const mirror = await load(`?window=${side}`);
       mirror.settings.petX = 41;
       await vi.advanceTimersByTimeAsync(200);
