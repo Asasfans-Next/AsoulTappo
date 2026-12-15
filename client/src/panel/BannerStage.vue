@@ -810,11 +810,11 @@ const FILM_HOLD_MS = 700;
 const FILM_STALL_MS = 10_000;
 /** How long the dark around a whole cut takes to clear as the page comes back. */
 const LEAVE_MS = 1200;
-/** Before a 好戏开场 PV the tent's curtain hangs shut for `hold` ms, then parts over `part` ms as the PV starts. */
-const CURTAIN = { hold: 650, part: 1500 };
-/** The curtain over the panel: shut, parting, or gone. */
+/** Before a 好戏开场 PV the panel goes dark, the tent's, until the PV plays; then the PV comes up out of it over `up` ms. */
+const CURTAIN = { up: 420 };
+/** The dark over the panel: down, lifting, or gone. */
 const curtain = ref<"" | "shut" | "open">("");
-/** The PV has been let start, the curtain parting on it. */
+/** The PV has been let start. */
 const filmRolling = ref(false);
 /** The PV is up, and where it plays from (read whole first where the shell serves no byte ranges: stageSource.ts). */
 const wideFilming = ref(false);
@@ -832,17 +832,8 @@ function filmStart(): boolean {
   const run = ++filmRun;
   whole.value = titleUnlit.value = wideFilming.value = true;
   filmSkip = settings.openingsSeen.includes(skin);
-  if (wideLayout.value?.look === "circus") {
-    curtain.value = "shut";
-    cue(CURTAIN.hold, () => {
-      if (!wideFilming.value) return;
-      curtain.value = "open";
-      filmRolling.value = true;
-    });
-    cue(CURTAIN.hold + CURTAIN.part, () => { if (curtain.value === "open") curtain.value = ""; });
-  } else {
-    filmRolling.value = true;
-  }
+  if (wideLayout.value?.look === "circus") curtain.value = "shut";
+  filmRolling.value = true;
   filmHeld = src;
   const from = holdStageSource(src);
   if (typeof from === "string") wideFilmSrc.value = from;
@@ -858,6 +849,10 @@ function filmPlaying(e: Event) {
   if (!ofFilm(e)) return;
   window.clearTimeout(filmStall);
   filmStall = 0;
+  if (curtain.value === "shut") {
+    curtain.value = "open";
+    cue(CURTAIN.up, () => { if (curtain.value === "open") curtain.value = ""; });
+  }
 }
 function filmTime(e: Event) {
   if (ofFilm(e)) filmUnlocked();
@@ -901,7 +896,7 @@ function filmOff() {
   wideFilmSrc.value = "";
   curtain.value = "";
 }
-/** A press on the stage where nothing else is plays the PV again, the curtain and all, once the page is back. */
+/** A press on the stage where nothing else is plays the PV again, out of the dark, once the page is back. */
 function onStagePress(e: MouseEvent) {
   if (gone || !wideFilmArt.value || !developReady.value || whole.value || leaving.value) return;
   const t = e.target as Element;
@@ -1178,9 +1173,7 @@ onBeforeUnmount(() => {
               </div>
               <i class="wide-wash" :style="washStyle"></i>
               <i v-if="developing" class="develop" :style="{ '--develop-ms': `${OPENING.clear}ms` }"></i>
-              <span v-if="curtain" class="curtain" :class="curtain" :style="{ '--part-ms': `${CURTAIN.part}ms` }">
-                <i class="drape left"></i><i class="drape right"></i>
-              </span>
+              <span v-if="curtain" class="curtain" :class="curtain" :style="{ '--up-ms': `${CURTAIN.up}ms` }"></span>
               <div v-if="wideTitle && titleArt" ref="titleSlot" class="title-slot" :style="titleStyle">
                 <span
                   ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting, moving: !!titleMotion }"
@@ -1924,42 +1917,17 @@ onBeforeUnmount(() => {
   opacity: 0;
   transition: none;
 }
-/* The tent's curtain before its PV: two drapes of red velvet in soft folds, rose gold where they meet, drawn apart to
- * the sides as the PV starts. */
+/* Before its PV the panel goes dark at once, the tent's dark around a whole cut, so the cut under the PV is not seen
+ * while it loads; the PV comes up out of it as it plays. */
 .curtain {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   pointer-events: none;
-  animation: curtain-in 240ms var(--ease-out) both;
+  background: rgb(20 5 8);
+  transition: opacity var(--up-ms) var(--ease-out);
 }
-.drape {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 51%;
-  background:
-    linear-gradient(180deg, rgb(255 190 150 / 0.14), transparent 22%, transparent 70%, rgb(16 2 5 / 0.5)),
-    repeating-linear-gradient(90deg, rgb(28 2 7 / 0.42) 0, rgb(255 160 140 / 0.1) 22px, rgb(28 2 7 / 0.42) 46px),
-    linear-gradient(180deg, #96202b, #761622 55%, #4f0b13);
-  transition: transform var(--part-ms) cubic-bezier(0.62, 0, 0.22, 1);
-}
-.drape.left {
-  left: 0;
-  box-shadow: inset -3px 0 0 rgb(222 172 128 / 0.75), inset -26px 0 30px -12px rgb(10 1 3 / 0.55);
-}
-.drape.right {
-  right: 0;
-  box-shadow: inset 3px 0 0 rgb(222 172 128 / 0.75), inset 26px 0 30px -12px rgb(10 1 3 / 0.55);
-}
-.curtain.open .drape.left {
-  transform: translateX(-102%);
-}
-.curtain.open .drape.right {
-  transform: translateX(102%);
-}
-@keyframes curtain-in {
-  from { opacity: 0; }
+.curtain.open {
+  opacity: 0;
 }
 /* With the stage muted it develops instead, out of warm paper rather than 锚定黎明's violet. */
 .look-circus .develop {
