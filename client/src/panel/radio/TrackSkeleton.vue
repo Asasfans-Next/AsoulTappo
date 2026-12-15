@@ -9,7 +9,7 @@ defineProps<{ compact?: boolean }>();
 </template>
 
 <style scoped>
-.rows { display: grid; gap: 2px 16px; }
+.rows { display: grid; gap: 2px 16px; padding: 6px; border-radius: var(--radius-l); background: var(--c-100); --paper: 1; }
 .rows.compact { grid-template-columns: repeat(2, 1fr); }
 .rows span { display: flex; gap: 12px; align-items: center; padding: 0 8px; height: 52px; }
 .compact span { height: 48px; }

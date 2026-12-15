@@ -113,56 +113,61 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 </script>
 
 <template>
-  <section class="radio-page">
-    <header class="band">
-      <div ref="tabList" class="tabs" role="tablist" aria-label="电台分页" @keydown="onTabKey">
-        <button
-          v-for="t in TABS" :key="t.id" type="button" role="tab" class="ui-tab on-coral"
-          :class="{ on: radioNav.tab === t.id }" :aria-selected="radioNav.tab === t.id"
-          :tabindex="radioNav.tab === t.id ? 0 : -1" @click="openRadioTab(t.id)"
-        ><span>{{ t.label }}</span></button>
-      </div>
-      <form v-if="searching" class="search" role="search" @submit.prevent="submitSearch">
-        <input
-          ref="searchEl" v-model="query" class="ui-input" type="search" placeholder="搜索曲库" aria-label="搜索曲库"
-          @keydown.esc.stop.prevent="closeSearch" @blur="!query && closeSearch()"
-        />
-      </form>
-      <button v-else type="button" class="search-key ui-tab on-coral" title="搜索" aria-label="搜索" @click="openSearch">
-        <Icon name="search" :size="18" />
-      </button>
-    </header>
-
-    <div class="stage">
-      <div ref="body" class="body ui-scroll">
-        <div v-if="top" class="detail">
-          <button type="button" class="back ui-btn small ghost" title="返回" aria-label="返回" @click="radioBack">
-            <Icon name="back" :size="16" />
-          </button>
-          <component :is="DETAIL_PAGES[top.kind]" :id="top.id" :key="`${radioNav.stack.length}:${top.kind}:${top.id}`" />
+  <div class="radio-wrap">
+    <section class="radio-page">
+      <header class="band">
+        <div ref="tabList" class="tabs" role="tablist" aria-label="电台分页" @keydown="onTabKey">
+          <button
+            v-for="t in TABS" :key="t.id" type="button" role="tab" class="ui-tab on-coral"
+            :class="{ on: radioNav.tab === t.id }" :aria-selected="radioNav.tab === t.id"
+            :tabindex="radioNav.tab === t.id ? 0 : -1" @click="openRadioTab(t.id)"
+          ><span>{{ t.label }}</span></button>
         </div>
-        <KeepAlive v-else>
-          <component :is="TAB_PAGES[radioNav.tab]" :key="radioNav.tab" />
-        </KeepAlive>
-      </div>
-      <Transition name="radio-cover">
-        <NowPlaying v-if="radioLayers.nowPlaying && hasQueue" class="cover-layer" />
-      </Transition>
-      <Transition name="radio-side">
-        <QueuePanel v-if="radioLayers.queue && hasQueue" class="side-layer" />
-      </Transition>
-      <RadioToast v-if="fmNotices.length" class="toast" />
-    </div>
+        <form v-if="searching" class="search" role="search" @submit.prevent="submitSearch">
+          <input
+            ref="searchEl" v-model="query" class="ui-input" type="search" placeholder="搜索曲库" aria-label="搜索曲库"
+            @keydown.esc.stop.prevent="closeSearch" @blur="!query && closeSearch()"
+          />
+        </form>
+        <button v-else type="button" class="search-key ui-tab on-coral" title="搜索" aria-label="搜索" @click="openSearch">
+          <Icon name="search" :size="18" />
+        </button>
+      </header>
 
-    <PlayerBar v-if="hasQueue" />
-    <PlayerSettings v-if="radioLayers.settings" @close="radioLayers.settings = false" />
-  </section>
+      <div class="stage">
+        <div ref="body" class="body ui-scroll">
+          <div v-if="top" class="detail">
+            <button type="button" class="back ui-btn small ghost" title="返回" aria-label="返回" @click="radioBack">
+              <Icon name="back" :size="16" />
+            </button>
+            <component :is="DETAIL_PAGES[top.kind]" :id="top.id" :key="`${radioNav.stack.length}:${top.kind}:${top.id}`" />
+          </div>
+          <KeepAlive v-else>
+            <component :is="TAB_PAGES[radioNav.tab]" :key="radioNav.tab" />
+          </KeepAlive>
+        </div>
+        <Transition name="radio-cover">
+          <NowPlaying v-if="radioLayers.nowPlaying && hasQueue" class="cover-layer" />
+        </Transition>
+        <Transition name="radio-side">
+          <QueuePanel v-if="radioLayers.queue && hasQueue" class="side-layer" />
+        </Transition>
+        <RadioToast v-if="fmNotices.length" class="toast" />
+      </div>
+
+      <PlayerBar v-if="hasQueue" />
+      <PlayerSettings v-if="radioLayers.settings" @close="radioLayers.settings = false" />
+    </section>
+  </div>
 </template>
 
 <style scoped>
+/* Like the park: one sheet inset from the panel's ground, so the band clears the sidebar and the edge. */
+.radio-wrap { height: 100%; box-sizing: border-box; padding: 14px 20px 14px 16px; }
 .radio-page {
   position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column;
   background: var(--surface); --paper: 1; color: var(--ink); border-radius: var(--radius-l); overflow: hidden;
+  box-shadow: var(--shadow-paper);
 }
 .band {
   position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 20px;

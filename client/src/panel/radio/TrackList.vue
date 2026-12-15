@@ -180,7 +180,11 @@ function onKey(e: KeyboardEvent, item: TrackListItem) {
 </template>
 
 <style scoped>
-.track-list { display: flex; flex-direction: column; gap: 2px; }
+/* The list lies in a well one step darker than the sheet; the row under the pointer lifts to white. */
+.track-list {
+  display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--radius-l);
+  background: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor);
+}
 .track-list.compact { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
 .track {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, auto) auto auto auto; align-items: center; gap: 12px;
@@ -189,7 +193,7 @@ function onKey(e: KeyboardEvent, item: TrackListItem) {
 }
 .compact .track { grid-template-columns: 36px minmax(0, 1fr) auto; min-height: 48px; }
 .index .track { grid-template-columns: 28px minmax(0, 1fr) minmax(0, auto) auto auto auto; }
-.track:hover, .track:focus-visible { background: var(--c-50); outline: none; }
+.track:hover, .track:focus-visible { background: var(--surface); outline: none; }
 .track.off { cursor: default; color: var(--ink-3); }
 .track.off .lead { opacity: 0.5; }
 .lead { position: relative; width: 36px; height: 36px; display: grid; place-items: center; }
