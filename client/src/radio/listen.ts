@@ -21,7 +21,8 @@ const DRIFT_SEC = 1;
 const CHECK_MS = 3000;
 /** Clock samples kept; the one with the shortest round trip wins. */
 const CLOCK_SAMPLES = 6;
-const PERFORMANCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Catalog ids look like `bili:BV…` or `sweep:BV…:p1:1848000`; the server takes the same characters. */
+const PERFORMANCE_ID = /^[A-Za-z0-9_:.-]{1,128}$/;
 
 const ERRORS: Record<ListenErrorCode, string> = {
   full: "歌单已满，等前面的歌播完再点",
@@ -72,12 +73,25 @@ async function lookUp(ids: string[]) {
   sync();
 }
 
+/**
+ * The player empty while the room plays nothing: the own queue waits aside (and stays as saved, not persisted over),
+ * so the bar and the top bar's capsule do not show an own song under the room's name.
+ */
+function showNothing() {
+  if (!playerState.queue.length && !playerState.isPlaying) return;
+  setPlayerState({
+    queue: [], currentIndex: -1, playedTrackIds: [], isPlaying: false, isLoading: false, currentTimeSec: 0, bufferedSec: 0,
+    durationSec: 0, activeAudioSource: null, preferredAudioSource: "auto", preferredAudioTargetKey: null, failedAudioTargets: [],
+    error: null,
+  });
+}
+
 /** Plays what the room plays, where it is now. */
 function sync() {
   if (!together.joined || joining) return;
   const current = together.current;
   if (!current) {
-    if (playerState.isPlaying) setPlayerState({ isPlaying: false });
+    showNothing();
     lastEntry = "";
     return;
   }
@@ -153,7 +167,7 @@ export function joinTogether(): void {
   lastEntry = "";
   missingTold = "";
   joining = true;
-  setPlayerState({ isPlaying: false });
+  showNothing();
   sendListen({ type: "listen_join" });
   readRoomClock();
   clearInterval(timer);

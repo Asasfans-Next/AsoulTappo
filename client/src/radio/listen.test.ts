@@ -43,6 +43,8 @@ it("plays the room's song where the room is, and keeps the own queue for after",
   listen.joinTogether();
   expect(room.sendListen).toHaveBeenCalledWith({ type: "listen_join" });
   expect(together.joined).toBe(true);
+  // Nothing in the room yet: the own queue waits aside, out of the player.
+  expect(player.playerState.queue).toEqual([]);
 
   state({ current: { entry: entry("e1", "other", "song1"), startedAt: 1_000_000 - 30_000 } });
   await vi.waitFor(() => expect(player.playerState.queue.map((t) => t.id)).toEqual(["song1"]));
@@ -79,9 +81,11 @@ it("asks for songs, at most two of one's own at a time, and tells when one got i
   room.listenHooks.onJoined!("r1" as never, true as never);
   listen.joinTogether();
   state({});
-  listen.requestTogether(track("a", 180_500));
-  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: "a", durationMs: 180_500 });
-  state({ current: { entry: entry("e1", "me", "a"), startedAt: Date.now() } });
+  // Catalog ids carry colons.
+  const id = "sweep:BV1na1gzcEj4:p1:1848000";
+  listen.requestTogether(track(id, 180_500));
+  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: id, durationMs: 180_500 });
+  state({ current: { entry: entry("e1", "me", id), startedAt: Date.now() } });
   expect(fmNotices.at(-1)?.text).toBe("已点歌");
 
   state({ current: { entry: entry("e1", "me", "a"), startedAt: Date.now() }, queue: [entry("e2", "me", "b")] });

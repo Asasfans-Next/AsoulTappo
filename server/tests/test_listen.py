@@ -211,13 +211,24 @@ def test_bad_requests_are_listen_errors_and_do_not_consume_a_slot():
         ws.receive_json()
         request = {"type": "listen_request", "performanceId": "song", "durationMs": 1_000}
         invalid = [{"type": "listen_request"}]
-        invalid.extend({**request, "performanceId": value} for value in ("", "a" * 65, "a.b", "a\n", "歌", 123, None))
+        invalid.extend({**request, "performanceId": value} for value in ("", "a" * 129, "a/b", "a b", "a\n", "歌", 123, None))
         invalid.extend({**request, "durationMs": value} for value in (999, 1_200_001, 1000.0, "1000", True, None))
         for message in invalid:
             ws.send_json(message)
             assert ws.receive_json() == {"type": "listen_error", "code": "bad_request"}, message
         ws.send_json(request)
         assert ws.receive_json()["current"]["entry"]["durationMs"] == 1_000
+
+
+def test_catalog_ids_with_colons_and_dots_are_requested():
+    with TestClient(main.app) as client, client.websocket_connect("/ws") as ws:
+        join(ws, "a", listen=True)
+        ws.receive_json()
+        ws.send_json({"type": "listen_join"})
+        ws.receive_json()
+        performance = "sweep:BV1na1gzcEj4:p1:1848000"
+        ws.send_json({"type": "listen_request", "performanceId": performance, "durationMs": 60_000})
+        assert ws.receive_json()["current"]["entry"]["performanceId"] == performance
 
 
 def test_disconnect_removes_pending_tracks_and_room_close_cancels_timer(monkeypatch):

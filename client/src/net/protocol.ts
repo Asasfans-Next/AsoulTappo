@@ -346,7 +346,7 @@ export interface ListenState {
 export type ListenClientMessage =
   | { type: "listen_join" }
   | { type: "listen_leave" }
-  /** Listener only. 1–64 ASCII letters, digits, "_" or "-". Duration is an integer from 1000 to 1200000 ms. */
+  /** Listener only. 1–128 ASCII letters, digits, "_", ":", "." or "-" (catalog ids such as `sweep:BV…:p1:1848000`). Duration is an integer from 1000 to 1200000 ms. */
   | { type: "listen_request"; performanceId: string; durationMs: number }
   /** The requester's own ListenEntry.id, playing or waiting. */
   | { type: "listen_withdraw"; entryId: string };

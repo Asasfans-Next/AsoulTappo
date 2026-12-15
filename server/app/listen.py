@@ -60,7 +60,7 @@ class Listen:
     def request(self, member: str, performance_id: object, duration_ms: object) -> str | None:
         if member not in self.listeners:
             return "not_listener"
-        if (not isinstance(performance_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", performance_id)
+        if (not isinstance(performance_id, str) or not re.fullmatch(r"[A-Za-z0-9_:.-]{1,128}", performance_id)
                 or type(duration_ms) is not int or not 1_000 <= duration_ms <= 1_200_000):
             return "bad_request"
         if len(self._entries) >= MAX_ENTRIES or sum(e["by"] == member for e in self._entries) >= PER_MEMBER:
