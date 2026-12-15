@@ -1960,9 +1960,11 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 continue
 
             if isinstance(msg, (ListenJoinMsg, ListenLeaveMsg, ListenRequestMsg, ListenWithdrawMsg)):
-                if not peer or not peer.listen:
+                # A connection kicked out or between rooms has no playlist to change.
+                room = manager.rooms.get(room_id) if peer and peer.listen and peer.active and room_id else None
+                listen = room.listen if room else None
+                if listen is None:
                     continue
-                listen = manager.rooms[room_id].listen
                 code = None
                 if isinstance(msg, ListenJoinMsg):
                     listen.join(peer.id)

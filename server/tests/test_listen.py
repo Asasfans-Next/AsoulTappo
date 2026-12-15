@@ -267,3 +267,15 @@ def test_pong_has_server_time():
         pong = ws.receive_json()
         assert pong["type"] == "pong" and type(pong["serverMs"]) is int
         assert before <= pong["serverMs"] <= time.time_ns() // 1_000_000
+
+
+def test_playlist_messages_after_leaving_the_room_are_ignored():
+    with TestClient(main.app) as client, client.websocket_connect("/ws") as ws:
+        join(ws, "a", listen=True)
+        assert ws.receive_json()["type"] == "listen_state"
+        ws.send_json({"type": "leave"})
+        for message in ({"type": "listen_join"}, {"type": "listen_request", "performanceId": "song", "durationMs": 60_000},
+                        {"type": "listen_withdraw", "entryId": "x"}, {"type": "listen_leave"}):
+            ws.send_json(message)
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["type"] == "pong"
