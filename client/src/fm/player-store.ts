@@ -1272,7 +1272,7 @@ export function openPerformanceVideo(perf: PerformanceDTO, preferReplay = false)
     startSec: sameAsPlayed && Number.isFinite(perf.biliStartSec) && perf.biliStartSec >= 0 ? perf.biliStartSec : 0,
     endSec: sameAsPlayed ? perf.biliEndSec : null,
     title: perf.title,
-    subtitle: (sameAsPlayed && perf.biliTitle) || `${formatPerformanceMembers(perf, " / ")} · ${perf.date}`,
+    subtitle: (sameAsPlayed && perf.biliTitle) || [formatPerformanceMembers(perf, " / "), perf.date].filter(Boolean).join(" · "),
     sourceLabel: "B 站歌切",
   });
 }

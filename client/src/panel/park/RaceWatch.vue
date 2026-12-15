@@ -852,7 +852,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   box-shadow: var(--velvet-band-rim), 0 1px 0 rgb(0 0 0 / 0.5);
 }
 :root[data-theme="circus"] .bar h1,
-:root[data-theme="circus"] .bar .ghost:not(:hover, :active, .on) {
+:root[data-theme="circus"] .bar .ghost:not(:hover, :active, .on, [aria-pressed="true"]) {
   color: inherit;
 }
 :root[data-theme="aulos"] .mode:not(.live),

@@ -29,7 +29,8 @@ export function hasUncertainMembers({ members, verificationState }: Pick<Perform
 }
 
 export function formatPerformanceMembers(performance: Pick<PerformanceDTO, "members" | "verificationState">, separator = "、"): string {
-  if (hasUncertainMembers(performance)) return "演唱成员待确认";
+  // Members still in dispute are left unnamed rather than flagged.
+  if (hasUncertainMembers(performance)) return "";
   return formatMembersLabel(performance.members, separator);
 }
 

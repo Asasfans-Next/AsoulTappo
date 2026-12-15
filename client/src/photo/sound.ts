@@ -1,7 +1,7 @@
 // Sounds of the opening, through the app's output (audio/sfx.ts): Kenney's CC0 card recordings, the ones the app
 // already uses. The tear is made of grains of the pack-opening recording, one for each bit of the seal that gives, so
 // the sound follows the hand.
-import { audio, decoded } from "../audio/sfx";
+import { audio, decoded, duckUntil } from "../audio/sfx";
 
 /** What an opening plays. */
 export interface PhotoSound {
@@ -95,6 +95,7 @@ function play(name: string, o: Take = {}): void {
   p.pan.value = Math.max(-1, Math.min(1, pan));
   node.connect(g).connect(p).connect(out);
   src.start(t, from, len * rate + 0.02);
+  duckUntil(ac, t + len);
 }
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const anyOf = (n: string, k: number) => `${n}-${1 + Math.floor(Math.random() * k)}`;

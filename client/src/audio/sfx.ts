@@ -40,8 +40,9 @@ export function audio(): { ac: AudioContext; out: GainNode } | null {
 
 watch(() => settings.volume, (v) => { if (output) output.gain.value = v; });
 
-/** A first press can schedule a sound before the context has finished waking up. */
-function duckUntil(ac: BaseAudioContext, end: number): ReturnType<typeof duckRadioFor> {
+/** Holds the radio down (radio/hush.ts duckRadioFor) until [end] on [ac]'s clock. A first press can schedule a sound
+ *  before the context has finished waking up: the hold starts once it is running. */
+export function duckUntil(ac: BaseAudioContext, end: number): ReturnType<typeof duckRadioFor> {
   const start = () => {
     const ms = (end - ac.currentTime) * 1000;
     if (ac.state === "running" && settings.volume > 0 && ms > 0) return duckRadioFor(ms);
