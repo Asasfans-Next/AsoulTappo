@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ref } from "vue";
+import type { ListenState } from "../net/protocol";
+
+const track = (id: string, durationMs = 200_000) => ({ id, title: id, members: [], durationMs, workId: `w-${id}` }) as never;
+
+let stop: (() => void) | undefined;
+beforeEach(() => vi.resetModules());
+afterEach(() => {
+  stop?.();
+  stop = undefined;
+  vi.useRealTimers();
+});
+
+async function desk() {
+  const room = {
+    conn: ref("open"), lastListenState: null, listenHooks: {} as Record<string, (...a: never[]) => void>, listenOn: ref(true),
+    readRoomClock: vi.fn(), roomId: ref("r1"), sendListen: vi.fn(), youId: ref("me"),
+  };
+  vi.doMock("../stores/room", () => room);
+  const lookupSongs = vi.fn(async (ids: string[]) => ({ performances: Object.fromEntries(ids.map((id) => [id, track(id)])), removed: {} }));
+  vi.doMock("../fm/api", async (load) => ({ ...(await load<object>()), lookupSongs }));
+  const player = await import("../fm/player-store");
+  const listen = await import("./listen");
+  const { together } = await import("./together");
+  const { fmNotices } = await import("../fm/notify");
+  const { fm } = await import("./remote");
+  player.playQueue([track("own1"), track("own2")], 1);
+  player.setPlayerState({ isPlaying: false, currentTimeSec: 42 });
+  stop = listen.startTogether();
+  const state = (patch: Partial<ListenState>) => room.listenHooks.onState!({
+    type: "listen_state", listeners: ["me"], current: null, queue: [], serverMs: Date.now(), ...patch,
+  } as never);
+  return { room, player, listen, together, fmNotices, fm, state, lookupSongs };
+}
+
+const entry = (id: string, by: string, performanceId: string) => ({ id, by, performanceId, durationMs: 200_000, at: 0 });
+
+it("plays the room's song where the room is, and keeps the own queue for after", async () => {
+  vi.useFakeTimers({ now: 1_000_000 });
+  const { room, player, listen, together, state } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  expect(room.sendListen).toHaveBeenCalledWith({ type: "listen_join" });
+  expect(together.joined).toBe(true);
+
+  state({ current: { entry: entry("e1", "other", "song1"), startedAt: 1_000_000 - 30_000 } });
+  await vi.waitFor(() => expect(player.playerState.queue.map((t) => t.id)).toEqual(["song1"]));
+  expect(player.playerState.isPlaying).toBe(true);
+  expect(player.fmClock.currentTimeSec).toBeCloseTo(30, 0);
+
+  listen.leaveTogether();
+  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_leave" });
+  expect(together.joined).toBe(false);
+  expect(player.playerState.queue.map((t) => t.id)).toEqual(["own1", "own2"]);
+  expect(player.playerState.currentIndex).toBe(1);
+  expect(player.playerState.isPlaying).toBe(false);
+  expect(player.fmClock.currentTimeSec).toBe(42);
+});
+
+it("moves back to the room's position after drifting a second or more", async () => {
+  vi.useFakeTimers({ now: 2_000_000 });
+  const { room, player, listen, state } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  state({ current: { entry: entry("e1", "other", "song1"), startedAt: 2_000_000 } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("song1"));
+  // The room is 3 s in at the next check: half a second off is left alone.
+  player.setPlayerState({ currentTimeSec: 3.5 });
+  vi.advanceTimersByTime(3000);
+  expect(player.fmClock.currentTimeSec).toBe(3.5);
+  player.setPlayerState({ currentTimeSec: 10 });
+  vi.advanceTimersByTime(3000);
+  expect(player.fmClock.currentTimeSec).toBeCloseTo(6, 0);
+});
+
+it("asks for songs, at most two of one's own at a time, and tells when one got in", async () => {
+  const { room, listen, together, fmNotices, state } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  state({});
+  listen.requestTogether(track("a", 180_500));
+  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: "a", durationMs: 180_500 });
+  state({ current: { entry: entry("e1", "me", "a"), startedAt: Date.now() } });
+  expect(fmNotices.at(-1)?.text).toBe("已点歌");
+
+  state({ current: { entry: entry("e1", "me", "a"), startedAt: Date.now() }, queue: [entry("e2", "me", "b")] });
+  room.sendListen.mockClear();
+  listen.requestTogether(track("c"));
+  expect(room.sendListen).not.toHaveBeenCalled();
+  expect(fmNotices.at(-1)?.text).toContain("每人最多排 2 首");
+  expect(together.queue).toHaveLength(1);
+});
+
+it("leaves the queue to the room while listening together", async () => {
+  const { room, player, listen, fm, fmNotices, state } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  state({ current: { entry: entry("e1", "other", "song1"), startedAt: Date.now() } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("song1"));
+  await fm("playQueue", [track("x")], 0);
+  expect(player.playerState.queue[0]?.id).toBe("song1");
+  expect(fmNotices.at(-1)?.text).toContain("点歌");
+  await fm("togglePlay");
+  expect(player.playerState.isPlaying).toBe(false);
+});
+
+it("ends with the room: leaving it brings the own queue back, a reconnect joins again", async () => {
+  const { room, player, listen, together } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  room.conn.value = "reconnecting";
+  room.listenHooks.onClosed!();
+  expect(together.joined).toBe(true);
+  room.sendListen.mockClear();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  expect(room.sendListen).toHaveBeenCalledWith({ type: "listen_join" });
+
+  room.conn.value = "idle";
+  room.listenHooks.onClosed!();
+  expect(together.joined).toBe(false);
+  expect(player.playerState.queue.map((t) => t.id)).toEqual(["own1", "own2"]);
+});

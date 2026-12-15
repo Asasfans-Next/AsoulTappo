@@ -1,5 +1,5 @@
 import { assert } from "./api-core";
-import { fmOutputLevel } from "./output-level";
+import { fmEndHold, fmOutputLevel } from "./output-level";
 import { formatPerformanceMembers, optimizeCoverUrl, type PerformanceDTO } from "./asfm";
 import { computed, effectScope, onScopeDispose, ref, shallowRef, watch } from "vue";
 import {
@@ -1112,6 +1112,12 @@ function installEngine(audioEl: HTMLAudioElement): void {
     if (track) {
       const { key, trackId } = currentListen();
       if (listenTally.finish(key, listenPosition(), effectiveDuration.value)) recordListen(trackId);
+    }
+
+    if (fmEndHold.on) {
+      fmEndHold.ended = true;
+      setPlayerState({ isPlaying: false });
+      return;
     }
 
     const gen = loadGeneration;

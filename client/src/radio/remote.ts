@@ -9,9 +9,12 @@ import { dismissFmNotice, fmNotify } from "../fm/notify";
 import * as playback from "../fm/playback";
 import * as player from "../fm/player-store";
 import * as recent from "../fm/recent-store";
+import { retryLyrics } from "../fm/lyrics-state";
 import { updateSettings } from "../fm/settings-store";
 import type { DeskLyricsOp } from "./deskLyrics";
 import { setPanelLyrics, setRadioHush } from "./focus";
+import { joinTogether, leaveTogether, requestTogether, withdrawTogether } from "./listen";
+import { together } from "./together";
 
 /** What the lyrics window's keys do, set by the desk (radio/desk.ts). */
 let lyricsOp: (op: DeskLyricsOp) => void = () => {};
@@ -54,12 +57,31 @@ const OPS = {
   clearRecent: recent.clearRecent,
   setHistoryEnabled: recent.setHistoryEnabled,
   updateSettings,
+  retryLyrics,
   notify: fmNotify,
   dismissNotice: dismissFmNotice,
   lyricsOp: (op: DeskLyricsOp) => lyricsOp(op),
   hush: setRadioHush,
   panelLyrics: setPanelLyrics,
+  listenJoin: joinTogether,
+  listenLeave: leaveTogether,
+  listenRequest: requestTogether,
+  listenWithdraw: withdrawTogether,
 };
+
+/** What changes the queue or the place in it: the room decides both while listening together. */
+const ROOM_DECIDES = new Set<string>([
+  "playQueue", "playIndex", "playPerformance", "addToQueue", "playNext", "removeFromQueue", "moveUpcomingTrack", "clearQueue",
+  "nextTrack", "prevTrack", "seekTo", "setPlayMode", "playVersionAt",
+]);
+
+function runLocal(op: string, args: unknown[]): unknown {
+  if (together.joined && ROOM_DECIDES.has(op)) {
+    fmNotify("一起听时按点歌顺序播放，用点歌加歌");
+    return undefined;
+  }
+  return (OPS[op as FmOp] as (...a: unknown[]) => unknown)(...args);
+}
 export type FmOp = keyof typeof OPS;
 type Op<K extends FmOp> = (typeof OPS)[K];
 
@@ -67,11 +89,11 @@ type Op<K extends FmOp> = (typeof OPS)[K];
 export async function fm<K extends FmOp>(op: K, ...args: Parameters<Op<K>>): Promise<Awaited<ReturnType<Op<K>>>> {
   type Result = Awaited<ReturnType<Op<K>>>;
   if (isMirrorWindow) return requestDesktop<Result>("fm", op, ...args);
-  return (await (OPS[op] as (...a: unknown[]) => unknown)(...args)) as Result;
+  return (await runLocal(op, args)) as Result;
 }
 
 /** The desk's side of `fm` (desktop/bridge.ts): an op the panel or the lyrics window asked for. */
 export async function runFmOp(op: unknown, args: unknown[]): Promise<unknown> {
   if (typeof op !== "string" || !Object.hasOwn(OPS, op)) throw new Error(`unknown radio op: ${String(op)}`);
-  return await (OPS[op as FmOp] as (...a: unknown[]) => unknown)(...args);
+  return await runLocal(op, args);
 }

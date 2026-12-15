@@ -228,7 +228,7 @@ export function selectPrimaryReplayAnchor(
   return best;
 }
 
-function estimateTrackDurationSec(perf?: PerformanceDTO): number {
+export function estimateTrackDurationSec(perf?: PerformanceDTO): number {
   if (!perf) return 0;
   if (Number.isFinite(perf.durationMs) && perf.durationMs > 0) {
     return perf.durationMs / 1000;

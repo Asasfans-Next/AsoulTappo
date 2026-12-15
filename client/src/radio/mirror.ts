@@ -10,6 +10,7 @@ import { fmClock, playerState } from "../fm/player-store";
 import { recentState } from "../fm/recent-store";
 import { settings as fmSettings } from "../fm/settings-store";
 import { sourceDecisions } from "../fm/source-preference";
+import { together } from "./together";
 
 type PlayerFields = Omit<typeof playerState, "queue" | "lyricsOpen" | "queueOpen" | "biliModal">;
 
@@ -24,6 +25,7 @@ export const fmMirrorSources = {
   fmLibrary: () => ({ favorites: favoritesState, recent: recentState, auth: fmAccount.auth, settings: fmSettings }),
   fmLyrics: () => ({ data: lyricsState.data, status: lyricsState.status, candidate: lyricsState.candidate }),
   fmNotices: () => [...fmNotices],
+  fmTogether: () => together,
 };
 type Sources = typeof fmMirrorSources;
 export type FmMirror = { [K in keyof Sources]: ReturnType<Sources[K]> };
@@ -49,6 +51,11 @@ export function applyFmMirror(s: Partial<FmMirror>): void {
   }
   if (s.fmLyrics) Object.assign(lyricsState, s.fmLyrics);
   if (s.fmNotices) fmNotices.splice(0, fmNotices.length, ...s.fmNotices);
+  if (s.fmTogether) {
+    const { tracks, ...rest } = s.fmTogether;
+    Object.assign(together, rest);
+    replaceRecord(together.tracks, tracks);
+  }
 }
 
 export interface FmClockMessage { currentTimeSec: number; bufferedSec: number }

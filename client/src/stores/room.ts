@@ -7,7 +7,8 @@ import { noteActivity } from "./activity";
 import { MotionSender } from "../net/MotionSender";
 import {
   restingMotion, toHttpBase, ROOM_NAME_MAX, type CheerState, type DdzClientMessage, type DdzMessage, type DuelMessage, type Hand,
-  type DdzHello, type Member, type MemberProfile, type PetMotion, type ProfilePatch, type PublicRoom, type RoomInfo,
+  type DdzHello, type ListenClientMessage, type ListenErrorCode, type ListenState, type Member, type MemberProfile, type PetMotion,
+  type ProfilePatch, type PublicRoom, type RoomInfo,
 } from "../net/protocol";
 import { ownsEmote } from "../items";
 import { getEmote, memberOf } from "../manifest";
@@ -145,6 +146,11 @@ const events: RoomEvents = {
       ddzMatchOn.value = false;
       ddzEmoteOn.value = false;
       ddzWatchOn.value = false;
+      lastListenState = null;
+      if (listenOn.value) {
+        listenOn.value = false;
+        listenHooks.onClosed?.();
+      }
     }
   },
   onJoined(room, you, list, features) {
@@ -159,6 +165,8 @@ const events: RoomEvents = {
     ddzMatchOn.value = features.includes("ddz_match");
     ddzEmoteOn.value = features.includes("ddz_emote");
     ddzWatchOn.value = features.includes("ddz_watch");
+    listenOn.value = features.includes("listen");
+    listenHooks.onJoined?.(room, listenOn.value);
     lastError.value = "";
     clearMembers();
     list.forEach(add);
@@ -267,6 +275,12 @@ const events: RoomEvents = {
     m.plate = u.plate ?? null;
     m.status = u.status ?? null;
   },
+  onListen(state) {
+    lastListenState = state;
+    listenHooks.onState?.(state);
+  },
+  onListenError: (code) => listenHooks.onError?.(code),
+  onClock: (serverMs, rttMs) => listenHooks.onClock?.(serverMs, rttMs),
   onError(code, message) {
     // A late answer or hand for a duel that already ended, or a poke that arrived inside the server's cooldown
     // after all: nothing to tell.
@@ -722,6 +736,24 @@ export const ddzMatchOn = ref(false);
 export const ddzEmoteOn = ref(false);
 /** The room's server lets members watch the room's games (it lists "ddz_watch" in `joined.features`). */
 export const ddzWatchOn = ref(false);
+/** The room keeps a playlist to listen to together (server feature "listen", asked for while the radio is on). */
+export const listenOn = ref(false);
+/** Listening together (radio/listen.ts) hears the room's playlist and clock through these. */
+export const listenHooks: {
+  onJoined?(room: string, on: boolean): void;
+  onClosed?(): void;
+  onState?(state: ListenState): void;
+  onError?(code: ListenErrorCode): void;
+  onClock?(serverMs: number, rttMs: number | null): void;
+} = {};
+/** The room's playlist as last heard, for listening together started after it came. */
+export let lastListenState: ListenState | null = null;
+export function sendListen(msg: ListenClientMessage): void {
+  if (listenOn.value) client.sendListen(msg);
+}
+export function readRoomClock(): void {
+  client.readClock();
+}
 /** Shows the words for refusal [code] where the room's errors show. */
 export function showRoomError(code: string): void {
   lastError.value = errorText(code, "");
@@ -818,6 +850,8 @@ export function joinRoom(room: string, opts: { rejoin?: boolean } = {}): void {
     ddz: true,
     ddzMatch: true,
     ddzWatch: true,
+    // The room's playlist (listening together) comes whether the radio is on or not; servers before it ignore this.
+    listen: true,
   });
 }
 

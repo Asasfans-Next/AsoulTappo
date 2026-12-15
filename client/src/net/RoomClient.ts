@@ -1,10 +1,12 @@
 import type {
-  CheerState, ClientMessage, DdzClientMessage, DdzMessage, DuelMessage, Hand, Member, MemberProfile, MotionDelta, PackedMotion, PetMotion, ProfilePatch, RoomInfo, ServerMessage,
-  StateUpdate,
+  CheerState, ClientMessage, DdzClientMessage, DdzMessage, DuelMessage, Hand, ListenClientMessage, ListenErrorCode, ListenState, Member,
+  MemberProfile, MotionDelta, PackedMotion, PetMotion, ProfilePatch, RoomInfo, ServerMessage, StateUpdate,
 } from "./protocol";
 import { MAX_SHOWCASE, MOTION_VERSION, packMotion, unpackMotion, toWsUrl } from "./protocol";
 import { APP_VERSION } from "../version";
 import { refuseServer } from "../edition";
+
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export type ConnState = "idle" | "connecting" | "open" | "reconnecting";
 
@@ -36,6 +38,11 @@ export interface RoomEvents {
   onDdz?(msg: DdzMessage): void;
   /** A final room_full carries its reason as the code: kicked, banned or need_save. */
   onError(code: string, message: string): void;
+  /** The room's playlist (listening together), from servers that list "listen" in `joined.features`. */
+  onListen?(state: ListenState): void;
+  onListenError?(code: ListenErrorCode): void;
+  /** The server's clock: its Unix ms, and the round trip of the ping it answers (null for a clock read without one). */
+  onClock?(serverMs: number, rttMs: number | null): void;
 }
 
 export interface JoinInfo {
@@ -58,6 +65,8 @@ export interface JoinInfo {
   ddzMatch?: boolean;
   /** This client watches dou dizhu tables and knows watchers. */
   ddzWatch?: boolean;
+  /** This client hears the room's playlist (listening together). */
+  listen?: boolean;
   /**
    * Join only a room that has members now (going back to a room on start). Sent until the room lets this client in;
    * the reconnects after that join the ordinary way, so a room a server restart emptied is made again.
@@ -100,6 +109,8 @@ export class RoomClient {
   private attempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  /** When the ping awaiting its pong went out (performance.now()), for the server clock's round trip. */
+  private pingSentAt: number | null = null;
   private gotPong = true;
   /** `join` was sent on this socket and `joined` has not arrived yet. */
   private joinPending = false;
@@ -425,6 +436,18 @@ export class RoomClient {
         break;
       case "pong":
         this.gotPong = true;
+        if (typeof msg.serverMs === "number") {
+          const sent = this.pingSentAt;
+          this.events.onClock?.(msg.serverMs, sent === null ? null : Math.max(0, now() - sent));
+        }
+        this.pingSentAt = null;
+        break;
+      case "listen_state":
+        this.events.onClock?.(msg.serverMs, null);
+        this.events.onListen?.(msg);
+        break;
+      case "listen_error":
+        this.events.onListenError?.(msg.code);
         break;
     }
   }
@@ -460,8 +483,23 @@ export class RoomClient {
         return;
       }
       this.gotPong = false;
-      this.send({ type: "ping" });
+      this.ping();
     }, this.opts.pingMs);
+  }
+
+  private ping(): void {
+    this.pingSentAt = now();
+    this.send({ type: "ping" });
+  }
+
+  /** Reads the server's clock now, by a ping out of turn (its pong also counts for the keepalive). */
+  readClock(): void {
+    if (this.connected) this.ping();
+  }
+
+  /** Listening together: join, leave, request or withdraw. Only to servers that list "listen". */
+  sendListen(msg: ListenClientMessage): void {
+    this.send(msg);
   }
 
   private stopPing(): void {

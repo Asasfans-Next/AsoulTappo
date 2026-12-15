@@ -67,7 +67,7 @@ async function context(panel: boolean | "ddz") {
 }
 
 const panelGroups = ["calendar", "checkins", "collection", "counter", "ddz", "economy", "fmLibrary", "fmLyrics", "fmNotices",
-  "fmPlayer", "fmQueue", "freshItems", "members", "park", "player", "pomodoro", "publicRooms", "radio", "room", "scratchCard",
+  "fmPlayer", "fmQueue", "fmTogether", "freshItems", "members", "park", "player", "pomodoro", "publicRooms", "radio", "room", "scratchCard",
   "todos"];
 
 it.each([

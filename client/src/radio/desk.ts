@@ -18,6 +18,7 @@ import { activeAccount, serverFmApi, serverMainApi } from "../stores/player";
 import { FM_DESK_LYRICS_SIZES, settings } from "../stores/settings";
 import { clockTime, EMPTY_DESK_LYRICS, type DeskLyrics, type DeskLyricsClock, type DeskLyricsOp } from "./deskLyrics";
 import { radioBossHidden, radioFocus, startRadioFocus } from "./focus";
+import { startTogether } from "./listen";
 import { setLyricsOpHandler } from "./remote";
 import { radioOn } from "./switch";
 
@@ -67,7 +68,7 @@ export async function startRadioDesk(): Promise<() => void> {
     watch(serverFmApi, (base) => setFmApiBase(base), { immediate: true });
     watch(radioOn, (on) => {
       if (on && !stopRunning) {
-        const stops = [startFmEngine(), startFmLibrarySync(), startFmLyrics(), startRadioFocus()];
+        const stops = [startFmEngine(), startFmLibrarySync(), startFmLyrics(), startRadioFocus(), startTogether()];
         const refresh = new AbortController();
         void refreshStoredSnapshots(refresh.signal);
         stopRunning = () => {

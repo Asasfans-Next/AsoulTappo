@@ -1,0 +1,252 @@
+// Listening together, the desk's side (design section 9, as LEN ruled it). The room's server keeps the list and the
+// clock; this window plays the room's song at the server's position, corrects itself when it drifts a second or more,
+// and stops at a song's end until the room moves on. Joining puts the own queue aside; leaving (or leaving the room,
+// or the radio going off) brings it back, paused where it was. Requests and withdrawals go to the server, which
+// answers every listener with the new list.
+import { watch } from "vue";
+import { lookupSongs } from "../fm/api";
+import type { PerformanceDTO } from "../fm/asfm";
+import { fmNotify } from "../fm/notify";
+import { fmEndHold } from "../fm/output-level";
+import {
+  clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, seekTo, setPlayerState, type PlayFrom,
+} from "../fm/player-store";
+import type { ListenErrorCode, ListenState } from "../net/protocol";
+import { conn, lastListenState, listenHooks, listenOn, readRoomClock, roomId, sendListen, youId } from "../stores/room";
+import { radioFocus } from "./focus";
+import { myRequests, together, TOGETHER_PER_MEMBER, togetherPositionSec } from "./together";
+
+/** Seconds off the room's position before the player is moved to it. */
+const DRIFT_SEC = 1;
+const CHECK_MS = 3000;
+/** Clock samples kept; the one with the shortest round trip wins. */
+const CLOCK_SAMPLES = 6;
+const PERFORMANCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const ERRORS: Record<ListenErrorCode, string> = {
+  full: "歌单已满，等前面的歌播完再点",
+  too_fast: "点得太快了",
+  not_listener: "加入一起听后就能点歌",
+  not_yours: "只能撤回自己点的歌",
+  bad_request: "这首歌暂时点不了",
+};
+
+let saved: { queue: PerformanceDTO[]; index: number; timeSec: number; playFrom: PlayFrom; played: string[] } | null = null;
+let joinedRoom = "";
+/** A join sent, its listen_state not seen yet: a list without this member does not end the listening meanwhile. */
+let joining = false;
+let lastEntry = "";
+let pending: { performanceId: string; known: Set<string> } | null = null;
+let clock: { offsetMs: number; rttMs: number }[] = [];
+let lookups = new Set<string>();
+let missingTold = "";
+let timer: ReturnType<typeof setInterval> | undefined;
+
+function entryIds(): Set<string> {
+  const ids = new Set(together.queue.map((entry) => entry.id));
+  if (together.current) ids.add(together.current.entry.id);
+  return ids;
+}
+
+function noteClock(serverMs: number, rttMs: number | null) {
+  if (rttMs === null) {
+    if (!clock.length) together.offsetMs = serverMs - Date.now();
+    return;
+  }
+  clock = [...clock, { offsetMs: serverMs + rttMs / 2 - Date.now(), rttMs }].slice(-CLOCK_SAMPLES);
+  together.offsetMs = clock.reduce((best, sample) => (sample.rttMs < best.rttMs ? sample : best)).offsetMs;
+}
+
+async function lookUp(ids: string[]) {
+  const wanted = ids.filter((id) => !together.tracks[id] && !lookups.has(id) && PERFORMANCE_ID.test(id));
+  if (!wanted.length) return;
+  for (const id of wanted) lookups.add(id);
+  try {
+    const found = await lookupSongs(wanted);
+    Object.assign(together.tracks, found.performances);
+  } catch {
+    /* tried again with the next list */
+  } finally {
+    for (const id of wanted) lookups.delete(id);
+  }
+  sync();
+}
+
+/** Plays what the room plays, where it is now. */
+function sync() {
+  if (!together.joined || joining) return;
+  const current = together.current;
+  if (!current) {
+    if (playerState.isPlaying) setPlayerState({ isPlaying: false });
+    lastEntry = "";
+    return;
+  }
+  const track = together.tracks[current.entry.performanceId];
+  if (!track) {
+    if (!lookups.has(current.entry.performanceId) && missingTold !== current.entry.id) {
+      missingTold = current.entry.id;
+      if (playerState.isPlaying) setPlayerState({ isPlaying: false });
+      fmNotify("这首歌暂时放不了，等下一首");
+    }
+    return;
+  }
+  const position = togetherPositionSec();
+  if (lastEntry !== current.entry.id || playerState.queue[playerState.currentIndex]?.id !== track.id) {
+    lastEntry = current.entry.id;
+    fmEndHold.ended = false;
+    playQueue([track], 0);
+    setPlayerState({ currentTimeSec: position });
+    return;
+  }
+  if (!playerState.isPlaying || fmEndHold.ended) return;
+  if (Math.abs(fmClock.currentTimeSec - position) >= DRIFT_SEC) seekTo(position);
+}
+
+function onState(state: ListenState) {
+  together.available = true;
+  together.listeners = state.listeners;
+  together.current = state.current;
+  together.queue = state.queue;
+  const me = youId.value;
+  const listed = !!me && state.listeners.includes(me);
+  if (listed) joining = false;
+  else if (together.joined && !joining) leaveLocal();
+
+  if (pending) {
+    const known = pending.known;
+    const id = pending.performanceId;
+    const mine = [...(state.current ? [state.current.entry] : []), ...state.queue]
+      .some((entry) => entry.by === me && entry.performanceId === id && !known.has(entry.id));
+    if (mine) {
+      pending = null;
+      fmNotify("已点歌");
+    }
+  }
+
+  const ids = [...(state.current ? [state.current.entry.performanceId] : []), ...state.queue.map((entry) => entry.performanceId)];
+  for (const id of Object.keys(together.tracks)) if (!ids.includes(id)) delete together.tracks[id];
+  void lookUp(ids);
+  sync();
+}
+
+function onError(code: ListenErrorCode) {
+  pending = null;
+  if (code === "not_listener" && together.joined) {
+    joining = false;
+    leaveLocal();
+  }
+  fmNotify(code === "full" && myRequests(youId.value) >= TOGETHER_PER_MEMBER ? `每人最多排 ${TOGETHER_PER_MEMBER} 首，等你的歌播完再点` : ERRORS[code]);
+}
+
+/** Starts listening with the room: the own queue is put aside. */
+export function joinTogether(): void {
+  if (!together.available || together.joined) return;
+  saved = {
+    queue: [...playerState.queue], index: playerState.currentIndex, timeSec: fmClock.currentTimeSec,
+    playFrom: playerState.playFrom, played: [...playerState.playedTrackIds],
+  };
+  joinedRoom = roomId.value;
+  together.joined = true;
+  radioFocus.together = true;
+  fmEndHold.on = true;
+  fmEndHold.ended = false;
+  lastEntry = "";
+  missingTold = "";
+  joining = true;
+  setPlayerState({ isPlaying: false });
+  sendListen({ type: "listen_join" });
+  readRoomClock();
+  clearInterval(timer);
+  timer = setInterval(sync, CHECK_MS);
+}
+
+/** Stops listening; the own queue comes back, paused where it was. */
+export function leaveTogether(): void {
+  if (!together.joined) return;
+  sendListen({ type: "listen_leave" });
+  leaveLocal();
+}
+
+function leaveLocal() {
+  clearInterval(timer);
+  timer = undefined;
+  const wasJoined = together.joined;
+  together.joined = false;
+  radioFocus.together = false;
+  fmEndHold.on = false;
+  fmEndHold.ended = false;
+  joining = false;
+  pending = null;
+  lastEntry = "";
+  const back = saved;
+  saved = null;
+  if (!wasJoined) return;
+  if (back?.queue.length) {
+    playQueue(back.queue, back.index, { from: back.playFrom });
+    setPlayerState({
+      isPlaying: false, currentTimeSec: back.timeSec, playedTrackIds: back.played,
+      durationSec: estimateTrackDurationSec(back.queue[back.index]),
+    });
+    persistPlayerState();
+  } else clearQueue();
+}
+
+/** Asks for `track` to be played to the room, after the songs asked for before it. */
+export function requestTogether(track: PerformanceDTO): void {
+  if (!together.joined) return;
+  if (myRequests(youId.value) >= TOGETHER_PER_MEMBER) {
+    fmNotify(`每人最多排 ${TOGETHER_PER_MEMBER} 首，等你的歌播完再点`);
+    return;
+  }
+  const durationMs = Math.round(estimateTrackDurationSec(track) * 1000);
+  if (!PERFORMANCE_ID.test(track.id) || durationMs < 1000 || durationMs > 1_200_000) {
+    fmNotify(ERRORS.bad_request);
+    return;
+  }
+  together.tracks[track.id] = track;
+  pending = { performanceId: track.id, known: entryIds() };
+  sendListen({ type: "listen_request", performanceId: track.id, durationMs });
+}
+
+/** Takes back an own request, waiting or playing. */
+export function withdrawTogether(entryId: string): void {
+  if (together.joined) sendListen({ type: "listen_withdraw", entryId });
+}
+
+/** On the desk while the radio is on (radio/desk.ts). */
+export function startTogether(): () => void {
+  together.available = listenOn.value;
+  listenHooks.onJoined = (room, on) => {
+    together.available = on;
+    if (!together.joined) return;
+    if (!on || room !== joinedRoom) {
+      leaveLocal();
+      return;
+    }
+    // The connection came back to the same room: the server let go of this listener with the old one.
+    joining = true;
+    sendListen({ type: "listen_join" });
+    readRoomClock();
+  };
+  listenHooks.onClosed = () => {
+    together.available = false;
+    together.listeners = [];
+    together.current = null;
+    together.queue = [];
+    clock = [];
+    // Reconnecting keeps the listening for the same room; leaving the room ends it.
+    if (conn.value === "idle") leaveLocal();
+  };
+  listenHooks.onState = onState;
+  listenHooks.onError = onError;
+  listenHooks.onClock = noteClock;
+  if (listenOn.value && lastListenState) onState(lastListenState);
+  // Playing again after a pause goes back to where the room is.
+  const stopResume = watch(() => playerState.isPlaying, (playing) => { if (playing && together.joined) sync(); });
+  return () => {
+    stopResume();
+    if (together.joined) leaveTogether();
+    for (const key of Object.keys(listenHooks) as (keyof typeof listenHooks)[]) delete listenHooks[key];
+    together.available = false;
+  };
+}

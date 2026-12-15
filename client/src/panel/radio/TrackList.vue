@@ -3,16 +3,16 @@
 // row being played has a coral title and bars over its cover, a star and a ⋯ menu on the right. Rows of tracks that
 // cannot be played are grey; rows of removed tracks say why.
 import { computed, ref } from "vue";
-import { openLiveLink } from "../../composables/tauri";
 import { formatDurationMs, formatPerformanceMembers, isPerformanceAudioPlayable, PERFORMANCE_REMOVAL_REASON_LABELS,
   type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { hasPerformanceVideo } from "../../fm/playback";
 import { getCurrentTrack, playerState, selectPrimaryReplayAnchor, type PlayOptions } from "../../fm/player-store";
-import { bilibiliVideoExternalUrl } from "../../fm/songs-state";
 import { openRadioDetail } from "../../radio/nav";
 import { fm } from "../../radio/remote";
+import { together } from "../../radio/together";
+import { openTrackVideo } from "../../radio/video";
 import { formatClock, isLiveTrack, sessionLabel, trackWebUrl, VERSION_TAGS, type TrackListItem } from "../../radio/trackText";
 import Icon from "../../ui/Icon.vue";
 import Cover from "./Cover.vue";
@@ -70,6 +70,11 @@ function play(item: TrackListItem) {
     void fm("togglePlay");
     return;
   }
+  // Listening together, a click asks the room for the song.
+  if (together.joined) {
+    void fm("listenRequest", item);
+    return;
+  }
   const list = queue.value;
   const at = list.findIndex((track) => track.id === item.id);
   if (at >= 0) void fm("playQueue", [...list], at, props.playOptions ?? {});
@@ -93,21 +98,13 @@ async function copyLink(item: PerformanceDTO) {
     void fm("notify", "复制链接失败，请重试");
   }
 }
-function openVideo(item: PerformanceDTO) {
-  const anchor = props.playOptions?.from === "replay" ? selectPrimaryReplayAnchor(item) : null;
-  const url = anchor
-    ? bilibiliVideoExternalUrl(anchor.targetBvid, anchor.targetPage, anchor.targetStartMs / 1000)
-    : bilibiliVideoExternalUrl(item.videoBvid ?? item.biliBvid ?? "", item.biliPage, item.biliStartSec);
-  if (!anchor && !(item.videoBvid ?? item.biliBvid)) return;
-  void fm("pause");
-  void openLiveLink(url);
-}
 const menuItems = computed<RadioMenuItem[]>(() => {
   const item = menu.value?.item;
   if (!item) return [];
   if (!isLiveTrack(item)) return props.removedMenu?.(item) ?? [];
   const out: RadioMenuItem[] = [];
-  if (playable(item)) {
+  if (playable(item) && together.joined) out.push({ label: "点歌", icon: "plus", run: () => void fm("listenRequest", item) });
+  else if (playable(item)) {
     out.push({ label: "下一首播放", icon: "skip", run: () => void fm("playNext", item) });
     out.push({ label: "加入队列", icon: "queue", run: () => void fm("addToQueue", item) });
   }
@@ -117,7 +114,7 @@ const menuItems = computed<RadioMenuItem[]>(() => {
     out.push({ label: "去场次页", icon: "calendar", run: () => openRadioDetail("session", id) });
   }
   if (hasPerformanceVideo(item) || (props.playOptions?.from === "replay" && selectPrimaryReplayAnchor(item))) {
-    out.push({ label: "看视频", icon: "external", run: () => openVideo(item) });
+    out.push({ label: "看视频", icon: "external", run: () => openTrackVideo(item, props.playOptions?.from === "replay") });
   }
   const faved = isFavorite(item.id);
   out.push({ label: faved ? "取消收藏" : "收藏", icon: "star5", run: () => void toggleFavorite(item) });
