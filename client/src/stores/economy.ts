@@ -183,6 +183,8 @@ const server = () => toHttpBase(settings.serverUrl);
 // The standalone edition has no economy: nothing is priced and nothing shows odds.
 let cached = STANDALONE ? null : read(server());
 export const economy = ref<Economy | null>(cached?.data ?? null);
+/** The client version the economy on hand was asked for: an older one's leaves out pools only this version shows. */
+export const economyVersion = ref(cached?.version);
 
 /** Enough of an economy to show prices and odds: anything else (an error page, an unrelated answer) is ignored. */
 export function isEconomy(data: unknown): data is Economy {
@@ -193,11 +195,12 @@ export function isEconomy(data: unknown): data is Economy {
 
 const canPersist = !isTauri || windowLabel === "main";
 
-/** The server's answer (or the desk's, relayed to the panel). */
-export function setEconomy(data: Economy, from = server(), at = Date.now()): void {
+/** The server's answer, asked for by this version (or the desk's, relayed to the panel with the version it has). */
+export function setEconomy(data: Economy, from = server(), at = Date.now(), version: string | null = APP_VERSION): void {
   if (STANDALONE || from !== server() || !isEconomy(data)) return;
-  cached = { server: from, at, data, version: APP_VERSION };
+  cached = { server: from, at, data, version: version ?? undefined };
   economy.value = data;
+  economyVersion.value = cached.version;
   if (!canPersist) return;
   try { localStorage.setItem(KEY, JSON.stringify(cached)); } catch { /* storage unavailable */ }
 }
@@ -217,4 +220,5 @@ watch(() => settings.serverUrl, () => {
   if (STANDALONE) return;
   cached = read(server());
   economy.value = cached?.data ?? null;
+  economyVersion.value = cached?.version;
 }, { flush: "sync" });

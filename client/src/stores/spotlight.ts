@@ -10,11 +10,16 @@
 // panel goes dark into the pool's film.
 //
 // A batch a limited pool keeps to itself (the economy's `held`) that has not started yet waits for it too: the server
-// may be told of the pool before it runs, and its 去共鸣 would find the skins nowhere.
+// may be told of the pool before it runs, and its 去共鸣 would find the skins nowhere. Which pool keeps them is known
+// from the economy this version asked for (an older version's leaves the pool out), so the online edition waits a little
+// for that first, holding the update reward back meanwhile.
 import { computed, ref, watch } from "vue";
 import { manifest, skinSeries } from "../manifest";
-import { isHeld, poolFor } from "../resonance";
+import { isHeld, poolNow, runningBanners } from "../resonance";
 import { compareVersions } from "../semver";
+import { STANDALONE } from "../edition";
+import { APP_VERSION } from "../version";
+import { economyVersion } from "./economy";
 import { noticeBoardShown, noticeSeen, readNotice, updateDialogOpen } from "./update";
 
 export interface Spotlight { id: string; title: string; skins: string[]; signal?: true; invite?: true }
@@ -41,19 +46,25 @@ export function spotlightOf(skins: readonly { name: string; series?: string; sin
 export const spotlight = spotlightOf(manifest.skins);
 /** Not closed on this device yet. */
 export const spotlightUnread = computed(() => !!spotlight && !noticeSeen(spotlight.id));
-/** Now, to the half minute, while the batch waits for its pool. */
-const clock = ref(Date.now());
+/** How long it waits for this version's economy before going by what is on hand (offline, say). */
+const ECONOMY_WAIT_MS = 12_000;
+const economyWaited = ref(false);
+setTimeout(() => (economyWaited.value = true), ECONOMY_WAIT_MS);
+/** Whether the batch's skins are kept for a limited pool is known. */
+export const spotlightKnown = computed(() => STANDALONE || economyVersion.value === APP_VERSION || economyWaited.value);
+/** Ticks the pools' clock (the same as the resonance page's) to the half minute while the batch waits for its pool. */
 const CLOCK_MS = 30_000;
 /** Its skins are kept for a limited pool that has not started. */
 export const spotlightWaits = computed(() => {
-  if (!spotlight) return false;
+  if (!spotlight || !spotlightKnown.value) return false;
   const ids = spotlight.skins.map((name) => `char:${name}`);
-  return ids.some(isHeld) && !ids.some((id) => poolFor(id, clock.value));
+  const running = runningBanners(poolNow.value);
+  return ids.some(isHeld) && !running.some((b) => ids.some((id) => b.items.includes(id)));
 });
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 watch(() => spotlightUnread.value && spotlightWaits.value, (waiting) => {
   clearInterval(clockTimer);
-  clockTimer = waiting ? setInterval(() => (clock.value = Date.now()), CLOCK_MS) : undefined;
+  clockTimer = waiting ? setInterval(() => (poolNow.value = Date.now()), CLOCK_MS) : undefined;
 }, { immediate: true });
 /** The takeover is on screen, from its first frame until the panel comes back on the pool's film. */
 export const signalUp = ref(false);
@@ -61,5 +72,5 @@ export const signalUp = ref(false);
 export const spotlightAhead = computed(() => spotlightUnread.value && !spotlight?.signal && !spotlightWaits.value);
 /** Its turn: after the update dialog and the notice board; the takeover once it is up. */
 export const spotlightShown = computed(() => spotlightUnread.value && !updateDialogOpen.value && !noticeBoardShown.value
-  && (spotlight?.signal ? signalUp.value : !spotlightWaits.value));
+  && (spotlight?.signal ? signalUp.value : spotlightKnown.value && !spotlightWaits.value));
 export const readSpotlight = () => { if (spotlight) readNotice(spotlight.id); };

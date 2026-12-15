@@ -12,7 +12,7 @@ import type { Reminder } from "../reminders";
 import type { RankKind } from "../net/api";
 import * as todoStore from "../stores/todo";
 import * as ddzStore from "../stores/ddz";
-import { economy, setEconomy } from "../stores/economy";
+import { economy, economyVersion, setEconomy } from "../stores/economy";
 import { restingMotion, type PetMotion } from "../net/protocol";
 import { remoteMotion } from "../net/MotionFrames";
 import { windowVisible } from "../stores/activity";
@@ -35,7 +35,7 @@ const groupSources = {
   scratchCard: () => player.scratchCard.value,
   park: () => parkStore.park.value,
   calendar: () => liveCalendarStore.liveCalendar.value,
-  economy: () => economy.value,
+  economy: () => ({ data: economy.value, version: economyVersion.value }),
   freshItems: () => [...player.freshItems], counter: () => ({ ...counter }),
   room: () => ({ conn: room.conn.value, roomId: room.roomId.value, youId: room.youId.value, lastError: room.lastError.value,
     info: room.roomInfo.value, duel: room.duel.value, profileOn: room.profileOn.value, nameOn: room.nameOn.value,
@@ -107,7 +107,7 @@ function applyGroups(s: Partial<Groups>) {
     ddzStore.ddzWatchers.value = s.ddz.watchers;
     player.ddzHallOn.value = !!s.ddz.hall;
   }
-  if (s.economy) setEconomy(s.economy);
+  if (s.economy?.data) setEconomy(s.economy.data, undefined, undefined, s.economy.version ?? null);
   if (s.freshItems) {
     player.freshItems.clear();
     s.freshItems.forEach((id) => player.freshItems.add(id));

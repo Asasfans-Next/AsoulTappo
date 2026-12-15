@@ -159,6 +159,9 @@ it("refreshes a panel's expired economy in the desk and publishes the replacemen
   expect(fetchEconomy).toHaveBeenCalledTimes(1);
   expect(deskEconomy.economy.value?.resonance.cost).toBe(exampleEconomy.resonance.cost);
   expect(panelEconomy.economy.value?.resonance.cost).toBe(exampleEconomy.resonance.cost);
+  // With the version it was asked for (the new skins' spotlight waits for this version's).
+  expect(panelEconomy.economyVersion.value).toBe(deskEconomy.economyVersion.value);
+  expect(panelEconomy.economyVersion.value).toBeTruthy();
 });
 
 it("runs scratch card requests in the desk and mirrors the card on the table into the panel", async () => {

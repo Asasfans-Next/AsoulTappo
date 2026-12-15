@@ -1,11 +1,18 @@
 // One standing pool for every member, and the limited pools the server runs beside it (server/app/banners.py).
 // Shared cards keep a single collectible id.
+import { ref } from "vue";
 import { ownsHolo } from "./cards";
 import { collectible, getItem, type Item } from "./items";
 import { getCard, type Rarity } from "./manifest";
 import { economy, type Banner } from "./stores/economy";
 
 export type ResonancePool = Record<Rarity, Item[]>;
+
+/**
+ * Now (ms) as the pools are told apart by: the resonance page and the new skins' spotlight tick it on their own clocks
+ * but read the same one, so the pool a spotlight sends the page to is open there too.
+ */
+export const poolNow = ref(Date.now());
 /** The standing pool, without [held]: the items a limited pool keeps to itself until it ends. */
 export function poolOf(held?: ReadonlySet<string>): ResonancePool {
   const pool: ResonancePool = { legendary: [], skin: [], epic: [], limited: [], rare: [], uncommon: [], common: [] };

@@ -6,7 +6,7 @@ import { getCard, type ManifestCard, type Rarity } from "../manifest";
 import { type Banner, economy } from "../stores/economy";
 import { getCharacter } from "../characters";
 import { type Item, RARITY_DESC, RARITY_LABEL } from "../items";
-import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, heldItems, pityOpen, poolDone, poolOf, effectiveRates, runningBanners } from "../resonance";
+import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, heldItems, pityOpen, poolDone, poolOf, effectiveRates, poolNow, runningBanners } from "../resonance";
 import { formatCount, nextTapText, todayIncome } from "../income";
 import { collection, resonate, draws, shards, status, online, error, loadEconomy } from "../stores/player";
 import { loadPhotocards, photoError, photoOn } from "../stores/photocards";
@@ -53,8 +53,8 @@ const PosterRules = defineAsyncComponent(() => (__STANDALONE__ ? never() : impor
 
 const pool = computed(() => poolOf(heldItems()));
 // The pools: the standing one, and the limited ones the server runs now. A minute's tick opens and closes them and
-// counts their time down.
-const now = ref(Date.now());
+// counts their time down, on the clock the new skins' spotlight reads too (stores/spotlight.ts).
+const now = poolNow;
 const pageActive = usePageActive();
 let clock: number | undefined;
 function stopClock() {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The launch spotlight (stores/spotlight.ts): the release's new skins, once per device. A batch that takes the panel
 // over has SignalSpotlight.vue instead. A batch of an invitation series (好戏开场) is an invitation to the show: the
-// key visual its PV ends on across the top, the skins on warm paper under it.
+// key visual its PV ends on across the top, the skins on warm paper under it. It waits under a draw's reveal, whose keys
+// would reach it there.
 import { computed } from "vue";
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
@@ -10,6 +11,7 @@ import { getCharacter } from "../characters";
 import { characterColor, memberOf, skinTitle } from "../manifest";
 import { readSpotlight, spotlight, spotlightShown } from "../stores/spotlight";
 import { ui } from "../stores/ui";
+import { panelQueue } from "../stores/guide";
 import { poolFor } from "../resonance";
 
 const TILTS = [-3, 2.2, -1.4, 3.2];
@@ -26,7 +28,7 @@ function resonate() {
 
 <template>
   <Modal
-    v-if="spotlight && !spotlight.signal && spotlightShown" :key="spotlight.id" :title="spotlight.title" :heading="!inviteArt"
+    v-if="spotlight && !spotlight.signal && spotlightShown && !panelQueue.reveal" :key="spotlight.id" :title="spotlight.title" :heading="!inviteArt"
     :flush="!!inviteArt" wide @close="readSpotlight"
   >
     <div v-if="inviteArt" class="invite">
