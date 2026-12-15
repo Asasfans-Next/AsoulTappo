@@ -455,7 +455,7 @@ function badgeOf(id: Page): number {
 
     <div
       class="face"
-      :class="[{ dark: ground.dark || ground.banner, whole: ground.whole, film: ground.film || ground.drawNight, calm: reducedMotion, aulos: ground.aulos },
+      :class="[{ dark: ground.dark || ground.banner, whole: ground.whole, film: ground.film || ground.drawNight, calm: reducedMotion, aulos: ground.aulos, circus: ground.circus },
         ground.quake && `quake-${ground.quake}`, ground.cut && `cut-${ground.cut}`]"
     >
       <div class="main">
@@ -1178,6 +1178,28 @@ nav button.on .pip {
   0%, 90.6%, 91.6%, 100% { opacity: 0; translate: 0 0; }
   90% { opacity: 1; translate: 0 0; }
   91% { opacity: 1; translate: 0 -9%; }
+}
+/* On the 好戏开场 pool the sidebar is the circus tent's red velvet, hanging in soft folds, under its words in every look;
+ * it comes and goes softly with the pool. */
+.side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(180deg, rgb(255 196 150 / 0.12), transparent 26%, transparent 62%, rgb(20 3 6 / 0.42)),
+    repeating-linear-gradient(90deg, rgb(30 2 8 / 0.3) 0, rgb(255 170 150 / 0.07) 13px, rgb(30 2 8 / 0.3) 28px),
+    linear-gradient(180deg, #8f1d27, #741520 52%, #530c15);
+  box-shadow: inset -1px 0 0 rgb(255 214 170 / 0.16);
+  transition: opacity 520ms var(--ease-out);
+}
+.face.circus .side::before {
+  opacity: 1;
+}
+.calm .side::before {
+  transition: none;
 }
 /* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black: on the pool and
  * under the Aulos look, not the dark look. */

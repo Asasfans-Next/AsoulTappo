@@ -381,7 +381,7 @@ async function nextBatch() {
       <b v-if="complete" class="done">已集齐</b>
       <div class="keys">
         <button
-          v-if="panelGround.aulos && !photos && !posters" type="button" class="ui-btn stage-mute" title="静音" aria-label="静音"
+          v-if="(panelGround.aulos || panelGround.circus) && !photos && !posters" type="button" class="ui-btn stage-mute" title="静音" aria-label="静音"
           :aria-pressed="settings.stageMuted" @click="settings.stageMuted = !settings.stageMuted"
         >
           <Icon :name="settings.stageMuted ? 'mute' : 'sound'" :size="18" />
@@ -544,14 +544,17 @@ async function nextBatch() {
 .console .stage-mute {
   width: 36px;
   padding: 0;
+}
+/* On the Aulos night it is the bar's glass; on the 好戏开场 pool's paper an ordinary key. */
+.console.night .stage-mute {
   color: #fff;
 }
-.console .stage-mute:not([aria-pressed="true"]):not(:disabled) {
+.console.night .stage-mute:not([aria-pressed="true"]):not(:disabled) {
   --key-top: rgb(255 255 255 / 0.16);
   --key-bottom: rgb(255 255 255 / 0.07);
   --key-lip: rgb(0 0 0 / 0.6);
 }
-.console .stage-mute:not([aria-pressed="true"]):hover:not(:disabled) {
+.console.night .stage-mute:not([aria-pressed="true"]):hover:not(:disabled) {
   --key-top: rgb(255 255 255 / 0.22);
   --key-bottom: rgb(255 255 255 / 0.1);
 }

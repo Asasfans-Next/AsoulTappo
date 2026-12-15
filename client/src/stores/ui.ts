@@ -40,10 +40,11 @@ export function holdPanel(why: PanelHold, on: boolean): void {
  *  and the page and the sidebar are gone at once. `quake`: the panel jolts for a moment as the film lands. `cut`: the
  *  panel goes dark as an old screen switched off, and stays dark (SignalSpotlight.vue). `drawNight`: a draw's reveal is
  *  up over the Aulos pool in its night (RevealScene.vue): the page and the sidebar are gone under it, and the stage
- *  spreads over the whole panel and plays on. */
+ *  spreads over the whole panel and plays on. `circus`: the 好戏开场 pool is on screen, and the sidebar is its tent's
+ *  red velvet (MainPanel.vue). */
 export const ground = reactive({
   dark: false, whole: false, banner: false, aulos: false, film: false, quake: "" as "" | "small", cut: "" as "" | "off" | "black",
-  drawNight: false,
+  drawNight: false, circus: false,
 });
 /** A reveal's spotlight is up over the pool's stage (RevealScene.vue, StageFilm.vue): `cut` silences the stage at once,
  *  `fade` turns it down to nothing as the card's own sound comes up (an Aulos legend's), and back up after. */

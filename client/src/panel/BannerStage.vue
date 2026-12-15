@@ -779,7 +779,8 @@ function onOpeningPress() {
 }
 
 // A series with a PV (characters.ts `wideFilm`) opens on it instead, where the cut lies over the whole panel, with its
-// sound: the first time ever (settings.openingsSeen) it may be cut short only from FILM_SKIP_S into it, later at once.
+// sound: the first time ever (settings.openingsSeen) it may be cut short only from FILM_SKIP_S into it, which counts as
+// seeing it, later at once.
 // It ends on the cut itself, its lettering drawn in, so the title comes up over that lettering, and the page comes back
 // FILM_HOLD_MS later as it does after the picture develops. If it does not start playing within FILM_STALL_MS, or will
 // not play, the picture is there under it. With motion reduced, or the stage muted (settings.stageMuted, the Aulos
@@ -789,6 +790,12 @@ const FILM_HOLD_MS = 700;
 const FILM_STALL_MS = 10_000;
 /** How long the dark around a whole cut takes to clear as the page comes back. */
 const LEAVE_MS = 1200;
+/** Before a 好戏开场 PV the tent's curtain hangs shut for `hold` ms, then parts over `part` ms as the PV starts. */
+const CURTAIN = { hold: 650, part: 1500 };
+/** The curtain over the panel: shut, parting, or gone. */
+const curtain = ref<"" | "shut" | "open">("");
+/** The PV has been let start, the curtain parting on it. */
+const filmRolling = ref(false);
 /** The PV is up, and where it plays from (read whole first where the shell serves no byte ranges: stageSource.ts). */
 const wideFilming = ref(false);
 const wideFilmSrc = ref("");
@@ -800,6 +807,17 @@ function filmStart(): boolean {
   if (!src || !skin || reducedMotion.value || settings.stageMuted) return false;
   whole.value = titleUnlit.value = wideFilming.value = true;
   filmSkip = settings.openingsSeen.includes(skin);
+  if (wideLayout.value?.look === "circus") {
+    curtain.value = "shut";
+    cue(CURTAIN.hold, () => {
+      if (!wideFilming.value) return;
+      curtain.value = "open";
+      filmRolling.value = true;
+    });
+    cue(CURTAIN.hold + CURTAIN.part, () => { if (curtain.value === "open") curtain.value = ""; });
+  } else {
+    filmRolling.value = true;
+  }
   filmHeld = src;
   const from = holdStageSource(src);
   if (typeof from === "string") wideFilmSrc.value = from;
@@ -814,11 +832,17 @@ function filmPlaying() {
   filmStall = 0;
 }
 function filmTime(e: Event) {
-  if ((e.target as HTMLVideoElement).currentTime >= FILM_SKIP_S) filmSkip = true;
+  if (filmSkip || (e.target as HTMLVideoElement).currentTime < FILM_SKIP_S) return;
+  filmSkip = true;
+  wideFilmSeen();
 }
-function filmEnded() {
+/** It has played as far as it must the first time: from now on it may be cut short at once. */
+function wideFilmSeen() {
   const skin = wideSkin.value?.name;
   if (skin && !settings.openingsSeen.includes(skin)) settings.openingsSeen = [...settings.openingsSeen, skin];
+}
+function filmEnded() {
+  wideFilmSeen();
   filmDone();
 }
 /** The PV is over, played through or cut short: the cut under it is the same picture. */
@@ -833,8 +857,16 @@ function filmOff() {
   filmStall = 0;
   if (filmHeld) dropStageSource(filmHeld);
   filmHeld = "";
-  wideFilming.value = false;
+  wideFilming.value = filmRolling.value = false;
   wideFilmSrc.value = "";
+  curtain.value = "";
+}
+/** A press on the stage where nothing else is plays the PV again, the curtain and all, once the page is back. */
+function onStagePress(e: MouseEvent) {
+  if (!wideFilmArt.value || whole.value || leaving.value || props.busy) return;
+  const t = e.target as Element;
+  if (t !== e.currentTarget && !t.classList.contains("feature-hand") && !t.classList.contains("info")) return;
+  filmStart();
 }
 function openStart() {
   if (!wide.value || !developReady.value || developed.has(props.banner.id)) return;
@@ -871,12 +903,16 @@ watch(solo, (s) => {
 });
 // On the Aulos pool (the one series with a stage clip) the sidebar takes the stage's night and the series' name.
 watch([staged, there], ([n, t]) => { ground.aulos = n && t; }, { immediate: true });
+// On the 好戏开场 pool the sidebar is the tent's velvet.
+const circusLook = computed(() => wideLayout.value?.look === "circus");
+watch([circusLook, there], ([c, t]) => { ground.circus = c && t; }, { immediate: true });
 // The window's keys turn light over it, once it has come out of the paper.
 watch([wide, night, there, developing], ([w, n, t, d]) => { ground.banner = (w || n) && t && !d; }, { immediate: true });
 onBeforeUnmount(() => {
   if (whole.value || filming.value) ground.whole = false;
   if (filming.value) ground.film = false;
   if (staged.value) ground.aulos = false;
+  if (circusLook.value) ground.circus = false;
   if (wide.value || night.value) ground.banner = false;
 });
 onBeforeUnmount(toPage);
@@ -992,6 +1028,7 @@ onBeforeUnmount(() => {
 <template>
   <section
     ref="stageEl" class="banner-stage" :class="{ hold, calm: reducedMotion, pv: pvOn, wide, opening: whole || filming, night, soloing: !!solo }"
+    @click="onStagePress"
     @pointerleave="unpoint"
   >
     <div v-if="!(showcased && posterArt) && !wide" class="wash" aria-hidden="true">
@@ -1082,7 +1119,7 @@ onBeforeUnmount(() => {
                   <div v-if="wholeArt" class="whole-art" :style="wholeBox">
                     <img :src="wholeArt" alt="" draggable="false" />
                     <video
-                      v-if="wideFilming && wideFilmSrc" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
+                      v-if="wideFilming && wideFilmSrc && filmRolling" v-card-sound class="whole-film" :src="wideFilmSrc" playsinline
                       disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmDone"
                     ></video>
                     <i class="leak violet"></i>
@@ -1092,6 +1129,9 @@ onBeforeUnmount(() => {
               </div>
               <i class="wide-wash" :style="washStyle"></i>
               <i v-if="developing" class="develop" :style="{ '--develop-ms': `${OPENING.clear}ms` }"></i>
+              <span v-if="curtain" class="curtain" :class="curtain" :style="{ '--part-ms': `${CURTAIN.part}ms` }">
+                <i class="drape left"></i><i class="drape right"></i>
+              </span>
               <div v-if="wideTitle && titleArt" ref="titleSlot" class="title-slot" :style="titleStyle">
                 <span
                   ref="titleFly" class="title-fly" :class="{ unlit: titleUnlit, lighting: titleLighting }"
@@ -1797,6 +1837,43 @@ onBeforeUnmount(() => {
 .look-circus.whole .wide-sky {
   opacity: 0;
   transition: none;
+}
+/* The tent's curtain before its PV: two drapes of red velvet in soft folds, rose gold where they meet, drawn apart to
+ * the sides as the PV starts. */
+.curtain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: curtain-in 240ms var(--ease-out) both;
+}
+.drape {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 51%;
+  background:
+    linear-gradient(180deg, rgb(255 190 150 / 0.14), transparent 22%, transparent 70%, rgb(16 2 5 / 0.5)),
+    repeating-linear-gradient(90deg, rgb(28 2 7 / 0.42) 0, rgb(255 160 140 / 0.1) 22px, rgb(28 2 7 / 0.42) 46px),
+    linear-gradient(180deg, #96202b, #761622 55%, #4f0b13);
+  transition: transform var(--part-ms) cubic-bezier(0.62, 0, 0.22, 1);
+}
+.drape.left {
+  left: 0;
+  box-shadow: inset -3px 0 0 rgb(222 172 128 / 0.75), inset -26px 0 30px -12px rgb(10 1 3 / 0.55);
+}
+.drape.right {
+  right: 0;
+  box-shadow: inset 3px 0 0 rgb(222 172 128 / 0.75), inset 26px 0 30px -12px rgb(10 1 3 / 0.55);
+}
+.curtain.open .drape.left {
+  transform: translateX(-102%);
+}
+.curtain.open .drape.right {
+  transform: translateX(102%);
+}
+@keyframes curtain-in {
+  from { opacity: 0; }
 }
 /* With the stage muted it develops instead, out of warm paper rather than 锚定黎明's violet. */
 .look-circus .develop {
