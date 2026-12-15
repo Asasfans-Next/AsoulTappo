@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// The song catalog with a single row of filters, a sheet of extra choices and two ways to group the tracks.
 import { computed, onActivated, onDeactivated, ref, watch } from "vue";
 import { openLiveLink } from "../../composables/tauri";
 import { sessionCoverUrl } from "../../fm/api";
@@ -13,9 +14,11 @@ import { openRadioDetail, radioNav, type SongsPreset } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { beijingYear } from "../../radio/track-days";
 import Icon from "../../ui/Icon.vue";
+import Modal from "../../ui/Modal.vue";
 import SegTabs from "../../ui/SegTabs.vue";
-import Cover from "./Cover.vue";
-import RadioPicker from "./RadioPicker.vue";
+import BrowseHeader from "./BrowseHeader.vue";
+import BrowsePicker from "./BrowsePicker.vue";
+import CoverCard from "./CoverCard.vue";
 import RadioState from "./RadioState.vue";
 import TrackList from "./TrackList.vue";
 import TrackSkeleton from "./TrackSkeleton.vue";
@@ -50,7 +53,7 @@ const members = computed(() => ORDERED_MEMBERS.map((value) => ({
 })));
 const genres = computed(() => genreOptions(facets.value));
 const moods = computed(() => moodOptions(facets.value));
-const panelCount = computed(() => countPanelFilters(filters.value));
+const panelCount = computed(() => countPanelFilters(filters.value) + Number(!!filters.value.mood) + Number(filters.value.playableOnly));
 const panel = computed(() => panelChoices(filters.value, facets.value, currentYear));
 
 type View = "session" | "song";
@@ -61,10 +64,6 @@ const views = computed(() => [
   { id: "session" as const, label: "按场次", disabled: !groupable.value },
   { id: "song" as const, label: "按歌曲" },
 ]);
-const vSessionHint = (el: HTMLElement) => {
-  const button = el.querySelector("button");
-  if (button) button.title = button.disabled ? "按最新排序、没有搜索词、没有按情绪曲风等歌曲属性筛选时，才能按场次看" : "";
-};
 const sessions = computed(() => page.value ? catalogSessions(page.value) : []);
 const days = computed(() => page.value ? catalogDays(page.value, filters.value.sort, currentYear) : []);
 const canPlay = computed(() => page.value?.items.some(isPerformanceAudioPlayable));
@@ -89,58 +88,77 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
 </script>
 
 <template>
-  <section class="catalog" @keydown.esc="expanded = false">
-    <header class="head">
-      <h2 class="ui-label">曲库<small v-if="page">{{ formatNumber(page.total) }} 首</small></h2>
-      <form role="search" class="search" @submit.prevent="search">
-        <Icon name="search" :size="16" />
-        <input
-          v-model="draft" type="search" class="ui-input" placeholder="搜索歌名、原唱或场次"
-          aria-label="搜索曲库" :maxlength="SONG_QUERY_MAX_LENGTH" spellcheck="false"
-        />
-        <RadioPicker label="搜索范围" :options="SEARCH_SCOPE_OPTIONS" :value="filters.scope" @pick="filters.scope = $event" />
-      </form>
-    </header>
-
-    <div class="bar" role="group" aria-label="筛选">
-      <RadioPicker
-        label="成员" :options="members" :multiple="filters.members"
-        @pick="filters.members = toggleMember(filters.members, $event)" @clear="filters.members = []; filters.memberMode = 'any'"
-      />
-      <RadioPicker label="情绪" clearable :options="moods" :value="filters.mood" @pick="filters.mood = $event" @clear="filters.mood = null" />
-      <RadioPicker label="曲风" clearable grid :options="genres" :value="filters.genre" @pick="filters.genre = $event" @clear="filters.genre = null" />
-      <button
-        type="button" class="ui-chip" :class="{ on: filters.playableOnly }"
-        :aria-pressed="filters.playableOnly" @click="filters.playableOnly = !filters.playableOnly"
-      ><Icon v-if="filters.playableOnly" name="check" :size="14" />能播放</button>
-      <RadioPicker label="排序" :options="SONG_SORT_OPTIONS" :value="filters.sort" @pick="filters.sort = $event" />
-      <button
-        type="button" class="ui-chip more" :class="{ on: expanded || panelCount }" :aria-expanded="expanded" @click="expanded = !expanded"
-      >更多筛选<span v-if="panelCount">{{ panelCount }}</span><Icon name="down" :size="14" :class="{ up: expanded }" /></button>
-    </div>
-    <section v-if="expanded" class="panel" aria-label="更多筛选">
-      <template v-for="row in panel" :key="row.label">
-        <div v-if="row.options.length" class="facet" role="group" :aria-label="row.label">
-          <b>{{ row.label }}</b>
-          <div class="bar">
-            <button
-              v-for="option in row.options" :key="option.label" type="button" class="ui-chip"
-              :class="{ on: option.selected }" :aria-pressed="option.selected" @click="Object.assign(filters, option.patch)"
-            >{{ option.label }}</button>
-          </div>
-        </div>
+  <section class="catalog">
+    <BrowseHeader
+      v-model="draft" title="曲库" :count="page && formatNumber(page.total)" unit="首" placeholder="搜索歌名、原唱或场次"
+      :maxlength="SONG_QUERY_MAX_LENGTH" @search="search"
+    >
+      <template #action>
+        <button type="button" class="ui-btn primary" :disabled="!canPlay" @click="page && fm('playQueue', page.items)">
+          <Icon name="play" :size="16" />播放全部
+        </button>
       </template>
-      <button
-        type="button" class="ui-btn ghost small clear" :disabled="!panelCount" @click="Object.assign(filters, PANEL_FILTER_DEFAULTS)"
-      >清除这些条件</button>
-    </section>
+      <BrowsePicker
+        label="搜索范围" :options="SEARCH_SCOPE_OPTIONS" :value="filters.scope" :active="filters.scope !== 'all'"
+        @pick="filters.scope = $event"
+      />
+    </BrowseHeader>
 
     <div class="controls">
-      <button type="button" class="ui-btn primary" :disabled="!canPlay" @click="page && fm('playQueue', page.items)">
-        <Icon name="play" :size="16" />播放全部
-      </button>
-      <SegTabs v-session-hint label="列表视图" :tabs="views" :model-value="shownView" @update:model-value="view = $event" />
+      <div class="filters" role="group" aria-label="筛选">
+        <BrowsePicker
+          label="成员" :options="members" :multiple="filters.members" :active="!!filters.members.length"
+          @pick="filters.members = toggleMember(filters.members, $event)" @clear="filters.members = []; filters.memberMode = 'any'"
+        />
+        <BrowsePicker
+          label="曲风" clearable grid :options="genres" :value="filters.genre" :active="!!filters.genre"
+          @pick="filters.genre = $event" @clear="filters.genre = null"
+        />
+        <BrowsePicker
+          label="排序" :options="SONG_SORT_OPTIONS" :value="filters.sort" :active="filters.sort !== 'newest'"
+          @pick="filters.sort = $event"
+        />
+        <button
+          type="button" class="ui-btn small" :class="{ on: panelCount > 0 }" :aria-pressed="panelCount > 0"
+          aria-haspopup="dialog" :aria-expanded="expanded" @click="expanded = true"
+        >更多筛选<span v-if="panelCount" class="num">{{ panelCount }}</span><Icon name="down" :size="14" /></button>
+      </div>
+      <SegTabs label="列表视图" :tabs="views" :model-value="shownView" @update:model-value="view = $event" />
     </div>
+    <Modal v-if="expanded" title="更多筛选" heading wide still @close="expanded = false">
+      <div class="panel">
+        <div class="facet" role="group" aria-label="情绪">
+          <b>情绪</b>
+          <div class="choices moods">
+            <button
+              v-for="mood in moods" :key="mood.value" type="button" class="ui-btn small"
+              :class="{ on: filters.mood === mood.value }" :aria-pressed="filters.mood === mood.value"
+              :disabled="mood.count === 0 && filters.mood !== mood.value"
+              @click="filters.mood = filters.mood === mood.value ? null : mood.value"
+            >{{ mood.value }}<span v-if="mood.count !== undefined" class="num">{{ mood.count.toLocaleString("zh-CN") }}</span></button>
+          </div>
+        </div>
+        <template v-for="row in panel" :key="row.label">
+          <div v-if="row.options.length" class="facet" role="group" :aria-label="row.label">
+            <b>{{ row.label }}</b>
+            <div class="choices">
+              <button
+                v-for="option in row.options" :key="option.label" type="button" class="ui-btn small"
+                :class="{ on: option.selected, num: row.label === '年份' }" :aria-pressed="option.selected"
+                @click="Object.assign(filters, option.patch)"
+              >{{ option.label }}</button>
+            </div>
+          </div>
+        </template>
+        <div class="panel-actions">
+          <label>能播放<input v-model="filters.playableOnly" type="checkbox" class="ui-switch" /></label>
+          <button
+            type="button" class="ui-btn ghost small" :disabled="!panelCount"
+            @click="Object.assign(filters, PANEL_FILTER_DEFAULTS, { mood: null, playableOnly: false })"
+          >清除这些条件</button>
+        </div>
+      </div>
+    </Modal>
 
     <TrackSkeleton v-if="phase === 'loading'" />
     <RadioState v-else-if="phase === 'failed'" error text="曲库加载失败" action="重新加载" @action="reload" />
@@ -153,14 +171,14 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
         <article v-for="group in sessions" :key="group.key" class="group">
           <header v-if="group.session" class="session">
             <button type="button" class="detail" @click="openRadioDetail('session', group.session.id)">
-              <Cover class="frame" :url="sessionCoverUrl(group.session)" />
+              <CoverCard class="frame" :url="sessionCoverUrl(group.session)" :seed="group.session.id" size="sm" />
               <span class="summary">
                 <b>{{ group.title }}</b>
                 <span class="facts">
-                  <span v-for="tag in group.tags" :key="tag" class="ui-tag">{{ tag }}</span>
+                  <span v-if="group.tags[0]" class="kind">{{ group.tags[0] }}</span>
                   <span v-if="group.members">{{ group.members }}</span>
-                  <time>{{ group.when }}</time>
-                  <strong>{{ group.count }}</strong>
+                  <time class="num" :datetime="group.session.date">{{ group.when }}</time>
+                  <strong class="num">{{ group.count }}</strong>
                 </span>
               </span>
             </button>
@@ -174,7 +192,7 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
       </template>
       <template v-else>
         <section v-for="day in days" :key="day.key" class="group">
-          <h3 v-if="day.label" class="ui-label">{{ day.label }}</h3>
+          <h3 v-if="day.label" class="ui-label num">{{ day.label }}</h3>
           <TrackList :items="day.items" :label="day.label ?? '曲库结果'" :queue-items="page.items" :show-date="day.label === null" />
         </section>
       </template>
@@ -189,33 +207,38 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
 </template>
 
 <style scoped>
-.catalog { display: flex; flex-direction: column; gap: 16px; }
-.head, .controls, .bar, .facet, .search, .session, .detail, .facts { display: flex; align-items: center; gap: 10px; }
-.head, .controls { justify-content: space-between; }
-h2.ui-label { margin: 0; font-size: var(--fs-heading); }
-.search { position: relative; color: var(--ink-3); }
-.search > svg { position: absolute; left: 12px; pointer-events: none; }
-.search .ui-input { width: 284px; padding-left: 36px; background: var(--c-100); --paper: 1; }
-.search .ui-input:not(:focus) { box-shadow: none; }
-.bar { flex-wrap: wrap; gap: 9px; }
-.more { margin-left: auto; }
-.up { transform: rotate(180deg); }
-.panel { display: flex; flex-direction: column; gap: 12px; }
-.facet { align-items: flex-start; }
-.facet b { flex: none; width: 44px; color: var(--ink-2); font: 700 var(--fs-body)/28px var(--font); }
-.clear { align-self: flex-end; }
-.group .ui-label { margin: 4px 0 6px; font-size: var(--fs-strong); }
-.session { margin-bottom: 6px; }
-.detail {
-  flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: var(--ink);
-  text-align: left; font: 700 var(--fs-strong) var(--font); cursor: pointer; transition: transform var(--dur-fast);
+.catalog { display: flex; flex-direction: column; gap: 18px; }
+.controls, .filters, .choices, .panel-actions, .panel-actions label, .session, .detail, .facts {
+  display: flex; align-items: center; gap: 10px;
 }
-.detail:hover { transform: translateY(-1px); }
-.detail:hover .frame { filter: brightness(1.05); }
-.frame { width: 96px; height: 54px; }
+.controls, .panel-actions { justify-content: space-between; }
+.filters { min-width: 0; }
+.filters > :first-child { max-width: 158px; }
+.panel { display: flex; flex-direction: column; gap: 16px; padding-top: 6px; }
+.facet { display: grid; grid-template-columns: 44px 1fr; gap: 10px; }
+.facet b, .panel-actions label { color: var(--ink-2); font: 700 var(--fs-body)/28px var(--font); }
+.choices { flex-wrap: wrap; gap: 10px 8px; }
+.moods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.moods .num { color: var(--ink-3); }
+.panel-actions { padding-top: 4px; }
+.panel-actions label { cursor: pointer; }
+.group .ui-label { margin: 4px 0 6px; font-size: var(--fs-strong); }
+.session { margin-bottom: 8px; padding: 4px; }
+.detail {
+  flex: 1; min-width: 0; gap: 14px; border: 0; padding: 0; background: none; color: var(--ink);
+  text-align: left; font: 700 var(--fs-strong) var(--font); cursor: pointer;
+}
+.frame { flex: 0 0 96px; }
 .summary { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.summary b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-number); }
-.facts { flex-wrap: wrap; gap: 4px 10px; font: 500 var(--fs-label) var(--font); color: var(--ink-2); }
+.summary b, .kind { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.summary b { font-size: var(--fs-number); }
+.facts { white-space: nowrap; font: 500 var(--fs-label) var(--font); color: var(--ink-2); }
 .facts strong { color: var(--coral-ink); }
+.num, .ui-label small { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+.facts .num { font-size: var(--fs-strong); font-weight: 800; }
+.kind { color: var(--coral-ink); font-weight: 800; font-size: var(--fs-caption); }
 footer { display: flex; flex-direction: column; align-items: center; padding: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn, .ui-switch::after { transition: none; }
+}
 </style>

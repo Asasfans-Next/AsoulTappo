@@ -1,4 +1,5 @@
 <script lang="ts">
+// The playlist browser keeps favourites and a grid of square covers below the category keys.
 let saved: { items: PlaylistSummaryDTO[]; search: string; category: string } | undefined;
 </script>
 
@@ -13,7 +14,8 @@ import { useRadioData } from "../../radio/useRadioData";
 import Icon from "../../ui/Icon.vue";
 import SegTabs from "../../ui/SegTabs.vue";
 import BrowseHeader from "./BrowseHeader.vue";
-import Cover from "./Cover.vue";
+import BrowsePicker from "./BrowsePicker.vue";
+import CoverCard from "./CoverCard.vue";
 import RadioState from "./RadioState.vue";
 
 const { data: items, status, retry } = useRadioData(fetchPlaylists, saved?.items);
@@ -27,6 +29,14 @@ onBeforeUnmount(() => {
 const results = computed(() => searchPlaylists(items.value ?? [], search.value));
 const groups = computed(() => groupPlaylists(results.value));
 const tabs = computed(() => [{ id: "", label: "全部" }, ...groups.value.map(({ category }) => ({ id: category, label: category }))]);
+// Eight categories fit across the page. Keep the current choice on the strip when more are available.
+const strip = computed(() => {
+  if (tabs.value.length <= 8) return tabs.value;
+  const first = tabs.value.slice(0, 6);
+  const rest = tabs.value.slice(6);
+  return [...first, rest.find(tab => tab.id === category.value) ?? rest[0]!];
+});
+const overflow = computed(() => tabs.value.filter(tab => !strip.value.includes(tab)).map(tab => ({ value: tab.id })));
 watch(groups, list => {
   if (!list.some(group => group.category === category.value)) category.value = "";
 });
@@ -45,9 +55,12 @@ const favoriteCount = computed(() => favoritesStatus.value.loaded
     </div>
     <RadioState v-else-if="!items" text="歌单加载失败" error action="重试" @action="retry" />
     <template v-else>
-      <SegTabs v-if="groups.length" :key="tabs.map(t => t.id).join(',')" v-model="category" :tabs="tabs" label="歌单类别" />
+      <div v-if="groups.length" class="categories">
+        <SegTabs :key="strip.map(t => t.id).join(',')" v-model="category" :tabs="strip" label="歌单类别" />
+        <BrowsePicker v-if="overflow.length" label="更多" :options="overflow" :active="false" @pick="category = $event" />
+      </div>
       <button type="button" class="card favorites" @click="openRadioMine('favorites')">
-        <Cover v-if="favoriteCover" :url="favoriteCover" />
+        <CoverCard v-if="favoriteCover" :url="favoriteCover" seed="favorites" :ratio="1" size="sm" />
         <span v-else class="heart"><Icon name="heart" :size="26" /></span>
         <span><b>我的收藏</b><small>{{ favoriteCount }}</small></span>
         <Icon name="forward" :size="16" />
@@ -60,7 +73,7 @@ const favoriteCount = computed(() => favoritesStatus.value.loaded
             v-for="item in group.items" :key="item.id" type="button" class="card"
             @click="openRadioDetail('playlist', item.id)"
           >
-            <Cover :url="item.coverUrl" size="md" />
+            <CoverCard :url="item.coverUrl" :seed="item.id" :ratio="1" />
             <b>{{ item.title }}</b>
             <small>{{ item.songCount }} 首</small>
           </button>
@@ -72,25 +85,28 @@ const favoriteCount = computed(() => favoritesStatus.value.loaded
 
 <style scoped>
 .playlists { display: flex; flex-direction: column; gap: 20px; }
-.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 14px; }
+.categories { display: flex; align-items: center; gap: 10px; }
+.categories :deep(.seg) { flex: 1; min-width: 0; overflow: hidden; }
+.categories :deep(.seg button) { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+.categories :deep(.seg button span) { overflow: hidden; text-overflow: ellipsis; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 20px 16px; padding: 4px; }
 .card {
-  display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; text-align: left;
-  background: transparent; color: var(--ink); cursor: pointer; font: inherit; transition: transform var(--dur-fast);
+  display: flex; flex-direction: column; min-width: 0; gap: 4px; padding: 0; border: 0; text-align: left;
+  background: none; color: var(--ink); cursor: pointer; font: inherit;
 }
-.card:hover { transform: translateY(-2px); }
-.card:hover .radio-cover { filter: brightness(1.04); }
 .card b { display: block; font-size: var(--fs-strong); line-height: 1.4; overflow-wrap: anywhere; }
-.card small { display: block; color: var(--ink-3); font-size: var(--fs-label); }
-.radio-cover, .placeholder::before { width: 100%; aspect-ratio: 1; margin-bottom: 4px; border-radius: var(--radius-m); }
-.favorites { flex-direction: row; align-items: center; align-self: flex-start; gap: 12px; }
+.card small {
+  display: block; color: var(--ink-3); font: 800 var(--fs-body)/1.2 var(--font-latin); font-variant-numeric: tabular-nums;
+}
+.grid .cover-card, .placeholder::before { width: 100%; margin-bottom: 6px; }
+.favorites { flex-direction: row; align-items: center; align-self: flex-start; gap: 12px; padding-left: 4px; }
 .favorites small { margin-top: 4px; }
-.favorites .radio-cover, .heart { width: 56px; height: 56px; margin: 0; }
+.favorites .cover-card, .heart { width: 56px; height: 56px; }
 .heart {
   display: grid; place-items: center; border-radius: var(--radius-m);
   background: var(--c-100); --paper: 1; color: var(--coral-ink);
 }
-.placeholder::before, .placeholder::after {
-  content: ""; display: block; background: color-mix(in srgb, var(--ink-3) 16%, transparent); --paper: 1;
-}
+.placeholder::before, .placeholder::after { content: ""; display: block; background: var(--c-100); --paper: 1; }
+.placeholder::before { aspect-ratio: 1; border-radius: var(--radius-m); }
 .placeholder::after { width: 68%; height: 12px; margin-top: 10px; border-radius: var(--radius-s); }
 </style>
