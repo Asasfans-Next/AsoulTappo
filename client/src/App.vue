@@ -60,6 +60,8 @@ import TodoFrame from "./pet/TodoFrame.vue";
 import RaceBubble, { RACE_HEIGHT, RACE_WIDTH } from "./pet/RaceBubble.vue";
 import LiveBubble, { LIVE_HEIGHT, LIVE_WIDTH } from "./pet/LiveBubble.vue";
 import TicketBubble, { TICKET_HEIGHT, TICKET_WIDTH } from "./pet/TicketBubble.vue";
+import { LYRIC_HEIGHT, LYRIC_WIDTH } from "./pet/lyricBubbleSize";
+import { radioOn } from "./radio/switch";
 import { ticketNotice, ticketsEnabled } from "./stores/tickets";
 import PomodoroChip from "./pet/PomodoroChip.vue";
 import { NUDGE_HEIGHT, NUDGE_WIDTH, noteNudgeInput, nudge, playerAway, startNudges } from "./stores/nudge";
@@ -557,6 +559,10 @@ onBeforeUnmount(() => clearTimeout(coolTimer));
 const ticketBubblePaused = computed(() => liveBubblePaused.value || !windowVisible.value || !!activeLiveAlert.value
   || !!nudge.value || cooling.value);
 const ticketBubbleShown = computed(() => ticketsEnabled.value && !!ticketNotice.value && !ticketBubblePaused.value);
+// The radio's line over the pet: loaded with the radio only, and quiet while any other bubble is up.
+const LyricBubble = defineAsyncComponent(() => import("./pet/LyricBubble.vue"));
+const lyricPlace = ownBubble.place({ w: LYRIC_WIDTH, h: LYRIC_HEIGHT });
+const lyricPaused = computed(() => ticketBubblePaused.value || ticketBubbleShown.value || guideOn.value);
 const nudgePlace = ownBubble.place({ w: NUDGE_WIDTH, h: NUDGE_HEIGHT });
 const autoNotePlace = ownBubble.place({ w: AUTO_NOTE_WIDTH, h: AUTO_NOTE_HEIGHT });
 /** The own pet's middle and the screen's width, for the bubbles over it that size to their text (pet/centredShift.ts). */
@@ -873,6 +879,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       <RaceBubble v-if="!STANDALONE" v-bind="racePlace" :paused="!!duel || !!ddzBubble || !!poked || !!nudge || autoNote || !!deskCardShown || !!activeLiveAlert || ticketBubbleShown" />
       <LiveBubble v-if="!STANDALONE" v-bind="livePlace" :paused="liveBubblePaused" />
       <TicketBubble v-if="ticketsEnabled" v-bind="ticketPlace" :paused="ticketBubblePaused" />
+      <LyricBubble v-if="!STANDALONE && radioOn && settings.fmPetLyrics" v-bind="lyricPlace" :paused="lyricPaused" />
       <!-- macOS: the first run of the guide keeps it up. -->
       <AccessBubble v-if="accessHint" :closable="!guideRun.started" :middle="ownMiddle" @close="accessHint = false" />
       <OutdatedBubble v-if="outdatedShown" :middle="ownMiddle" @open="openPanel()" />

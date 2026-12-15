@@ -12,14 +12,14 @@ import { formatPerformanceMembers } from "../fm/asfm";
 import { startFmEngine } from "../fm/engine";
 import { startFmLibrarySync } from "../fm/library-sync";
 import { lyrics, setLyricsOpen, startFmLyrics } from "../fm/lyrics-state";
-import { fmClock, getCurrentTrack, nextTrack, playerState, prevTrack, togglePlay } from "../fm/player-store";
+import { fmClock, getCurrentTrack, playerState } from "../fm/player-store";
 import { refreshStoredSnapshots } from "../fm/snapshot-refresh";
 import { activeAccount, serverFmApi, serverMainApi } from "../stores/player";
 import { FM_DESK_LYRICS_SIZES, settings } from "../stores/settings";
 import { clockTime, EMPTY_DESK_LYRICS, type DeskLyrics, type DeskLyricsClock, type DeskLyricsOp } from "./deskLyrics";
 import { radioBossHidden, radioFocus, startRadioFocus } from "./focus";
 import { startTogether } from "./listen";
-import { setLyricsOpHandler } from "./remote";
+import { runFmOp, setLyricsOpHandler } from "./remote";
 import { radioOn } from "./switch";
 
 /** The track's timed lines for the lyrics window and the pet's bubble; none while the lyrics are not timed. */
@@ -42,9 +42,10 @@ export function deskLyricsClockNow(): DeskLyricsClock {
 
 function runLyricsOp(op: DeskLyricsOp): void {
   switch (op) {
-    case "toggle": togglePlay(); break;
-    case "next": nextTrack(); break;
-    case "prev": prevTrack(); break;
+    // Through the op table: listening together, the room decides the song.
+    case "toggle": void runFmOp("togglePlay", []); break;
+    case "next": void runFmOp("nextTrack", []); break;
+    case "prev": void runFmOp("prevTrack", []); break;
     case "lock": settings.fmDeskLyricsLocked = true; break;
     case "close": settings.fmDeskLyrics = false; break;
     case "bigger": settings.fmDeskLyricsSize = Math.min(FM_DESK_LYRICS_SIZES.length - 1, settings.fmDeskLyricsSize + 1); break;
