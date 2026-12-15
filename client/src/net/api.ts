@@ -279,7 +279,7 @@ export function authHeaders(credential: Credential): Record<string, string> {
 export type { OtaReleaseOffer };
 export interface MainUser { id: string; username: string; email: string | null }
 export interface SaveSummary { shards: number; owned: number; taps: number; lastActive: number }
-export interface ServerInfo { accountLogin: boolean; mainApi: string | null; packBase?: string | null }
+export interface ServerInfo { accountLogin: boolean; mainApi: string | null; packBase?: string | null; fmApi?: string | null }
 /** [daily]: shown again on the first panel opening of each China day until the player turns it off. */
 /** since: when the server first saved it (unix seconds), shown as its date; absent from servers before 1.2.4. */
 export interface Announcement {

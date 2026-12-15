@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onActivated, onBeforeUnmount,
 import { settings } from "../stores/settings";
 import { draws, online, shards, status } from "../stores/player";
 import { noPark } from "../stores/park";
+import { radioOn } from "../radio/switch";
 import { activeLiveCount, noCalendar } from "../stores/liveCalendar";
 import { incomeTip } from "../income";
 import { inRoom, members } from "../stores/room";
@@ -46,6 +47,7 @@ const PAGES = {
   checkin: () => import("./CheckinPage.vue"),
   schedule: () => (scheduleLoader ? scheduleLoader() : Promise.resolve()),
   park: () => import("./ParkPage.vue"),
+  fm: () => import("./radio/RadioPage.vue"),
   room: () => import("./OnlinePage.vue"),
   cheer: () => import("./CheerPage.vue"),
   settings: () => import("./SettingsPage.vue"),
@@ -56,6 +58,7 @@ const CollectionPage = defineAsyncComponent(PAGES.dex);
 const CheckinPage = defineAsyncComponent(PAGES.checkin);
 const SchedulePage = scheduleLoader ? defineAsyncComponent(scheduleLoader) : () => null;
 const ParkPage = defineAsyncComponent(PAGES.park);
+const RadioPage = defineAsyncComponent(PAGES.fm);
 const OnlinePage = defineAsyncComponent(PAGES.room);
 const CheerPage = defineAsyncComponent(PAGES.cheer);
 const SettingsPage = defineAsyncComponent(PAGES.settings);
@@ -123,7 +126,8 @@ watch(() => openingDone.value && pageActive.value && agreed.value, async (active
     await loadPage(shown.value);
     await nextTick();
     if (cancelled) return;
-    warmQueue = (STANDALONE ? [...STANDALONE_PAGES] : Object.keys(PAGES) as Page[]).filter((page) => page !== shown.value);
+    warmQueue = (STANDALONE ? [...STANDALONE_PAGES] : Object.keys(PAGES) as Page[])
+      .filter((page) => page !== shown.value && (page !== "fm" || radioOn.value));
   }
   if (warmQueue.length) scheduleWarm();
 });
@@ -136,6 +140,7 @@ const ALL_NAV: { id: Page; label: string; en: string; icon: string }[] = [
   { id: "checkin", label: "签到", en: "CHECK-IN", icon: "calendar" },
   { id: "schedule", label: "日程", en: "SCHEDULE", icon: "tv" },
   { id: "park", label: "乐园", en: "PARK", icon: "ferris" },
+  { id: "fm", label: "电台", en: "FM", icon: "radio" },
   { id: "room", label: "联机", en: "ONLINE", icon: "people" },
   { id: "cheer", label: "排行", en: "RANKING", icon: "crown" },
   { id: "settings", label: "设置", en: "SETTINGS", icon: "gear" },
@@ -152,7 +157,8 @@ const NAV = computed<NavKey[]>(() => {
     : { id: "schedule", label: "日历", en: "CALENDAR", icon: "calendar", pages: ["schedule", "checkin"] };
   return [
     one("emotes"), one("resonance"), one("dex"), calendar,
-    ...(!noPark.value || ui.page === "park" ? [one("park")] : []), one("room"), one("cheer"), one("settings"),
+    ...(!noPark.value || ui.page === "park" ? [one("park")] : []), ...(radioOn.value ? [one("fm")] : []),
+    one("room"), one("cheer"), one("settings"),
   ];
 });
 // The check-in asked for by itself is the calendar's, where there is one; and without one, the schedule is gone.
@@ -160,6 +166,8 @@ watch([noCalendar, () => ui.page], ([off, page]) => {
   if (off && page === "schedule") ui.page = "emotes";
   else if (!off && !STANDALONE && page === "checkin") ui.page = "schedule";
 }, { immediate: true });
+// A server without the radio: its page goes too.
+watch([radioOn, () => ui.page], ([on, page]) => { if (!on && page === "fm") ui.page = "emotes"; });
 /**
  * `dwell` keeps the covered shutter up so its title can be read; a slow mount eats into it.
  * `rise` starts the new page once the bands are on their way out.
@@ -503,6 +511,7 @@ function badgeOf(id: Page): number {
             <CheckinPage v-else-if="shown === 'checkin'" />
             <SchedulePage v-else-if="!STANDALONE && shown === 'schedule'" />
             <ParkPage v-else-if="shown === 'park'" />
+            <RadioPage v-else-if="radioOn && shown === 'fm'" />
             <ResonancePage v-else-if="shown === 'resonance'" />
             <OnlinePage v-else-if="shown === 'room'" class="form-page ui-scroll" />
             <CheerPage v-else-if="shown === 'cheer'" class="form-page ui-scroll" />

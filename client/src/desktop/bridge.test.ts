@@ -67,7 +67,7 @@ async function context(panel: boolean | "ddz") {
 }
 
 const panelGroups = ["calendar", "checkins", "collection", "counter", "ddz", "economy", "freshItems", "members", "park",
-  "player", "pomodoro", "publicRooms", "room", "scratchCard", "todos"];
+  "player", "pomodoro", "publicRooms", "radio", "room", "scratchCard", "todos"];
 
 it.each([
   { label: "panel", keys: panelGroups },

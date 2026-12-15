@@ -30,6 +30,7 @@ import { requestDesktop, type DesktopRequest } from "./transport";
 
 const groupSources = {
   player: () => ({ status: player.status.value, online: player.online.value, error: player.error.value }),
+  radio: () => ({ api: player.serverFmApi.value, main: player.serverMainApi.value }),
   collection: () => player.collection,
   checkins: () => player.checkins.value,
   scratchCard: () => player.scratchCard.value,
@@ -82,6 +83,10 @@ function applyGroups(s: Partial<Groups>) {
     player.status.value = s.player.status;
     player.online.value = s.player.online;
     player.error.value = s.player.error;
+  }
+  if (s.radio) {
+    player.serverFmApi.value = s.radio.api;
+    player.serverMainApi.value = s.radio.main;
   }
   if (s.collection) Object.assign(player.collection, s.collection);
   if (s.checkins !== undefined) player.checkins.value = s.checkins;

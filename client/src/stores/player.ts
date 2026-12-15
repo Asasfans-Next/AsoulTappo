@@ -6,7 +6,7 @@ import {
   type ScratchRevealResult, type TapDays,
 } from "../net/api";
 import { MAX_BOARD_NICK, MAX_SHOWCASE, toHttpBase, type DdzLobby, type MemberProfile } from "../net/protocol";
-import { trustedOrigin } from "../net/trust";
+import { accountLoginTrusted, trustedOrigin } from "../net/trust";
 import { everyItem, ownsCharacter, ownsEmote } from "../items";
 import { setConfiguredPackBase } from "../asset";
 import { plateUnlocked } from "../pet/plates";
@@ -115,6 +115,10 @@ export const status = ref<PlayerStatus | null>(null);
 export const presenceTicketNew = shallowRef<LiveTicket[]>([]);
 /** The server's configured asset pack CDN base URL from `/api/info`, or null when unset. */
 export const serverPackBase = ref<string | null>(null);
+/** The radio's catalog API (`/api/info` fmApi): without it the server offers no radio and the panel shows none. */
+export const serverFmApi = ref<string | null>(null);
+/** The main site (`/api/info` mainApi), where a signed-in account keeps its radio favourites and recent plays. */
+export const serverMainApi = ref<string | null>(null);
 /** The standalone edition owns everything from the start and never asks for the collection. */
 export const collection = reactive<Collection>({ owned: STANDALONE ? everyItem() : {}, recent: [] });
 export const online = ref(false);
@@ -245,6 +249,9 @@ function loadServerInfo(session: Session, base: string): void {
     const packBase = typeof info?.packBase === "string" ? info.packBase.trim() : "";
     serverPackBase.value = packBase || null;
     setConfiguredPackBase(base, serverPackBase.value);
+    const fmApi = typeof info?.fmApi === "string" ? info.fmApi.trim() : "";
+    serverFmApi.value = /^https?:\/\//.test(fmApi) ? fmApi.replace(/\/+$/, "") : null;
+    serverMainApi.value = accountLoginTrusted(base, info?.mainApi) ? info.mainApi!.replace(/\/+$/, "") : null;
   }, () => {
     /* optional server metadata: ignore network failures and mocks that do not serve /api/info */
   }).finally(() => {
@@ -445,6 +452,8 @@ watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const,
   if (nextBase !== currentBase) {
     currentBase = nextBase;
     serverPackBase.value = null;
+    serverFmApi.value = null;
+    serverMainApi.value = null;
     serverInfoBase = "";
     serverInfoPendingBase = "";
   }
