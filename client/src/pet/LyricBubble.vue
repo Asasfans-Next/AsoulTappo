@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// The line of the radio's song being sung, over the own pet (the setting 桌宠显示歌词): only while the radio plays a
-// song with timed lyrics, and not while another bubble of the pet has something to say. A click on the line opens the
-// bubble upward into a small player (lyricMenu.ts): the song, play keys, the desktop lyrics, the radio and a key that
-// turns the bubble off. With click-through on, the mouse goes through it and it stays a line. Desk only; loaded with
-// the radio (radio/desk.ts keeps the lyrics loaded while the setting is on).
+// The radio's timed line over the pet, yielding to the pet's other bubbles. A short handle under the line marks
+// the folded player. A click opens it upward (lyricMenu.ts) with the song, play keys, desktop lyrics, the radio
+// and a key to hide the bubble. With click-through on, only the line shows.
 import { computed, onBeforeUnmount, watch } from "vue";
 import { formatPerformanceMembers } from "../fm/asfm";
 import { currentTrack } from "../fm/playback";
@@ -73,6 +71,7 @@ function openRadio() {
           <span v-if="line" :key="line.i" class="text">{{ line.text }}</span>
           <span v-else key="rest" class="text rest">♪</span>
         </Transition>
+        <span v-if="!lyricMenu.open && !passive" class="grip" aria-hidden="true"></span>
       </button>
       <div class="more" :inert="!lyricMenu.open">
         <div class="inner">
@@ -113,10 +112,14 @@ function openRadio() {
 <style scoped>
 .lyric { display: flex; flex-direction: column; }
 .line {
-  display: grid; place-items: center; min-height: 22px; width: 100%; padding: 0 4px; border: 0; background: none;
+  position: relative; display: grid; place-items: center; min-height: 22px; width: 100%; padding: 0 4px; border: 0; background: none;
   font: inherit; color: inherit; cursor: pointer;
 }
 .line:disabled { cursor: default; }
+.grip {
+  position: absolute; left: 50%; bottom: -7px; translate: -50% 0;
+  width: 18px; height: 3px; border-radius: 2px; background: var(--c-300);
+}
 .text {
   font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--coral-ink); text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;

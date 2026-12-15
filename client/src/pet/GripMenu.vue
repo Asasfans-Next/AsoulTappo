@@ -26,7 +26,8 @@ export async function canSwitchMonitor(): Promise<boolean> {
 
 <script setup lang="ts">
 // The strip's menu, opened from the handle at the left end of the strip or of the own name plate: fold the strip,
-// swap it for the name plate and back, the shard pops, the tomato timer's page, the todos' window and the next monitor.
+// swap it for the name plate and back, toggle shard pops and pet lyrics, open the timer, todos or live schedule,
+// or move the pet to the next monitor.
 // It opens above the handle, or below where the screen ends above it. A docked pet's strip only comes out for a click,
 // so there is nothing to fold.
 import { nextTick, onMounted, ref } from "vue";
@@ -35,9 +36,9 @@ import { edgeShift } from "./lift";
 import { STANDALONE } from "../edition";
 import { noCalendar } from "../stores/liveCalendar";
 
-/** `plate`: the own name plate stands in the strip's place. `docked`: the strip of a docked pet. */
-defineProps<{ plate: boolean; shardPop: boolean; docked?: boolean }>();
-defineEmits<{ fold: []; swap: []; shardPop: []; pomodoro: []; todo: []; schedule: []; nextMonitor: [] }>();
+/** `plate`: the own name plate stands in the strip's place. `petLyrics`: null while the radio has no song. */
+defineProps<{ plate: boolean; shardPop: boolean; petLyrics?: boolean | null; docked?: boolean }>();
+defineEmits<{ fold: []; swap: []; shardPop: []; petLyrics: []; pomodoro: []; todo: []; schedule: []; nextMonitor: [] }>();
 
 const root = ref<HTMLElement>();
 const down = ref(false);
@@ -80,6 +81,10 @@ onMounted(() => {
     <button v-if="!STANDALONE" type="button" role="menuitemcheckbox" :aria-checked="shardPop" @click="$emit('shardPop')">
       <Icon name="shard" :size="16" /><span>显示敲击碎片</span>
       <Icon class="tick" :class="{ on: shardPop }" name="check" :size="14" />
+    </button>
+    <button v-if="petLyrics != null" type="button" role="menuitemcheckbox" :aria-checked="petLyrics" @click="$emit('petLyrics')">
+      <Icon name="lyrics" :size="16" /><span>桌宠歌词</span>
+      <Icon class="tick" :class="{ on: petLyrics }" name="check" :size="14" />
     </button>
     <button type="button" role="menuitem" @click="$emit('pomodoro')">
       <Icon name="tomato" :size="16" /><span>番茄钟</span>

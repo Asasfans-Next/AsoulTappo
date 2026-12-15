@@ -40,7 +40,7 @@ if (!STANDALONE && isTauri && windowLabel === "main" && typeof window !== "undef
 
 <script setup lang="ts">
 // The desk overlay holds the own pet and room members. Tauri opens the panel in a
-// separate regular window; the browser preview keeps it inside the overlay.
+// separate regular window; the browser preview keeps it inside the overlay, along with desktop lyrics in development.
 // Only the drawn parts take the mouse (see hit.ts); everything else clicks through.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PetActor from "./pet/PetActor.vue";
@@ -62,6 +62,7 @@ import LiveBubble, { LIVE_HEIGHT, LIVE_WIDTH } from "./pet/LiveBubble.vue";
 import TicketBubble, { TICKET_HEIGHT, TICKET_WIDTH } from "./pet/TicketBubble.vue";
 import { LYRIC_HEIGHT, LYRIC_WIDTH } from "./pet/lyricBubbleSize";
 import { openPetBubbles } from "./pet/petBubbles";
+import { getCurrentTrack } from "./fm/player-store";
 import { radioOn } from "./radio/switch";
 import { ticketNotice, ticketsEnabled } from "./stores/tickets";
 import PomodoroChip from "./pet/PomodoroChip.vue";
@@ -206,6 +207,7 @@ const statusOpen = ref(false);
  * own name plate.
  */
 const gripOpen = ref(false);
+const hasRadioTrack = computed(() => radioOn.value && !!getCurrentTrack());
 /** The tomato timer's page: under the own name plate, or in place of the quick emotes under the strip. */
 const pomodoroOpen = ref(false);
 const PEEK_MS = 6000;
@@ -562,6 +564,9 @@ const ticketBubblePaused = computed(() => liveBubblePaused.value || !windowVisib
 const ticketBubbleShown = computed(() => ticketsEnabled.value && !!ticketNotice.value && !ticketBubblePaused.value);
 // The radio's line over the pet: loaded with the radio only, and quiet while any other bubble is up.
 const LyricBubble = defineAsyncComponent(() => import("./pet/LyricBubble.vue"));
+const WebDeskLyrics = import.meta.env.DEV && !isTauri && !STANDALONE
+  ? defineAsyncComponent(() => import("./radio/WebDeskLyrics.vue"))
+  : null;
 const lyricPlace = ownBubble.place({ w: LYRIC_WIDTH, h: LYRIC_HEIGHT });
 const lyricPaused = computed(() => ticketBubblePaused.value || openPetBubbles.value > 0 || guideOn.value);
 const nudgePlace = ownBubble.place({ w: NUDGE_WIDTH, h: NUDGE_HEIGHT });
@@ -909,6 +914,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         ></button>
         <GripMenu
           v-if="gripOpen" plate :docked="docked" :shard-pop="settings.shardPop"
+          :pet-lyrics="hasRadioTrack ? settings.fmPetLyrics : null" @pet-lyrics="settings.fmPetLyrics = !settings.fmPetLyrics"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
           @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')" @next-monitor="nextMonitor"
         />
@@ -925,6 +931,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
       >
         <GripMenu
           v-if="gripOpen" :plate="false" :docked="docked" :shard-pop="settings.shardPop"
+          :pet-lyrics="hasRadioTrack ? settings.fmPetLyrics : null" @pet-lyrics="settings.fmPetLyrics = !settings.fmPetLyrics"
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
           @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')" @next-monitor="nextMonitor"
         />
@@ -945,6 +952,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
     <TodoFrame v-if="!isTauri && todoFrame.open" />
     <RaceFrame v-if="!isTauri && raceFrame.open" />
     <DdzFrame v-if="!isTauri && ddzFrame.open && ddzScreen" />
+    <WebDeskLyrics v-if="WebDeskLyrics && settings.fmDeskLyrics && hasRadioTrack" />
   </div>
 </template>
 

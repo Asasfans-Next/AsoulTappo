@@ -318,7 +318,7 @@ export const DEFAULT_SETTINGS: Settings = {
   todoY: -1,
   todoW: 320,
   todoH: 460,
-  fmPetLyrics: false,
+  fmPetLyrics: true,
   fmDeskLyrics: false,
   fmDeskLyricsLocked: false,
   fmDeskLyricsSize: 1,
