@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Playback and page actions share one row. Extra choices open in the page's menu.
 import { computed, onDeactivated, ref } from "vue";
 import { isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
 import { detailQueue } from "../../radio/detail-actions";
@@ -11,6 +12,7 @@ const props = defineProps<{
   items: readonly PerformanceDTO[];
   replay?: boolean;
   playText?: string;
+  actions?: readonly RadioMenuItem[];
   menuLabel?: string;
   menuItems?: RadioMenuItem[];
 }>();
@@ -36,10 +38,16 @@ function play(shuffle: boolean) {
     <button type="button" class="ui-btn primary" @click="play(false)">
       <Icon name="play" :size="18" />{{ playText ?? "播放全部" }}
     </button>
-    <button type="button" class="ui-btn icon-key" title="随机播放" aria-label="随机播放" @click="play(true)">
+    <button type="button" class="ui-btn ghost icon-key" title="随机播放" aria-label="随机播放" @click="play(true)">
       <Icon name="shuffle" :size="18" />
     </button>
   </template>
+  <button
+    v-for="action in actions" :key="action.label" type="button" class="ui-btn ghost action"
+    :disabled="action.disabled" @click="action.run()"
+  >
+    <Icon v-if="action.icon" :name="action.icon" :size="16" />{{ action.label }}
+  </button>
   <template v-if="menuLabel && menuItems">
     <button
       ref="anchor" type="button" class="ui-btn ghost icon-key" :title="menuLabel" :aria-label="menuLabel"
@@ -53,4 +61,5 @@ function play(shuffle: boolean) {
 
 <style scoped>
 .icon-key { width: 36px; padding: 0; }
+.action { padding: 0 10px; }
 </style>

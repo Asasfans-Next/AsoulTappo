@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// A playlist cover and description with playback and link keys above the track list.
 import { computed } from "vue";
 import { fetchPlaylistDetail } from "../../fm/api";
 import { copyRadioLink } from "../../radio/detail-actions";
@@ -12,7 +13,7 @@ import TrackList from "./TrackList.vue";
 
 const props = defineProps<{ id: string }>();
 const { data: playlist, status, retry } = useRadioData(opts => fetchPlaylistDetail(props.id, opts));
-const menu = computed(() => {
+const actions = computed(() => {
   const item = playlist.value;
   return item ? [{ label: "复制歌单链接", icon: "copy", run: () => copyRadioLink(fmPlaylistPath(item.id)) }] : [];
 });
@@ -21,11 +22,11 @@ const menu = computed(() => {
 <template>
   <template v-if="playlist">
     <DetailHeader
-      kind="歌单" :title="playlist.title" :cover="playlist.coverUrl"
+      kind="歌单" :seed="playlist.id" :title="playlist.title" :cover="playlist.coverUrl"
       :facts="[playlist.category, `${playlist.songCount} 首`, playlistDuration(playlist.totalDurationMs)]"
     >
       <template #below><p v-if="playlist.description" class="description">{{ playlist.description }}</p></template>
-      <DetailActions :items="playlist.items" menu-label="歌单操作" :menu-items="menu" />
+      <DetailActions :items="playlist.items" :actions="actions" />
     </DetailHeader>
     <TrackList v-if="playlist.items.length" :items="playlist.items" :queue-items="playlist.items" label="歌单曲目" />
     <RadioState v-else text="歌单还没有曲目" />

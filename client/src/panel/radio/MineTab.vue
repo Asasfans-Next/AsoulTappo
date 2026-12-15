@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Favorites and recent plays share a row of view, ordering, playback and account controls.
 import { computed, onActivated, ref, toRef, watch } from "vue";
 import { fmAccountId } from "../../fm/account";
 import { isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
@@ -58,7 +59,7 @@ function signedIn(message: string) {
 const orderOptions = [{ value: "added", label: "添加时间" }, { value: "date", label: "演唱日期" }] as const;
 const order = ref<FavoriteOrder>("added");
 const newestFirst = ref(true);
-const direction = computed(() => newestFirst.value ? "切换为由早到晚" : "切换为由晚到早");
+const direction = computed(() => newestFirst.value ? "由早到晚" : "由晚到早");
 const favorites = computed(() => orderedFavoriteTracks(favoriteTracks.value, order.value, newestFirst.value));
 const favoriteQueue = computed(() => playableFavorites(favorites.value));
 const statusFailed = computed(() => favoritesStatus.value.error?.startsWith("收藏曲目状态更新失败"));
@@ -158,40 +159,12 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
 
 <template>
   <section class="mine">
-    <SegTabs v-model="radioNav.mineView" class="views" :tabs="views" label="我的" />
-    <div class="account">
-      <template v-if="user">
-        <Cover v-if="avatar" class="avatar" :url="avatar" size="xs" />
-        <CharacterAvatar v-else class="avatar" :character="settings.character" :size="36" />
-        <button
-          v-if="favoritesStatus.error" type="button" class="ui-btn small ghost icon" title="同步失败"
-          aria-label="同步失败" @click="fm('retryFavorites')"
-        ><Icon name="refresh" :size="16" /></button>
-        <b>{{ user.username }}</b>
-      </template>
-      <template v-else>
-        登录后与网页和 App 同步
-        <button
-          type="button" class="ui-btn small login" :disabled="!mainApi" :title="!mainApi ? '当前服务器未开放账号登录' : undefined"
-          @click="signingIn = true"
-        >登录</button>
-      </template>
-    </div>
-
-    <div v-if="!recent && favoritesStatus.source === 'account' && localFavoriteCount" class="local">
-      <div>
-        本机还有 {{ formatNumber(localFavoriteCount) }} 首没登录时收藏的歌
-        <p v-if="skipped">其中 {{ skipped }} 首已下架或曲库里查不到，没有合并。</p>
-      </div>
-      <button type="button" class="ui-btn small" :disabled="merging || !favoritesStatus.loaded" @click="mergeFavorites">合并到账号</button>
-      <button type="button" class="ui-btn small ghost" :disabled="merging" @click="clearLocal = true">清空本机收藏</button>
-    </div>
-
     <header class="tools">
-      <h2 v-if="recent ? data && !pending : favoritesStatus.loaded" class="ui-label">{{ formatNumber(count) }} 首</h2>
+      <SegTabs v-model="radioNav.mineView" :tabs="views" label="我的" />
+      <h2 v-if="recent ? data && !pending : favoritesStatus.loaded" class="count numbers">{{ formatNumber(count) }} 首</h2>
       <template v-if="!recent">
         <RadioPicker label="收藏排序依据" :options="orderOptions" :value="order" @pick="order = $event" />
-        <button type="button" class="ui-btn small icon" :title="direction" :aria-label="direction" @click="newestFirst = !newestFirst">
+        <button type="button" class="ui-btn ghost small icon" :title="direction" :aria-label="'切换为' + direction" @click="newestFirst = !newestFirst">
           <Icon name="send" :size="16" :class="{ down: newestFirst }" />
         </button>
       </template>
@@ -206,11 +179,38 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
         <button type="button" class="ui-btn primary" :disabled="!canPlay" @click="fm('playQueue', queue)">
           <Icon name="play" :size="16" />播放全部
         </button>
-        <button type="button" class="ui-btn shuffle" :disabled="!canPlay" title="随机播放" aria-label="随机播放" @click="fm('playQueue', shuffleArray(queue))">
+        <button type="button" class="ui-btn ghost shuffle" :disabled="!canPlay" title="随机播放" aria-label="随机播放" @click="fm('playQueue', shuffleArray(queue))">
           <Icon name="shuffle" :size="18" />
         </button>
       </div>
+      <div class="account">
+        <template v-if="user">
+          <Cover v-if="avatar" class="avatar" :url="avatar" size="xs" />
+          <CharacterAvatar v-else class="avatar" :character="settings.character" :size="36" />
+          <b :title="user.username">{{ user.username }}</b>
+          <button
+            v-if="favoritesStatus.error" type="button" class="ui-btn small ghost icon" title="同步失败"
+            aria-label="同步失败" @click="fm('retryFavorites')"
+          ><Icon name="refresh" :size="16" /></button>
+        </template>
+        <template v-else>
+          登录后与网页和 App 同步
+          <button
+            type="button" class="ui-btn small" :disabled="!mainApi" :title="!mainApi ? '当前服务器未开放账号登录' : undefined"
+            @click="signingIn = true"
+          >登录</button>
+        </template>
+      </div>
     </header>
+
+    <div v-if="!recent && favoritesStatus.source === 'account' && localFavoriteCount" class="local">
+      <div>
+        本机还有 <span class="numbers">{{ formatNumber(localFavoriteCount) }}</span> 首没登录时收藏的歌
+        <p v-if="skipped">其中 <span class="numbers">{{ skipped }}</span> 首已下架或曲库里查不到，没有合并。</p>
+      </div>
+      <button type="button" class="ui-btn small" :disabled="merging || !favoritesStatus.loaded" @click="mergeFavorites">合并到账号</button>
+      <button type="button" class="ui-btn small ghost" :disabled="merging" @click="clearLocal = true">清空本机收藏</button>
+    </div>
 
     <template v-if="!recent">
       <div v-if="favoriteError" class="failure" role="alert">
@@ -233,7 +233,7 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
       <RadioState v-else-if="!groups.length" text="还没有播放记录" />
       <template v-if="!loadingRecent">
         <section v-for="group in groups" :key="group.day">
-          <h3 class="ui-label">{{ group.label }}<small>{{ group.items.length }} 首</small></h3>
+          <h3 class="ui-label numbers">{{ group.label }}<small class="numbers">{{ group.items.length }} 首</small></h3>
           <TrackList :items="group.items" :label="group.label + '播放的曲目'" :queue-items="recentQueue" :extra-menu="extraMenu" />
         </section>
       </template>
@@ -247,7 +247,7 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
       </div>
     </Modal>
     <Modal v-if="clearLocal" heading title="清空本机收藏？" @close="clearLocal = false">
-      <p>将删除本机 {{ formatNumber(localFavoriteCount) }} 首没登录时收藏的歌。</p>
+      <p>将删除本机 <span class="numbers">{{ formatNumber(localFavoriteCount) }}</span> 首没登录时收藏的歌。</p>
       <div class="confirm">
         <button type="button" class="ui-btn" @click="clearLocal = false">取消</button>
         <button type="button" class="ui-btn primary" @click="clearGuestFavorites">清空</button>
@@ -258,20 +258,22 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
 
 <style scoped>
 .mine { display: flex; flex-direction: column; gap: 16px; }
-.views { align-self: flex-start; }
-.account, .local, .tools, .play, .toggle, .failure, .confirm { display: flex; align-items: center; gap: 10px; }
+.account, .local, .tools, .play, .toggle, .failure, .confirm { display: flex; align-items: center; gap: 8px; }
 .account, .local, .toggle, .paused { font: 600 var(--fs-body) var(--font); color: var(--ink-2); }
-.account { min-height: 36px; }
-.avatar { width: 36px; height: 36px; border-radius: 50%; }
-.account b { font-size: var(--fs-strong); color: var(--ink); }
-.login, .play, .local > div + button { margin-left: auto; }
+.tools { white-space: nowrap; }
+.numbers { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+.count { margin: 0 6px 0 2px; font-size: var(--fs-number); font-weight: 800; color: var(--coral-ink); }
+.account { margin-left: auto; min-width: 0; font-size: var(--fs-label); }
+.avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.account b { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-body); color: var(--ink); }
+.local { padding: 10px 12px; background: var(--c-100); border-radius: var(--radius-m); }
+.local > div { margin-right: auto; }
 .local p, .paused { margin: 0; color: var(--ink-3); }
-.toggle { gap: 8px; }
-.tools h2 { margin: 0 6px 0 0; }
-.icon, .shuffle { padding: 0; width: 28px; }
-.shuffle { width: 36px; }
+.play { gap: 4px; margin-left: 4px; }
+.ui-btn.icon, .ui-btn.shuffle { flex: none; padding: 0; width: 28px; }
+.ui-btn.shuffle { width: 36px; }
 .down { transform: rotate(180deg); }
-.failure { color: var(--bad-ink); font: 700 var(--fs-body) var(--font); }
+.failure { color: var(--coral-ink); font: 700 var(--fs-body) var(--font); }
 h3.ui-label { font-size: var(--fs-strong); margin: 0 0 6px; }
 .confirm { justify-content: flex-end; margin-top: 14px; }
 </style>

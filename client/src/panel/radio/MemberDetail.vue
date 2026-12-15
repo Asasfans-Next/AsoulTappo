@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// A member portrait and popular tracks followed by expandable shelves of sessions, works and collaborators.
 import { computed, onDeactivated, ref, watch } from "vue";
 import { fetchMemberDetail, fmCoverUrl, lookupSongs, sessionCoverUrl } from "../../fm/api";
 import { parseSessionTitle } from "../../fm/session-title";
@@ -8,11 +9,12 @@ import { useSessionPlayback } from "../../radio/session-playback";
 import { useMemberAvatars, useRadioData } from "../../radio/useRadioData";
 import Icon from "../../ui/Icon.vue";
 import Cover from "./Cover.vue";
+import CoverCard from "./CoverCard.vue";
 import DetailActions from "./DetailActions.vue";
 import DetailHeader from "./DetailHeader.vue";
+import DetailShelf from "./DetailShelf.vue";
 import RadioState from "./RadioState.vue";
 import SessionPlayKey from "./SessionPlayKey.vue";
-import Shelf from "./Shelf.vue";
 import TrackList from "./TrackList.vue";
 
 const props = defineProps<{ id: string }>();
@@ -60,7 +62,7 @@ const sessions = computed(() => member.value?.recentSessions.map(session => ({
           :label="`${member.name}唱得最多的曲目`" @play="cancel"
         />
         <button
-          v-if="tracks.length > 10" type="button" class="ui-btn small expand" aria-controls="member-top-tracks"
+          v-if="tracks.length > 10" type="button" class="ui-btn ghost small expand numbers" aria-controls="member-top-tracks"
           :aria-expanded="expanded" @click="expanded = !expanded"
         >{{ expanded ? "收起曲目" : `展开 ${tracks.length} 首` }}<Icon name="down" :size="14" /></button>
       </template>
@@ -68,40 +70,40 @@ const sessions = computed(() => member.value?.recentSessions.map(session => ({
       <RadioState v-else-if="!tracks" text="热门曲目加载失败" error action="重试" @action="reloadTracks" />
       <RadioState v-else text="暂无热门曲目" />
     </section>
-    <Shelf v-if="sessions?.length" title="最近的场次">
-      <article v-for="{ session, name, canPlay } in sessions" :key="session.id" class="session">
-        <button type="button" class="card" @click="openRadioDetail('session', session.id)">
-          <Cover :url="sessionCoverUrl(session)" size="md" />
+    <DetailShelf v-if="sessions?.length" v-slot="{ items }" title="最近的场次" :items="sessions" :min-width="172">
+      <article v-for="{ session, name, canPlay } in items" :key="session.id" class="session">
+        <button type="button" class="card" :class="{ playable: canPlay }" @click="openRadioDetail('session', session.id)">
+          <CoverCard :url="sessionCoverUrl(session)" :seed="session.id" />
           <b>{{ name }}</b>
           <small>{{ session.members.join("、") || session.hostMember }}</small>
-          <small>{{ session.date }} · {{ session.songCount }} 首</small>
+          <small class="numbers">{{ session.date }} · {{ session.songCount }} 首</small>
         </button>
         <SessionPlayKey
           v-if="canPlay" small :name="name" :active="active === session.id" :busy="pending === session.id"
           @click="play(session.id, name)"
         />
       </article>
-    </Shelf>
-    <Shelf v-if="member.originalWorks.length" title="原唱作品">
+    </DetailShelf>
+    <DetailShelf v-if="member.originalWorks.length" v-slot="{ items }" title="原唱作品" :items="member.originalWorks" :min-width="136">
       <button
-        v-for="work in member.originalWorks" :key="work.id" type="button" class="card"
+        v-for="work in items" :key="work.id" type="button" class="card"
         @click="openRadioDetail('work', work.id)"
       >
-        <Cover :url="fmCoverUrl(work)" size="md" />
+        <CoverCard :url="fmCoverUrl(work)" :seed="work.id" />
         <b>{{ work.canonicalTitle }}</b>
         <small v-if="work.originalArtist">{{ work.originalArtist }}</small>
       </button>
-    </Shelf>
-    <Shelf v-if="member.collaborations.length" title="合唱搭档">
+    </DetailShelf>
+    <DetailShelf v-if="member.collaborations.length" v-slot="{ items }" title="合唱搭档" :items="member.collaborations" :min-width="106">
       <button
-        v-for="partner in member.collaborations" :key="partner.name" type="button" class="card partner"
+        v-for="partner in items" :key="partner.name" type="button" class="card partner"
         @click="openRadioDetail('member', partner.name)"
       >
         <Cover :url="avatars.get(partner.name)" />
         <b>{{ partner.name }}</b>
-        <small>{{ partner.count.toLocaleString("zh-CN") }} 次合唱</small>
+        <small class="numbers">{{ partner.count.toLocaleString("zh-CN") }} 次合唱</small>
       </button>
-    </Shelf>
+    </DetailShelf>
   </template>
   <RadioState v-else-if="status === 'missing'" text="没有找到这位成员" hint="返回电台首页查看成员。" action="返回电台首页"
     @action="openRadioTab('home')" />
@@ -111,22 +113,24 @@ const sessions = computed(() => member.value?.recentSessions.map(session => ({
 
 <style scoped>
 .top { display: flex; flex-direction: column; }
-.expand { align-self: center; margin: 12px 0; }
+.expand { align-self: center; margin-top: 8px; }
 .expand[aria-expanded="true"] :deep(svg) { transform: rotate(180deg); }
-.session { position: relative; }
+.numbers { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+.session { position: relative; min-width: 0; }
 .card {
-  width: 132px; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0;
-  background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; transition: transform var(--dur-fast);
+  width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0;
+  background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit;
 }
-.card:hover { transform: translateY(-1px); }
-.card:hover .radio-cover { filter: brightness(1.04); }
-.radio-cover { width: 100%; height: 132px; border-radius: var(--radius-m); margin-bottom: 4px; }
-.session .card { width: 192px; }
-.session .radio-cover { height: 108px; }
-.session .play { position: absolute; top: 70px; right: 8px; }
-.card b, .card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover-card { margin-bottom: 6px; }
+.playable small { margin-right: 36px; }
+.session .play { position: absolute; bottom: 4px; right: 0; }
+.card b, .card small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card b { font-size: var(--fs-strong); }
-.card small { font-size: var(--fs-label); color: var(--ink-3); }
-.partner { width: 112px; align-items: center; }
-.partner .radio-cover { width: 84px; height: 84px; border-radius: 50%; }
+.card small { font-size: var(--fs-label); color: var(--ink-2); }
+.partner { align-items: center; }
+.partner .radio-cover { width: 76px; height: 76px; border-radius: 50%; margin-bottom: 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .partner .radio-cover { transition: translate var(--dur-fast) var(--ease-out); }
+  .partner:hover .radio-cover { translate: 0 -2px; }
+}
 </style>

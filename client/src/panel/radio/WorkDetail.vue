@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// A work's cover and performers, with version selection and ordering in one row above its recordings.
 import { computed, ref, watch } from "vue";
 import { fetchWorkDetail, fmCoverUrl } from "../../fm/api";
 import type { SongSort, VersionType } from "../../fm/asfm";
@@ -7,12 +8,12 @@ import { openRadioTab } from "../../radio/nav";
 import { fmWorkPath } from "../../radio/trackText";
 import { useRadioData } from "../../radio/useRadioData";
 import { VERSION_SORT_OPTIONS, versionTypes, workFacts, workVersions } from "../../radio/works-state";
-import FilterChips from "../../ui/FilterChips.vue";
 import Icon from "../../ui/Icon.vue";
 import SegTabs from "../../ui/SegTabs.vue";
 import DetailActions from "./DetailActions.vue";
 import DetailHeader from "./DetailHeader.vue";
 import DetailMembers from "./DetailMembers.vue";
+import RadioPicker from "./RadioPicker.vue";
 import RadioState from "./RadioState.vue";
 import TrackList from "./TrackList.vue";
 
@@ -30,6 +31,7 @@ const cover = computed(() => {
 });
 const all = computed(() => workVersions(work.value?.performances ?? []));
 const types = computed(() => versionTypes(all.value));
+const sortOptions = VERSION_SORT_OPTIONS.map(({ id, label }) => ({ value: id, label }));
 const versions = computed(() => workVersions(all.value, type.value, sort.value));
 const sortMenu = computed(() => [
   { label: "最热在前", icon: sort.value === "hot" ? "check" : undefined, run: () => { sort.value = "hot"; } },
@@ -39,10 +41,10 @@ const sortMenu = computed(() => [
 
 <template>
   <template v-if="work">
-    <DetailHeader kind="作品" :title="work.canonicalTitle" :cover="cover" :facts="workFacts(work)">
+    <DetailHeader kind="作品" :seed="work.id" :title="work.canonicalTitle" :cover="cover" :facts="workFacts(work)">
       <template #below><DetailMembers v-if="work.members.length" :members="work.members" /></template>
       <DetailActions v-slot="{ close }" :items="all" menu-label="作品操作" :menu-items="sortMenu">
-        <button type="button" role="menuitem" class="copy" @click="close(); copyRadioLink(fmWorkPath(work.id))">
+        <button type="button" role="menuitem" class="ui-btn ghost copy" @click="close(); copyRadioLink(fmWorkPath(work.id))">
           <Icon name="copy" :size="16" />复制作品链接
         </button>
         <span class="sort-label">版本排序</span>
@@ -51,7 +53,7 @@ const sortMenu = computed(() => [
     <template v-if="all.length">
       <div class="filters">
         <SegTabs v-model="type" :tabs="types" label="按版本类型筛选" />
-        <FilterChips v-model="sort" :options="VERSION_SORT_OPTIONS" label="版本排序" />
+        <RadioPicker label="版本排序" :options="sortOptions" :value="sort" @pick="sort = $event" />
       </div>
       <TrackList
         :items="versions" :queue-items="versions" :label="`${work.canonicalTitle}的演唱版本`"
@@ -67,12 +69,7 @@ const sortMenu = computed(() => [
 </template>
 
 <style scoped>
-.filters { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.filters .seg { min-width: 0; flex: 0 1 auto; }
-.copy {
-  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-s);
-  background: transparent; font: inherit; font-size: var(--fs-body); color: var(--ink); cursor: pointer;
-}
-.copy:hover, .copy:focus-visible { background: var(--c-50); --paper: 1; }
+.filters { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.copy { justify-content: flex-start; padding: 0 10px; }
 .sort-label { margin: 4px 10px; font-size: var(--fs-label); font-weight: 700; color: var(--ink-3); }
 </style>
