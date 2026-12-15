@@ -4,10 +4,9 @@ import { signalUp, spotlight, spotlightAhead, spotlightOf, spotlightShown } from
 describe("launch spotlight", () => {
   it("is the skins sharing the newest release, titled with their series", () => {
     expect(spotlight).toEqual({
-      id: "skins:1.3.1",
-      title: "Aulos",
-      skins: ["嘉然Aulos", "乃琳Aulos", "贝拉Aulos"],
-      signal: true,
+      id: "skins:2.0.0",
+      title: "好戏开场",
+      skins: ["嘉然好戏开场", "乃琳好戏开场", "贝拉好戏开场"],
     });
   });
 
@@ -32,12 +31,13 @@ describe("launch spotlight", () => {
     expect(spotlightOf([{ name: "嘉然山海经" }])).toBeNull();
   });
 
-  it("takes the panel over for an Aulos batch: after the update reward, and only once it is up", () => {
+  it("takes the panel over only for an Aulos batch; the 好戏开场 batch is an ordinary dialog", () => {
     expect(spotlightOf([{ name: "嘉然Aulos", series: "Aulos", since: "1.3.1" }])?.signal).toBe(true);
     expect(spotlightOf([{ name: "嘉然然龙", since: "1.2.5" }])?.signal).toBeUndefined();
-    // The ordinary dialog goes before the update reward; the takeover after it, when it comes up (SignalSpotlight.vue).
-    expect(spotlightAhead.value).toBe(false);
-    expect(spotlightShown.value).toBe(false);
+    expect(spotlight?.signal).toBeUndefined();
+    // The ordinary dialog goes before the update reward and needs no takeover to come up (SignalSpotlight.vue).
+    expect(spotlightAhead.value).toBe(true);
+    expect(spotlightShown.value).toBe(true);
     signalUp.value = true;
     expect(spotlightShown.value).toBe(true);
     signalUp.value = false;

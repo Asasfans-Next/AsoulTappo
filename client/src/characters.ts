@@ -216,6 +216,10 @@ const HEADS: Record<string, { x: number; y: number }> = {
   嘉然Aulos: { x: 152, y: 2 },
   乃琳Aulos: { x: 150, y: 14 },
   贝拉Aulos: { x: 146, y: 4 },
+  // 好戏开场: the drum and the top hat stand above the canvas; 乃琳's carousel hat sits off to the left of her head top.
+  嘉然好戏开场: { x: 152, y: -16 },
+  乃琳好戏开场: { x: 150, y: 15 },
+  贝拉好戏开场: { x: 146, y: -15 },
 };
 export function headAnchor(name: string): { x: number; y: number } {
   return HEADS[name] ?? HEADS[memberNameOf(name)] ?? { x: 150, y: 10 };

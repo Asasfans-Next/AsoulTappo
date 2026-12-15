@@ -129,19 +129,22 @@ def test_skins_of_a_later_release_stay_out_of_older_clients_pools():
     forms = {"char:嘉然然龙", "char:乃琳法师", "char:贝拉炎头队长"}
     heart = {"char:心宜2026生日"}
     dawn = {"char:嘉然Aulos", "char:乃琳Aulos", "char:贝拉Aulos"}
-    assert later == winter | birthday | forms | heart | dawn
+    circus = {"char:嘉然好戏开场", "char:乃琳好戏开场", "char:贝拉好戏开场"}
+    assert later == winter | birthday | forms | heart | dawn | circus
     skins = lambda version: {i["id"] for i in M.resonance_pool_for(version)["skin"]}
     every = {i["id"] for i in M.resonance_pool["skin"]}
-    for version in (None, "1.3.1", "v1.3.1", "1.3.1-rc.1"):
+    for version in (None, "2.0.0", "v2.0.0", "2.0.0-rc.1"):
         assert skins(version) == every
+    for version in ("1.3.1", "v1.3.1", "1.3.1-rc.1", "1.3.2"):
+        assert skins(version) == every - circus
     for version in ("1.3.0", "v1.3.0", "1.3.0-rc.1"):
-        assert skins(version) == every - dawn
+        assert skins(version) == every - dawn - circus
     for version in ("1.2.5", "v1.2.5", "1.2.5-rc.1", "1.2.6"):
-        assert skins(version) == every - heart - dawn
+        assert skins(version) == every - heart - dawn - circus
     for version in ("1.2.2", "v1.2.4", "1.2.4-rc.1"):
-        assert skins(version) == every - forms - heart - dawn
+        assert skins(version) == every - forms - heart - dawn - circus
     for version in ("1.2.0", "v1.2.1", "1.2.0-rc.3"):
-        assert skins(version) == every - birthday - forms - heart - dawn
+        assert skins(version) == every - birthday - forms - heart - dawn - circus
     for version in ("1.1.4", "1.2.0" + "x", ""):
         assert skins(version) == every - later
     # Besides skins only the wardrobe cards (the limited tier) and the 45 live-room emotes (uncommon) are held back.
