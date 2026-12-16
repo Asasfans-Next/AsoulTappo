@@ -824,6 +824,8 @@ export function playQueue(items: readonly PerformanceDTO[], startIndex = 0, opti
   }
 
   const active = list[clamped];
+  // The song already loaded keeps its source loaded (fm/engine.ts), so starting it over takes a seek.
+  const again = !!active && playerState.queue[playerState.currentIndex]?.id === active.id;
   shuffleBag = [];
   setPlayerState({
     queue: list,
@@ -843,6 +845,7 @@ export function playQueue(items: readonly PerformanceDTO[], startIndex = 0, opti
     measuredLoudnessDb: null,
     error: null,
   });
+  if (again) seekRequest.value = { seconds: 0 };
   persistPlayerState();
 }
 

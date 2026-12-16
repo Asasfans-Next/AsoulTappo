@@ -41,6 +41,7 @@ const ERRORS: Record<ListenErrorCode, string> = {
   not_yours: "只能撤回自己点的歌",
   bad_request: "这首歌暂时点不了",
 };
+const RECONNECTING = "正在重新连接，连上后再点";
 
 let saved: QueueAside | null = null;
 let joinedRoom = "";
@@ -50,6 +51,9 @@ let lastEntry = "";
 let pending: { performanceId: string; known: Set<string> } | null = null;
 let clock: { offsetMs: number; rttMs: number }[] = [];
 let lookups = new Set<string>();
+/** Songs whose lookup failed (not found is not a failure), by when: looked up again after LOOKUP_RETRY_MS. */
+const lookupFailed = new Map<string, number>();
+const LOOKUP_RETRY_MS = 15_000;
 let missingTold = "";
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -75,8 +79,10 @@ async function lookUp(ids: string[]) {
   try {
     const found = await lookupSongs(wanted);
     Object.assign(together.tracks, found.performances);
+    for (const id of wanted) lookupFailed.delete(id);
   } catch {
-    /* tried again with the next list */
+    // Tried again with the next list, or by sync() while the room plays one of them.
+    for (const id of wanted) lookupFailed.set(id, Date.now());
   } finally {
     for (const id of wanted) lookups.delete(id);
   }
@@ -105,17 +111,30 @@ function sync() {
     lastEntry = "";
     return;
   }
-  const track = together.tracks[current.entry.performanceId];
+  const id = current.entry.performanceId;
+  const track = together.tracks[id];
   if (!track) {
-    if (!lookups.has(current.entry.performanceId) && missingTold !== current.entry.id) {
+    if (lookups.has(id)) return;
+    const failed = lookupFailed.get(id);
+    if (failed !== undefined && Date.now() - failed >= LOOKUP_RETRY_MS) {
+      void lookUp([id]);
+      return;
+    }
+    if (missingTold !== current.entry.id) {
       missingTold = current.entry.id;
-      if (playerState.isPlaying) setPlayerState({ isPlaying: false });
+      // Nothing of the song before stays to be played on while the room plays this one.
+      showNothing();
+      lastEntry = "";
       fmNotify("这首歌暂时放不了，等下一首");
     }
     return;
   }
   const position = togetherPositionSec();
   if (lastEntry !== current.entry.id || playerState.queue[playerState.currentIndex]?.id !== track.id) {
+    // Paused here (by hand, by the boss key or under another sound, radio/focus.ts), the next song waits paused too;
+    // after a song's own end, or nothing, it plays.
+    const hold = lastEntry !== "" && playerState.queue.length > 0 && !playerState.isPlaying && !fmEndHold.ended
+      && !playerState.error;
     lastEntry = current.entry.id;
     fmEndHold.ended = false;
     // The same song asked for again plays the same source, which a new position alone does not move.
@@ -125,6 +144,7 @@ function sync() {
     setPlayerState({
       currentTimeSec: position, preferredAudioSource: source,
       ...(source === "auto" ? {} : { activeAudioSource: source }),
+      ...(hold ? { isPlaying: false } : {}),
     });
     if (again) seekTo(position);
     return;
@@ -157,6 +177,7 @@ function onState(state: ListenState) {
 
   const ids = [...(state.current ? [state.current.entry.performanceId] : []), ...state.queue.map((entry) => entry.performanceId)];
   for (const id of Object.keys(together.tracks)) if (!ids.includes(id)) delete together.tracks[id];
+  for (const id of [...lookupFailed.keys()]) if (!ids.includes(id)) lookupFailed.delete(id);
   void lookUp(ids);
   sync();
 }
@@ -218,14 +239,18 @@ function leaveLocal() {
   const back = saved;
   saved = null;
   queueAside.saved = null;
+  lookupFailed.clear();
   if (!wasJoined) return;
   if (back?.queue.length) {
+    // The room's song is the own one: the same source stays loaded, and only a seek moves it back.
+    const again = playerState.queue[playerState.currentIndex]?.id === back.queue[back.index]?.id;
     playQueue(back.queue, back.index, { from: back.playFrom });
     setPlayerState({
       isPlaying: false, currentTimeSec: back.timeSec, playedTrackIds: back.played,
       durationSec: back.durationSec || estimateTrackDurationSec(back.queue[back.index]),
       preferredAudioSource: back.preferredAudioSource, preferredAudioTargetKey: back.preferredAudioTargetKey,
     });
+    if (again) seekTo(back.timeSec);
     persistPlayerState();
   } else clearQueue();
 }
@@ -233,6 +258,11 @@ function leaveLocal() {
 /** Asks for `track` to be played to the room, after the songs asked for before it. */
 export function requestTogether(track: PerformanceDTO): void {
   if (!together.joined) return;
+  // Reconnecting, the request would not be sent (stores/room.ts), and is not kept for later.
+  if (!together.available || !listenOn.value) {
+    fmNotify(RECONNECTING);
+    return;
+  }
   if (myRequests(youId.value) >= TOGETHER_PER_MEMBER) {
     fmNotify(`每人最多排 ${TOGETHER_PER_MEMBER} 首，等你的歌播完再点`);
     return;
@@ -249,7 +279,9 @@ export function requestTogether(track: PerformanceDTO): void {
 
 /** Takes back an own request, waiting or playing. */
 export function withdrawTogether(entryId: string): void {
-  if (together.joined) sendListen({ type: "listen_withdraw", entryId });
+  if (!together.joined) return;
+  if (!together.available || !listenOn.value) fmNotify(RECONNECTING);
+  else sendListen({ type: "listen_withdraw", entryId });
 }
 
 /** On the desk while the radio is on (radio/desk.ts). */
