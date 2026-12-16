@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The player bar at the bottom of the radio page: the track on the left, the transport and the progress in the middle,
-// and four keys on the right (now playing, favorite, a lyrics popover with the desktop and pet switches, and the queue). While
+// and four keys on the right (now playing, favorite, the shared lyrics controls and the queue). While
 // listening together the song is the room's: the keys that would move it are off, and pausing only quiets this machine.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
@@ -8,6 +8,7 @@ import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { audioOutputSuspended, audioResumeFailed, currentTrack, effectiveDuration, hasPlayableSource } from "../../fm/playback";
 import { fmClock, formatPlayerTime, playerState } from "../../fm/player-store";
+import LyricsSwitches from "../../radio/LyricsSwitches.vue";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
@@ -48,7 +49,7 @@ function setMode(mode: "shuffle" | "repeat-one") {
   void fm("setPlayMode", playerState.playMode === mode ? "list" : mode);
 }
 
-// ---- lyrics popover: desktop lyrics and pet lyrics switches
+// ---- lyrics popover
 const lyricsWrap = ref<HTMLElement>();
 const lyricsKey = ref<HTMLButtonElement>();
 const lyricsOpen = ref(false);
@@ -161,14 +162,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
         >词</button>
         <Transition name="lyrics-pop">
           <div v-if="lyricsOpen" class="lyrics-pop" role="menu" aria-label="歌词">
-            <label class="pop-row" for="bar-desk-lyrics">
-              <span>桌面歌词</span>
-              <input id="bar-desk-lyrics" v-model="settings.fmDeskLyrics" class="ui-switch" type="checkbox" />
-            </label>
-            <label class="pop-row" for="bar-pet-lyrics">
-              <span>桌宠歌词</span>
-              <input id="bar-pet-lyrics" v-model="settings.fmPetLyrics" class="ui-switch" type="checkbox" />
-            </label>
+            <LyricsSwitches />
           </div>
         </Transition>
       </div>
@@ -229,12 +223,6 @@ button.date:hover { color: var(--coral-ink); }
   border-radius: var(--radius-m); background: var(--surface); --paper: 1; color: var(--ink);
   box-shadow: var(--shadow-paper);
 }
-.pop-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  min-height: 38px; font-size: var(--fs-body); font-weight: 700; color: var(--ink);
-  white-space: nowrap; cursor: pointer;
-}
-.pop-row + .pop-row { border-top: 1px solid var(--c-100); }
 .lyrics-pop-enter-active, .lyrics-pop-leave-active {
   transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The player's settings (design section 7.3), with the desktop lyrics and the pet's lyric bubble added: the web
-// radio's floating lyrics settings have no place here, the desktop lyrics window is this app's own.
+// Player preferences, shared lyric switches and the desktop lyrics window's own type size.
 import { settings as fmSettings, type AppSettings } from "../../fm/settings-store";
 import { playerState } from "../../fm/player-store";
+import LyricsSwitches from "../../radio/LyricsSwitches.vue";
 import { fm } from "../../radio/remote";
 import { FM_DESK_LYRICS_SIZES, settings } from "../../stores/settings";
 import Modal from "../../ui/Modal.vue";
@@ -62,18 +62,11 @@ function set(patch: Partial<AppSettings>) {
         </div>
       </div>
 
-      <h4 class="ui-label"><span>桌面歌词</span></h4>
+      <h4 class="ui-label"><span>桌宠与桌面歌词</span></h4>
       <div class="ui-group ui-frame">
+        <LyricsSwitches class="switches" />
         <div class="ui-row">
-          <label for="fm-desk">桌面歌词</label>
-          <input id="fm-desk" v-model="settings.fmDeskLyrics" class="ui-switch" type="checkbox" />
-        </div>
-        <div class="ui-row">
-          <label for="fm-desk-lock">锁定位置</label>
-          <input id="fm-desk-lock" v-model="settings.fmDeskLyricsLocked" class="ui-switch" type="checkbox" :disabled="!settings.fmDeskLyrics" />
-        </div>
-        <div class="ui-row">
-          <span>字号</span>
+          <span>桌面歌词字号</span>
           <SegTabs
             :tabs="DESK_SIZES" :model-value="String(settings.fmDeskLyricsSize)" label="桌面歌词字号"
             @update:model-value="settings.fmDeskLyricsSize = Number($event)"
@@ -81,18 +74,12 @@ function set(patch: Partial<AppSettings>) {
         </div>
       </div>
 
-      <h4 class="ui-label"><span>桌宠</span></h4>
-      <div class="ui-group ui-frame">
-        <div class="ui-row">
-          <label for="fm-pet">桌宠显示歌词</label>
-          <input id="fm-pet" v-model="settings.fmPetLyrics" class="ui-switch" type="checkbox" />
-        </div>
-      </div>
     </div>
   </Modal>
 </template>
 
 <style scoped>
 .sheet { display: flex; flex-direction: column; }
+.switches { padding: 0 18px; }
 .ui-group + .ui-label { margin-top: 18px; }
 </style>

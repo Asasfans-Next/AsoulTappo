@@ -26,19 +26,25 @@ export async function canSwitchMonitor(): Promise<boolean> {
 
 <script setup lang="ts">
 // The strip's menu, opened from the handle at the left end of the strip or of the own name plate: fold the strip,
-// swap it for the name plate and back, toggle shard pops and pet lyrics, open the timer, todos or live schedule,
+// swap it for the name plate and back, toggle shard pops, pet lyrics, desktop lyrics and their lock, open the timer, todos or live schedule,
 // or move the pet to the next monitor.
 // It opens above the handle, or below where the screen ends above it. A docked pet's strip only comes out for a click,
 // so there is nothing to fold.
-import { nextTick, onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import Icon from "../ui/Icon.vue";
 import { edgeShift } from "./lift";
 import { STANDALONE } from "../edition";
 import { noCalendar } from "../stores/liveCalendar";
 
-/** `plate`: the own name plate stands in the strip's place. `petLyrics`: null while the radio has no song. */
-defineProps<{ plate: boolean; shardPop: boolean; petLyrics?: boolean | null; docked?: boolean }>();
-defineEmits<{ fold: []; swap: []; shardPop: []; petLyrics: []; pomodoro: []; todo: []; schedule: []; nextMonitor: [] }>();
+/** `plate`: the own name plate stands in the strip's place. Lyric controls are null while the radio has no song. */
+const props = withDefaults(defineProps<{
+  plate: boolean; shardPop: boolean; docked?: boolean;
+  petLyrics?: boolean | null; deskLyrics?: boolean | null; deskLocked?: boolean | null;
+}>(), { petLyrics: null, deskLyrics: null, deskLocked: null });
+defineEmits<{
+  fold: []; swap: []; shardPop: []; petLyrics: []; deskLyrics: []; deskLocked: [];
+  pomodoro: []; todo: []; schedule: []; nextMonitor: [];
+}>();
 
 const root = ref<HTMLElement>();
 const down = ref(false);
@@ -54,6 +60,8 @@ function place() {
   const parent = (el?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
   if (el && parent) shift.value = edgeShift(parent.left, el.offsetWidth, window.innerWidth);
 }
+// The lock row can make the open menu taller.
+watch(() => props.deskLyrics, place, { flush: "post" });
 // Measured before the first paint, so the menu never shows cut off first; again once the next monitor comes in, as
 // the menu is then taller and may be wider.
 onMounted(() => {
@@ -85,6 +93,14 @@ onMounted(() => {
     <button v-if="petLyrics != null" type="button" role="menuitemcheckbox" :aria-checked="petLyrics" @click="$emit('petLyrics')">
       <Icon name="lyrics" :size="16" /><span>桌宠歌词</span>
       <Icon class="tick" :class="{ on: petLyrics }" name="check" :size="14" />
+    </button>
+    <button v-if="deskLyrics != null" type="button" role="menuitemcheckbox" :aria-checked="deskLyrics" @click="$emit('deskLyrics')">
+      <Icon name="music" :size="16" /><span>桌面歌词</span>
+      <Icon class="tick" :class="{ on: deskLyrics }" name="check" :size="14" />
+    </button>
+    <button v-if="deskLyrics && deskLocked != null" type="button" role="menuitemcheckbox" :aria-checked="deskLocked" @click="$emit('deskLocked')">
+      <Icon name="lock" :size="16" /><span>锁定桌面歌词</span>
+      <Icon class="tick" :class="{ on: deskLocked }" name="check" :size="14" />
     </button>
     <button type="button" role="menuitem" @click="$emit('pomodoro')">
       <Icon name="tomato" :size="16" /><span>番茄钟</span>

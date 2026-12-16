@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The radio's timed line over the pet, yielding to the pet's other bubbles. A short handle under the line marks
-// the folded player. A click opens it upward (lyricMenu.ts) with the song, play keys, desktop lyrics, the radio
+// the folded player. A click opens it upward (lyricMenu.ts) with the song, play keys, desktop lyrics and their lock, the radio
 // and a key to hide the bubble. With click-through on, only the line shows.
 import { computed, onBeforeUnmount, watch } from "vue";
 import { formatPerformanceMembers } from "../fm/asfm";
@@ -95,6 +95,11 @@ function openRadio() {
               type="button" class="ui-btn small ghost key word" :class="{ on: settings.fmDeskLyrics }" title="桌面歌词"
               aria-label="桌面歌词" :aria-pressed="settings.fmDeskLyrics" @click="settings.fmDeskLyrics = !settings.fmDeskLyrics"
             >词</button>
+            <button
+              v-if="settings.fmDeskLyrics" type="button" class="ui-btn small ghost key" :class="{ on: settings.fmDeskLyricsLocked }"
+              title="锁定桌面歌词" aria-label="锁定桌面歌词" :aria-pressed="settings.fmDeskLyricsLocked"
+              @click="settings.fmDeskLyricsLocked = !settings.fmDeskLyricsLocked"
+            ><Icon name="lock" :size="14" /></button>
             <button type="button" class="ui-btn small ghost key" title="打开电台" aria-label="打开电台" @click="openRadio">
               <Icon name="radio" :size="14" />
             </button>

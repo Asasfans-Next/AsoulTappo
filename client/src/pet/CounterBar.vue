@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The paper strip under the pet: the tap count, the draw key while draws are available, the quick
-// emote key and the panel key. Each thousand taps the number pops and throws a few sparks.
+// The paper strip under the pet: tap count, available draws, lyrics for the current track, quick emotes
+// and the panel key. Each thousand taps the number pops and throws a few sparks.
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
@@ -11,9 +11,9 @@ import Icon from "../ui/Icon.vue";
 // hangs from the drawn strip at its own size.
 const props = withDefaults(defineProps<{
   count: number; view: "today" | "total"; width: number; quickOpen: boolean; draws: number; grip?: "menu" | "pin";
-  gripOpen?: boolean; zoom?: number;
-}>(), { zoom: 1 });
-defineEmits<{ toggleView: []; quick: []; menu: []; resonance: []; grip: [] }>();
+  gripOpen?: boolean; zoom?: number; lyrics?: boolean | null; lyricsOpen?: boolean;
+}>(), { zoom: 1, lyrics: null });
+defineEmits<{ toggleView: []; quick: []; menu: []; resonance: []; grip: []; lyrics: [] }>();
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 // A long count gets a smaller type instead of being cut off: millions still fit beside the keys.
@@ -35,7 +35,7 @@ async function fitFigure() {
 }
 onMounted(fitFigure);
 watch(
-  () => [fmt(props.count).length, props.width, props.draws > 0, props.view, props.grip] as const,
+  () => [fmt(props.count).length, props.width, props.draws > 0, props.lyrics != null, props.view, props.grip] as const,
   () => nextTick(fitFigure),
 );
 
@@ -94,6 +94,12 @@ watch(
         <span class="draw-word">共鸣</span>
         <b>{{ draws }}</b>
       </button>
+      <Transition name="lyrics-key" @after-enter="fitFigure" @after-leave="fitFigure">
+        <button
+          v-if="lyrics != null" type="button" class="key lyrics-key ui-btn small" :class="{ on: lyrics }"
+          title="歌词" aria-label="歌词" :aria-pressed="lyrics" :aria-expanded="lyricsOpen" @click="$emit('lyrics')"
+        >词</button>
+      </Transition>
       <button
         type="button" class="key spark ui-btn small" :aria-expanded="quickOpen"
         title="发表情" aria-label="发表情" @click="$emit('quick')"
@@ -306,6 +312,27 @@ watch(
 .key :deep(.icon) {
   display: block;
   flex: none;
+}
+.lyrics-key {
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+.lyrics-key-enter-active,
+.lyrics-key-leave-active {
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out), width var(--dur-base) var(--ease-out), margin-right var(--dur-base) var(--ease-out);
+}
+.lyrics-key-enter-from,
+.lyrics-key-leave-to {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lyrics-key-enter-from,
+  .lyrics-key-leave-to {
+    width: 0;
+    margin-right: calc(-1 * var(--gap));
+  }
 }
 .spark svg {
   transition: transform var(--dur-slow) var(--ease-out);
