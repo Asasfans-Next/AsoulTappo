@@ -6,7 +6,7 @@
 // opens from that line onto the page.
 // Under the circus look two velvet curtains close from the left and right edges to meet along a 1px rose-gold seam,
 // then pull back apart to uncover the next page.
-import { onBeforeUnmount, ref } from "vue";
+import { nextTick, onBeforeUnmount, ref } from "vue";
 import { currentTheme } from "../stores/uiTheme";
 import { EASE_IN_OUT as EASE } from "../ui/motion";
 
@@ -135,6 +135,32 @@ function curtainReveal(opening: boolean): Animation[] {
     ], { duration, easing: EASE, fill: "both" }),
   ];
 }
+/** The way the current turn goes, picked when it covers: a pool that brings its own look may change the look while the
+ *  page is covered, and the turn still opens the way it closed. */
+type Turn = "sweep" | "channel" | "curtain";
+const turn = ref<Turn>("sweep");
+const pickTurn = (): Turn => (channel() ? "channel" : circus() ? "curtain" : "sweep");
+/** The bands and their title keep the colours of the look they closed in until they are open again: the page swapped in
+ *  under them may bring its own look (stores/uiTheme.ts poolLook). The curtains' velvet is the same in every look. */
+const FROZEN = ["background-color", "background-image", "color", "text-shadow", "box-shadow", "--paper"] as const;
+let frozen: HTMLElement[] = [];
+function freeze() {
+  thaw();
+  const r = root.value;
+  if (!r) return;
+  frozen = [...r.querySelectorAll<HTMLElement>(".band, .line, .title, .title *")];
+  const values = frozen.map((el) => {
+    const cs = getComputedStyle(el);
+    return FROZEN.map((p) => cs.getPropertyValue(p));
+  });
+  frozen.forEach((el, i) => FROZEN.forEach((p, k) => { if (values[i][k]) el.style.setProperty(p, values[i][k]); }));
+}
+function thaw() {
+  for (const el of frozen) for (const p of FROZEN) el.style.removeProperty(p);
+  frozen = [];
+}
+/** After the title of this turn is drawn (`take` draws it anew). */
+const freezeDrawn = () => void nextTick(freeze);
 let held: Animation[] = [];
 /** Bumped on every cover so the title's letters rise again. */
 const take = ref(0);
@@ -155,9 +181,11 @@ function sweep(first: HTMLElement, second: HTMLElement, from: string, to: string
 function hold() {
   take.value++;
   show(true);
-  held = channel()
+  turn.value = pickTurn();
+  freezeDrawn();
+  held = turn.value === "channel"
     ? [over.value!.animate([{ transform: HOME, clipPath: SHUT_SLIT }], { duration: 0, fill: "forwards" })]
-    : circus()
+    : turn.value === "curtain"
       ? curtainHold()
       : [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
 }
@@ -165,9 +193,11 @@ function hold() {
 async function cover() {
   take.value++;
   show(true);
-  held = channel()
+  turn.value = pickTurn();
+  freezeDrawn();
+  held = turn.value === "channel"
     ? channelOff()
-    : circus()
+    : turn.value === "curtain"
       ? curtainCover()
       : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
   await settled(held);
@@ -177,9 +207,9 @@ async function cover() {
 async function reveal(opening: boolean): Promise<boolean> {
   const { revealMs, lagMs } = opening ? OPEN : TURN;
   const previous = held;
-  held = channel()
+  held = turn.value === "channel"
     ? channelOn(opening)
-    : circus()
+    : turn.value === "curtain"
       ? curtainReveal(opening)
       : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
   previous.forEach((a) => a.cancel());
@@ -191,6 +221,7 @@ async function reveal(opening: boolean): Promise<boolean> {
   held.forEach((a) => a.cancel());
   held = [];
   show(false);
+  thaw();
   return false;
 }
 
@@ -206,7 +237,7 @@ defineExpose({ hold, cover, reveal, rewind });
 </script>
 
 <template>
-  <div ref="root" class="shutter" aria-hidden="true">
+  <div ref="root" class="shutter" :class="{ 'curtain-turn': turn === 'curtain', 'channel-turn': turn === 'channel' }" aria-hidden="true">
     <div ref="under" class="band under"></div>
     <i ref="line" class="line"></i>
     <div ref="over" class="band over">
@@ -295,7 +326,7 @@ defineExpose({ hold, cover, reveal, rewind });
   background: #fff;
   box-shadow: 0 0 0 1px rgb(255 214 190 / 0.35);
 }
-:root[data-brand="aulos"] .title i {
+.channel-turn .title i {
   animation: none;
 }
 /* The Aulos look: the bands are the night, the title coral on it, flat. */
@@ -322,10 +353,10 @@ defineExpose({ hold, cover, reveal, rewind });
   right: 0;
   overflow: hidden;
 }
-:root[data-brand="circus"] .band {
+.curtain-turn .band {
   display: none;
 }
-:root[data-brand="circus"] .curtains {
+.curtain-turn .curtains {
   display: block;
 }
 .curtain {

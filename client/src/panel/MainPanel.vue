@@ -1250,6 +1250,11 @@ nav button.on .pip {
 :root[data-brand="circus"] .face:not(.aulos) .side::before {
   opacity: 1;
 }
+/* Back from the 好戏开场 picture seen by itself, the sidebar comes in with the action bar (ResonancePage.vue .console),
+ * over the picture's edge as it grows to its place. */
+.face.circus:not(.whole) .side {
+  transition-delay: 300ms;
+}
 .calm .side::before {
   transition: none;
 }

@@ -34,8 +34,12 @@ export function setThemeUnlocks(unlocks: ThemeUnlocks, keep = false): void {
   }
 }
 
+/** A pool whose stage brings its own look while it is shown in this window, whatever the setting or the unlock: the
+ *  好戏开场 pool brings the circus look (panel/BannerStage.vue). */
+export const poolLook = ref<UiTheme | null>(null);
+
 /** The look drawn now. */
-export const currentTheme = (): UiTheme => shownTheme(settings.theme, themeUnlocks.value);
+export const currentTheme = (): UiTheme => poolLook.value ?? shownTheme(settings.theme, themeUnlocks.value);
 
 /** Keeps [root] on the look drawn, at once and on every change of the setting or the unlock; returns the stop. */
 export function startUiTheme(root: ThemeRoot | undefined = globalThis.document?.documentElement): () => void {

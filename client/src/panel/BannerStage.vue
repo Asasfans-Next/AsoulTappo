@@ -42,6 +42,7 @@ import type { Banner } from "../stores/economy";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import { ground, stageCue } from "../stores/ui";
+import { poolLook } from "../stores/uiTheme";
 import { spotlightShown } from "../stores/spotlight";
 import { noticeBoardShown, updateDialogOpen } from "../stores/update";
 import { panelQueue } from "../stores/guide";
@@ -1000,16 +1001,24 @@ watch(solo, (s) => {
 });
 // On the Aulos pool (the one series with a stage clip) the sidebar takes the stage's night and the series' name.
 watch([staged, there], ([n, t]) => { ground.aulos = n && t; }, { immediate: true });
-// On the 好戏开场 pool the sidebar is the tent's velvet.
+// On the 好戏开场 pool the sidebar is the tent's velvet, and the window wears the circus look (its keys, its draw) whether
+// or not the look is unlocked, as long as the pool is shown.
 const circusLook = computed(() => wideLayout.value?.look === "circus");
-watch([circusLook, there], ([c, t]) => { ground.circus = c && t; }, { immediate: true });
+watch([circusLook, there], ([c, t], [wasC]) => {
+  ground.circus = c && t;
+  // Only the 好戏开场 stage writes the look, so another pool's stage fading in or out beside it leaves it be.
+  if (c || wasC) poolLook.value = c && t ? "circus" : null;
+}, { immediate: true });
 // The window's keys turn light over it, once it has come out of the paper.
 watch([wide, night, there, developing], ([w, n, t, d]) => { ground.banner = (w || n) && t && !d; }, { immediate: true });
 onBeforeUnmount(() => {
   if (whole.value || filming.value) ground.whole = false;
   if (filming.value) ground.film = false;
   if (staged.value) ground.aulos = false;
-  if (circusLook.value) ground.circus = false;
+  if (circusLook.value) {
+    ground.circus = false;
+    poolLook.value = null;
+  }
   if (wide.value || night.value) ground.banner = false;
 });
 // The stage leaving fades out a moment under the next one (ResonancePage.vue): a press on it then plays nothing.
@@ -1958,9 +1967,10 @@ onBeforeUnmount(() => {
 .look-circus.whole .wide-move {
   animation: none;
 }
-/* Its PV and the cut lie whole on the panel (posterWide.json `fit`), in the dark of the tent above and below, which
- * clears through the tent's red as the picture goes back to its place, not grey over the paper; its velvet over the
- * picture's top edge comes back as it goes. */
+/* Its PV and the cut lie whole on the panel (posterWide.json `fit`), in the dark of the tent above and below. Going
+ * back to its place the picture grows over that dark while the sidebar and the action bar come in over its edges, so
+ * the dark only clears once it is mostly covered, and the picture's out-of-focus top comes back with it from the start.
+ * The cut goes at once as before: its own lettering is the title that flies off. */
 .look-circus.whole {
   background-color: rgb(20 5 8);
 }
@@ -1968,12 +1978,11 @@ onBeforeUnmount(() => {
   animation: curtain-out 1100ms var(--ease-out) both;
 }
 @keyframes curtain-out {
-  0% { background-color: rgb(20 5 8); }
-  35% { background-color: rgb(124 36 34 / 0.92); }
-  100% { background-color: rgb(124 36 34 / 0); }
+  0%, 30% { background-color: rgb(20 5 8); }
+  100% { background-color: rgb(20 5 8 / 0); }
 }
 .look-circus .wide-sky {
-  transition: opacity 600ms var(--ease-out) 400ms;
+  transition: opacity 520ms var(--ease-out);
 }
 .look-circus.whole .wide-sky {
   opacity: 0;
