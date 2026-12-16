@@ -279,6 +279,13 @@ onBeforeUnmount(() => clearInterval(timer));
   font: 800 var(--fs-label)/1.2 var(--font);
   color: var(--ink);
 }
+:root[data-theme="circus"] .art {
+  box-shadow: 0 0 0 2.5px var(--surface), 0 10px 18px -10px rgba(var(--c-900-rgb), 0.45), 0 2px 4px rgba(var(--c-900-rgb), 0.08);
+}
+:root[data-theme="circus"] .label {
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 50%, transparent);
+}
 
 .xfade-enter-active,
 .xfade-leave-active {

@@ -225,6 +225,18 @@ onBeforeUnmount(() => {
   --paper: 0;
   --key-bottom: #fff;
 }
+:root[data-theme="circus"] .x.ui-btn,
+:root[data-theme="circus"] .controls :slotted(.ui-btn),
+:root[data-theme="circus"] .controls :slotted(.ui-btn[aria-pressed]:not(:disabled)) {
+  --key-top: color-mix(in srgb, var(--surface) 88%, transparent);
+  --key-bottom: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 60%, transparent);
+}
+:root[data-theme="circus"] .x.ui-btn:hover:not(:disabled),
+:root[data-theme="circus"] .controls :slotted(.ui-btn:hover:not(:disabled)) {
+  --key-top: var(--surface);
+  --key-bottom: var(--surface);
+}
 .x.ui-btn {
   position: absolute;
   top: 12px;

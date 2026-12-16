@@ -68,6 +68,11 @@ const SPONSOR = "https://len5010.me/sponsor/";
   color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 1px var(--c-100), 0 2px 6px -2px rgba(var(--shadow-rgb), 0.18);
 }
+:root[data-theme="circus"] .icon {
+  background: var(--surface);
+  --paper: 1;
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 2px 6px -2px rgba(var(--c-900-rgb), 0.18);
+}
 /* The heart is pink, the one colour on this page outside the coral ramp. */
 .icon.sponsor {
   display: grid;

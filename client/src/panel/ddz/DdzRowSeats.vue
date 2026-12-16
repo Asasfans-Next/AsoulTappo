@@ -66,6 +66,7 @@ watch(() => props.left?.slice(), (now, was) => {
 button.face { cursor: pointer; transition: translate var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 button.face:hover { translate: 0 -1px; background: var(--c-50); --paper: 1; }
 button.face:focus-visible { outline: 2px solid var(--c-500); outline-offset: 2px; }
+:root[data-theme="circus"] button.face:focus-visible { outline-color: var(--c-700); }
 .pending .face { animation: wait 6s linear infinite; }
 @keyframes wait {
   to { rotate: 1turn; }

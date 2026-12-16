@@ -36,6 +36,9 @@ function act() {
   box-shadow: 0 10px 28px rgba(var(--shadow-rgb), 0.2), 0 2px 6px rgba(var(--shadow-rgb), 0.08);
   white-space: nowrap;
 }
+:root[data-theme="circus"] .radio-toast {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 10px 28px rgba(var(--c-900-rgb), 0.2), 0 2px 6px rgba(var(--c-900-rgb), 0.08);
+}
 .radio-toast:not(:has(.ui-btn)) { padding-right: 16px; }
 .toast-enter-active, .toast-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }

@@ -39,6 +39,11 @@ const style = computed(() => ({
   filter: drop-shadow(0 1px 1px rgba(var(--shadow-rgb), 0.1)) drop-shadow(0 6px 9px rgba(var(--shadow-rgb), 0.09));
   transition: rotate var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out);
 }
+:root[data-theme="circus"] .cover-card {
+  background: color-mix(in srgb, var(--c-50) 25%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 50%, transparent);
+  filter: drop-shadow(0 1px 1px rgba(var(--c-900-rgb), 0.14)) drop-shadow(0 6px 10px rgba(var(--c-900-rgb), 0.12));
+}
 .cover-card > .radio-cover {
   width: 100%;
   height: auto;

@@ -114,6 +114,9 @@ onBeforeUnmount(() => {
   color: var(--ink);
   box-shadow: var(--shadow-paper);
 }
+:root[data-theme="circus"] .vol-pop {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), var(--shadow-paper);
+}
 .vol-pop .ui-range {
   width: 108px;
   flex: none;

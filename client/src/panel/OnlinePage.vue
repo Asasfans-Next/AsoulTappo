@@ -939,6 +939,9 @@ async function copy() {
   --paper: 0;
   animation: cheer-full 1.2s var(--ease-out) forwards;
 }
+:root[data-theme="circus"] .cheer-bar.flash > .ui-bar::after {
+  background: var(--c-700);
+}
 @keyframes cheer-full {
   from { opacity: 1; }
   to { opacity: 0; }

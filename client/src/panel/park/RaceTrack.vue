@@ -1998,6 +1998,40 @@ watch([hops, () => props.seek, () => props.scrubbing], ([now, seek, scrubbing], 
   --paper: 1;
   box-shadow: 2px 2px 0 0 var(--c-500);
 }
+:root[data-theme="circus"] .island {
+  background: var(--velvet-band);
+  box-shadow:
+    var(--velvet-band-rim),
+    0 calc(var(--u) * 0.045) 0 var(--c-900),
+    0 calc(var(--u) * 0.045 + 1px) calc(var(--u) * 0.12) rgba(var(--c-900-rgb), 0.4);
+}
+:root[data-theme="circus"] .island::before {
+  border-color: color-mix(in srgb, var(--rose-gold-edge) 50%, transparent);
+}
+:root[data-theme="circus"] .island::after {
+  background: var(--rose-gold-ink);
+  opacity: 0.22;
+}
+:root[data-theme="circus"] .plate {
+  background: color-mix(in srgb, var(--rose-gold-ink) 16%, transparent);
+  color: var(--rose-gold-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 45%, transparent);
+}
+:root[data-theme="circus"] .say.skill,
+:root[data-theme="circus"] .say.boost {
+  background: var(--velvet);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .say.skill::after,
+:root[data-theme="circus"] .say.boost::after {
+  background: var(--velvet);
+}
+:root[data-theme="circus"] .say.trip {
+  box-shadow: 0 0 0 2px var(--c-700), 0 6px 12px -6px rgba(var(--c-900-rgb), 0.4);
+}
+:root[data-theme="circus"] .say.trip::after {
+  box-shadow: 2px 2px 0 0 var(--c-700);
+}
 @keyframes say {
   from { opacity: 0; transform: scale(0.4); }
 }

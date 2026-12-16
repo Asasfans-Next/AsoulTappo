@@ -172,6 +172,12 @@ function confirm() {
   outline-offset: 2px;
   border-radius: var(--radius-s);
 }
+:root[data-theme="circus"] .hold i {
+  background: var(--velvet);
+}
+:root[data-theme="circus"] .link:focus-visible {
+  outline-color: var(--c-700);
+}
 .actions {
   display: flex;
   justify-content: flex-end;

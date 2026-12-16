@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // One ticket of the album, upright like a printed concert ticket: the face with the broadcast's type, its members and
 // its title, a perforation between two bites, and the stub with the date and the ticket's number. A ticket is a real
-// object, so it keeps its white paper in every look (`theme-keep`); the album (TicketFolder.vue) tilts it a little and
-// sets it straight under the pointer. Being earned (WatchingTicket.vue), it has no number yet.
+// object, so it keeps its white paper in default and dark looks (`theme-keep`) and turns into a warm-ivory circus
+// admission ticket with a velvet stub and rose-gold lettering under the circus look; the album (TicketFolder.vue) tilts
+// it a little and sets it straight under the pointer. Being earned (WatchingTicket.vue), it has no number yet.
 import { computed } from "vue";
 import type { LiveTicketMember } from "../../net/api";
 import { ticketMemberColor, ticketMemberName } from "../../stores/tickets";
@@ -225,5 +226,48 @@ p {
   --paper: 1;
   color: var(--coral-ink);
   font: 800 10px/1 var(--font);
+}
+:root[data-theme="circus"] .ticket {
+  background:
+    radial-gradient(140% 90% at 100% 0, color-mix(in srgb, var(--c-100) 55%, transparent), transparent 62%),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .kind {
+  background: var(--c-100);
+  color: var(--coral-ink);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .perf {
+  z-index: 1;
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 0 50% / 6px 3px repeat-x;
+}
+:root[data-theme="circus"] .stub {
+  background: var(--velvet-band);
+  --paper: 0;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  box-shadow:
+    inset 1px 0 0 var(--rose-gold-edge),
+    inset -1px 0 0 var(--rose-gold-edge),
+    inset 0 -1px 0 var(--rose-gold-edge),
+    var(--velvet-band-rim);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .day {
+  background: var(--rose-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme="circus"] .weekday,
+:root[data-theme="circus"] .no,
+:root[data-theme="circus"] .stay {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .made-up {
+  background: color-mix(in srgb, var(--rose-gold-ink) 16%, transparent);
+  --paper: 0;
+  color: var(--rose-gold-ink);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
 }
 </style>

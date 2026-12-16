@@ -680,4 +680,17 @@ button.row:hover {
   display: flex;
   flex-direction: column;
 }
+:root[data-theme="circus"] .stand.mine .block {
+  box-shadow: inset 0 0 0 2px var(--c-700), var(--shadow-paper);
+}
+:root[data-theme="circus"] .own {
+  box-shadow: var(--shadow-paper), inset 0 0 0 1.5px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .plate-card.picked .plate-well {
+  outline-color: var(--c-700);
+}
+:root[data-theme="circus"] .badge {
+  background: var(--velvet);
+  color: var(--surface);
+}
 </style>

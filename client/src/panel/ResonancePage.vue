@@ -868,6 +868,16 @@ async function nextBatch() {
   color: var(--c-800);
   fill: rgba(255, 255, 255, 0.42);
 }
+:root[data-theme="circus"] .once:not(.primary):not(:disabled) .act-cost svg {
+  color: var(--c-700);
+}
+:root[data-theme="circus"] .act.primary:not(:disabled) .act-cost svg {
+  color: var(--rose-gold-ink);
+  fill: color-mix(in srgb, var(--rose-gold-ink) 35%, transparent);
+}
+:root[data-theme="circus"] .pity.near .ui-bar > i::before {
+  background: var(--surface);
+}
 /* Two small keys in the height of the ten-draw key: the odds, and the save's own record. */
 .side-keys {
   flex: none;

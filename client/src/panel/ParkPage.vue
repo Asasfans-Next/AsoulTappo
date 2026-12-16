@@ -399,6 +399,10 @@ watch(() => status.value?.park?.gifted, (n) => {
   color: var(--ground-ink, currentColor);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
+:root[data-theme="circus"] .lock-card .ui-bar > i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-ink) 45%, transparent);
+}
 .calm .lock-card .ui-bar > i {
   transition: none;
 }

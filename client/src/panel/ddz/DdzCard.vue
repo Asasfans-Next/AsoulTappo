@@ -122,4 +122,17 @@ const face = computed(() => (props.card === null || props.card >= 52 ? null : {
   mask: url("../../assets/brand/asoul-logo.svg") center / contain no-repeat;
   pointer-events: none;
 }
+:root[data-theme="circus"] .card {
+  background: linear-gradient(180deg, var(--surface) 55%, var(--c-50));
+}
+:root[data-theme="circus"] .joker:not(.small) {
+  background: linear-gradient(180deg, var(--surface) 30%, var(--c-200));
+}
+:root[data-theme="circus"] .back {
+  background: var(--velvet-band);
+  box-shadow: inset 0 0 0 calc(var(--px) * 0.085) var(--surface), 0 1px 3px rgba(var(--c-900-rgb), 0.4);
+}
+:root[data-theme="circus"] .mark {
+  background: var(--rose-gold);
+}
 </style>

@@ -107,6 +107,7 @@ function go(page: "resonance" | "park") { ui.page = page; emit("close"); }
 .art.locked img { filter: brightness(0.74); }
 /* A cut-out picture on the coral it stands on in the plate. */
 .art.sweep img { background: var(--c-500); --paper: 0; color: var(--ground-ink, currentColor); }
+:root[data-theme="circus"] .art.sweep img { background: var(--velvet-band); }
 .info { display: flex; min-width: 0; align-items: flex-start; flex-direction: column; gap: 9px; padding-top: 4px; }
 h3 { margin: 6px 0 2px; font: 800 clamp(22px, 3cqw, 28px)/1.25 var(--font); text-wrap: balance; }
 .member { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ink); font-size: var(--fs-body); font-weight: 700; }

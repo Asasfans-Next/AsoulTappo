@@ -85,6 +85,7 @@ watch(() => props.faces.length, (n, before) => { if (n !== before) bump.value +=
 /* Faces over one another, each ringed in white. */
 .faces { display: flex; align-items: center; }
 .faces > * { border-radius: 50%; box-shadow: 0 0 0 2px #fff; background-color: #fff; --paper: 0; color: var(--ground-ink, currentColor); }
+:root[data-theme="circus"] .faces > * { box-shadow: 0 0 0 2px var(--surface); background-color: var(--surface); }
 .faces > * + * { margin-left: -7px; }
 b { font: 800 18px/1 var(--font-latin); color: var(--coral-ink); letter-spacing: -0.3px; }
 b.bump { animation: bump 520ms var(--ease-out); }

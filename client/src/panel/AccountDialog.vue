@@ -335,6 +335,9 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
   transform: translateY(-2px);
   box-shadow: 0 0 0 2px var(--c-500);
 }
+:root[data-theme="circus"] .save:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--c-700);
+}
 .save span {
   font-size: var(--fs-label);
   font-weight: 700;

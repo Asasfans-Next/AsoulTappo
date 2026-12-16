@@ -959,6 +959,20 @@ h3 {
   outline: 2px solid var(--c-500);
   outline-offset: 2px;
 }
+:root[data-theme="circus"] .bar i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .pips i.on {
+  background: var(--c-700);
+}
+:root[data-theme="circus"] .kind:focus-visible,
+:root[data-theme="circus"] .pass:focus-visible {
+  outline-color: var(--c-700);
+}
+:root[data-theme="circus"] .kind:hover:not(:disabled) .cover,
+:root[data-theme="circus"] .kind:focus-visible .cover {
+  box-shadow: 0 0 0 1.5px var(--surface), 0 6px 12px -4px rgba(var(--c-900-rgb), 0.5);
+}
 @keyframes strip-glide {
   to { transform: translateX(-50%); }
 }

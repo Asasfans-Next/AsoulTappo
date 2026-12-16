@@ -795,6 +795,23 @@ watch(linkState, (s) => {
 .slot.next .slot-max svg {
   color: var(--c-600);
 }
+:root[data-theme="circus"] .fan-tile {
+  background: linear-gradient(180deg, var(--surface) 55%, var(--c-50));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent),
+    0 2px 3px rgba(var(--c-900-rgb), 0.14),
+    0 10px 18px -8px rgba(var(--c-900-rgb), 0.36);
+}
+:root[data-theme="circus"] .slot-bar i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .slot.next {
+  box-shadow: 0 0 0 2.5px var(--c-700), 0 10px 18px -8px rgba(var(--c-900-rgb), 0.42);
+}
+:root[data-theme="circus"] .slot-prize,
+:root[data-theme="circus"] .slot.next .slot-max svg {
+  color: var(--coral-ink);
+}
 
 .over {
   position: absolute;

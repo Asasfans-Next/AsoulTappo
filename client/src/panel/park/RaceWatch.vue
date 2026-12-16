@@ -855,6 +855,25 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 :root[data-theme="circus"] .bar .ghost:not(:hover, :active, .on, [aria-pressed="true"]) {
   color: inherit;
 }
+:root[data-theme="circus"] .mode:not(.live),
+:root[data-theme="circus"] .round:not(.final) {
+  background: color-mix(in srgb, var(--rose-gold-ink) 16%, transparent);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .round-pips i {
+  background: color-mix(in srgb, var(--rose-gold-ink) 28%, transparent);
+}
+:root[data-theme="circus"] .round-pips i.done {
+  background: var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .round-pips i.now {
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--c-900);
+}
+:root[data-theme="circus"] .progress {
+  background: color-mix(in srgb, var(--rose-gold-ink) 18%, transparent);
+  box-shadow: inset 0 1px 1px rgba(var(--c-900-rgb), 0.35);
+}
 :root[data-theme="aulos"] .mode:not(.live),
 :root[data-theme="aulos"] .round:not(.final) {
   background: rgb(255 255 255 / 0.1);
@@ -1520,6 +1539,36 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 .ticket.won small,
 .ticket.won .coin {
   color: var(--ink);
+}
+:root[data-theme="circus"] .runner.turn {
+  box-shadow: 0 0 0 2px var(--c-700), var(--shadow-paper);
+}
+:root[data-theme="circus"] .trait {
+  background: var(--velvet);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .along > i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .ticket-paper {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .ticket .perf {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+}
+:root[data-theme="circus"] .ticket.won .ticket-paper {
+  background: var(--velvet-band);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .ticket.won .perf {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+}
+:root[data-theme="circus"] .ticket.won b {
+  color: var(--surface);
+}
+:root[data-theme="circus"] .ticket.won small,
+:root[data-theme="circus"] .ticket.won .coin {
+  color: var(--rose-gold-ink);
 }
 
 /*

@@ -159,6 +159,9 @@ function pick(id: string): void {
   outline: 2px solid var(--c-500);
   outline-offset: 3px;
 }
+:root[data-theme="circus"] .ticket:focus-visible {
+  outline-color: var(--c-700);
+}
 .ticket.on {
   filter: drop-shadow(0 0 0 rgb(var(--board))) drop-shadow(0 0 1.5px rgb(var(--board))) drop-shadow(0 0 10px rgb(var(--board) / 0.55));
 }

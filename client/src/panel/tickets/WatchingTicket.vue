@@ -72,6 +72,11 @@ const out = computed(() => 0.14 + 0.86 * fill.value);
   box-shadow: inset 0 2px 3px rgba(var(--shadow-rgb), 0.18);
   transition: top 1s linear;
 }
+:root[data-theme="circus"] .mouth {
+  background: var(--velvet);
+  --paper: 0;
+  box-shadow: inset 0 2px 3px rgba(var(--c-900-rgb), 0.45), 0 0 0 1px var(--rose-gold-edge);
+}
 /* How long is left, just under the slot. */
 .note {
   position: absolute;

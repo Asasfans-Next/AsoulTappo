@@ -240,6 +240,9 @@ time {
 .dots.calm {
   animation: none;
 }
+:root[data-theme="circus"] .dots {
+  background: radial-gradient(circle 3px, var(--c-700) 96%, transparent) 0 0 / 11px 6px repeat-x;
+}
 @keyframes wait {
   from { clip-path: inset(0 22px 0 0); }
   to { clip-path: inset(0 0 0 0); }

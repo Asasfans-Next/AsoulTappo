@@ -255,6 +255,12 @@ ul {
 .cell.lit {
   filter: drop-shadow(0 1px 1px rgba(var(--shadow-rgb), 0.1)) drop-shadow(0 0 6px rgba(var(--c-500-rgb), 0.75));
 }
+:root[data-theme="circus"] .cell {
+  filter: drop-shadow(0 1px 1px rgba(var(--c-900-rgb), 0.14)) drop-shadow(0 6px 10px rgba(var(--c-900-rgb), 0.12));
+}
+:root[data-theme="circus"] .cell.lit {
+  filter: drop-shadow(0 1px 1px rgba(var(--c-900-rgb), 0.16)) drop-shadow(0 0 7px color-mix(in srgb, var(--c-700) 70%, transparent));
+}
 .cell.live {
   rotate: 0deg;
   translate: none;

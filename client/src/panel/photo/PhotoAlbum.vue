@@ -265,6 +265,19 @@ h4 small.full b {
   --paper: 1;
   color: var(--ink-3);
 }
+:root[data-theme="circus"] .bar i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .sleeve {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent), 0 1px 2px rgba(var(--c-900-rgb), 0.14), 0 6px 14px -8px rgba(var(--c-900-rgb), 0.4);
+}
+:root[data-theme="circus"] .sleeve:focus-visible {
+  outline-color: var(--c-700);
+}
+:root[data-theme="circus"] .mark {
+  box-shadow: 0 0 0 1.5px var(--surface), 0 2px 4px rgba(var(--c-900-rgb), 0.25);
+}
 @container panel (max-width: 760px) {
   .row {
     grid-template-columns: repeat(4, minmax(0, 1fr));

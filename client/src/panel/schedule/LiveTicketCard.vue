@@ -870,4 +870,43 @@ onBeforeUnmount(() => {
     justify-content: flex-start;
   }
 }
+:root[data-theme="circus"] .ticket-wrap {
+  filter:
+    drop-shadow(0 1px 2px rgba(var(--c-900-rgb), 0.08))
+    drop-shadow(0 6px 14px rgba(var(--c-900-rgb), 0.12));
+}
+:root[data-theme="circus"] .ticket-paper {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .ticket-wrap.live .ticket-paper {
+  background: linear-gradient(90deg, var(--c-100) 0, var(--surface) var(--x));
+  box-shadow: inset 0 0 0 1px var(--c-700);
+}
+:root[data-theme="circus"] .perf {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+}
+:root[data-theme="circus"] .ticket-wrap.live .perf {
+  background: radial-gradient(circle, var(--c-700) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+}
+:root[data-theme="circus"] .status-tag.pre-live {
+  --tag-bg: var(--velvet);
+  --tag-fg: var(--surface);
+}
+:root[data-theme="circus"] .kept {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .kept.made b {
+  color: var(--c-700);
+}
+:root[data-theme="circus"] .owed {
+  border-color: var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .owed:hover,
+:root[data-theme="circus"] .owed:focus-visible {
+  border-color: var(--c-700);
+}
+:root[data-theme="circus"] .follow-key.on :deep(path) {
+  fill: var(--c-700);
+  stroke: var(--c-800);
+}
 </style>

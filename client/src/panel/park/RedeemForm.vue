@@ -224,6 +224,9 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   --paper: 0;
   box-shadow: 0 0 0 2px var(--ink), 0 6px 14px -8px rgba(var(--c-900-rgb), 0.25);
 }
+:root[data-theme="circus"] .code:focus {
+  background: var(--surface);
+}
 .code-wrap.invalid .code:not(:focus) {
   box-shadow: 0 0 0 1.5px var(--c-700), var(--shadow-paper);
 }

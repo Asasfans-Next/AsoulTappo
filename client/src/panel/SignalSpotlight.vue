@@ -374,6 +374,12 @@ const seizeShown = computed(() => seize.value >= 0);
 :root[data-theme="aulos"] .sheet:not(.dark) .lineup li :deep(.skin-art) {
   background: var(--c-300);
 }
+:root[data-theme="circus"] .sheet:not(.dark) {
+  box-shadow:
+    inset 0 0 0 1px var(--rose-gold-edge),
+    0 2px 4px rgba(var(--c-900-rgb), 0.1),
+    0 24px 48px -20px rgba(var(--c-900-rgb), 0.42);
+}
 .lit .lineup li :deep(.figure) {
   filter: brightness(0) drop-shadow(0 0 1px #ff9646) drop-shadow(0 0 1px #ff9646) drop-shadow(0 0 10px rgb(255 120 40 / 0.6));
   animation: flicker 1.1s steps(1, end) infinite;

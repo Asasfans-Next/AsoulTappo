@@ -1985,4 +1985,62 @@ onBeforeUnmount(() => {
     font-size: var(--fs-number);
   }
 }
+:root[data-theme="circus"] .cal-key {
+  --key-lip: var(--c-900);
+}
+:root[data-theme="circus"] .day-cell.today:not(.selected),
+:root[data-theme="circus"] .week-cell.today:not(.selected) {
+  background: var(--c-100);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .day-cell.selected,
+:root[data-theme="circus"] .week-cell.selected {
+  background: var(--velvet);
+  box-shadow: 0 2px 0 var(--c-900), inset 0 1px 0 var(--rose-gold-edge);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .week-cell.selected .week-wd {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .day-cell.selected .follow-pip,
+:root[data-theme="circus"] .week-cell.selected .follow-pip,
+:root[data-theme="circus"] .day-cell.selected .dots > .day-ticket {
+  background: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .day-cell.checked::before {
+  --fold: var(--c-700);
+}
+:root[data-theme="circus"] .day-cell.selected.checked::before {
+  --fold: var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .day-cell.due {
+  background: var(--velvet-band);
+  box-shadow: 0 var(--lip) 0 var(--c-900), 0 0 0 0 rgba(var(--c-900-rgb), 0);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .day-cell.due::before {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .day-cell.due .day-num {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .day-cell.due:hover {
+  background: linear-gradient(180deg, var(--c-700), var(--velvet));
+}
+:root[data-theme="circus"] .dots > .day-ticket {
+  background: var(--c-700);
+}
+:root[data-theme="circus"] .today-tag {
+  --tag-bg: var(--velvet);
+  --tag-fg: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .agenda-tools .mode-tabs :deep(small),
+:root[data-theme="circus"] .tool-badge {
+  background: var(--c-700);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .follow-chip.on :deep(path) {
+  fill: currentColor;
+}
 </style>

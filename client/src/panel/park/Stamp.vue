@@ -82,4 +82,14 @@ const style = computed(() => {
 .stamp.calm {
   transition: none;
 }
+:root[data-theme="circus"] .stamp:not(.empty) {
+  background: radial-gradient(circle at var(--ink-at, 38% 34%), var(--c-700) 0%, var(--velvet) 56%, var(--c-900) 100%);
+}
+:root[data-theme="circus"] .stamp.empty.next {
+  border-color: var(--c-700);
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--c-700) 18%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);
+}
 </style>

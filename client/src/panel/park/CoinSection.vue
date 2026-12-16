@@ -841,6 +841,42 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   font: 800 11px/1 var(--font-latin);
   color: #fff;
 }
+:root[data-theme="circus"] .pack:hover:not(:disabled) {
+  --face: var(--surface);
+  --lip: var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .pack.primary:not(:disabled) {
+  --face: linear-gradient(180deg, var(--c-700), var(--velvet));
+  --face-inset: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-ink) 45%, transparent);
+  --lip: var(--c-900);
+  --lip-shadow: 0 5px 12px -4px rgba(var(--c-900-rgb), 0.5);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .pack.primary:hover:not(:disabled) {
+  --face: linear-gradient(180deg, color-mix(in oklab, var(--c-700) 82%, var(--surface)), var(--c-700));
+  --lip: var(--c-900);
+}
+:root[data-theme="circus"] .pack.primary:not(:disabled) .pack-cost {
+  background: color-mix(in srgb, var(--rose-gold-ink) 20%, transparent);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .pack.primary:not(:disabled) .pack-cost svg {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .pack-cost svg {
+  color: var(--coral-ink);
+}
+:root[data-theme="circus"] .reward.imminent {
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 var(--surface),
+    0 0 0 2px var(--c-700),
+    0 0 12px color-mix(in srgb, var(--c-700) 45%, transparent);
+}
+:root[data-theme="circus"] .reward b {
+  background: var(--velvet);
+  color: var(--surface);
+}
 /* How many stamps on the card, with lifetime total in tooltip. */
 .count {
   display: flex;
@@ -1012,6 +1048,9 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   background: linear-gradient(90deg, var(--c-500), var(--c-600));
   --paper: 0;
   color: var(--ground-ink, currentColor);
+}
+:root[data-theme="circus"] .badge-bar i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
 }
 
 /* ---- The question before a buy: the pack against its price, then the two keys */

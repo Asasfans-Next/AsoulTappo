@@ -177,6 +177,23 @@ function choose(version: PerformanceDTO) {
 :root[data-theme="aulos"] .edge-2 {
   background: #222126;
 }
+/* Circus admission ticket edges tucked behind the front ticket: warm ivory with velvet stub and rose-gold hairline. */
+:root[data-theme="circus"] .edge {
+  box-shadow:
+    inset 0 0 0 1px var(--rose-gold-edge),
+    0 1px 1px rgba(var(--c-900-rgb), 0.14),
+    0 4px 8px rgba(var(--c-900-rgb), 0.12);
+}
+:root[data-theme="circus"] .edge-1 {
+  background:
+    linear-gradient(to left, var(--velvet) 0 72px, transparent 72px),
+    var(--surface);
+}
+:root[data-theme="circus"] .edge-2 {
+  background:
+    linear-gradient(to left, var(--c-900) 0 72px, transparent 72px),
+    var(--c-100);
+}
 .deck.clickable:hover .edge-1 {
   transform: translateY(8px) scaleX(0.975) rotate(1.4deg);
 }

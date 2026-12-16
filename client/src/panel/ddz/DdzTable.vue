@@ -944,6 +944,14 @@ onBeforeUnmount(() => {
   background: var(--rose-gold-ink);
   opacity: 0.2;
 }
+:root[data-theme="circus"] .mat::before {
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, var(--rose-gold-ink) 38%, transparent),
+    inset 0 -2px 0 rgba(var(--c-900-rgb), 0.4),
+    inset 0 0 0 10px var(--c-900),
+    inset 0 0 0 11.5px color-mix(in srgb, var(--rose-gold-edge) 60%, transparent),
+    inset 0 6px 10px 10px rgba(var(--c-900-rgb), 0.35);
+}
 :root[data-brand="aulos"] .mat::after {
   -webkit-mask: var(--scan-lines), radial-gradient(120% 100% at 100% 0, #000 10%, transparent 55%);
   mask: var(--scan-lines), radial-gradient(120% 100% at 100% 0, #000 10%, transparent 55%);
@@ -1445,4 +1453,87 @@ onBeforeUnmount(() => {
 
 .leave-note { margin: 0 0 18px; font-size: var(--fs-body); line-height: 1.6; color: var(--ink-2); }
 .confirm { display: flex; justify-content: flex-end; gap: 10px; }
+:root[data-theme="circus"] .ended {
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--c-900), 0 10px 20px -8px rgba(var(--c-900-rgb), 0.55);
+}
+:root[data-theme="circus"] .tally {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 4px 10px -5px rgba(var(--c-900-rgb), 0.5);
+}
+:root[data-theme="circus"] .price :deep(svg) { color: var(--coral-ink); }
+:root[data-theme="circus"] .said {
+  background: color-mix(in srgb, var(--rose-gold-ink) 20%, var(--velvet));
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .said.bid {
+  background: var(--surface);
+  color: var(--coral-ink);
+  box-shadow: 0 3px 0 var(--c-900);
+}
+:root[data-theme="circus"] .stamp {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2.5px var(--c-700), 0 5px 12px -5px rgba(var(--c-900-rgb), 0.55);
+}
+:root[data-theme="circus"] .stamp::before { border-color: var(--c-700); }
+:root[data-theme="circus"] .count.few b,
+:root[data-theme="circus"] .held-count {
+  background: var(--surface);
+  box-shadow: 0 0 0 2.5px var(--c-700), 0 5px 10px -4px rgba(var(--c-900-rgb), 0.55);
+}
+:root[data-theme="circus"] .timer.hurry {
+  background: var(--c-700);
+  box-shadow: inset 0 0 0 2px var(--rose-gold-edge), 0 3px 0 var(--c-900), 0 7px 10px -4px rgba(var(--c-900-rgb), 0.5);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .worn.turn,
+:root[data-theme="circus"] .me .worn.turn {
+  box-shadow: 0 0 0 3px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .worn .ui-tag.lord {
+  --tag-bg: var(--c-700);
+  --tag-fg: var(--surface);
+  box-shadow: 0 0 0 2px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .pill.turn {
+  box-shadow: 0 0 0 3px var(--rose-gold-edge), 0 5px 12px -5px rgba(var(--c-900-rgb), 0.5);
+}
+:root[data-theme="circus"] .pill.lord {
+  background: var(--c-700);
+  color: var(--surface);
+  box-shadow: 0 0 0 2px var(--rose-gold-edge), 0 5px 12px -5px rgba(var(--c-900-rgb), 0.5);
+}
+:root[data-theme="circus"] .pill.lord.turn {
+  box-shadow: 0 0 0 2px var(--rose-gold-edge), 0 0 0 5px var(--c-900), 0 5px 12px -5px rgba(var(--c-900-rgb), 0.5);
+}
+:root[data-theme="circus"] .pill.lord > i {
+  box-shadow: 0 0 0 1.5px var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .clock {
+  background: color-mix(in srgb, var(--rose-gold-ink) 22%, transparent);
+}
+:root[data-theme="circus"] .clock i {
+  background: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .clock.wide i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .held.up .face,
+:root[data-theme="circus"] .held.fresh .face {
+  box-shadow: 0 0 0 1px rgba(var(--c-900-rgb), 0.14), 0 -4px 0 var(--rose-gold-edge), 0 13px 20px -5px color-mix(in srgb, var(--rose-gold-edge) 72%, transparent),
+    -3px 3px 6px -2px rgba(var(--c-900-rgb), 0.35);
+}
+:root[data-theme="circus"] .me .pill.turn {
+  box-shadow: 0 0 0 3px var(--c-700), 0 5px 12px -5px rgba(var(--shadow-rgb), 0.3);
+}
+:root[data-theme="circus"] .me .pill.lord {
+  box-shadow: 0 0 0 2px var(--rose-gold-edge), 0 5px 12px -5px rgba(var(--shadow-rgb), 0.3);
+}
+:root[data-theme="circus"] .me .pill.lord.turn {
+  box-shadow: 0 0 0 2px var(--rose-gold-edge), 0 0 0 5px var(--c-700), 0 5px 12px -5px rgba(var(--shadow-rgb), 0.3);
+}
+:root[data-theme="circus"] .keys .primary kbd {
+  background: color-mix(in srgb, var(--rose-gold-ink) 22%, transparent);
+  color: var(--rose-gold-ink);
+}
 </style>

@@ -102,4 +102,11 @@ h4 > i {
   background: linear-gradient(160deg, var(--gold-soft), #fff 34%, var(--gold-soft) 78%, var(--gold));
   --paper: 0;
 }
+:root[data-theme="circus"] .sleeve {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent), 0 1px 2px rgba(var(--c-900-rgb), 0.14), 0 6px 14px -8px rgba(var(--c-900-rgb), 0.4);
+}
+:root[data-theme="circus"] .sleeve:focus-visible {
+  outline-color: var(--c-700);
+}
 </style>

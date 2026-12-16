@@ -522,6 +522,12 @@ onBeforeUnmount(() => {
   transform-origin: 0 50%;
   animation: tick 6s linear both;
 }
+:root[data-theme="circus"] .lineup .mini.on {
+  box-shadow: 0 0 0 2px var(--c-700);
+}
+:root[data-theme="circus"] .tick {
+  background: var(--c-700);
+}
 /* Without a lineup the clock runs unseen. */
 .tick.clock {
   left: 0;

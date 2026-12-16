@@ -145,6 +145,7 @@ dt { color: var(--ink-3); } dd { margin: 0; font-weight: 700; }
 .random-btn { flex: none; padding: 0 12px; border: 1.5px solid transparent; }
 .random-btn.active:not(:disabled) { --key-top: var(--c-100); --paper: 1; --key-bottom: var(--c-200); --key-lip: var(--c-500); border-color: var(--c-500); color: var(--coral-ink); }
 .random-btn.active:hover:not(:disabled) { --key-top: var(--c-50); --paper: 1; --key-bottom: var(--c-100); }
+:root[data-theme="circus"] .random-btn.active:not(:disabled) { --key-lip: var(--c-700); border-color: var(--rose-gold-edge); }
 .equip { align-self: stretch; margin-top: auto; }
 @container panel (max-width: 660px) { .skin-detail { grid-template-columns: minmax(0, 1fr); gap: 20px; } .portrait { width: min(100%, 260px); justify-self: center; } }
 </style>

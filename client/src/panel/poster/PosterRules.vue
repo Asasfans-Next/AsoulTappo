@@ -109,6 +109,9 @@ tbody tr:last-child td {
   background: var(--c-500);
   --paper: 0;
 }
+:root[data-theme="circus"] .sure .swatch {
+  background: var(--c-700);
+}
 /* Where the poster stands now. */
 tr.on {
   background: linear-gradient(90deg, var(--c-100), transparent 80%);

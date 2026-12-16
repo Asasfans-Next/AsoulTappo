@@ -483,6 +483,13 @@ function fireEmote(key: string) {
 :root[data-theme="aulos"] .stage-light {
   background: radial-gradient(ellipse 50% 60% at 50% 46%, rgb(255 190 150 / 0.16), rgb(255 190 150 / 0) 100%);
 }
+:root[data-theme="circus"] .stage-bg {
+  background: linear-gradient(180deg, var(--c-100), var(--c-200));
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .stage-light {
+  background: radial-gradient(ellipse 50% 60% at 50% 46%, color-mix(in srgb, var(--surface) 82%, transparent), transparent 100%);
+}
 .stage-floor {
   position: absolute;
   left: 50%;
@@ -769,6 +776,25 @@ function fireEmote(key: string) {
   background: rgba(255, 255, 255, 0.85);
   --paper: 0;
   box-shadow: 0 2px 0 var(--c-200);
+}
+:root[data-theme="circus"] .dropping .sq-slot:not(.filled) {
+  outline-color: var(--c-700);
+}
+:root[data-theme="circus"] .dropping .sq-slot:not(.filled) .slot-no {
+  color: var(--c-700);
+}
+:root[data-theme="circus"] .rand-mini.on:not(:disabled) {
+  --key-top: var(--c-700);
+  --key-bottom: var(--velvet);
+  --key-lip: var(--c-900);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .rand-mini.on:hover:not(:disabled) {
+  --key-top: color-mix(in oklab, var(--c-700) 82%, var(--surface));
+  --key-bottom: var(--c-700);
+}
+:root[data-theme="circus"] .pet-well::after {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 .pet-svg {
   position: relative;

@@ -263,6 +263,16 @@ function send() {
 :root[data-theme="aulos"] .strip::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
 :root[data-theme="aulos"] .strip::after { background: var(--night-band-dots); opacity: 0.2; }
 :root[data-theme="circus"] .strip::after { background: var(--rose-gold-ink); opacity: 0.2; }
+:root[data-theme="circus"] .strip::before { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent); }
+:root[data-theme="circus"] .strip h3 { text-shadow: 0 2px 0 var(--c-900); }
+:root[data-theme="circus"] .stake .icon,
+:root[data-theme="circus"] .stake .waiting { color: var(--coral-ink); }
+:root[data-theme="circus"] .stake.primary:not(:disabled) { color: var(--surface); text-shadow: 0 1px 0 var(--c-900); }
+:root[data-theme="circus"] .stake.primary:not(:disabled) .icon,
+:root[data-theme="circus"] .stake.primary:not(:disabled) .waiting { color: var(--rose-gold-ink); }
+:root[data-theme="circus"] .member .face { box-shadow: 0 0 0 2px var(--surface); }
+:root[data-theme="circus"] .member .tick { background: var(--velvet); color: var(--surface); }
+:root[data-theme="circus"] .fixed .icon { color: var(--coral-ink); }
 :root[data-theme="aulos"] .strip h3 { text-shadow: 0 2px 0 #000; }
 /* The full Aulos look: scan lines instead of the dots. */
 :root[data-brand="aulos"] .strip::after {

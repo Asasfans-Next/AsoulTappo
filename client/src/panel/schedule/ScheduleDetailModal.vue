@@ -496,4 +496,12 @@ onBeforeUnmount(() => {
 .follow-key.on {
   color: var(--coral-ink);
 }
+:root[data-theme="circus"] .status-tag.pre-live {
+  --tag-bg: var(--velvet);
+  --tag-fg: var(--surface);
+}
+:root[data-theme="circus"] .follow-key.on :deep(path) {
+  fill: var(--c-700);
+  stroke: var(--c-800);
+}
 </style>

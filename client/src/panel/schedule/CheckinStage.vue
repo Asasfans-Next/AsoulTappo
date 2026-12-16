@@ -520,7 +520,7 @@ onBeforeUnmount(() => {
   background-position: 0 var(--pad-t);
   background-size: 100% var(--head-h);
   background-repeat: no-repeat;
-  background-color: #19181D;
+  background-color: var(--velvet);
   --paper: 1;
 }
 :root[data-theme="aulos"] .head-layer::after {
@@ -1272,5 +1272,46 @@ onBeforeUnmount(() => {
   left: 6px;
   top: 4px;
   font-size: var(--fs-caption);
+}
+:root[data-theme="circus"] .stat svg {
+  color: var(--c-700);
+}
+:root[data-theme="circus"] .days .today {
+  border-color: var(--c-700);
+}
+:root[data-theme="circus"] .tile .num,
+:root[data-theme="circus"] .front .num {
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface);
+}
+:root[data-theme="circus"] .front {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 12px 26px -14px rgba(var(--c-900-rgb), 0.35);
+}
+:root[data-theme="circus"] .frame-rose {
+  --tile-face: linear-gradient(180deg, var(--surface), var(--c-100));
+}
+:root[data-theme="circus"] .back {
+  background: var(--velvet-band);
+  box-shadow: 0 var(--lip) 0 var(--c-900), 0 7px 16px -5px rgba(var(--c-900-rgb), 0.55);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .back .rule {
+  box-shadow: inset 0 0 0 1.5px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .back .num,
+:root[data-theme="circus"] .back b {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .back .mark {
+  background: var(--rose-gold);
+}
+:root[data-theme="circus"] .card.open:hover .back {
+  background: linear-gradient(180deg, var(--c-700), var(--velvet));
+}
+:root[data-theme="circus"] .turn .front::after {
+  background: var(--surface);
+}
+:root[data-theme="circus"] .nav-key {
+  --key-lip: var(--c-900);
 }
 </style>

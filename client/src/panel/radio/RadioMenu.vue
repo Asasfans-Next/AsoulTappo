@@ -101,6 +101,9 @@ function onListKey(e: KeyboardEvent) {
   border-radius: var(--radius-m);
   box-shadow: 0 10px 28px rgba(var(--shadow-rgb), 0.18), 0 2px 6px rgba(var(--shadow-rgb), 0.08);
 }
+:root[data-theme="circus"] .radio-menu {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 10px 28px rgba(var(--c-900-rgb), 0.18), 0 2px 6px rgba(var(--c-900-rgb), 0.08);
+}
 .title { margin: 4px 8px 6px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
 .item {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px;

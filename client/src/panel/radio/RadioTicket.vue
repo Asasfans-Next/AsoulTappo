@@ -2,7 +2,9 @@
 // A ticket of the radio, lying on its side: the face with what was sung where (the kind of recording, the title, the
 // members), a perforation, and the stub with the date in large figures. A real object: white paper on the default look;
 // on the dark looks, where white glares, graphite printed in coral, lit faintly from a corner and along its top edge as
-// the night bands are (tokens.css). With a seed it slants a little and is set straight under the pointer. The default slot adds to the face; the `stub` slot replaces the date.
+// the night bands are (tokens.css); on the circus look, a warm-ivory admission ticket with a velvet stub, rose-gold
+// lettering, perforation and hairline. With a seed it slants a little and is set straight under the pointer. The default
+// slot adds to the face; the `stub` slot replaces the date.
 import { computed } from "vue";
 import CoverCard from "./CoverCard.vue";
 import { radioTilt } from "./tilt";
@@ -82,6 +84,42 @@ const tilt = computed(() => (props.seed == null ? "0deg" : radioTilt(props.seed)
 }
 :root[data-theme="aulos"] .stub {
   background: rgb(255 255 255 / 0.03);
+}
+:root[data-theme="circus"] .radio-ticket {
+  background:
+    radial-gradient(140% 90% at 0 0, color-mix(in srgb, var(--c-100) 55%, transparent), transparent 62%),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+  filter: drop-shadow(0 1px 1px rgba(var(--c-900-rgb), 0.14)) drop-shadow(0 6px 10px rgba(var(--c-900-rgb), 0.12));
+}
+:root[data-theme="circus"] .kind {
+  background: var(--c-100);
+  color: var(--coral-ink);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .perf {
+  z-index: 1;
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+}
+:root[data-theme="circus"] .stub {
+  background: var(--velvet-band);
+  --paper: 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  box-shadow:
+    inset 0 1px 0 var(--rose-gold-edge),
+    inset 0 -1px 0 var(--rose-gold-edge),
+    inset -1px 0 0 var(--rose-gold-edge),
+    var(--velvet-band-rim);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .day {
+  background: var(--rose-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme="circus"] .year {
+  color: var(--rose-gold-ink);
 }
 .radio-ticket.tilted {
   rotate: var(--tilt);

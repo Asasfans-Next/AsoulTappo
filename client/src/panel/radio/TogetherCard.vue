@@ -96,6 +96,7 @@ function pickSongs() {
 .what > span { font-size: 12px; color: var(--ink-3); }
 .bar { height: 4px; margin-top: 4px; border-radius: 2px; background: var(--c-100); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--c-500); transition: width 1s linear; }
+:root[data-theme="circus"] .bar i { background: var(--velvet); }
 .times { display: flex; justify-content: space-between; font: 700 11px/1 var(--font-latin); color: var(--ink-3); }
 .by { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 64px; }
 .by small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink-2); }

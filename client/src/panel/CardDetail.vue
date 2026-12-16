@@ -343,6 +343,31 @@ function togglePlay() {
   --key-bottom: var(--c-500);
   color: #fff;
 }
+:root[data-theme="circus"] .controls .ui-btn,
+:root[data-theme="circus"] .controls .ui-btn[aria-pressed]:not(:disabled) {
+  --key-top: color-mix(in srgb, var(--surface) 88%, transparent);
+  --key-bottom: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 60%, transparent);
+}
+:root[data-theme="circus"] .controls .ui-btn:hover:not(:disabled) {
+  --key-top: var(--surface);
+  --key-bottom: var(--surface);
+}
+:root[data-theme="circus"] .faces {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 60%, transparent);
+}
+:root[data-theme="circus"] .controls .faces .ui-btn,
+:root[data-theme="circus"] .faces .ui-btn[aria-pressed]:not(:disabled) {
+  --key-top: transparent;
+  --key-bottom: transparent;
+  box-shadow: none;
+}
+:root[data-theme="circus"] .faces .ui-btn[aria-pressed="true"]:not(:disabled) {
+  --key-top: var(--velvet);
+  --key-bottom: var(--velvet);
+  color: var(--surface);
+}
 /* The leaning holo card: its lean is written inline, the shadow lifts it off the sheet. */
 .art.leaning {
   box-shadow: 0 18px 34px -18px rgba(var(--shadow-rgb), 0.5);

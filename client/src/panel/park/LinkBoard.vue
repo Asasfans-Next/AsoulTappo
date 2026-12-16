@@ -350,6 +350,26 @@ watch(() => props.flip, flipIn, { flush: "post" });
 :root[data-theme="aulos"] .tile {
   background: linear-gradient(180deg, var(--key-white-lit) 55%, var(--key-white));
 }
+:root[data-theme="circus"] .tile {
+  background: linear-gradient(180deg, var(--surface) 55%, var(--c-50));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent),
+    inset 0 -2px 0 rgba(var(--c-900-rgb), 0.06),
+    0 1px 2px rgba(var(--c-900-rgb), 0.14),
+    0 4px 9px -5px rgba(var(--c-900-rgb), 0.34);
+}
+:root[data-theme="circus"] .tile.on {
+  box-shadow:
+    0 0 0 3px var(--c-700),
+    0 0 0 5px color-mix(in srgb, var(--c-700) 24%, transparent),
+    0 8px 14px -5px rgba(var(--c-900-rgb), 0.38);
+}
+:root[data-theme="circus"] .tile.hint:not(.on) {
+  box-shadow:
+    0 0 0 2px var(--rose-gold-edge),
+    0 0 12px 1px color-mix(in srgb, var(--c-700) 45%, transparent),
+    0 4px 9px -5px rgba(var(--c-900-rgb), 0.32);
+}
 .tile img {
   width: 92%;
   height: 92%;
@@ -504,5 +524,14 @@ watch(() => props.flip, flipIn, { flush: "post" });
 }
 .calm .cell:hover .tile:not(.on) {
   inset: 0;
+}
+:root[data-theme="circus"] .lines .under {
+  stroke: var(--surface);
+}
+:root[data-theme="circus"] .lines .over {
+  stroke: var(--c-700);
+}
+:root[data-theme="circus"] .calm .tile.hint:not(.on) {
+  outline-color: var(--c-700);
 }
 </style>

@@ -146,6 +146,13 @@ const needs = (hit: number) => [0, 1, 2].map((j) => j >= 3 - hit);
   --paper: 0;
   box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(var(--c-900-rgb), 0.08);
 }
+:root[data-theme="circus"] .pool-head small {
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+}
+:root[data-theme="circus"] .tiers li {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent), 0 1px 2px rgba(var(--c-900-rgb), 0.1);
+}
 .tier-head {
   display: flex;
   align-items: center;

@@ -326,6 +326,13 @@ const swap = computed(() => {
   color: var(--c-800);
   fill: rgba(255, 255, 255, 0.42);
 }
+:root[data-theme="circus"] .cells i.on {
+  background: var(--velvet);
+}
+:root[data-theme="circus"] .main:not(:disabled) .act-cost svg {
+  color: var(--rose-gold-ink);
+  fill: color-mix(in srgb, var(--rose-gold-ink) 35%, transparent);
+}
 .side-keys {
   flex: none;
   display: flex;

@@ -44,4 +44,7 @@ li {
 li::marker {
   color: var(--c-500);
 }
+:root[data-theme="circus"] li::marker {
+  color: var(--c-700);
+}
 </style>

@@ -815,6 +815,42 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff);
   animation: burst-fly 720ms var(--ease-out) 260ms both;
 }
+:root[data-theme="circus"] .today .tile {
+  outline-color: var(--c-700);
+}
+:root[data-theme="circus"] .tile .num {
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface);
+}
+:root[data-theme="circus"] .tile.frame-rose {
+  --tile-face: linear-gradient(180deg, var(--surface), var(--c-100));
+}
+:root[data-theme="circus"] .collage.stand img {
+  filter: drop-shadow(1.5px 0 0 var(--surface)) drop-shadow(-1.5px 0 0 var(--surface)) drop-shadow(0 -1.5px 0 var(--surface));
+}
+:root[data-theme="circus"] .back {
+  background: var(--velvet-band);
+  box-shadow: 0 3px 0 var(--c-900), 0 7px 16px -5px rgba(var(--c-900-rgb), 0.55);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .back .rule {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .back .num,
+:root[data-theme="circus"] .back b {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .back .mark {
+  background: var(--rose-gold);
+}
+:root[data-theme="circus"] .card.open:hover .back {
+  background: linear-gradient(180deg, var(--c-700), var(--velvet));
+}
+:root[data-theme="circus"] .card.open:active .back {
+  box-shadow: 0 0 0 var(--c-900), 0 7px 16px -5px rgba(var(--c-900-rgb), 0.55);
+}
+:root[data-theme="circus"] .turn .front::after {
+  background: var(--surface);
+}
 
 /*
  * Every step names the same functions in the same order, so the angle itself is interpolated.
@@ -912,5 +948,10 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
     --gap: 6px;
     grid-auto-rows: minmax(54px, 1fr);
   }
+}
+:root[data-theme="circus"] .amount:not(.dark, .gold, .light) {
+  /* The circus tags have no fill; this one sits over the sticker, so it keeps the paper under its figure. */
+  --tag-bg: var(--surface);
+  --paper: 1;
 }
 </style>

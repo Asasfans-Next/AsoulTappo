@@ -368,6 +368,10 @@ button.c-row:focus-visible {
   outline: 2px solid var(--c-500);
   outline-offset: 1px;
 }
+:root[data-theme="circus"] button.c-row:focus-visible,
+:root[data-theme="circus"] .group:focus-visible {
+  outline-color: var(--c-700);
+}
 .who {
   display: flex;
   align-items: center;

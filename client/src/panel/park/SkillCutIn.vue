@@ -123,6 +123,22 @@ const delay = computed(() => `${-Math.min(0.98, Math.max(0, props.at ?? 0)) * pr
     linear-gradient(90deg, transparent 42%, #000 84%);
   mask-composite: intersect;
 }
+:root[data-theme="circus"] .band {
+  background: var(--velvet-band);
+  color: var(--on-ink);
+  box-shadow:
+    inset 0 calc(var(--cu) * 0.075) 0 var(--rose-gold-edge),
+    inset 0 calc(var(--cu) * -0.075) 0 var(--rose-gold-edge),
+    0 0 0 max(1.5px, calc(var(--cu) * 0.025)) rgba(var(--c-900-rgb), 0.25),
+    0 calc(var(--cu) * 0.12) calc(var(--cu) * 0.34) rgba(var(--c-900-rgb), 0.45);
+}
+:root[data-theme="circus"] .band::before {
+  background: color-mix(in srgb, var(--rose-gold-ink) 38%, transparent);
+}
+:root[data-theme="circus"] .band::after {
+  background: var(--rose-gold-ink);
+  opacity: 0.2;
+}
 
 /* A diagonal foil highlight sweeping across the ribbon as the sticker lands. */
 .sheen {

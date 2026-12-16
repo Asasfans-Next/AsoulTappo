@@ -189,6 +189,17 @@ onMounted(() => {
   opacity: 1;
   box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.38);
 }
+:root[data-theme="circus"] .cube {
+  background: linear-gradient(180deg, var(--surface) 36%, var(--c-50));
+  box-shadow:
+    inset 0 1px 0 var(--surface),
+    inset 0 0 0 max(1px, calc(var(--s) * 0.038)) var(--rose-gold-edge),
+    var(--die-shadow, 0 max(2px, calc(var(--s) * 0.06)) 0 var(--c-400),
+      0 calc(var(--s) * 0.1) calc(var(--s) * 0.16) calc(var(--s) * -0.05) rgba(var(--c-900-rgb), 0.4));
+}
+:root[data-theme="circus"] .tinted .pips i {
+  background: var(--surface);
+}
 .f2 i:nth-child(1) { grid-area: 1 / 1; }
 .f2 i:nth-child(2) { grid-area: 3 / 3; }
 .f3 i:nth-child(1) { grid-area: 1 / 1; }

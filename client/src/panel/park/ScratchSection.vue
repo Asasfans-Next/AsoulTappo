@@ -1018,6 +1018,46 @@ watch(() => status.value?.player, (player, was) => {
 .premium .stub::after {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.58) 1.25px, transparent 1.75px) 0 50% / 7.5px 3px repeat-x;
 }
+:root[data-theme="circus"] .paper {
+  background: linear-gradient(
+    180deg,
+    var(--c-700) 0%,
+    var(--c-700) var(--notch),
+    var(--velvet) var(--notch),
+    var(--c-900) 100%
+  );
+  color: var(--on-ink);
+}
+:root[data-theme="circus"] .premium .paper {
+  background: linear-gradient(
+    180deg,
+    var(--velvet) 0%,
+    var(--c-800) var(--notch),
+    var(--c-900) var(--notch),
+    var(--c-900) 100%
+  );
+}
+:root[data-theme="circus"] .paper::before {
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, var(--rose-gold-ink) 50%, transparent),
+    inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .paper::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 72%, transparent);
+}
+:root[data-theme="circus"] .stub {
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .stub .price {
+  background: color-mix(in srgb, var(--rose-gold-ink) 18%, transparent);
+  color: var(--rose-gold-ink);
+}
+:root[data-theme="circus"] .stub-mark {
+  background: var(--rose-gold);
+}
+:root[data-theme="circus"] .stub::after {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.25px, transparent 1.75px) 0 50% / 7.5px 3px repeat-x;
+}
 .stub-mark {
   flex: none;
   width: 56px;
@@ -1324,6 +1364,11 @@ watch(() => status.value?.player, (player, was) => {
   --paper: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 5px 14px -4px rgba(var(--c-500-rgb), 0.65);
   color: var(--ink);
+}
+:root[data-theme="circus"] .result.coral {
+  background: linear-gradient(180deg, var(--c-700), var(--velvet));
+  box-shadow: inset 0 1px 0 var(--rose-gold-edge), 0 5px 14px -4px rgba(var(--c-900-rgb), 0.55);
+  color: var(--surface);
 }
 .result.dark {
   background: var(--grad-deep);

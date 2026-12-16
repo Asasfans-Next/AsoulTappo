@@ -213,6 +213,16 @@ function onKey(e: KeyboardEvent) {
 }
 :root[data-theme="aulos"] .cell.l2 { background: var(--c-600); }
 :root[data-theme="aulos"] .cell.l4 { background: var(--c-400); }
+/* On the circus look the five steps deepen into the tent red and velvet ramp. */
+:root[data-theme="circus"] .cell.l0 { background: var(--c-100); }
+:root[data-theme="circus"] .cell.l1 { background: var(--c-300); }
+:root[data-theme="circus"] .cell.l2 { background: var(--c-500); }
+:root[data-theme="circus"] .cell.l3 { background: var(--c-700); }
+:root[data-theme="circus"] .cell.l4 { background: var(--c-800); }
+:root[data-theme="circus"] .tip { box-shadow: inset 0 0 0 1px var(--rose-gold-edge); }
+:root[data-theme="circus"] .dots {
+  background: radial-gradient(circle 3px, var(--c-700) 96%, transparent) 0 0 / 11px 6px repeat-x;
+}
 .grid .cell:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;

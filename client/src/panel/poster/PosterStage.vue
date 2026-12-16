@@ -188,6 +188,9 @@ h3 {
   --paper: 0;
   transition: width var(--dur-base) var(--ease-out);
 }
+:root[data-theme="circus"] .bar > i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
 .calm .bar > i {
   transition: none;
 }

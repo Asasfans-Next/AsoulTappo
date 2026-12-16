@@ -1293,6 +1293,39 @@ function openReplay(id: number) {
 .ticket.won .coin {
   color: var(--ink);
 }
+:root[data-theme="circus"] .runner-pool > i {
+  background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .skill {
+  background: var(--velvet);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .kind-mine {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+}
+:root[data-theme="circus"] .pool > i {
+  background: var(--c-700);
+}
+:root[data-theme="circus"] .ticket-paper {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .ticket .perf {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+}
+:root[data-theme="circus"] .ticket.won .ticket-paper {
+  background: var(--velvet-band);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .ticket.won .perf {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 5px repeat-y;
+}
+:root[data-theme="circus"] .ticket.won b {
+  color: var(--surface);
+}
+:root[data-theme="circus"] .ticket.won small,
+:root[data-theme="circus"] .ticket.won .coin {
+  color: var(--rose-gold-ink);
+}
 .last-net {
   display: inline-flex;
   align-items: center;

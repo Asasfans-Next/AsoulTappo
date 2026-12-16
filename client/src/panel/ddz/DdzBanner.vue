@@ -186,6 +186,12 @@ const waited = useWaited(() => queued.value?.since);
 :root[data-theme="aulos"] .banner::before { box-shadow: inset 0 0 0 1.5px rgb(255 178 122 / 0.26); }
 :root[data-theme="aulos"] .banner::after { background: var(--night-band-dots); opacity: 0.2; }
 :root[data-theme="circus"] .banner::after { background: var(--rose-gold-ink); opacity: 0.2; }
+:root[data-theme="circus"] .banner::before { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent); }
+:root[data-theme="circus"] .title h4 { text-shadow: 0 2px 0 var(--c-900); }
+:root[data-theme="circus"] .ui-btn.white { --key-lip: var(--c-900); color: var(--c-800); }
+:root[data-theme="circus"] .acts .ui-btn:disabled { --key-top: color-mix(in srgb, var(--rose-gold-ink) 14%, transparent); --key-bottom: color-mix(in srgb, var(--rose-gold-ink) 14%, transparent); color: color-mix(in srgb, var(--rose-gold-ink) 72%, transparent); }
+:root[data-theme="circus"] .clock { background: color-mix(in srgb, var(--rose-gold-ink) 20%, transparent); }
+:root[data-theme="circus"] .clock i { background: var(--rose-gold-ink); }
 :root[data-theme="aulos"] .title h4 { text-shadow: 0 2px 0 #000; }
 /* The full Aulos look: scan lines instead of the dots (ui/tokens.css). */
 :root[data-brand="aulos"] .banner::after {

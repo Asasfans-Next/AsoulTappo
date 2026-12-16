@@ -333,7 +333,7 @@ button.art-box {
 :root[data-theme="circus"] .art-box.bare,
 :root[data-theme="circus"] .art-box.sweep {
   background:
-    radial-gradient(circle, rgb(255 178 122 / 0.22) 1.1px, transparent 1.5px) 0 0 / 14px 14px,
+    radial-gradient(circle, color-mix(in srgb, var(--rose-gold-ink) 22%, transparent) 1.1px, transparent 1.5px) 0 0 / 14px 14px,
     var(--velvet-band);
   --paper: 1;
 }

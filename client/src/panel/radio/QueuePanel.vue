@@ -162,6 +162,11 @@ function requester(id: string) {
   width: 320px; display: flex; flex-direction: column; background: var(--surface); --paper: 1; color: var(--ink);
   box-shadow: -10px 0 28px -18px rgba(var(--shadow-rgb), 0.5);
 }
+:root[data-theme="circus"] .queue {
+  box-shadow: inset 1px 0 0 var(--rose-gold-edge), -10px 0 28px -18px rgba(var(--c-900-rgb), 0.35);
+}
+:root[data-theme="circus"] .row:focus-visible { outline-color: var(--rose-gold-edge); }
+:root[data-theme="circus"] .row.drop { box-shadow: inset 0 2px 0 var(--c-700); }
 .head { display: flex; align-items: center; gap: 6px; padding: 14px 12px 8px 18px; }
 .head h3 { margin: 0 auto 0 0; font-size: var(--fs-number); font-weight: 800; }
 .ui-btn.key { width: 28px; padding: 0; }

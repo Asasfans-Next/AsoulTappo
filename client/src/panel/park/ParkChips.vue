@@ -243,6 +243,10 @@ function toLottery() {
   white-space: nowrap;
   animation: pop-in 1100ms var(--ease-out) both;
 }
+:root[data-theme="circus"] .pop {
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 2px 6px -2px rgba(var(--c-900-rgb), 0.25);
+}
 .calm .pot,
 .calm .pot::before {
   transition: none;

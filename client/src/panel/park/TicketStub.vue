@@ -89,4 +89,15 @@ withDefaults(defineProps<{ side?: "left" | "right"; size?: "s" | "m" | "l" }>(),
   color: var(--ink);
   white-space: nowrap;
 }
+:root[data-theme="circus"] .paper {
+  background: linear-gradient(90deg, var(--velvet) var(--x), var(--surface) var(--x));
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .right .paper {
+  background: linear-gradient(90deg, var(--surface) var(--x), var(--velvet) var(--x));
+}
+:root[data-theme="circus"] .perf {
+  z-index: 1;
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.2px, transparent 1.6px) 50% 0 / 3px 6px repeat-y;
+}
 </style>

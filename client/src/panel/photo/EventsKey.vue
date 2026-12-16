@@ -52,4 +52,8 @@ const emit = defineEmits<{ open: [] }>();
 .on-poster .fresh {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--poster-dark, #150d2e) 70%, transparent), 0 0 8px rgb(255 255 255 / 0.5);
 }
+:root[data-theme="circus"] .fresh {
+  background: var(--c-700);
+  box-shadow: 0 0 0 2px var(--surface);
+}
 </style>

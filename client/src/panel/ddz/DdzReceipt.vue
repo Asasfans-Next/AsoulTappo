@@ -192,4 +192,15 @@ const amount = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).
   from { opacity: 0; scale: 2.4; }
   60% { opacity: 0.9; scale: 0.92; }
 }
+:root[data-theme="circus"] .face {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+:root[data-theme="circus"] .seal {
+  box-shadow: inset 0 0 0 3px var(--c-700);
+  color: var(--c-700);
+}
+:root[data-theme="circus"] .seal::before {
+  border-color: var(--c-700);
+}
 </style>

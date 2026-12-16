@@ -144,4 +144,27 @@ button.face:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .chip::before { content: ""; position: absolute; inset: 1px; border-radius: 50%; border: 2px dashed var(--c-300); }
 .bare .chip { box-shadow: 0 0 0 2px #fff; }
 .tag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root[data-theme="circus"] .face {
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--surface), 0 4px 10px -3px rgba(var(--c-900-rgb), 0.5);
+}
+:root[data-theme="circus"] .bare .face {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+:root[data-theme="circus"] .ticked .face::after {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+:root[data-theme="circus"] .tag :deep(svg) {
+  color: var(--coral-ink);
+}
+:root[data-theme="circus"] .chip {
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--surface), 0 4px 10px -3px rgba(var(--c-900-rgb), 0.5);
+}
+:root[data-theme="circus"] .chip::before {
+  border-color: var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .bare .chip {
+  box-shadow: 0 0 0 2px var(--surface);
+}
 </style>
