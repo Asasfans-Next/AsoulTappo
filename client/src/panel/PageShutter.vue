@@ -5,12 +5,14 @@
 // bright line that shrinks to nothing; the next page's title comes up split in colour for two frames, and the screen
 // opens from that line onto the page.
 // Under the circus look a theatre curtain (CurtainStage.vue) closes over the page, then is hauled open on the next one.
-import { nextTick, onBeforeUnmount, ref } from "vue";
+// Whatever the look, a page that brings its own opening over the whole panel (`away`: a pool's film, PV or key visual)
+// takes over from the turn: the shutter is gone at once rather than opening over it.
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { currentTheme } from "../stores/uiTheme";
 import { EASE_IN_OUT as EASE } from "../ui/motion";
 import CurtainStage from "./CurtainStage.vue";
 
-defineProps<{ title: string; label: string }>();
+const props = defineProps<{ title: string; label: string; away?: boolean }>();
 
 const LEFT = "translateX(-112%)";
 const HOME = "translateX(0)";
@@ -116,6 +118,7 @@ let held: Animation[] = [];
 const take = ref(0);
 let revealing = false;
 let rewound = false;
+let covering = false;
 
 const show = (visible: boolean) => {
   if (root.value) root.value.style.visibility = visible ? "visible" : "hidden";
@@ -148,18 +151,41 @@ async function cover() {
   show(true);
   turn.value = pickTurn();
   freezeDrawn();
-  if (turn.value === "curtain") {
-    held = [];
-    await curtain.value?.cover(CURTAIN_COVER_MS);
-    return;
+  covering = true;
+  try {
+    if (turn.value === "curtain") {
+      held = [];
+      await curtain.value?.cover(CURTAIN_COVER_MS);
+      return;
+    }
+    held = turn.value === "channel" ? channelOff() : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
+    await settled(held);
+  } finally {
+    covering = false;
   }
-  held = turn.value === "channel" ? channelOff() : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
-  await settled(held);
 }
+
+/** Out of the way at once, the page uncovered, for an opening that has taken over from the turn. A turn still closing,
+ *  or sent back for another page, leaves the page the opening was on: it goes its way. */
+function aside() {
+  if (covering || rewound) return;
+  show(false);
+  curtain.value?.clear();
+  held.forEach((a) => a.finish());
+}
+watch(() => props.away, (on) => { if (on) aside(); });
 
 /** Resolves true when rewind() sent the bands back, which leaves the page covered again. */
 async function reveal(opening: boolean): Promise<boolean> {
   const { revealMs, lagMs } = opening ? OPEN : TURN;
+  if (props.away) {
+    rewound = false;
+    aside();
+    held.forEach((a) => a.cancel());
+    held = [];
+    thaw();
+    return false;
+  }
   if (turn.value === "curtain") {
     if (await curtain.value?.reveal(opening ? CURTAIN_OPEN_MS : CURTAIN_TURN_MS)) return true;
     show(false);

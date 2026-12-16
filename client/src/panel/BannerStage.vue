@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
   // next page would open with no body and no sidebar.
   if (filming.value) {
     ground.film = false;
-    ground.whole = false;
+    ground.whole = ground.opening = false;
   }
   openingEnd();
   window.clearTimeout(quakeTimer);
@@ -1018,7 +1018,7 @@ function openStart() {
 }
 watch([developReady, wide], ([ready, w]) => { if (ready && w) openStart(); else toPage(true); }, { immediate: true });
 // The sidebar, the balance and the action bar go out of the way meanwhile (MainPanel.vue, ResonancePage.vue).
-watch([whole, filming, there], ([w, f, t]) => { ground.whole = (w || f) && t; }, { immediate: true });
+watch([whole, filming, there], ([w, f, t]) => { ground.whole = ground.opening = (w || f) && t; }, { immediate: true });
 // The film is up at once: the page is gone in the same frame, and comes back as the film pushes into the stage.
 watch([filming, there], ([f, t]) => { ground.film = f && t; }, { immediate: true });
 
@@ -1048,7 +1048,7 @@ watch([circusLook, there], ([c, t], [wasC]) => {
 // The window's keys turn light over it, once it has come out of the paper.
 watch([wide, night, there, developing], ([w, n, t, d]) => { ground.banner = (w || n) && t && !d; }, { immediate: true });
 onBeforeUnmount(() => {
-  if (whole.value || filming.value) ground.whole = false;
+  if (whole.value || filming.value) ground.whole = ground.opening = false;
   if (filming.value) ground.film = false;
   if (staged.value) ground.aulos = false;
   if (circusLook.value) {

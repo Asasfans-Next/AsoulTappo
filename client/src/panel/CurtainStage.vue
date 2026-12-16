@@ -111,12 +111,31 @@ function rewind() {
   if (finish && move === "open") dir = -1;
 }
 
+/** Gone at once, open and drawn off the stage, whatever was running ended as if opened; one sent back stays as it is. */
+function clear() {
+  if (finish && dir < 0) return;
+  halt();
+  const done = finish;
+  finish = null;
+  move = "open";
+  t = 1;
+  dir = 1;
+  shut = false;
+  const cv = canvas.value;
+  if (cv) {
+    cv.getContext("2d")?.setTransform(1, 0, 0, 1, 0, 0);
+    cv.getContext("2d")?.clearRect(0, 0, cv.width, cv.height);
+  }
+  if (words.value) words.value.style.opacity = "0";
+  done?.(false);
+}
+
 onBeforeUnmount(() => {
   halt();
   finish = null;
 });
 
-defineExpose({ hold, cover, reveal, rewind });
+defineExpose({ hold, cover, reveal, rewind, clear });
 </script>
 
 <template>

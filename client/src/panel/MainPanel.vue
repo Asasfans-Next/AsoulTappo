@@ -520,7 +520,7 @@ function badgeOf(id: Page): number {
         </main>
       </div>
 
-      <PageShutter ref="shutter" :title="nextNav.en" :label="nextNav.label" />
+      <PageShutter ref="shutter" :title="nextNav.en" :label="nextNav.label" :away="ground.opening" />
 
       <aside class="side" :inert="ground.whole">
         <div
