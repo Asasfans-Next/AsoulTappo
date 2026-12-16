@@ -655,6 +655,34 @@ function badgeOf(id: Page): number {
     transparent 100%
   );
 }
+/* Inside the circus tent: wedges of the roof's canvas, pink-red and mint in turn, run out from above the page's top
+ * centre and fade into the parchment; flags strung along the top. Both keep off the picture pages. */
+:root[data-brand="circus"] .face:not(.aulos):not(.dark):not(.whole):not(.film) .page-ground::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 180deg at calc(50% + var(--side-w) / 2) -70px,
+    transparent 0 4.6deg,
+    rgb(158 36 48 / 0.09) 5deg 9.6deg,
+    transparent 10deg 14.6deg,
+    rgb(47 138 128 / 0.1) 15deg 19.6deg,
+    transparent 20deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 80% 95% at calc(50% + var(--side-w) / 2) 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
+  mask-image: radial-gradient(ellipse 80% 95% at calc(50% + var(--side-w) / 2) 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
+}
+:root[data-brand="circus"] .face:not(.aulos):not(.dark):not(.whole):not(.film) .topbar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 44px auto 0;
+  height: 40px;
+  pointer-events: none;
+  /* Whole swags only, stopping short of the window keys. */
+  background: url("../assets/brand/bunting-circus.svg") 0 0 / 240px 40px round no-repeat;
+}
 /* The drag handle: the shard balance (with the park's coins and jackpot on the park page) and the window keys sit on its right. */
 .topbar {
   position: relative;
@@ -711,6 +739,9 @@ function badgeOf(id: Page): number {
 :root[data-brand="circus"] .face:not(.aulos) .wallet {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge), var(--shadow-paper);
+}
+:root[data-brand="circus"] .face:not(.aulos) .wallet {
+  color: var(--circus-teal);
 }
 .wallet b {
   min-width: 2ch;
@@ -1107,6 +1138,10 @@ nav button.on .nav-label {
 }
 @keyframes disc-turn {
   to { rotate: 1turn; }
+}
+:root[data-brand="circus"] .face:not(.aulos) nav button:not(.on) .pip {
+  background: var(--circus-mint);
+  color: var(--circus-teal-ink);
 }
 nav button.on .pip {
   background: var(--c-500);

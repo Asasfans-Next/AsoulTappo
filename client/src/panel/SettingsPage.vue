@@ -1012,6 +1012,18 @@ async function exportLogFile() {
   background: var(--c-500);
   --paper: 0;
 }
+/* The profile card wears the same scalloped roof as the sheets below it (ui/tokens.css). */
+:root[data-theme="circus"] .profile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9px;
+  pointer-events: none;
+  background: var(--awning);
+}
+:root[data-theme="circus"] .portrait::before {
+  background: var(--circus-mint);
+}
 .bust {
   position: absolute;
   inset: 0;

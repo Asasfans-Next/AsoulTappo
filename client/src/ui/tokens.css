@@ -290,6 +290,17 @@
   --rose-gold: linear-gradient(180deg, #FFF3EA 0%, #F8D3BD 36%, #E0A387 58%, #F5C8AD 78%, #FFF0E4 100%);
   --rose-gold-ink: #F6C9AE;
   --rose-gold-edge: #E2A98C;
+  /* The costumes' colours: the drum hat's mint, the ribbons' pink and the drum rim's butter gold. */
+  --circus-pink: #EC9C91;
+  --circus-butter: #EFBF62;
+  --circus-mint: #A6DACF;
+  --circus-teal: #2F8A80;
+  --circus-teal-ink: #14534C;
+  /* The carousel hat's scalloped tent roof, a background for a 9px strip along a sheet's top edge. */
+  --awning:
+    linear-gradient(var(--velvet), var(--velvet)) 0 0 / 100% 2px no-repeat,
+    radial-gradient(circle at 50% 0, var(--velvet-lit) 0 6.4px, transparent 7.1px) 0 2px / 28px 7px repeat-x,
+    radial-gradient(circle at 50% 0, var(--circus-pink) 0 6.4px, transparent 7.1px) 14px 2px / 28px 7px repeat-x;
   --bulbs: radial-gradient(circle, #FFF8E8 0 2px, rgb(255 214 150 / 0.55) 2.6px, transparent 4.6px) 0 50% / 16px 10px repeat-x;
 }
 
@@ -1090,6 +1101,16 @@
 }
 .ui-group > * + * {
   border-top: 1px solid var(--c-100);
+}
+/* The circus look: a paper sheet wears the carousel hat's scalloped tent roof along its top edge. */
+:root[data-theme="circus"] .ui-group.ui-frame::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: 9px;
+  pointer-events: none;
+  background: var(--awning);
 }
 .ui-row {
   display: flex;
