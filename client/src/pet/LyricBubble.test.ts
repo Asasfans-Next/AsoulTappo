@@ -50,7 +50,7 @@ it("lets the mouse through with click-through on", async () => {
   lyricMenu.open = true;
   settings.clickThrough = true;
   const html = await render();
-  expect(html).toMatch(/class="passive bubble"/);
+  expect(html).toMatch(/class="passive bubble[ "]/);
   expect(html).not.toContain("data-hit");
   expect(html).toMatch(/<button[^>]*class="line"[^>]*disabled/);
 });
