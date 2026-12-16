@@ -1197,6 +1197,94 @@ onDeactivated(() => {
   fill: currentColor;
 }
 
+/* The circus look: the board lies under the tent's roof with its flags strung over the strip and its paper bar under the
+ * carousel hat's scallops, and a single draw's band is the stage's velvet, as the spotlight's (RevealSpotlight.vue). */
+:root[data-brand="circus"] .reveal:not(.night) .board {
+  isolation: isolate;
+}
+:root[data-brand="circus"] .reveal:not(.night) .board::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 180deg at 50% -70px,
+    transparent 0 4.6deg,
+    rgb(158 36 48 / 0.09) 5deg 9.6deg,
+    transparent 10deg 14.6deg,
+    rgb(47 138 128 / 0.1) 15deg 19.6deg,
+    transparent 20deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 80% 95% at 50% 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
+  mask-image: radial-gradient(ellipse 80% 95% at 50% 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
+}
+:root[data-brand="circus"] .reveal:not(.night) .head {
+  position: relative;
+  isolation: isolate;
+}
+:root[data-brand="circus"] .reveal:not(.night) .head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 44px auto 0;
+  height: 40px;
+  pointer-events: none;
+  background: url("../assets/brand/bunting-circus.svg") 0 0 / 240px 40px round no-repeat;
+}
+:root[data-brand="circus"] .reveal:not(.night) .foot {
+  position: relative;
+}
+:root[data-brand="circus"] .reveal:not(.night) .foot::before {
+  content: "";
+  position: absolute;
+  inset: 0 20px auto;
+  height: 9px;
+  pointer-events: none;
+  background: var(--awning);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-holo) {
+  background:
+    radial-gradient(ellipse 36% 90% at 30% 58%, color-mix(in srgb, var(--tone-glow, transparent) 80%, transparent), transparent 72%),
+    var(--velvet-band);
+  box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-band::before,
+:root[data-brand="circus"] .reveal:not(.night) .solo-band::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-band::before {
+  top: 0;
+  height: 18px;
+  background:
+    linear-gradient(var(--rose-gold-edge), var(--rose-gold-edge)) 0 0 / 100% 2px no-repeat,
+    radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
+    radial-gradient(circle at 50% 0, var(--circus-pink) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 24px 0 / 48px 100% repeat-x;
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-band::after {
+  bottom: 7px;
+  height: 10px;
+  background: var(--bulbs);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-holo) {
+  /* Lower than on the flat band, clear of the valance. */
+  translate: 0 -10px;
+  color: var(--velvet-ink);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-holo) .solo-word {
+  color: var(--rose-gold-ink);
+  text-shadow: 0 3px 0 rgb(48 4 12 / 0.6), 0 0 22px rgb(246 201 174 / 0.45);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-legendary):not(.tone-limited):not(.tone-holo) .solo-kind {
+  --tag-bg: var(--rose-gold);
+  --tag-fg: var(--velvet);
+  --paper: 0;
+}
+
 /* A single draw's band and facts in the night, as the spotlight's (RevealSpotlight.vue .spot.night). */
 .reveal.night .solo-band {
   background:

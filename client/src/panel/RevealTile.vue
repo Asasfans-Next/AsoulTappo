@@ -557,6 +557,16 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   box-shadow: 0 0 0 3px #fff, 0 10px 18px -10px rgba(var(--shadow-rgb), 0.5);
   transition: box-shadow var(--dur-base) var(--ease-out);
 }
+/* The circus look stands a skin on the tent's velvet, rimmed in rose gold, its member's colour lit under the desk. */
+:root[data-brand="circus"] .tile:not(.night) .plate {
+  background:
+    radial-gradient(ellipse 90% 56% at 50% 100%, color-mix(in srgb, var(--tone-glow) 80%, transparent), transparent 74%),
+    linear-gradient(180deg, #8f1d27, #5e0f19);
+  box-shadow: 0 0 0 3px var(--rose-gold-edge), 0 10px 18px -10px rgba(var(--shadow-rgb), 0.5);
+}
+:root[data-brand="circus"] .tile.open:not(.night):not(.calm):is(:hover, :focus-visible) .plate {
+  box-shadow: 0 0 0 3px var(--rose-gold-ink), 0 16px 26px -12px rgba(var(--shadow-rgb), 0.56);
+}
 .bust {
   display: block;
   width: 112%;

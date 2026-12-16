@@ -701,10 +701,7 @@ defineExpose({ close, requestClose, stepForm });
   --to: 38deg;
   --sway: -5deg;
 }
-/* Under the lights the band's top lies in the tent's shade, and the lights stand in for the turning rays. */
-:root[data-brand="circus"] .spot.skin:not(.night) .band {
-  background: linear-gradient(180deg, rgb(70 10 20 / 0.2), transparent 50%), var(--tone-fill);
-}
+/* For a skin the lights stand in for the turning rays. */
 :root[data-brand="circus"] .spot.skin:not(.night) .spot-rays {
   display: none;
 }
@@ -733,6 +730,96 @@ defineExpose({ close, requestClose, stepForm });
   width: min(50cqw, 520px);
   height: 58px;
   background: radial-gradient(ellipse at center, rgb(255 248 236 / 0.9) 0%, rgb(255 228 200 / 0.4) 46%, transparent 74%);
+}
+/*
+ * The circus look shows every result on the tent's stage: the band is its velvet under a scalloped valance, edged in rose
+ * gold, with a row of marquee bulbs along its foot, and the drawn one's tone glows where the art lands. Words are rose
+ * gold and warm ivory. A holo version keeps its own spectrum for its band and word.
+ */
+:root[data-brand="circus"] .spot:not(.night) .veil {
+  background: color-mix(in srgb, var(--velvet) 20%, color-mix(in srgb, var(--c-50) 92%, transparent));
+}
+:root[data-brand="circus"] .spot:not(.night):not(.tone-holo) .band {
+  background:
+    radial-gradient(ellipse 40% 92% at 27% 60%, color-mix(in srgb, var(--tone-glow) 80%, transparent), transparent 72%),
+    var(--velvet-band);
+  box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
+}
+:root[data-brand="circus"] .spot.big:not(.night):not(.tone-holo) .band {
+  box-shadow:
+    0 0 0 4px var(--rose-gold-edge),
+    0 0 38px 8px color-mix(in srgb, var(--tone-glow) 70%, transparent),
+    0 24px 48px -20px rgb(60 6 14 / 0.7);
+}
+:root[data-brand="circus"] .spot:not(.night) .band::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 18px;
+  z-index: 1;
+  background:
+    linear-gradient(var(--rose-gold-edge), var(--rose-gold-edge)) 0 0 / 100% 2px no-repeat,
+    radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
+    radial-gradient(circle at 50% 0, var(--circus-pink) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 24px 0 / 48px 100% repeat-x;
+}
+:root[data-brand="circus"] .spot:not(.night) .band::after {
+  left: 0;
+  right: 0;
+  bottom: 7px;
+  height: 10px;
+  background: var(--bulbs);
+}
+:root[data-brand="circus"] .spot:not(.night) .flash {
+  background: #fff3e6;
+}
+:root[data-brand="circus"] .spot:not(.night) .spot-rays i {
+  background: repeating-conic-gradient(rgb(255 228 200 / 0.55) 0 4.5deg, transparent 4.5deg 18deg);
+}
+:root[data-brand="circus"] .spot:not(.night) .ring {
+  box-shadow: 0 0 0 3px var(--rose-gold-ink), 0 0 30px 6px var(--tone-glow), inset 0 0 30px 6px var(--tone-glow);
+}
+:root[data-brand="circus"] .spot:not(.night) .ring-outer {
+  box-shadow: 0 0 0 2px var(--circus-butter), 0 0 38px 8px color-mix(in srgb, var(--circus-butter) 60%, transparent);
+}
+:root[data-brand="circus"] .spot:not(.night) .burst svg,
+:root[data-brand="circus"] .spot:not(.night) .spark {
+  fill: #ffe3b0;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--circus-butter) 90%, transparent));
+}
+:root[data-brand="circus"] .spot:not(.night):not(.tone-holo) .facts {
+  color: var(--velvet-ink);
+}
+:root[data-brand="circus"] .spot:not(.night):not(.tone-holo) .word {
+  color: var(--rose-gold-ink);
+  text-shadow: 0 3px 0 rgb(48 4 12 / 0.6), 0 0 22px rgb(246 201 174 / 0.45);
+}
+:root[data-brand="circus"] .spot:not(.night):not(.big):not(.tone-limited):not(.tone-holo) .kind {
+  --tag-bg: var(--rose-gold);
+  --tag-fg: var(--velvet);
+  --paper: 0;
+}
+:root[data-brand="circus"] .spot:not(.night) .form-pill {
+  --key-top: var(--velvet-lit);
+  --key-bottom: #8a1a26;
+  --key-lip: #4e0d16;
+  box-shadow: 0 var(--key-lip-h) 0 var(--key-lip), inset 0 1px 0 rgb(255 214 170 / 0.45), 0 4px 10px -4px rgb(40 4 10 / 0.7);
+  color: var(--velvet-ink);
+}
+:root[data-brand="circus"] .spot:not(.night) .form-pill.on {
+  --key-top: #fffcf7;
+  --key-bottom: #fbf0e3;
+  --key-lip: #e8c6ac;
+  box-shadow: 0 0 0 1.5px var(--rose-gold-edge), 0 var(--key-lip-h) 0 var(--key-lip), 0 4px 10px -4px rgb(40 4 10 / 0.7);
+  color: var(--velvet);
+}
+:root[data-brand="circus"] .spot:not(.night) .form-mini {
+  background: rgb(255 243 230 / 0.88);
+}
+/* A skin in flight keeps the plate its tile has (RevealTile.vue). */
+:root[data-brand="circus"] .spot:not(.night) .plate {
+  background:
+    radial-gradient(ellipse 90% 56% at 50% 100%, color-mix(in srgb, var(--tone-glow) 80%, transparent), transparent 74%),
+    linear-gradient(180deg, #8f1d27, #5e0f19);
 }
 .ring {
   position: absolute;
