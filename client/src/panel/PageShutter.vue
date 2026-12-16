@@ -4,11 +4,11 @@
 // Under the Aulos look a page turn is a change of channel instead: the page goes out like an old screen, squeezed to a
 // bright line that shrinks to nothing; the next page's title comes up split in colour for two frames, and the screen
 // opens from that line onto the page.
-// Under the circus look two velvet curtains close from the left and right edges to meet along a 1px rose-gold seam,
-// then pull back apart to uncover the next page.
+// Under the circus look a theatre curtain (CurtainStage.vue) closes over the page, then is hauled open on the next one.
 import { nextTick, onBeforeUnmount, ref } from "vue";
 import { currentTheme } from "../stores/uiTheme";
 import { EASE_IN_OUT as EASE } from "../ui/motion";
+import CurtainStage from "./CurtainStage.vue";
 
 defineProps<{ title: string; label: string }>();
 
@@ -24,10 +24,7 @@ const root = ref<HTMLElement>();
 const under = ref<HTMLElement>();
 const over = ref<HTMLElement>();
 const line = ref<HTMLElement>();
-const curtainL = ref<HTMLElement>();
-const curtainR = ref<HTMLElement>();
-const curtainSeam = ref<HTMLElement>();
-const curtainTitle = ref<HTMLElement>();
+const curtain = ref<InstanceType<typeof CurtainStage>>();
 
 // ---- the Aulos channel change
 const channel = () => currentTheme() === "aulos";
@@ -84,57 +81,10 @@ function channelOn(opening: boolean): Animation[] {
 
 // ---- the circus velvet curtain
 const circus = () => currentTheme() === "circus";
-const CURTAIN_LEFT = "translateX(-102%)";
-const CURTAIN_RIGHT = "translateX(102%)";
-const CURTAIN_COVER_MS = 320;
-const CURTAIN_OPEN_MS = 340;
-const CURTAIN_TURN_MS = 380;
+const CURTAIN_COVER_MS = 340;
+const CURTAIN_OPEN_MS = 620;
+const CURTAIN_TURN_MS = 560;
 
-function curtainHold(): Animation[] {
-  return [
-    curtainL.value!.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }),
-    curtainR.value!.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }),
-    curtainSeam.value!.animate([{ opacity: 1, transform: "translateX(-0.5px) scaleY(1)" }], { duration: 0, fill: "forwards" }),
-    curtainTitle.value!.animate([{ opacity: 1 }], { duration: 0, fill: "forwards" }),
-  ];
-}
-function curtainCover(): Animation[] {
-  return [
-    curtainL.value!.animate([{ transform: CURTAIN_LEFT }, { transform: HOME }],
-      { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
-    curtainR.value!.animate([{ transform: CURTAIN_RIGHT }, { transform: HOME }],
-      { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
-    curtainSeam.value!.animate([
-      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.35)" },
-      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.35)", offset: 0.72 },
-      { opacity: 1, transform: "translateX(-0.5px) scaleY(1)" },
-    ], { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
-    curtainTitle.value!.animate([
-      { opacity: 0 },
-      { opacity: 0, offset: 0.55 },
-      { opacity: 1 },
-    ], { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
-  ];
-}
-function curtainReveal(opening: boolean): Animation[] {
-  const duration = opening ? CURTAIN_OPEN_MS : CURTAIN_TURN_MS;
-  return [
-    curtainL.value!.animate([{ transform: HOME }, { transform: CURTAIN_LEFT }],
-      { duration, easing: EASE, fill: "both" }),
-    curtainR.value!.animate([{ transform: HOME }, { transform: CURTAIN_RIGHT }],
-      { duration, easing: EASE, fill: "both" }),
-    curtainSeam.value!.animate([
-      { opacity: 1, transform: "translateX(-0.5px) scaleY(1)" },
-      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.6)", offset: 0.24 },
-      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.6)" },
-    ], { duration, easing: EASE, fill: "both" }),
-    curtainTitle.value!.animate([
-      { opacity: 1 },
-      { opacity: 0, offset: 0.34 },
-      { opacity: 0 },
-    ], { duration, easing: EASE, fill: "both" }),
-  ];
-}
 /** The way the current turn goes, picked when it covers: a pool that brings its own look may change the look while the
  *  page is covered, and the turn still opens the way it closed. */
 type Turn = "sweep" | "channel" | "curtain";
@@ -183,11 +133,14 @@ function hold() {
   show(true);
   turn.value = pickTurn();
   freezeDrawn();
+  if (turn.value === "curtain") {
+    held = [];
+    void nextTick(() => curtain.value?.hold());
+    return;
+  }
   held = turn.value === "channel"
     ? [over.value!.animate([{ transform: HOME, clipPath: SHUT_SLIT }], { duration: 0, fill: "forwards" })]
-    : turn.value === "curtain"
-      ? curtainHold()
-      : [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
+    : [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
 }
 
 async function cover() {
@@ -195,23 +148,26 @@ async function cover() {
   show(true);
   turn.value = pickTurn();
   freezeDrawn();
-  held = turn.value === "channel"
-    ? channelOff()
-    : turn.value === "curtain"
-      ? curtainCover()
-      : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
+  if (turn.value === "curtain") {
+    held = [];
+    await curtain.value?.cover(CURTAIN_COVER_MS);
+    return;
+  }
+  held = turn.value === "channel" ? channelOff() : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
   await settled(held);
 }
 
 /** Resolves true when rewind() sent the bands back, which leaves the page covered again. */
 async function reveal(opening: boolean): Promise<boolean> {
   const { revealMs, lagMs } = opening ? OPEN : TURN;
+  if (turn.value === "curtain") {
+    if (await curtain.value?.reveal(opening ? CURTAIN_OPEN_MS : CURTAIN_TURN_MS)) return true;
+    show(false);
+    thaw();
+    return false;
+  }
   const previous = held;
-  held = turn.value === "channel"
-    ? channelOn(opening)
-    : turn.value === "curtain"
-      ? curtainReveal(opening)
-      : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
+  held = turn.value === "channel" ? channelOn(opening) : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
   previous.forEach((a) => a.cancel());
   revealing = true;
   rewound = false;
@@ -226,6 +182,10 @@ async function reveal(opening: boolean): Promise<boolean> {
 }
 
 function rewind() {
+  if (turn.value === "curtain") {
+    curtain.value?.rewind();
+    return;
+  }
   if (!revealing || rewound) return;
   rewound = true;
   held.forEach((a) => a.reverse());
@@ -247,13 +207,12 @@ defineExpose({ hold, cover, reveal, rewind });
       </span>
     </div>
     <div class="curtains">
-      <div ref="curtainL" class="curtain curtain-l"></div>
-      <div ref="curtainR" class="curtain curtain-r"></div>
-      <i ref="curtainSeam" class="curtain-seam"></i>
-      <span ref="curtainTitle" class="curtain-title">
-        <b>{{ title }}</b>
-        <small>{{ label }}</small>
-      </span>
+      <CurtainStage ref="curtain">
+        <span class="curtain-title">
+          <b>{{ title }}</b>
+          <small>{{ label }}</small>
+        </span>
+      </CurtainStage>
     </div>
   </div>
 </template>
@@ -343,7 +302,7 @@ defineExpose({ hold, cover, reveal, rewind });
 :root[data-theme="aulos"] .title small {
   color: var(--ink-paper-2);
 }
-/* The circus look: velvet curtains meet at the page's centre along a 1px rose-gold seam. */
+/* The circus look: a theatre curtain over the page. */
 .curtains {
   display: none;
   position: absolute;
@@ -359,42 +318,6 @@ defineExpose({ hold, cover, reveal, rewind });
 .curtain-turn .curtains {
   display: block;
 }
-.curtain {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50%;
-  background: var(--velvet-band);
-  will-change: transform;
-}
-.curtain-l {
-  left: 0;
-  transform: translateX(-102%);
-  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);
-}
-.curtain-r {
-  right: 0;
-  transform: translateX(102%);
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);
-}
-.curtain-seam {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  z-index: 2;
-  opacity: 0;
-  transform: translateX(-0.5px);
-  background: linear-gradient(
-    180deg,
-    transparent 4%,
-    var(--rose-gold-edge) 22%,
-    var(--velvet-ink) 50%,
-    var(--rose-gold-edge) 78%,
-    transparent 96%
-  );
-}
 .curtain-title {
   position: absolute;
   left: 50%;
@@ -405,7 +328,7 @@ defineExpose({ hold, cover, reveal, rewind });
   align-items: center;
   transform: translate(-50%, -50%);
   white-space: nowrap;
-  opacity: 0;
+  filter: drop-shadow(0 3px 0 rgb(30 2 8 / 0.5));
 }
 .curtain-title b {
   font: 800 112px/0.9 var(--font-latin);

@@ -2,12 +2,15 @@
 // The diagonal coral stage curtains, played for a draw: three pleats sweep across the scene with a
 // travelling silk gleam while the request runs, then peel away to the right to unveil the board.
 // They say nothing about the result; every tile is face down until it is turned. Over the Aulos pool (`night`) they are
-// of its stage's dark, seamed and lettered in its title's fire.
+// of its stage's dark, seamed and lettered in its title's fire. Under the circus look they are the theatre curtain
+// (CurtainStage.vue) instead, hauled open onto the board.
 import { onBeforeUnmount, ref } from "vue";
+import { currentTheme } from "../stores/uiTheme";
 import { EASE_IN_OUT } from "../ui/motion";
 import Icon from "../ui/Icon.vue";
+import CurtainStage from "./CurtainStage.vue";
 
-defineProps<{ count: number; night?: boolean }>();
+const props = defineProps<{ count: number; night?: boolean }>();
 
 const LEFT = "translateX(-115%)";
 const HOME = "translateX(0)";
@@ -18,13 +21,16 @@ const COVER_LAG_MS = 34;
 const LEAVE_LAG_MS = 38;
 const COVER_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const TITLE = [..."RESONANCE"];
-/** Top and bottom marquee bulb count under the circus look; hidden in all other looks. */
-const BULBS = 36;
+const CURTAIN_COVER_MS = 360;
+const CURTAIN_OPEN_MS = 820;
 
 const root = ref<HTMLElement>();
 const under = ref<HTMLElement>();
 const mid = ref<HTMLElement>();
 const over = ref<HTMLElement>();
+const curtain = ref<InstanceType<typeof CurtainStage>>();
+/** Whether this draw is opened by the theatre curtain, settled as it covers. */
+const theatre = ref(false);
 /** Bumped on every cover so the title's letters and silk gleam replay cleanly. */
 const take = ref(0);
 
@@ -46,14 +52,17 @@ function hold(list: Animation[]) {
 function cover(): Promise<void> {
   if (!root.value || !under.value || !mid.value || !over.value) return Promise.resolve();
   take.value += 1;
+  theatre.value = !props.night && currentTheme() === "circus";
   root.value.style.visibility = "visible";
+  if (theatre.value) return curtain.value?.cover(CURTAIN_COVER_MS) ?? Promise.resolve();
   return hold(slide([under.value, mid.value, over.value], LEFT, HOME, COVER_MS, COVER_LAG_MS, COVER_EASE));
 }
 
 /** Curtains peel away to the right in reverse pleat order, unveiling the board. */
 async function leave(): Promise<void> {
   if (!root.value || !under.value || !mid.value || !over.value) return;
-  await hold(slide([over.value, mid.value, under.value], HOME, RIGHT, LEAVE_MS, LEAVE_LAG_MS, EASE_IN_OUT));
+  if (theatre.value) await curtain.value?.reveal(CURTAIN_OPEN_MS);
+  else await hold(slide([over.value, mid.value, under.value], HOME, RIGHT, LEAVE_MS, LEAVE_LAG_MS, EASE_IN_OUT));
   // The page may have gone during the sweep (the panel closed).
   if (root.value) root.value.style.visibility = "hidden";
 }
@@ -64,17 +73,11 @@ defineExpose({ cover, leave });
 </script>
 
 <template>
-  <div ref="root" class="bands" :class="{ night }" aria-hidden="true">
+  <div ref="root" class="bands" :class="{ night, theatre }" aria-hidden="true">
     <div ref="under" class="band under"></div>
     <div ref="mid" class="band mid"></div>
     <div ref="over" class="band over">
       <i :key="`g-${take}`" class="gleam"></i>
-      <span :key="`bt-${take}`" class="bulbs bulbs-top">
-        <i v-for="n in BULBS" :key="n" :style="{ '--b': n - 1 }"></i>
-      </span>
-      <span :key="`bb-${take}`" class="bulbs bulbs-bot">
-        <i v-for="n in BULBS" :key="n" :style="{ '--b': n - 1 }"></i>
-      </span>
       <i class="seam-top"></i>
       <i class="seam-bot"></i>
       <span :key="take" class="title">
@@ -88,6 +91,18 @@ defineExpose({ cover, leave });
         </small>
       </span>
     </div>
+    <CurtainStage v-show="theatre" ref="curtain">
+      <span :key="`c-${take}`" class="title">
+        <b class="letters"><i v-for="(c, n) in TITLE" :key="n" :style="{ '--n': n }">{{ c }}</i></b>
+        <small class="sub">
+          <i class="rule"></i>
+          <Icon name="spark" :size="14" />
+          <span>共鸣 ×{{ count }}</span>
+          <Icon name="spark" :size="14" />
+          <i class="rule"></i>
+        </small>
+      </span>
+    </CurtainStage>
   </div>
 </template>
 
@@ -151,8 +166,6 @@ defineExpose({ cover, leave });
 }
 .seam-top { top: 20%; }
 .seam-bot { bottom: 20%; }
-.bulbs { display: none; }
-
 .title {
   position: absolute;
   z-index: 2;
@@ -239,70 +252,17 @@ defineExpose({ cover, leave });
   background: rgb(255 150 70 / 0.5);
 }
 
-/* Under the circus look (outside an Aulos pool draw): red velvet pleats lined with top and bottom marquee bulb rows
- * that chase left to right as the curtain enters, and rose-gold lettering. */
-:root[data-brand="circus"] .bands:not(.night) .under {
-  background: color-mix(in srgb, var(--velvet) 60%, #120205);
-  --paper: 0;
+.theatre .band {
+  display: none;
 }
-:root[data-brand="circus"] .bands:not(.night) .mid {
-  background: linear-gradient(108deg, color-mix(in srgb, var(--velvet) 82%, #180307), var(--velvet));
-  --paper: 0;
+/* The letters rise as the curtain comes to. */
+.theatre .letters i {
+  animation-delay: calc(220ms + var(--n) * 22ms);
 }
-:root[data-brand="circus"] .bands:not(.night) .over {
-  background: var(--velvet-band);
-  box-shadow: var(--velvet-band-rim);
+.theatre .sub {
+  animation-delay: 300ms;
 }
-:root[data-brand="circus"] .bands:not(.night) .gleam {
-  background-image: linear-gradient(
-    108deg,
-    transparent 32%,
-    rgb(255 214 178 / 0.08) 41%,
-    rgb(255 224 196 / 0.24) 48%,
-    rgb(255 214 178 / 0.07) 54%,
-    transparent 63%
-  );
-}
-:root[data-brand="circus"] .bands:not(.night) .seam-top,
-:root[data-brand="circus"] .bands:not(.night) .seam-bot {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--rose-gold-edge) 55%, transparent) 25%,
-    color-mix(in srgb, var(--rose-gold-edge) 55%, transparent) 75%,
-    transparent
-  );
-}
-:root[data-brand="circus"] .bands:not(.night) .bulbs {
-  position: absolute;
-  z-index: 1;
-  left: 11.5%;
-  right: 11.5%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 14px;
-}
-:root[data-brand="circus"] .bands:not(.night) .bulbs-top {
-  top: 12px;
-}
-:root[data-brand="circus"] .bands:not(.night) .bulbs-bot {
-  bottom: 12px;
-}
-:root[data-brand="circus"] .bands:not(.night) .bulbs i {
-  display: block;
-  flex: none;
-  width: 16px;
-  height: 10px;
-  background: var(--bulbs);
-  animation: bulb-on 110ms var(--ease-out) calc(56ms + var(--b) * 7ms) both;
-}
-:root[data-brand="circus"] .calm .bands:not(.night) .bulbs i,
-:root[data-brand="circus"] .bands.calm:not(.night) .bulbs i {
-  animation: none;
-  opacity: 1;
-  transform: none;
-}
+/* Under the circus look (outside an Aulos pool draw): the lettering in rose gold on the curtain. */
 :root[data-brand="circus"] .bands:not(.night) .letters {
   text-shadow: none;
   filter: drop-shadow(0 3px 0 rgb(30 2 8 / 0.45));
@@ -325,12 +285,6 @@ defineExpose({ cover, leave });
 }
 :root[data-brand="circus"] .bands:not(.night) .rule {
   background: color-mix(in srgb, var(--rose-gold-edge) 60%, transparent);
-}
-
-@keyframes bulb-on {
-  0% { opacity: 0.14; transform: scale(0.72); }
-  60% { opacity: 1; transform: scale(1.16); }
-  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes gleam-sweep {
