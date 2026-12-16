@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The player bar at the bottom of the radio page: the track on the left, the transport and the progress in the middle,
-// and four keys on the right (now playing, favorite, the shared lyrics controls and the queue). While
+// The player bar at the bottom of the radio page: the now-playing key and the track on the left, the transport and the progress in the middle,
+// and three keys on the right (favorite, the shared lyrics controls and the queue). While
 // listening together the song is the room's: the keys that would move it are off, and pausing only quiets this machine.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
@@ -84,6 +84,10 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 <template>
   <section v-if="track" class="player-bar" aria-label="电台播放器">
     <div class="left">
+      <button
+        type="button" class="ui-btn small ghost key" :class="{ on: radioLayers.nowPlaying }" title="正在播放" aria-label="正在播放"
+        :aria-pressed="radioLayers.nowPlaying" @click="radioLayers.nowPlaying = !radioLayers.nowPlaying"
+      ><Icon name="menu" :size="16" /></button>
       <button type="button" class="cover-key" title="正在播放" aria-label="正在播放" @click="radioLayers.nowPlaying = true">
         <Cover :url="fmCoverUrl(track)" size="sm" />
       </button>
@@ -145,10 +149,6 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
     </div>
 
     <div class="right">
-      <button
-        type="button" class="ui-btn small ghost key" :class="{ on: radioLayers.nowPlaying }" title="正在播放" aria-label="正在播放"
-        :aria-pressed="radioLayers.nowPlaying" @click="radioLayers.nowPlaying = !radioLayers.nowPlaying"
-      ><Icon name="menu" :size="16" /></button>
       <button
         type="button" class="ui-btn small ghost key star" :class="{ on: favorite }" :title="favorite ? '取消收藏' : '收藏'"
         :aria-label="favorite ? '取消收藏' : '收藏'" :aria-pressed="favorite" @click="fm('toggleFavorite', track)"
