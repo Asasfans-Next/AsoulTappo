@@ -998,12 +998,12 @@
   --tag-bg: var(--gold);
   --tag-fg: var(--ink);
 }
-:root[data-theme="circus"] .ui-tag {
+:root[data-theme="circus"] .ui-tag:not(.night *) {
   background: var(--tag-bg, transparent);
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
   color: var(--tag-fg, var(--coral-ink));
 }
-:root[data-theme="circus"] .ui-tag:is(.dark, .gold) {
+:root[data-theme="circus"] .ui-tag:is(.dark, .gold):not(.night *) {
   box-shadow: none;
 }
 
