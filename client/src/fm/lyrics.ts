@@ -180,16 +180,30 @@ export function pickLyricsSyncSource(
 
 const lyricsCache = new Map<string, LyricsResponseDTO>();
 const pendingLyrics = new Map<string, Promise<LyricsResponseDTO>>();
+/** Lyrics kept for the songs looked at last; older ones are fetched again if their song comes back. */
+const LYRICS_KEPT = 60;
+
+function keepLyrics(key: string, data: LyricsResponseDTO): void {
+  lyricsCache.delete(key);
+  lyricsCache.set(key, data);
+  if (lyricsCache.size > LYRICS_KEPT) lyricsCache.delete(lyricsCache.keys().next().value as string);
+}
 
 export function getCachedLyrics(performanceId: string, source: AudioSourceKind | null): LyricsResponseDTO | undefined {
-  return lyricsCache.get(lyricsCacheKey(performanceId, source));
+  const key = lyricsCacheKey(performanceId, source);
+  const cached = lyricsCache.get(key);
+  if (cached) keepLyrics(key, cached);
+  return cached;
 }
 
 // Share a pending request across the player and lyrics views.
 export function loadLyrics(performanceId: string, source: AudioSourceKind | null, signal?: AbortSignal): Promise<LyricsResponseDTO> {
   const key = lyricsCacheKey(performanceId, source);
   const cached = lyricsCache.get(key);
-  if (cached) return Promise.resolve(cached);
+  if (cached) {
+    keepLyrics(key, cached);
+    return Promise.resolve(cached);
+  }
   const existing = pendingLyrics.get(key);
   if (existing) return existing;
   const release = () => {
@@ -197,7 +211,7 @@ export function loadLyrics(performanceId: string, source: AudioSourceKind | null
   };
   const request = fetchLyricsForSource(performanceId, source, signal)
     .then((data) => {
-      if (!signal?.aborted) lyricsCache.set(key, data);
+      if (!signal?.aborted) keepLyrics(key, data);
       return data;
     })
     .finally(() => {

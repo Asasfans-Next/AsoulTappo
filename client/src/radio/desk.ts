@@ -114,7 +114,9 @@ export async function startRadioDesk(): Promise<() => void> {
         return;
       }
       const now = deskLyricsClockNow();
-      if (sent && sent.playing === now.playing && Math.abs(clockTime(sent, now.at) - now.time) < 0.25) return;
+      // Paused, any move is a seek the window cannot run into by itself: only a running clock is let drift a little.
+      const slack = now.playing ? 0.25 : 0.001;
+      if (sent && sent.playing === now.playing && Math.abs(clockTime(sent, now.at) - now.time) < slack) return;
       sent = now;
       void emitTo("lyrics", "fm:lyrics-clock", now);
     });

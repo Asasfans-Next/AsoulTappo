@@ -9,8 +9,8 @@ import type { AudioSourceKind, PerformanceDTO } from "../fm/asfm";
 import { fmNotify } from "../fm/notify";
 import { fmEndHold } from "../fm/output-level";
 import {
-  clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, resolveAudioTarget, seekTo, setPlayerState,
-  type PlayFrom,
+  clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, queueAside, resolveAudioTarget,
+  resolveCurrentAudioTarget, seekTo, setPlayerState, type QueueAside,
 } from "../fm/player-store";
 import type { ListenErrorCode, ListenState } from "../net/protocol";
 import { conn, lastListenState, listenHooks, listenOn, readRoomClock, roomId, sendListen, youId } from "../stores/room";
@@ -42,7 +42,7 @@ const ERRORS: Record<ListenErrorCode, string> = {
   bad_request: "这首歌暂时点不了",
 };
 
-let saved: { queue: PerformanceDTO[]; index: number; timeSec: number; playFrom: PlayFrom; played: string[] } | null = null;
+let saved: QueueAside | null = null;
 let joinedRoom = "";
 /** A join sent, its listen_state not seen yet: a list without this member does not end the listening meanwhile. */
 let joining = false;
@@ -118,12 +118,15 @@ function sync() {
   if (lastEntry !== current.entry.id || playerState.queue[playerState.currentIndex]?.id !== track.id) {
     lastEntry = current.entry.id;
     fmEndHold.ended = false;
+    // The same song asked for again plays the same source, which a new position alone does not move.
+    const again = playerState.queue[playerState.currentIndex]?.id === track.id;
     playQueue([track], 0);
     const source = roomSource(track);
     setPlayerState({
       currentTimeSec: position, preferredAudioSource: source,
       ...(source === "auto" ? {} : { activeAudioSource: source }),
     });
+    if (again) seekTo(position);
     return;
   }
   // A stream still loading is behind by its loading time: moving it would only start the loading over.
@@ -170,10 +173,15 @@ function onError(code: ListenErrorCode) {
 /** Starts listening with the room: the own queue is put aside. */
 export function joinTogether(): void {
   if (!together.available || together.joined) return;
+  const track = playerState.queue[playerState.currentIndex];
   saved = {
     queue: [...playerState.queue], index: playerState.currentIndex, timeSec: fmClock.currentTimeSec,
-    playFrom: playerState.playFrom, played: [...playerState.playedTrackIds],
+    durationSec: playerState.durationSec, playFrom: playerState.playFrom, played: [...playerState.playedTrackIds],
+    preferredAudioSource: playerState.preferredAudioSource, preferredAudioTargetKey: playerState.preferredAudioTargetKey,
+    targetKey: (track && resolveCurrentAudioTarget(track)?.targetKey) ?? null,
   };
+  // Saved meanwhile in place of the room's songs (fm/player-store.ts).
+  queueAside.saved = saved;
   joinedRoom = roomId.value;
   together.joined = true;
   radioFocus.together = true;
@@ -209,12 +217,14 @@ function leaveLocal() {
   lastEntry = "";
   const back = saved;
   saved = null;
+  queueAside.saved = null;
   if (!wasJoined) return;
   if (back?.queue.length) {
     playQueue(back.queue, back.index, { from: back.playFrom });
     setPlayerState({
       isPlaying: false, currentTimeSec: back.timeSec, playedTrackIds: back.played,
-      durationSec: estimateTrackDurationSec(back.queue[back.index]),
+      durationSec: back.durationSec || estimateTrackDurationSec(back.queue[back.index]),
+      preferredAudioSource: back.preferredAudioSource, preferredAudioTargetKey: back.preferredAudioTargetKey,
     });
     persistPlayerState();
   } else clearQueue();
@@ -269,11 +279,14 @@ export function startTogether(): () => void {
   listenHooks.onState = onState;
   listenHooks.onError = onError;
   listenHooks.onClock = noteClock;
+  // Left while reconnecting, the room is gone without a second close (stores/room.ts tells of the first only).
+  const stopIdle = watch(conn, (c) => { if (c === "idle" && together.joined) leaveLocal(); });
   if (listenOn.value && lastListenState) onState(lastListenState);
   // Playing again after a pause goes back to where the room is.
   const stopResume = watch(() => playerState.isPlaying, (playing) => { if (playing && together.joined) sync(); });
   return () => {
     stopResume();
+    stopIdle();
     if (together.joined) leaveTogether();
     for (const key of Object.keys(listenHooks) as (keyof typeof listenHooks)[]) delete listenHooks[key];
     together.available = false;

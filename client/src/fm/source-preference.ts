@@ -11,6 +11,14 @@ export const LYRICS_DECISION_TIMEOUT_MS = 2500;
 type Decision = AudioSourceKind | "none" | "pending";
 
 export const sourceDecisions = reactive<Record<string, Decision>>({});
+/** Decisions kept, the oldest let go first (they are made for the current and the next song only, and sent to the
+ *  panel with the player's state). */
+const DECISIONS_KEPT = 100;
+
+function forgetOldDecisions(): void {
+  const ids = Object.keys(sourceDecisions);
+  for (const id of ids.slice(0, ids.length - DECISIONS_KEPT)) if (sourceDecisions[id] !== "pending") delete sourceDecisions[id];
+}
 
 export function baseSourceOrder(pref: SourcePreference): readonly AudioSourceKind[] {
   return pref === "live" ? LIVE_ORDER : STUDIO_ORDER;
@@ -40,6 +48,7 @@ export function ensureLyricsSourceDecision(
 ): void {
   if (settings.sourcePreference !== "lyrics") return;
   if (sourceDecisions[perf.id] !== undefined) return;
+  forgetOldDecisions();
   if (!perf.hasLyrics || available.length <= 1) {
     sourceDecisions[perf.id] = "none";
     return;

@@ -12,7 +12,8 @@ export interface FmFavoriteOp { op: "add" | "remove"; performanceId: string }
 export interface FmRecentResponse { items: FmRecentDTO[]; historyEnabled: boolean }
 export interface FmRecentRecordResponse { recorded: boolean }
 export interface FmPreferencesDTO { historyEnabled: boolean }
-export const isFmPerformanceId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/.test(value);
+/** Catalog ids such as `sweep:BV…:p1:1848000`: the same characters and length as listening together takes (radio/listen.ts). */
+export const isFmPerformanceId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9:_.-]{0,127}$/.test(value);
 
 async function call<T>(path: string, fallback: string, init?: RequestInit): Promise<T> {
   const base = libraryBase();

@@ -580,14 +580,30 @@ export const playerState = reactive<PlayerState>({
   biliModal: null,
 });
 
+/** The own queue put aside while the radio plays a room's songs (radio/listen.ts), with the source picked for it. */
+export interface QueueAside {
+  queue: PerformanceDTO[];
+  index: number;
+  timeSec: number;
+  durationSec: number;
+  playFrom: PlayFrom;
+  played: string[];
+  preferredAudioSource: PlayerState["preferredAudioSource"];
+  preferredAudioTargetKey: string | null;
+  targetKey: string | null;
+}
+/** Set while it is aside: that queue is what is saved, not the room's. */
+export const queueAside: { saved: QueueAside | null } = { saved: null };
+
 // Keep a window around the current track when saving long queues.
 export function persistPlayerState(): void {
   if (typeof window === "undefined") return;
   try {
-    const fullQueue = playerState.queue;
+    const aside = queueAside.saved;
+    const fullQueue = aside ? aside.queue : playerState.queue;
     let queue = fullQueue;
     let currentIndex =
-      fullQueue.length === 0 ? -1 : Math.max(0, Math.min(playerState.currentIndex, fullQueue.length - 1));
+      fullQueue.length === 0 ? -1 : Math.max(0, Math.min(aside ? aside.index : playerState.currentIndex, fullQueue.length - 1));
     if (fullQueue.length > MAX_PERSISTED_QUEUE_LENGTH) {
       const half = Math.floor(MAX_PERSISTED_QUEUE_LENGTH / 2);
       const start = Math.max(
@@ -597,7 +613,7 @@ export function persistPlayerState(): void {
       queue = fullQueue.slice(start, start + MAX_PERSISTED_QUEUE_LENGTH);
       currentIndex = Math.max(0, Math.min(currentIndex - start, queue.length - 1));
     }
-    const track = getCurrentTrack();
+    const track = aside ? null : getCurrentTrack();
     const target = track && resolveCurrentAudioTarget(track);
     window.localStorage.setItem(
       STORAGE_KEY,
@@ -605,13 +621,13 @@ export function persistPlayerState(): void {
         volume: playerState.volume,
         muted: playerState.muted,
         playMode: playerState.playMode,
-        playFrom: playerState.playFrom,
+        playFrom: aside ? aside.playFrom : playerState.playFrom,
         loudnessEnabled: playerState.loudnessEnabled,
         queue,
         currentIndex,
-        playedTrackIds: playerState.playedTrackIds,
-        currentTimeSec: fmClock.currentTimeSec,
-        audioTargetKey: target?.targetKey ?? null,
+        playedTrackIds: aside ? aside.played : playerState.playedTrackIds,
+        currentTimeSec: aside ? aside.timeSec : fmClock.currentTimeSec,
+        audioTargetKey: aside ? aside.targetKey : target?.targetKey ?? null,
       }),
     );
   } catch {
@@ -903,6 +919,8 @@ export function playNext(perf: PerformanceDTO): void {
   const rest = playerState.queue.filter((item) => item.id !== perf.id);
   const currentIndex = rest.findIndex((item) => item.id === current.id);
   const nextQueue = [...rest.slice(0, currentIndex + 1), perf, ...rest.slice(currentIndex + 1)];
+  // Shuffled, it is still the one that comes next.
+  if (playerState.playMode === "shuffle") shuffleBag = [perf.id, ...shuffleBag.filter((id) => id !== perf.id)];
   setPlayerState({ queue: nextQueue, currentIndex });
   persistPlayerState();
 }
@@ -1049,6 +1067,7 @@ export function nextTrack(): void {
   if (playerState.playMode === "shuffle" && len > 1) {
     nextIndex = nextShuffleIndex();
   }
+  const was = playerState.currentIndex;
   const target = playerState.queue[nextIndex];
   setPlayerState({
     currentIndex: nextIndex,
@@ -1065,6 +1084,8 @@ export function nextTrack(): void {
     measuredLoudnessDb: null,
     error: null,
   });
+  // The only song: the same source plays on where it was unless it is sent back too.
+  if (nextIndex === was) seekTo(0);
   persistPlayerState();
 }
 
@@ -1072,6 +1093,7 @@ export function prevTrack(): void {
   const len = playerState.queue.length;
   if (len === 0) return;
   const prevIndex = (playerState.currentIndex - 1 + len) % len;
+  const was = playerState.currentIndex;
   const target = playerState.queue[prevIndex];
   setPlayerState({
     currentIndex: prevIndex,
@@ -1088,6 +1110,7 @@ export function prevTrack(): void {
     measuredLoudnessDb: null,
     error: null,
   });
+  if (prevIndex === was) seekTo(0);
   persistPlayerState();
 }
 
