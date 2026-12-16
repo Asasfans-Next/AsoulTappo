@@ -424,4 +424,6 @@ const bubbleAnchor = computed(() => ({
   80% { opacity: 1; translate: -50% -50%; }
   100% { opacity: 0; translate: -50% -110%; }
 }
+
+:root[data-theme="circus"] .sip { outline: 1px solid var(--rose-gold-edge); color: var(--coral-ink); }
 </style>

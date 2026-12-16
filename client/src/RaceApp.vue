@@ -27,3 +27,32 @@ onBeforeUnmount(() => unOpen?.());
 <template>
   <RaceWatch :key="n" :replay="replay" @close="invoke('close_race')" @drag="getCurrentWindow().startDragging()" />
 </template>
+
+<style scoped>
+:root[data-theme="circus"] .watch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  border-radius: var(--radius-l);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+  pointer-events: none;
+}
+:root[data-theme="circus"] .watch :deep(.bar .mode),
+:root[data-theme="circus"] .watch :deep(.bar .round) {
+  background: var(--c-100);
+  color: var(--coral-ink);
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="circus"] .watch :deep(.bar .mode.live),
+:root[data-theme="circus"] .watch :deep(.bar .round.final) {
+  background: var(--velvet);
+  color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .watch :deep(.round.final .round-pips i.todo) { background: color-mix(in srgb, var(--surface) 30%, transparent); }
+:root[data-theme="circus"] .watch :deep(.round.final .round-pips i.done) { background: var(--rose-gold-ink); }
+:root[data-theme="circus"] .watch :deep(.round.final .round-pips i.now) { background: var(--velvet); }
+:root[data-theme="circus"] .watch :deep(.bar .progress) { background: color-mix(in srgb, var(--surface) 25%, transparent); }
+</style>

@@ -131,4 +131,16 @@ const left = computed(() => {
 /* The bar empties as the time runs out; no transition, so it also counts down with reduced motion. */
 .ui-bar { height: 6px; }
 .ui-bar > i { transition: none; }
+
+:root[data-theme="circus"] .who {
+  box-sizing: content-box;
+  margin: -3px -5px;
+  padding: 3px 7px;
+  border-radius: var(--radius-m);
+  background: var(--velvet-band);
+  box-shadow: var(--velvet-band-rim);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .bet { color: var(--rose-gold-ink); }
+:root[data-theme="circus"] :is(.bet, .gain) { font-variant-numeric: tabular-nums; }
 </style>

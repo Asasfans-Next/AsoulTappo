@@ -246,4 +246,12 @@ function onWheel(e: WheelEvent) {
     transform: translate(calc(-50% + var(--shift, 0px)), 8px);
   }
 }
+
+:root[data-theme="circus"] .dock {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .sep { background: var(--rose-gold-edge); }
+:root[data-theme="circus"] .lead .ui-btn.running { color: var(--coral-ink); }
 </style>

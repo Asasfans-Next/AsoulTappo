@@ -86,4 +86,11 @@ const taken = computed(() => seat.value?.seats.filter((s) => s.id || s.pending).
 @media (prefers-reduced-motion: reduce) {
   .dot { animation: none; }
 }
+
+:root[data-theme="circus"] .sign {
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 6px 14px -6px rgba(var(--shadow-rgb), 0.4);
+}
+:root[data-theme="circus"] .sign::after { box-shadow: 1px 1px 0 var(--rose-gold-edge); }
+:root[data-theme="circus"] .sign .stop { border-left: 1px solid var(--rose-gold-edge); }
+:root[data-theme="circus"] .dot { background: var(--velvet); }
 </style>

@@ -42,4 +42,12 @@ defineEmits<{ open: [] }>();
 .pomo .icon { color: var(--c-600); }
 .pomo.rest { color: var(--ink-2); }
 .pomo:hover { box-shadow: var(--shadow-key), 0 0 0 2px rgba(var(--c-500-rgb), 0.5); }
+
+:root[data-theme="circus"] .pomo {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .pomo .icon { color: var(--coral-ink); }
+:root[data-theme="circus"] .pomo span { font-family: var(--font-latin); font-weight: 800; }
 </style>

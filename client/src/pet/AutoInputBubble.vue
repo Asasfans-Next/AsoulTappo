@@ -56,12 +56,16 @@ const shift = useCentredShift(paper, () => props.middle);
 :root[data-theme="circus"] .auto {
   background: var(--velvet-band);
   --paper: 1;
-  color: var(--on-ink);
-  outline: 1px solid color-mix(in srgb, var(--rose-gold-ink) 35%, transparent);
-  outline-offset: -1px;
+  color: var(--surface);
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), var(--velvet-band-rim), var(--shadow-paper);
 }
 :root[data-theme="aulos"] .auto::after { border-top-color: #19181D; }
-:root[data-theme="circus"] .auto::after { border-top-color: var(--velvet); }
+:root[data-theme="circus"] .auto::after {
+  width: 10px; height: 10px; border: 0;
+  translate: -50% -50%; rotate: 45deg;
+  background: var(--velvet);
+  box-shadow: 1px 1px 0 var(--rose-gold-edge);
+}
 :root[data-theme="aulos"] .mark { background: var(--c-500); --paper: 0; color: #fff; }
 @keyframes breathe {
   from { box-shadow: 0 8px 18px -6px rgba(var(--c-900-rgb), 0.45), 0 0 0 0 rgba(var(--c-500-rgb), 0.55); }

@@ -69,4 +69,7 @@ const shown = computed(() => roomStatus(props.status));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+:root[data-theme="circus"] .pill { outline: 1px solid var(--rose-gold-edge); }
+:root[data-theme="circus"] .pill .status { background: var(--c-100); color: var(--coral-ink); }
 </style>

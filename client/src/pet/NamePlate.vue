@@ -217,4 +217,18 @@ canvas.art.on {
   position: relative;
   top: -0.03em;
 }
+
+:root[data-theme="circus"] .plate {
+  background: var(--velvet);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .win.sweep { background: var(--velvet-band); }
+:root[data-theme="circus"] .name {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-900) 88%, transparent), color-mix(in srgb, var(--c-900) 68%, transparent));
+  color: var(--surface);
+}
+:root[data-theme="circus"] .name::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-900) 68%, transparent), transparent);
+}
 </style>

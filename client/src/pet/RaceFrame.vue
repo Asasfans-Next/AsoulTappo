@@ -54,4 +54,25 @@ onBeforeUnmount(onUp);
     0 24px 60px -24px rgba(var(--c-900-rgb), 0.55);
   pointer-events: auto;
 }
+
+:root[data-theme="circus"] .race-frame {
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 24px 60px -24px rgba(var(--shadow-rgb), 0.45);
+}
+:root[data-theme="circus"] .race-frame :deep(.bar .mode),
+:root[data-theme="circus"] .race-frame :deep(.bar .round) {
+  background: var(--c-100);
+  color: var(--coral-ink);
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="circus"] .race-frame :deep(.bar .mode.live),
+:root[data-theme="circus"] .race-frame :deep(.bar .round.final) {
+  background: var(--velvet);
+  color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .race-frame :deep(.round.final .round-pips i.todo) { background: color-mix(in srgb, var(--surface) 30%, transparent); }
+:root[data-theme="circus"] .race-frame :deep(.round.final .round-pips i.done) { background: var(--rose-gold-ink); }
+:root[data-theme="circus"] .race-frame :deep(.round.final .round-pips i.now) { background: var(--velvet); }
+:root[data-theme="circus"] .race-frame :deep(.bar .progress) { background: color-mix(in srgb, var(--surface) 25%, transparent); }
 </style>

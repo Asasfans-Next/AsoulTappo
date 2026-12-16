@@ -36,4 +36,6 @@ defineProps<{ frame: ComboFrame | null; x: number; y: number; size: number; icon
 .combo-leave-to { opacity: 0; transform: translate(-50%, -18px); }
 @keyframes beat-a { from { transform: scale(1.35); } }
 @keyframes beat-b { from { transform: scale(1.35); } }
+
+:root[data-theme="circus"] .num { color: var(--coral-ink); font-variant-numeric: tabular-nums; }
 </style>

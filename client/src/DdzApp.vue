@@ -72,4 +72,19 @@ onBeforeUnmount(() => {
 html, body, #app { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
 body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
 .ddz-app { position: fixed; inset: 0; }
+
+:root[data-theme="circus"] .ddz-app > .ddz::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  border-radius: var(--radius-l);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+  pointer-events: none;
+}
+:root[data-theme="circus"] .ddz-app .top .watch-tag {
+  --tag-bg: var(--velvet);
+  --tag-fg: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
 </style>

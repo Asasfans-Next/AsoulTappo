@@ -330,4 +330,18 @@ function stop() {
     transform: translate(calc(-50% + var(--shift, 0px)), 8px);
   }
 }
+
+:root[data-theme="circus"] .pomo-dock {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .dial { background: var(--c-100); }
+:root[data-theme="circus"] .dial small, :root[data-theme="circus"] .now small { color: var(--ink-2); }
+:root[data-theme="circus"] .ring { color: var(--coral-ink); }
+:root[data-theme="circus"] .ring .arc { stroke: var(--velvet); }
+:root[data-theme="circus"] .ring.rest .arc { stroke: var(--c-400); }
+:root[data-theme="circus"] .opts { border-color: var(--c-200); }
+:root[data-theme="circus"] .opt[aria-pressed="true"] { background: var(--velvet); color: var(--surface); }
+:root[data-theme="circus"] .opt[aria-pressed="true"] .icon { color: var(--rose-gold-ink); }
 </style>

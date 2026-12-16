@@ -339,4 +339,19 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
 }
+
+:root[data-theme="circus"] .top {
+  box-sizing: content-box;
+  margin: -3px -5px;
+  padding: 3px 7px;
+  border-radius: var(--radius-m);
+  background: var(--velvet-band);
+  box-shadow: var(--velvet-band-rim);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .member-name { color: var(--surface); }
+:root[data-theme="circus"] :is(.group-pill, .time-pill) { background: transparent; color: var(--rose-gold-ink); }
+:root[data-theme="circus"] .time-pill { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .time-pill.live { color: var(--surface); }
+:root[data-theme="circus"] .dot { box-shadow: 0 0 0 1px var(--rose-gold-edge); }
 </style>

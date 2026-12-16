@@ -102,4 +102,19 @@ const style = computed(() => ({ left: `${props.anchor.x}px`, top: `${props.ancho
 @keyframes bubble-in { from { opacity: 0; transform: scale(0.5) translate(-6px, 8px); } 60% { opacity: 1; transform: scale(1.06); } to { transform: none; } }
 @keyframes swap-in { from { opacity: 0; transform: scale(0.75); } to { opacity: 1; transform: none; } }
 @keyframes times { from { transform: scale(0.4); } }
+
+:root[data-theme="circus"] .sticker img {
+  filter: drop-shadow(1.5px 0 var(--surface)) drop-shadow(-1.5px 0 var(--surface))
+    drop-shadow(0 1.5px var(--surface)) drop-shadow(0 -1.5px var(--surface));
+}
+:root[data-theme="circus"] .art {
+  filter: drop-shadow(1px 0 var(--rose-gold-edge)) drop-shadow(-1px 0 var(--rose-gold-edge))
+    drop-shadow(0 1px var(--rose-gold-edge)) drop-shadow(0 -1px var(--rose-gold-edge));
+}
+:root[data-theme="circus"] .times {
+  background: var(--velvet);
+  color: var(--surface);
+  box-shadow: 0 0 0 1px var(--rose-gold-edge);
+  font-variant-numeric: tabular-nums;
+}
 </style>

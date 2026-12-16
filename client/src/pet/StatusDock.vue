@@ -52,4 +52,12 @@ const { up, style: lift } = useLift(root, () => props.ceiling);
     transform: translate(calc(-50% + var(--shift, 0px)), 8px);
   }
 }
+
+:root[data-theme="circus"] .status-dock {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .status-dock :deep(.grid) { border-color: var(--c-200); }
+:root[data-theme="circus"] .status-dock :deep([aria-checked="true"]) { background: var(--velvet); color: var(--surface); }
 </style>

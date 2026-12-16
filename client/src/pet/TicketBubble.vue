@@ -168,4 +168,9 @@ const day = (date: string) => date.slice(5).replace("-", ".");
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+
+:root[data-theme="circus"] .band { background: var(--velvet-band); }
+:root[data-theme="circus"] .perf {
+  background: radial-gradient(circle, var(--rose-gold-edge) 1.1px, transparent 1.5px) 50% 0 / 3px 6px repeat-y;
+}
 </style>

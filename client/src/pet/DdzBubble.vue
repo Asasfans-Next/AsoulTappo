@@ -104,4 +104,16 @@ const callKeys = useInviteKeys(() => call.value?.table, (sit, table) => (sit ? s
 @keyframes drain {
   to { transform: scaleX(0); }
 }
+
+:root[data-theme="circus"] .who {
+  box-sizing: content-box;
+  margin: -3px -5px;
+  padding: 3px 7px;
+  border-radius: var(--radius-m);
+  background: var(--velvet-band);
+  box-shadow: var(--velvet-band-rim);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .who :deep(.empty .face) { border-color: var(--rose-gold-edge); }
+:root[data-theme="circus"] .stake { color: var(--rose-gold-ink); font-variant-numeric: tabular-nums; }
 </style>

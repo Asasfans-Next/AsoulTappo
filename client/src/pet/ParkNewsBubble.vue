@@ -47,7 +47,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 <template>
   <div class="anchor" role="status">
     <Transition name="news">
-      <p v-if="line" ref="paper" class="news" :style="{ '--shift': `${shift}px` }">
+      <p v-if="line" ref="paper" class="news pet-bubble-paper" :style="{ '--shift': `${shift}px` }">
         <b v-if="line.nick" class="nick">{{ line.nick }}</b>
         <span>{{ line.text }}</span>
         <span v-if="line.shards" class="amount"><Icon name="shard" :size="13" />{{ fmt(line.shards) }}</span>
@@ -77,4 +77,6 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 .news-enter-from { opacity: 0; transform: translate(calc(-50% + var(--shift, 0px)), 8px) scale(0.8); }
 .news-leave-active { transition: opacity var(--dur-base) var(--ease-in); }
 .news-leave-to { opacity: 0; }
+:root[data-theme="circus"] .amount { font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .amount svg { color: var(--coral-ink); }
 </style>

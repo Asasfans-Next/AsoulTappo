@@ -81,4 +81,16 @@ function watchRace() {
 .calm .dot { animation: none; }
 @keyframes race-beat { 50% { opacity: 0.3; } }
 .race p { flex: 1; min-width: 0; margin: 0; font: 800 var(--fs-label)/1.4 var(--font); white-space: nowrap; }
+
+:root[data-theme="circus"] .race {
+  box-sizing: content-box;
+  margin: -3px -5px;
+  padding: 3px 7px;
+  border-radius: var(--radius-m);
+  background: var(--velvet-band);
+  box-shadow: var(--velvet-band-rim);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .dot { background: var(--rose-gold-ink); box-shadow: none; }
+:root[data-theme="circus"] .race .ui-btn { outline: 1px solid var(--rose-gold-edge); }
 </style>

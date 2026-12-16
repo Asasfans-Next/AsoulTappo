@@ -28,7 +28,7 @@ const wait = computed(() => (left.value >= 120 ? `${Math.ceil(left.value / 60)} 
 <template>
   <div class="anchor" role="status">
     <Transition name="cool">
-      <p v-if="left > 0" ref="paper" class="cool" :style="{ '--shift': `${shift}px` }">{{ auto ? "自动点击冷却中" : "太快啦" }}，歇 {{ wait }}</p>
+      <p v-if="left > 0" ref="paper" class="cool pet-bubble-paper" :style="{ '--shift': `${shift}px` }">{{ auto ? "自动点击冷却中" : "太快啦" }}，歇 {{ wait }}</p>
     </Transition>
   </div>
 </template>

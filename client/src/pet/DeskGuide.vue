@@ -191,4 +191,12 @@ watch(() => props.cooldown, tickAt, { immediate: true });
 .pop-enter-from { opacity: 0; scale: 0.9; }
 .pop-leave-active { transition: opacity var(--dur-base) var(--ease-in); }
 .pop-leave-to { opacity: 0; }
+
+:root[data-theme="circus"] .guide-card {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .desk-guide :deep(.stroke) { stroke: var(--coral-ink); }
+:root[data-theme="circus"] .desk-guide :deep(.halo) { stroke: var(--surface); }
 </style>

@@ -197,4 +197,19 @@ onMounted(() => {
     transform: translateY(-6px);
   }
 }
+
+:root[data-theme="circus"] .grip-menu {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .grip-menu .tick { color: var(--coral-ink); }
+:root[data-theme="circus"] .grip-menu button + button { position: relative; }
+:root[data-theme="circus"] .grip-menu button + button::before {
+  content: "";
+  position: absolute;
+  inset: -1px 8px auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--rose-gold-edge) 50%, var(--surface));
+}
 </style>

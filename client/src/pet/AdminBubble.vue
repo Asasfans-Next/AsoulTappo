@@ -28,7 +28,7 @@ async function restart() {
 
 <template>
   <div class="anchor">
-    <div ref="paper" class="admin" data-hit="keep" data-no-drag role="alert" :style="{ '--shift': `${shift}px` }">
+    <div ref="paper" class="admin pet-bubble-paper" data-hit="keep" data-no-drag role="alert" :style="{ '--shift': `${shift}px` }">
       <p>{{ name }} 以管理员身份运行，桌宠收不到按键</p>
       <div class="actions">
         <button v-if="hint.canElevate" type="button" class="ui-btn small primary" :disabled="busy" @click="restart">以管理员身份重启</button>

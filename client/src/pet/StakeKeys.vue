@@ -40,4 +40,17 @@ const TIERS = ["low", "mid", "high"];
 small { font: 700 var(--fs-caption)/1 var(--font); color: var(--ink-2); white-space: nowrap; }
 .key:disabled { color: var(--ink-3); }
 .key:disabled .icon, .key:disabled + small { color: var(--ink-3); }
+
+:root[data-theme="circus"] .stake :is(.key, small) { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .stake .ui-btn.high:not(:disabled) {
+  --key-top: var(--c-700);
+  --key-bottom: var(--velvet);
+  --key-lip: var(--c-900);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .stake .ui-btn.high:hover:not(:disabled) {
+  --key-top: color-mix(in srgb, var(--c-700) 90%, var(--surface));
+  --key-bottom: var(--c-700);
+}
+:root[data-theme="circus"] .high:not(:disabled) .icon { color: var(--rose-gold-ink); }
 </style>

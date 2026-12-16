@@ -340,4 +340,12 @@ watch(
 .spark[aria-expanded="true"] svg {
   transform: rotate(45deg);
 }
+
+:root[data-theme="circus"] .bar {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .count small { color: var(--coral-ink); }
+:root[data-theme="circus"] .bar b { font-variant-numeric: tabular-nums; }
 </style>

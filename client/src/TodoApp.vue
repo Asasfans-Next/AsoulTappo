@@ -397,6 +397,7 @@ body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: anti
 html.browser-preview body { background: linear-gradient(160deg, #e9edf3, #f3e3e8); }
 /* In a frame over the desk page only the card shows. */
 html.browser-preview.framed body { background: transparent; }
+:root[data-theme="circus"].browser-preview:not(.framed) body { background: var(--c-50); }
 </style>
 
 <style scoped>
@@ -768,4 +769,28 @@ html.browser-preview.framed body { background: transparent; }
 .repeat-menu button[aria-checked="true"] .mark {
   opacity: 1;
 }
+
+:root[data-theme="circus"] .card, :root[data-theme="circus"] .repeat-menu { outline: 1px solid var(--rose-gold-edge); }
+:root[data-theme="circus"] .head {
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--velvet-band);
+  box-shadow: var(--velvet-band-rim);
+  color: var(--surface);
+}
+:root[data-theme="circus"] .count { background: var(--surface); color: var(--coral-ink); }
+:root[data-theme="circus"] .key { color: var(--rose-gold-ink); }
+:root[data-theme="circus"] .key:hover { background: color-mix(in srgb, var(--surface) 14%, transparent); }
+:root[data-theme="circus"] .key[aria-pressed="true"] {
+  background: var(--velvet);
+  color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .composer { background: var(--c-100); }
+:root[data-theme="circus"] .send.on { background: var(--velvet); }
+:root[data-theme="circus"] .send.on:hover { background: var(--coral-ink); }
+:root[data-theme="circus"] .opt { color: var(--ink-2); }
+:root[data-theme="circus"] .opt-pair:first-child .opt span { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .opt-pair.set, :root[data-theme="circus"] .opt:is(:hover, [aria-expanded="true"]) { background: var(--c-50); }
+:root[data-theme="circus"] .repeat-menu button[aria-checked="true"] { background: var(--velvet); color: var(--surface); }
+:root[data-theme="circus"] .repeat-menu .mark { color: var(--rose-gold-ink); }
 </style>

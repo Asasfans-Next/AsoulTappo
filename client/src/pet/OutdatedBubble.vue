@@ -12,7 +12,7 @@ const shift = useCentredShift(paper, () => props.middle);
 
 <template>
   <div class="anchor">
-    <div ref="paper" class="outdated" data-hit="keep" data-no-drag role="alert" :style="{ '--shift': `${shift}px` }">
+    <div ref="paper" class="outdated pet-bubble-paper" data-hit="keep" data-no-drag role="alert" :style="{ '--shift': `${shift}px` }">
       <p>需要更新</p>
       <small>更新后敲击才会计入碎片</small>
       <div class="actions">

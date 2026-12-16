@@ -225,4 +225,10 @@ function onEnter(e: KeyboardEvent) {
   --paper: 1;
   color: var(--ink);
 }
+
+:root[data-theme="circus"] .tick { border-color: var(--rose-gold-edge); }
+:root[data-theme="circus"] .tick:hover { border-color: var(--c-400); color: var(--c-400); }
+:root[data-theme="circus"] .tick[aria-pressed="true"] { border-color: var(--velvet); background: var(--velvet); color: var(--surface); }
+:root[data-theme="circus"] .when { font-family: var(--font-latin); color: var(--ink-2); }
+:root[data-theme="circus"] .when.late { color: var(--coral-ink); }
 </style>

@@ -26,7 +26,7 @@ async function restart() {
 
 <template>
   <div class="anchor">
-    <div ref="paper" class="access" data-hit="keep" data-no-drag role="alert" :style="{ '--shift': `${shift}px` }">
+    <div ref="paper" class="access pet-bubble-paper" data-hit="keep" data-no-drag role="alert" :style="{ '--shift': `${shift}px` }">
       <p>需要输入监控权限</p>
       <small>已开启仍提示：删除条目后重新添加</small>
       <div class="actions">

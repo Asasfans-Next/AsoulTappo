@@ -70,4 +70,15 @@ function sit(e: MouseEvent) {
   --paper: 1;
   box-shadow: 1.5px 1.5px 0 0 var(--c-300);
 }
+
+:root[data-theme="circus"] .sign {
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 6px 14px -6px rgba(var(--shadow-rgb), 0.4);
+}
+:root[data-theme="circus"] .sign::after { box-shadow: 1px 1px 0 var(--rose-gold-edge); }
+:root[data-theme="circus"] .sign { font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .sign .icon { color: var(--coral-ink); }
+:root[data-theme="circus"] .sign i { border-left: 1px solid var(--rose-gold-edge); }
+:root[data-theme="circus"] .sign:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 8px 16px -6px rgba(var(--shadow-rgb), 0.4);
+}
 </style>

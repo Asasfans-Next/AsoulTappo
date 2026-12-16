@@ -483,4 +483,23 @@ const WEEK_HEAD = ["一", "二", "三", "四", "五", "六", "日"];
   opacity: 0.4;
   cursor: default;
 }
+
+:root[data-theme="circus"] .when-picker {
+  background: var(--surface);
+  outline: 1px solid var(--rose-gold-edge);
+  outline-offset: -1px;
+}
+:root[data-theme="circus"] .days, :root[data-theme="circus"] .num { background: var(--c-100); }
+:root[data-theme="circus"] .day small, :root[data-theme="circus"] .seg button { color: var(--ink-2); }
+:root[data-theme="circus"] .month-head b, :root[data-theme="circus"] .day.more small {
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="circus"] .cell.today { color: var(--coral-ink); }
+:root[data-theme="circus"] .when-picker button:is([aria-checked="true"], [aria-pressed="true"]) {
+  background: var(--velvet);
+  color: var(--surface);
+  box-shadow: none;
+}
+:root[data-theme="circus"] .day[aria-checked="true"] small { color: inherit; }
 </style>

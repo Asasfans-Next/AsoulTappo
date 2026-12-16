@@ -61,4 +61,13 @@ onBeforeUnmount(onUp);
     0 24px 60px -24px rgba(var(--c-900-rgb), 0.55);
   pointer-events: auto;
 }
+
+:root[data-theme="circus"] .ddz-frame {
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 24px 60px -24px rgba(var(--shadow-rgb), 0.45);
+}
+:root[data-theme="circus"] .ddz-frame :deep(.top .watch-tag) {
+  --tag-bg: var(--velvet);
+  --tag-fg: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+}
 </style>

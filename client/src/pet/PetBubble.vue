@@ -26,7 +26,7 @@ onBeforeUnmount(() => count(false));
   <div class="anchor" :class="{ below }">
     <Transition name="pop">
       <div
-        v-if="open" class="bubble" :class="{ passive }" :data-hit="passive ? undefined : 'keep'" :data-no-drag="passive ? undefined : ''"
+        v-if="open" class="bubble pet-bubble-paper" :class="{ passive }" :data-hit="passive ? undefined : 'keep'" :data-no-drag="passive ? undefined : ''"
         :style="{ width: `${width}px`, '--shift': `${shift}px` }"
       >
         <slot />
@@ -56,4 +56,25 @@ onBeforeUnmount(() => count(false));
 .pop-enter-from { opacity: 0; scale: 0.85; }
 .pop-leave-active { transition: opacity var(--dur-base) var(--ease-in); }
 .pop-leave-to { opacity: 0; }
+</style>
+
+<style>
+/* The fixed-width and content-sized bubbles share a rim. The rotated square covers the seam at its base. */
+:root[data-theme="circus"] .pet-bubble-paper {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--rose-gold-edge), 0 6px 16px -6px rgba(var(--shadow-rgb), 0.4);
+}
+:root[data-theme="circus"] .pet-bubble-paper::after {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  translate: -50% -50%;
+  rotate: 45deg;
+  background: var(--surface);
+  box-shadow: 1px 1px 0 var(--rose-gold-edge);
+}
+:root[data-theme="circus"] .below .pet-bubble-paper::after {
+  translate: -50% 50%;
+  rotate: 225deg;
+}
 </style>
