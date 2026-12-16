@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Under the 好戏开场 look, a reveal band shows the key visual over its velvet (stage-posters.ts): the scenery, darkened
-// toward the words, and for a 好戏开场 skin its member fading in at the right. Other looks draw nothing.
+// Under the 好戏开场 look, a reveal band shows the key visual over its velvet (stage-posters.ts). For a 好戏开场 skin
+// its member fades in at the right and the scenery darkens toward them; any other drop is darkened only behind the
+// words. Other looks draw nothing.
 import type { StagePoster } from "./stage-posters";
 
 defineProps<{ poster: StagePoster }>();
 </script>
 
 <template>
-  <i class="stage-scene" :style="{ '--scene': `url(${poster.scene})` }">
+  <i class="stage-scene" :class="{ bare: !poster.art }" :style="{ '--scene': `url(${poster.scene})` }">
     <img v-if="poster.art" class="stage-art" :src="poster.art" alt="" draggable="false" />
   </i>
 </template>
@@ -17,13 +18,17 @@ defineProps<{ poster: StagePoster }>();
   display: none;
 }
 :root[data-brand="circus"] .stage-scene {
+  --shade: linear-gradient(90deg, rgb(52 3 12 / 0) 36%, rgb(52 3 12 / 0.66) 52%, rgb(42 2 9 / 0.88) 72%);
   display: block;
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgb(52 3 12 / 0) 36%, rgb(52 3 12 / 0.66) 52%, rgb(42 2 9 / 0.88) 72%),
+    var(--shade),
     var(--scene) center / cover no-repeat,
     #4a0711;
+}
+:root[data-brand="circus"] .stage-scene.bare {
+  --shade: linear-gradient(90deg, transparent 38%, rgb(60 6 14 / 0.74) 50%, rgb(60 6 14 / 0.74) 68%, transparent 88%);
 }
 .stage-art {
   position: absolute;

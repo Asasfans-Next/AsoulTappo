@@ -1205,7 +1205,7 @@ onDeactivated(() => {
 
 /* The circus look: the board lies under the tent's roof with its flags strung over the strip and its paper bar under the
  * carousel hat's scallops. A single draw's band is the stage's velvet while sealed and the key visual once turned
- * (StageScene.vue), as the spotlight's (RevealSpotlight.vue); a big hidden card keeps its gold one. */
+ * (StageScene.vue), as the spotlight's (RevealSpotlight.vue); a big hidden card and a holo version keep their own. */
 :root[data-brand="circus"] .reveal:not(.night) .board {
   isolation: isolate;
 }
@@ -1254,15 +1254,15 @@ onDeactivated(() => {
   background: var(--velvet-band);
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::before,
-:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::after {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary):not(.tone-holo)::before,
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary):not(.tone-holo)::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   pointer-events: none;
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::before {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary):not(.tone-holo)::before {
   top: 0;
   height: 18px;
   z-index: 1;
@@ -1271,7 +1271,7 @@ onDeactivated(() => {
     radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
     radial-gradient(circle at 50% 0, var(--circus-pink) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 24px 0 / 48px 100% repeat-x;
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::after {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary):not(.tone-holo)::after {
   bottom: 7px;
   height: 10px;
   background: var(--bulbs);
