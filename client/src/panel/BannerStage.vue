@@ -841,11 +841,15 @@ let filmFadeAt = 0;
 let filmSkip = false;
 /** Counts the PV's runs: what a run asked for that comes after it is over is dropped. */
 let filmRun = 0;
+/** Keys the player to its run: played again while the last run's sound plays out, the same file gets a new player
+ *  rather than the one still playing out (where the shell serves the file itself, the source is the same). */
+const filmKey = ref(0);
 function filmStart(): boolean {
   const src = wideFilmArt.value, skin = wideSkin.value?.name;
   if (!src || !skin || reducedMotion.value || settings.stageMuted) return false;
   if (wideFilming.value) return true;
   if (filmTail.value) filmOff();
+  filmKey.value++;
   const run = ++filmRun;
   whole.value = titleUnlit.value = wideFilming.value = true;
   filmSkip = settings.openingsSeen.includes(skin);
@@ -955,6 +959,8 @@ function filmOff() {
   wideFilmSrc.value = "";
   curtain.value = "";
 }
+// The stage muted while the PV's sound plays out ends it there.
+watch(() => settings.stageMuted, (muted) => { if (muted && filmTail.value) filmOff(); });
 /** A press on the stage where nothing else is plays the PV again, out of the dark, once the page is back. */
 function onStagePress(e: MouseEvent) {
   if (gone || !wideFilmArt.value || !developReady.value || whole.value || leaving.value) return;
@@ -1231,7 +1237,7 @@ onBeforeUnmount(() => {
                   <div v-if="wholeArt" class="whole-art" :style="wholeBox">
                     <img :src="wholeArt" alt="" draggable="false" />
                     <video
-                      v-if="wideFilmSrc && filmRolling" ref="filmEl" v-card-sound class="whole-film" :class="{ tail: filmTail }" :src="wideFilmSrc" playsinline
+                      v-if="wideFilmSrc && filmRolling" :key="filmKey" ref="filmEl" v-card-sound class="whole-film" :class="{ tail: filmTail }" :src="wideFilmSrc" playsinline
                       disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmFailed"
                     ></video>
                     <i class="leak violet"></i>
