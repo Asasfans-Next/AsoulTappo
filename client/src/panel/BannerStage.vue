@@ -387,10 +387,13 @@ function quake() {
     quakeTimer = window.setTimeout(() => (ground.quake = ""), QUAKE_MS);
   });
 }
+/** A dialog over the whole panel hides the stage: an update, the notice board, the new skins' spotlight, the update
+ *  reward, the first month's gift. Neither opening starts under one, and one coming up takes it away. */
+const panelCovered = computed(() => updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value
+  || panelQueue.reward || panelQueue.firstMonth);
 function openingStart(): boolean {
   const skin = showSkin.value?.name;
-  const covered = updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value;
-  if (!staged.value || stacked.value || stageBroken.value || settings.stageMuted || !skin || covered) return false;
+  if (!staged.value || stacked.value || stageBroken.value || settings.stageMuted || !skin || panelCovered.value) return false;
   skip.value = settings.openingsSeen.includes(skin);
   warn.value = ground.cut === "black";
   filming.value = true;
@@ -455,7 +458,7 @@ watch(playing, (on) => {
   openingEnd();
   pvEnd();
 });
-watch([updateDialogOpen, noticeBoardShown, spotlightShown], (covers) => { if (covers.some(Boolean)) openingEnd(); });
+watch(panelCovered, (covered) => { if (covered) openingEnd(); });
 watch(pvArt, () => { if (pvOn.value) pvEnd(); });
 
 const hold = computed(() => !playing.value || pointing.value);
@@ -752,10 +755,6 @@ const STARS = [
 // and opens again the next time. OPENING: when the title lights up, when the picture has come clear, and when the page
 // comes back, from the start.
 const OPENING = { title: 1150, clear: 1500, over: 2750 };
-/** A dialog over the whole panel hides the stage: an update, the notice board, the new skins' spotlight, the update
- *  reward, the first month's gift. */
-const panelCovered = computed(() => updateDialogOpen.value || noticeBoardShown.value || spotlightShown.value
-  || panelQueue.reward || panelQueue.firstMonth);
 const developReady = computed(() => playing.value && !panelCovered.value);
 /** The key visual is seen by itself: the pool opens on it. */
 const whole = ref(false);

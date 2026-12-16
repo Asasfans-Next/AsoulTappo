@@ -12,6 +12,7 @@
 // first, the film holds its black (or the warning) until it is there.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { playCardVideo } from "../audio/cardSound";
+import { hushRadioFor } from "../radio/hush";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import { releaseVideoElement } from "../ui/releaseVideo";
@@ -243,6 +244,8 @@ function play(v: HTMLVideoElement) {
     return;
   }
   v.muted = true;
+  // Its sound turned on later (the stage unmuted) quiets the radio then.
+  hushRadioFor(v);
   void v.play().catch(() => {});
 }
 watch(() => [settings.stageMuted, stageHush.value] as const, ([muted, hush], [, was]) => {

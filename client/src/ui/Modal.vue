@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
+import { nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
+import { inShownPage } from "../composables/usePageActive";
 import { reducedMotion } from "../stores/theme";
 import { takeFocus, trapTab } from "./focus";
 import Icon from "./Icon.vue";
@@ -43,14 +44,28 @@ function close() {
   }, CLOSE_MS);
 }
 
+// Opened under a page or a panel put away (minimized), whose overlay is out of the document then, it is drawn when they
+// come back.
+const placed = ref(inShownPage());
+async function focusSheet() {
+  await nextTick();
+  if (alive && placed.value && !release) release = takeFocus(sheet.value);
+}
+
 function onKey(e: KeyboardEvent) {
+  // A key taken by what is over it (a draw's reveal) is not for it.
+  if (!placed.value || e.defaultPrevented) return;
   if (e.key === "Escape") close();
   else if (e.key === "Tab" && sheet.value) trapTab(sheet.value, e);
 }
-onMounted(async () => {
+onMounted(() => {
   window.addEventListener("keydown", onKey);
-  await nextTick();
-  release = takeFocus(sheet.value);
+  void focusSheet();
+});
+onActivated(() => {
+  if (placed.value) return;
+  placed.value = true;
+  void focusSheet();
 });
 onBeforeUnmount(() => {
   alive = false;
@@ -58,12 +73,15 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey);
   release?.();
 });
-// Teleported content stays behind when its page turns away (a desk shortcut can do that).
-onDeactivated(() => emit("close"));
+// Teleported content stays behind when its page turns away (a desk shortcut can do that). Put away with its overlay (the
+// panel minimized), it goes along and stays open.
+onDeactivated(() => {
+  if (sheet.value?.isConnected) emit("close");
+});
 </script>
 
 <template>
-  <Teleport defer :to="to">
+  <Teleport v-if="placed" defer :to="to">
     <div class="backdrop" :class="{ closing }" data-overlay @click.self="close">
       <slot name="behind" />
       <div ref="sheet" class="sheet ui-scroll" :class="{ wide, wider, still, covered, flush, well }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
