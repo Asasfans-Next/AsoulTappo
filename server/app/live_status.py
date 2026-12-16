@@ -104,11 +104,13 @@ class LiveTracker:
         self.last_ok_at = 0
         self.last_error = ""
         self.failures = 0
+        self.started = False
 
     @property
     def active(self) -> bool:
-        """Whether the tracker has polled since the server started. Until then the calendar keeps its schedule."""
-        return self.last_poll_at > 0
+        """Whether the tracker runs or has polled. Until then the calendar keeps its schedule. It is on before its
+        first poll, so that after a restart the broadcasts stored keep the times tickets count by."""
+        return self.started or self.last_poll_at > 0
 
     def fresh(self, now: int) -> bool:
         return self.last_ok_at > 0 and now - self.last_ok_at <= STALE_SECONDS
@@ -138,6 +140,7 @@ class LiveTracker:
         return POLL_SECONDS if not self.failures else min(POLL_SECONDS << min(self.failures, 4), MAX_BACKOFF_SECONDS)
 
     async def run(self) -> None:
+        self.started = True
         while True:
             try:
                 await run_in_threadpool(self.poll)

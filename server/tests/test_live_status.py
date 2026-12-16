@@ -172,6 +172,24 @@ def test_sessions_survive_a_restart(tmp_path):
     store.close()
 
 
+def test_after_a_restart_the_stored_broadcast_counts_before_the_first_poll(tmp_path):
+    path = str(tmp_path / "live.db")
+    clock, rooms = Clock(NOW - 10 * 60), Rooms()
+    store = Store(path)
+    rooms.on["diana"] = NOW - 10 * 60
+    tracker = LiveTracker(store, CalendarConfig().members, fetcher=rooms, now=clock)
+    run(clock, tracker, NOW + 5 * 60)
+    store.close()
+    store = Store(path)
+    clock.t = NOW + 6 * 60
+    tracker = LiveTracker(store, CalendarConfig().members, fetcher=rooms, now=clock)
+    calendar = CalendarService(store, CalendarConfig(), now=clock, live=tracker)
+    manual(calendar, "manual_live")
+    tracker.started = True  # run() has begun, its first poll is not back yet.
+    assert times(calendar, "manual_live", clock.t) == (NOW - 10 * 60, NOW + HOUR)
+    store.close()
+
+
 def test_without_a_poll_the_calendar_keeps_its_schedule(setup):
     calendar, _, _, clock, _ = setup
     manual(calendar, "manual_live")
