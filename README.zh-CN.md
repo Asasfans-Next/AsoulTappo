@@ -4,17 +4,17 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/LEN5010/AsoulTappo?label=%E7%89%88%E6%9C%AC&color=FC966E" /></a>
+  <a href="https://github.com/Asasfans-Next/AsoulTappo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Asasfans-Next/AsoulTappo?label=%E7%89%88%E6%9C%AC&color=FC966E" /></a>
   <img alt="Platforms" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS-C34637" />
   <img alt="Tauri" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" />
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/LEN5010/AsoulTappo?label=%E8%AE%B8%E5%8F%AF%E8%AF%81" /></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Asasfans-Next/AsoulTappo?label=%E8%AE%B8%E5%8F%AF%E8%AF%81" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><b>下载</b></a> ·
+  <a href="https://github.com/Asasfans-Next/AsoulTappo/releases/latest"><b>下载</b></a> ·
   <a href="https://len5010.top/download?app=tappo">国内下载</a> ·
   <a href="#功能">功能</a> ·
-  <a href="https://github.com/LEN5010/AsoulTappo/issues">反馈</a> ·
+  <a href="https://github.com/Asasfans-Next/AsoulTappo/issues">反馈</a> ·
   <a href="README.md">English</a>
 </p>
 
@@ -24,7 +24,7 @@ AsoulTappo 是一款为枝江开发的开源联机桌宠软件
 
 ## 下载
 
-在 [Releases](https://github.com/LEN5010/AsoulTappo/releases/latest) 页面下载对应平台的文件；无法访问 GitHub 时，可在 [len5010.top/download](https://len5010.top/download?app=tappo) 下载。
+在 [Releases](https://github.com/Asasfans-Next/AsoulTappo/releases/latest) 页面下载对应平台的文件；无法访问 GitHub 时，可在 [len5010.top/download](https://len5010.top/download?app=tappo) 下载。
 
 | 平台 | 联机版 | 单机版 |
 | --- | --- | --- |
@@ -175,7 +175,7 @@ npm test
 
 ## 反馈
 
-问题反馈和功能建议请提交到 [GitHub Issues](https://github.com/LEN5010/AsoulTappo/issues)。
+问题反馈和功能建议请提交到 [GitHub Issues](https://github.com/Asasfans-Next/AsoulTappo/issues)。
 
 ## 声明与许可证
 

@@ -4,16 +4,16 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/LEN5010/AsoulTappo?label=release&color=FC966E" /></a>
+  <a href="https://github.com/Asasfans-Next/AsoulTappo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Asasfans-Next/AsoulTappo?label=release&color=FC966E" /></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-C34637" />
   <img alt="Tauri" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" />
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/LEN5010/AsoulTappo?label=license" /></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Asasfans-Next/AsoulTappo?label=license" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/LEN5010/AsoulTappo/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/Asasfans-Next/AsoulTappo/releases/latest"><b>Download</b></a> ·
   <a href="#features">Features</a> ·
-  <a href="https://github.com/LEN5010/AsoulTappo/issues">Issues</a> ·
+  <a href="https://github.com/Asasfans-Next/AsoulTappo/issues">Issues</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
@@ -23,7 +23,7 @@ AsoulTappo is an open-source multiplayer desktop pet for A-SOUL fans.
 
 ## Download
 
-Get the file for your platform from [Releases](https://github.com/LEN5010/AsoulTappo/releases/latest).
+Get the file for your platform from [Releases](https://github.com/Asasfans-Next/AsoulTappo/releases/latest).
 
 | Platform | Online edition | Offline edition |
 | --- | --- | --- |
@@ -174,7 +174,7 @@ The base pet sprites for the five members come from [Evelynall/ASoul-Little-Bun]
 
 ## Feedback
 
-Please report bugs and suggest features in [GitHub Issues](https://github.com/LEN5010/AsoulTappo/issues).
+Please report bugs and suggest features in [GitHub Issues](https://github.com/Asasfans-Next/AsoulTappo/issues).
 
 ## Disclaimer and license
 
