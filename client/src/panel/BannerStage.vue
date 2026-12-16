@@ -844,6 +844,34 @@ let filmRun = 0;
 /** Keys the player to its run: played again while the last run's sound plays out, the same file gets a new player
  *  rather than the one still playing out (where the shell serves the file itself, the source is the same). */
 const filmKey = ref(0);
+/** How far the dark around the PV has gone white with its picture (characters.ts WideLayout `flash`): up from the
+ *  first time to the second, all white to the third, down by the fourth, read off the player each frame it plays. */
+const filmFlash = ref(0);
+let flashFrame = 0;
+const flashGround = computed(() => {
+  const f = filmFlash.value;
+  // From the tent's dark to the white the PV's picture decodes to.
+  return f > 0 ? `rgb(${20 + 231 * f} ${5 + 248 * f} ${8 + 244 * f})` : undefined;
+});
+function flashFollow() {
+  flashStop();
+  const at = wideLayout.value?.flash;
+  if (!at) return;
+  const [up, full, clear, gone] = at;
+  const step = () => {
+    const film = filmEl.value;
+    if (!film || !wideFilming.value) return flashStop();
+    const t = film.currentTime, down = Math.min(1, Math.max(0, (t - clear) / (gone - clear)));
+    filmFlash.value = t < up || t >= gone ? 0 : t < full ? (t - up) / (full - up) : t < clear ? 1 : 1 - down * down * (3 - 2 * down);
+    flashFrame = requestAnimationFrame(step);
+  };
+  flashFrame = requestAnimationFrame(step);
+}
+function flashStop() {
+  cancelAnimationFrame(flashFrame);
+  flashFrame = 0;
+  filmFlash.value = 0;
+}
 function filmStart(): boolean {
   const src = wideFilmArt.value, skin = wideSkin.value?.name;
   if (!src || !skin || reducedMotion.value || settings.stageMuted) return false;
@@ -870,6 +898,7 @@ function filmPlaying(e: Event) {
   if (!ofFilm(e)) return;
   window.clearTimeout(filmStall);
   filmStall = 0;
+  flashFollow();
   if (curtain.value === "shut") {
     curtain.value = "open";
     cue(CURTAIN.up, () => { if (curtain.value === "open") curtain.value = ""; });
@@ -952,6 +981,7 @@ function filmOff() {
   filmFadeAt = 0;
   cancelAnimationFrame(filmFade);
   filmFade = 0;
+  flashStop();
   filmTail.value = false;
   if (filmHeld) dropStageSource(filmHeld);
   filmHeld = "";
@@ -1220,7 +1250,7 @@ onBeforeUnmount(() => {
             <div
               v-if="there" ref="spreadEl" class="wide-ground"
               :class="[{ whole, leaving, halt: !playing, calm: reducedMotion }, wideLayout?.look ? `look-${wideLayout.look}` : '']"
-              :style="{ '--home-ms': `${TITLE_HOME_MS}ms` }"
+              :style="{ '--home-ms': `${TITLE_HOME_MS}ms`, backgroundColor: flashGround }"
               aria-hidden="true"
             >
               <div class="wide-art" :style="wideStyle">

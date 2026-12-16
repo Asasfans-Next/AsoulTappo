@@ -1,5 +1,6 @@
 {
   "wide": {"ratio": 3.07, "pic": 1.7778, "first": 0.286, "tall": 0.521, "deep": 0.04, "foot": 1.1},
   "whole": {"left": 0, "width": 1, "top": 0.0963, "ratio": 1.96721, "above": 0.5, "fit": "contain"},
-  "look": "circus"
+  "look": "circus",
+  "flash": [22.58, 22.68, 22.75, 23.95]
 }

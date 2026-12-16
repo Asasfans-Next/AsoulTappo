@@ -61,6 +61,9 @@ export interface WideLayout {
   wide?: { ratio?: number; pic?: number; first?: number; clear?: number; tall?: number; deep?: number; foot?: number };
   whole?: { left?: number; width?: number; top?: number; ratio?: number; above?: number; fit?: "cover" | "contain" };
   look?: "circus";
+  /** Where the PV's picture goes all white, in seconds into wideFilm.mp4: the dark around a cut lying whole on the panel
+   *  starts to go white with it, is all white, starts to clear and is clear again. */
+  flash?: [number, number, number, number];
 }
 const pvs = import.meta.glob("./assets/characters/*/pv.mp4", { eager: true, query: "?url", import: "default" }) as
   Record<string, string>;
