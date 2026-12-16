@@ -33,6 +33,7 @@ from . import banners as banner_file
 from . import economy as economy_file
 from .accounts import MainAccounts, http_me
 from .calendar import CalendarConfig, CalendarManualBody, CalendarOverrideBody, CalendarService
+from .live_status import LiveTracker
 from .reactions import CalendarReactions
 from .ddz import Bank as DdzBank, Tables
 from . import feedback
@@ -133,19 +134,21 @@ async def _lifespan(_app: FastAPI):
     _note_rooms_on_stop()
     sampler = asyncio.create_task(_sample_rooms())
     loops = [asyncio.create_task(loop()) for loop in PARK_LOOPS]
-    calendar_task = None
+    calendar_tasks = []
     if calendar_service.enabled and calendar_service.source_url and game.store.path != ":memory:":
-        calendar_task = asyncio.create_task(calendar_service.run())
+        calendar_tasks.append(asyncio.create_task(calendar_service.run()))
+        if calendar_service.live is not None:
+            calendar_tasks.append(asyncio.create_task(calendar_service.live.run()))
     try:
         yield
     finally:
         sampler.cancel()
         for task in loops:
             task.cancel()
-        if calendar_task is not None:
-            calendar_task.cancel()
+        for task in calendar_tasks:
+            task.cancel()
             with suppress(asyncio.CancelledError):
-                await calendar_task
+                await task
         game.tracker.flush()
         if _stopping_rooms is not None:
             game.store.save_rooms(_stopping_rooms, game.now())
@@ -181,7 +184,9 @@ _manifest_headers = {"ETag": _manifest_etag, "Cache-Control": "public, no-cache"
 # ASOULTAPPO_GUARD: the file with the rules that tell automatic input from a hand (app/guard.py); none judges nothing.
 game = Game(Store(os.environ.get("ASOULTAPPO_DB", "data/asoultappo.db")), manifest,
             economy_file.drop_config(manifest.anti_cheat), guard=guard_file.load())
-calendar_service = CalendarService(game.store, CalendarConfig.load(), now=lambda: game.now())
+_calendar_config = CalendarConfig.load()
+calendar_service = CalendarService(game.store, _calendar_config, now=lambda: game.now(),
+                                   live=LiveTracker(game.store, _calendar_config.members, now=lambda: game.now()))
 calendar_reactions = CalendarReactions.load(calendar_service.source_url, now=lambda: game.now())
 tickets = Tickets(lambda: game, lambda: calendar_service)
 # 1.1: repeats turn into shards when drawn; cards kept as repeats before that are paid out once.

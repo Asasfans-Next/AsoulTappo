@@ -21,6 +21,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from .live_status import LOOKBACK_SECONDS, MATCH_EARLY, LiveTracker, live_times
+
 if TYPE_CHECKING:
     from .store import Store
 
@@ -521,11 +523,12 @@ def _retry_after(value: str) -> int | None:
 class CalendarService:
     def __init__(self, store: Store, config: CalendarConfig, *,
                  fetcher: Callable[[str, dict[str, str]], CalendarFetch] = fetch_ics,
-                 now: Callable[[], float] = time.time) -> None:
+                 now: Callable[[], float] = time.time, live: LiveTracker | None = None) -> None:
         self.store = store
         self.config = config
         self._fetcher = fetcher
         self._now = now
+        self.live = live
         self._sync_lock = asyncio.Lock()
         self._last_sync: dict | None = None
 
@@ -593,12 +596,28 @@ class CalendarService:
             return self._last_sync
 
     def _events_between(self, lower: int, upper: int, *, admin: bool = False) -> tuple[dict, list[dict]]:
-        source, rows = self.store.calendar_snapshot(self.source_url, lower, upper)
-        items = []
+        live = self.live if self.live is not None and self.live.active else None
+        now = int(self._now())
+        # A broadcast can run long past the hour the calendar gives it, or start before its time. Everything that can
+        # match a broadcast on the window is read, so that the window does not change which event a broadcast is of.
+        first, last = (lower, upper) if live is None else (lower - LOOKBACK_SECONDS, max(upper, now) + MATCH_EARLY)
+        source, rows = self.store.calendar_snapshot(self.source_url, first, last)
+        projected = []
         for row in rows:
             if not admin and not _visible(row):
                 continue
-            event, start, end = _project(row, self.config.members)
+            projected.append((row, *_project(row, self.config.members)))
+        if live is not None:
+            sessions = live.sessions(first, last)
+            times = live_times((event for row, event, _, _ in projected if _visible(row)), sessions, now,
+                               live.fresh(now))
+            for index, (row, event, start, end) in enumerate(projected):
+                if event["id"] in times and _visible(row):
+                    start, end = times[event["id"]]
+                    event.update(startAt=start, endAt=end)
+                    projected[index] = (row, event, start, end)
+        items = []
+        for row, event, start, end in projected:
             overlaps = end > lower and start < upper
             raw_overlaps = row["end_bound"] > lower and row["start_bound"] < upper
             if overlaps or (admin and raw_overlaps):
@@ -618,7 +637,12 @@ class CalendarService:
         source, row = self.store.calendar_event_snapshot(self.source_url, event_id)
         if row is None or self._source_view(source)["stale"] or not _visible(row):
             return None
-        return _project(row, self.config.members)[0]
+        event = _project(row, self.config.members)[0]
+        if self.live is not None and self.live.active and event["startAt"] is not None:
+            # Its broadcasts, matched as the schedule matches them.
+            _, events = self._events_between(event["startAt"] - 1, event["startAt"] + 1)
+            event = next((item for item in events if item["id"] == event_id), event)
+        return event
 
     def _view(self, first: str | None, until: str | None, now: int, *, admin: bool) -> tuple[dict, dict, list[dict]]:
         window, lower, upper = calendar_window(first, until, now)
@@ -634,7 +658,8 @@ class CalendarService:
 
     def admin_view(self, first: str | None, until: str | None) -> dict:
         _, source, events = self._view(first, until, int(self._now()), admin=True)
-        return {"enabled": self.enabled, "source": source, "members": self.config.members, "events": events}
+        return {"enabled": self.enabled, "source": source, "live": self.live.view() if self.live else None,
+                "members": self.config.members, "events": events}
 
     def put_override(self, event_id: str, body: CalendarOverrideBody) -> dict | None:
         patch = body.patch.model_dump(exclude_unset=True)

@@ -530,6 +530,16 @@ CREATE TABLE IF NOT EXISTS calendar_overrides (
   pinned INTEGER NOT NULL DEFAULT 0,
   revision INTEGER NOT NULL DEFAULT 1
 );
+-- Broadcasts seen on the members' live rooms (live_status.py), one row each: ended_at is NULL while it is on.
+CREATE TABLE IF NOT EXISTS live_sessions (
+  member TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  last_seen_at INTEGER NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (member, started_at)
+);
+CREATE INDEX IF NOT EXISTS live_sessions_open ON live_sessions (member) WHERE ended_at IS NULL;
 -- The calendar can move or prune an event after a ticket is earned. Keep its face and start date on the ticket.
 CREATE TABLE IF NOT EXISTS live_tickets (
   player_id TEXT NOT NULL REFERENCES players (id),

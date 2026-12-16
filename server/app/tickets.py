@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from .calendar import DEFAULT_LIVE_DURATION_SECONDS, CalendarService
 from .economy import DEFAULT_TICKET_MAKEUP_DAYS, DEFAULT_TICKET_MINUTES
 from .game import GameError
+from .live_status import LIVE_MEMBERS
 from .store import day_of
 
 if TYPE_CHECKING:
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     from .store import Store
 
 log = logging.getLogger(__name__)
-TICKET_MEMBERS = ("diana", "eileen", "bella", "fiona", "gladys", "asoul")
+TICKET_MEMBERS = LIVE_MEMBERS
 MAX_HEARTBEAT_SECONDS = 60
 RESUME_SECONDS = 5
 ACTIVE_CACHE_SECONDS = 30

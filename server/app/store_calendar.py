@@ -76,6 +76,49 @@ class CalendarStore(_StoreState):
                               f"UNION SELECT event_id FROM calendar_overrides WHERE {timing})", (start, end)).fetchall()
         return source, [_decode(row) for row in rows]
 
+    def live_sessions(self, lower: int, upper: int) -> list[dict]:
+        """The broadcasts on at some time in [lower, upper)."""
+        with self._reading() as db:
+            rows = db.execute("SELECT member, started_at, ended_at, last_seen_at, title FROM live_sessions "
+                              "WHERE started_at < ? AND (ended_at IS NULL OR ended_at > ?) ORDER BY started_at, member",
+                              (upper, lower)).fetchall()
+        return [dict(row) for row in rows]
+
+    def live_seen(self, now: int, seen: dict[str, tuple[int, str] | None], stale: int, keep: int) -> None:
+        """Record one poll: [seen] has (start, title) for each room on air and None for each room off. A broadcast
+        ends at the poll that finds its room off, or when the room is on with another start, at its last sighting
+        when the polls before were missed."""
+        with self._lock:
+            changed = False
+            with self.transaction(immediate=True):
+                rows = self._db.execute("SELECT member, started_at, last_seen_at FROM live_sessions "
+                                        "WHERE ended_at IS NULL").fetchall()
+                current = {row["member"]: row for row in rows}
+                for member, state in seen.items():
+                    on = current.get(member)
+                    if on is not None and state is not None and on["started_at"] == state[0]:
+                        self._db.execute("UPDATE live_sessions SET last_seen_at = ?, title = ? "
+                                         "WHERE member = ? AND started_at = ?", (now, state[1], member, state[0]))
+                        continue
+                    if on is not None:
+                        ended = now if state is None and now - on["last_seen_at"] <= stale else on["last_seen_at"]
+                        self._db.execute("UPDATE live_sessions SET ended_at = ? WHERE member = ? AND started_at = ?",
+                                         (ended, member, on["started_at"]))
+                        changed = True
+                    if state is not None:
+                        # The room can drop off for a poll and come back with the same start: it is the same one.
+                        self._db.execute("""
+                            INSERT INTO live_sessions (member, started_at, ended_at, last_seen_at, title)
+                            VALUES (?, ?, NULL, ?, ?)
+                            ON CONFLICT (member, started_at) DO UPDATE SET ended_at = NULL,
+                              last_seen_at = excluded.last_seen_at, title = excluded.title
+                        """, (member, state[0], now, state[1]))
+                        changed = True
+                if changed:
+                    self._db.execute("DELETE FROM live_sessions WHERE ended_at < ?", (now - keep,))
+            if changed:
+                self.calendar_version += 1
+
     def calendar_event_snapshot(self, source_url: str, event_id: str) -> tuple[dict, dict | None]:
         with self._reading() as db:
             source = self._calendar_source(db, source_url)
