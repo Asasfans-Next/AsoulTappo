@@ -639,8 +639,9 @@ class CalendarService:
             return None
         event = _project(row, self.config.members)[0]
         if self.live is not None and self.live.active and event["startAt"] is not None:
-            # Its broadcasts, matched as the schedule matches them.
-            _, events = self._events_between(event["startAt"] - 1, event["startAt"] + 1)
+            # Its broadcasts, matched as the schedule matches them. One that started early may also have ended before
+            # the scheduled start.
+            _, events = self._events_between(event["startAt"] - MATCH_EARLY - 1, event["startAt"] + 1)
             event = next((item for item in events if item["id"] == event_id), event)
         return event
 

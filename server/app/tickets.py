@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from .calendar import DEFAULT_LIVE_DURATION_SECONDS, CalendarService
 from .economy import DEFAULT_TICKET_MAKEUP_DAYS, DEFAULT_TICKET_MINUTES
 from .game import GameError
-from .live_status import LIVE_MEMBERS
+from .live_status import LIVE_MEMBERS, MATCH_EARLY, MATCH_LATE, RESUME_GAP
 from .store import day_of
 
 if TYPE_CHECKING:
@@ -24,6 +24,9 @@ MAX_HEARTBEAT_SECONDS = 60
 RESUME_SECONDS = 5
 ACTIVE_CACHE_SECONDS = 30
 MAKEUP_DELAY_SECONDS = 120
+# The live status moves a start only earlier, by up to MATCH_EARLY (live_status.py): attendance counted for the start
+# before such a move carries over. A start moved later, or further, is a rescheduled broadcast's and starts over.
+MOVED_START_SECONDS = MATCH_EARLY
 
 
 def live_type(title: str, categories: list[str]) -> str:
@@ -82,6 +85,21 @@ def _read_calendar():
 
 def _makeup_bounds(now: int, config: dict) -> tuple[int, int]:
     return now - config.get("days", DEFAULT_TICKET_MAKEUP_DAYS) * 86400, now - MAKEUP_DELAY_SECONDS
+
+
+def same_start(counted: int, start: int) -> bool:
+    """Whether attendance counted for the start [counted] is for a broadcast now starting at [start]."""
+    return start <= counted <= start + MOVED_START_SECONDS
+
+
+def _may_come_back(calendar: CalendarService, event: TicketEvent, now: int) -> bool:
+    """Whether the broadcast of [event] may still come back as itself, by the live status (live_status.py): a room back
+    on air within RESUME_GAP of going off, or within MATCH_LATE of the scheduled start (at most MATCH_EARLY after the
+    start shown), is the same broadcast. It is not made up until then, so that a make-up bought during a break is not
+    overtaken by the attendance after it."""
+    live = calendar.live
+    return (live is not None and live.active
+            and now < max(event.end + RESUME_GAP, event.start + MATCH_EARLY + MATCH_LATE))
 
 
 class Tickets:
@@ -187,14 +205,16 @@ class Tickets:
         out = []
         for event in sorted(events, key=lambda event: (event.start, event.id)):
             watched, start = progress.get(event.id, (0, event.start))
-            out.append({"eventId": event.id, "watchedSeconds": watched if start == event.start else 0})
+            out.append({"eventId": event.id, "watchedSeconds": watched if same_start(start, event.start) else 0})
         return out
 
     def _makeup_events(self, now: int, config: dict) -> list[TicketEvent]:
         lower, upper = _makeup_bounds(now, config)
+        calendar = self._calendar()
         with _read_calendar():
-            rows = self._calendar().ticket_events(lower, upper)
-            return [event for raw in rows if (event := ticket_event(raw)) and lower < event.end < upper]
+            rows = calendar.ticket_events(lower, upper)
+            return [event for raw in rows if (event := ticket_event(raw)) and lower < event.end < upper
+                    and not _may_come_back(calendar, event, now)]
 
     def makeup(self, pid: str, event_id: str, shown_price: int | None) -> dict:
         config = (self.config or {}).get("makeup")
@@ -210,15 +230,16 @@ class Tickets:
             with _read_calendar():
                 raw = calendar.ticket_event(event_id)
                 event = ticket_event(raw) if raw is not None else None
-            lower, upper = _makeup_bounds(int(game.now()), config)
-            if event is None or not lower < event.end < upper:
+            now = int(game.now())
+            lower, upper = _makeup_bounds(now, config)
+            if event is None or not lower < event.end < upper or _may_come_back(calendar, event, now):
                 raise GameError("ticket_unavailable", "这场直播当前无法补票")
             with game.store.transaction(immediate=True) as store:
                 if calendar.version != version:
                     continue
                 now = int(game.now())
                 lower, upper = _makeup_bounds(now, config)
-                if not lower < event.end < upper:
+                if not lower < event.end < upper or _may_come_back(calendar, event, now):
                     raise GameError("ticket_unavailable", "这场直播当前无法补票")
                 player = store.get_player(pid, now)
                 ticket = store.issue_makeup_ticket(pid, event, now)

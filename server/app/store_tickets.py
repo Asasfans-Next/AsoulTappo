@@ -29,7 +29,10 @@ class TicketStore:
     def _set_ticket_unread(self, pid: str, unread: bool) -> None: ...
 
     def count_ticket(self, pid: str, event: TicketEvent, now: int, seconds: int, threshold: int) -> None:
-        """Within the presence transaction, carry progress for the same start and preserve earned faces."""
+        """Within the presence transaction, carry progress for the same start (tickets.same_start) and preserve earned
+        faces."""
+        from .tickets import MOVED_START_SECONDS
+
         row = self._db.execute("""
             INSERT INTO live_tickets (player_id, event_id, watched_seconds, earned_at, event_start,
                                       member_ids, kind, title)
@@ -48,12 +51,14 @@ class TicketStore:
                            CASE WHEN live_tickets.earned_at IS NOT NULL THEN live_tickets.title
                                 WHEN total >= :threshold THEN :title END
                     FROM (SELECT :seconds + CASE
-                              WHEN live_tickets.earned_at IS NOT NULL OR live_tickets.event_start = :start
+                              WHEN live_tickets.earned_at IS NOT NULL
+                                   OR live_tickets.event_start BETWEEN :start AND :start + :moved
                               THEN live_tickets.watched_seconds ELSE 0 END AS total)
                 )
             RETURNING earned_at = :now AND seen_at IS NULL
             """, {"pid": pid, "event": event.id, "seconds": seconds, "threshold": threshold, "now": now,
-                  "start": event.start, "members": json.dumps(event.members), "kind": event.kind, "title": event.title}
+                  "start": event.start, "moved": MOVED_START_SECONDS, "members": json.dumps(event.members),
+                  "kind": event.kind, "title": event.title}
         ).fetchone()
         if row[0]:
             self._set_ticket_unread(pid, True)
