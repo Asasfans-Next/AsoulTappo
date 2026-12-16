@@ -59,7 +59,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE3RTlDODM3ODM4OEE2ODcKUldTSHBvaUROOGpwRjQ0cXVyTWhmV2RYOWs0WG8yWXdHSHFMSW5TSWhhNzFjNGpINEdOekJEcjcK",
       "endpoints": [
-        "https://github.com/LEN5010/AsoulTappo/releases/latest/download/latest.json"
+        "https://github.com/Asasfans-Next/AsoulTappo/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true,
       "windows": {

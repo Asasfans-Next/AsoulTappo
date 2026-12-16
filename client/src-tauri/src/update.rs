@@ -18,7 +18,7 @@ use tauri::ipc::Channel;
 use tauri::Manager;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-pub const RELEASE_BASE: &str = "https://github.com/LEN5010/AsoulTappo/releases/download";
+pub const RELEASE_BASE: &str = "https://github.com/Asasfans-Next/AsoulTappo/releases/download";
 pub const DEFAULT_CDN_BASE: &str = "https://dl.len5010.top/tappo";
 /// Replaces `DEFAULT_CDN_BASE`, for testing against a local server.
 const CDN_ENV: &str = "ASOULTAPPO_CDN_BASE";
@@ -403,11 +403,11 @@ mod tests {
                 ("cdn", "https://cdn.example/tappo/shell/v1.4.0/latest.json".to_string()),
                 (
                     "github",
-                    "https://github.com/LEN5010/AsoulTappo/releases/download/v1.4.0/latest.github.json".to_string()
+                    "https://github.com/Asasfans-Next/AsoulTappo/releases/download/v1.4.0/latest.github.json".to_string()
                 ),
                 (
                     "github-latest",
-                    "https://github.com/LEN5010/AsoulTappo/releases/download/v1.4.0/latest.json".to_string()
+                    "https://github.com/Asasfans-Next/AsoulTappo/releases/download/v1.4.0/latest.json".to_string()
                 ),
             ]
         );

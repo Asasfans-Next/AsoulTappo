@@ -18,7 +18,7 @@ it is now, so notes edited on the release page win over the ones the workflow st
 again after editing the notes on the page to bring latest.json along.
 
 Usage:
-    python scripts/fix_updater_urls.py v1.0.1 [--repo LEN5010/AsoulTappo] [--dry-run]
+    python scripts/fix_updater_urls.py v1.0.1 [--repo Asasfans-Next/AsoulTappo] [--dry-run]
 
 Needs the GitHub CLI, signed in or with GH_TOKEN set.
 """
@@ -69,7 +69,7 @@ def sync_notes(manifest: dict, body: str | None) -> bool:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Point a release's latest.json at github.com download links.")
     ap.add_argument("tag", help="release tag, e.g. v1.0.1")
-    ap.add_argument("--repo", default="LEN5010/AsoulTappo")
+    ap.add_argument("--repo", default="Asasfans-Next/AsoulTappo")
     ap.add_argument("--dry-run", action="store_true", help="print the rewritten latest.json instead of uploading it")
     args = ap.parse_args()
 

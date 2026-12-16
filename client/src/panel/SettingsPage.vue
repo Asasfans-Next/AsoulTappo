@@ -67,7 +67,7 @@ async function signOut() {
   notice.value = "已退出登录";
 }
 
-const REPO = "https://github.com/LEN5010/AsoulTappo";
+const REPO = "https://github.com/Asasfans-Next/AsoulTappo";
 const SPACE = "https://space.bilibili.com/107261543";
 const MAIL = "len5010@qq.com";
 const GROUP = "1106311431";

@@ -36,7 +36,7 @@ BASE_KIND = "asoultappo.ota.base.v1"
 BUNDLE_KIND = "asoultappo.ota.v1"
 APP_IDENTIFIER = "io.github.len5010.asoultappo"
 OFFICIAL_CDN_BASE = "https://dl.len5010.top/tappo"
-OFFICIAL_REPO = "LEN5010/AsoulTappo"
+OFFICIAL_REPO = "Asasfans-Next/AsoulTappo"
 
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 MAC_ARCH = re.compile(r"(?<![a-z0-9])(aarch64|arm64|x86_64|x64|universal)(?![a-z0-9])")

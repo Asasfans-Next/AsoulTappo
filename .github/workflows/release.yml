@@ -387,7 +387,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           DISPATCH_TOKEN: ${{ secrets.MAIN_REPO_DISPATCH_TOKEN }}
-          MAIN_REPO: ${{ vars.MAIN_REPO || 'LEN5010/dynamic_asoul' }}
+          MAIN_REPO: ${{ vars.MAIN_REPO || 'Asasfans-Next/Asasfans-Next-Web' }}
         run: |
           set -euo pipefail
           if [ -z "$DISPATCH_TOKEN" ]; then

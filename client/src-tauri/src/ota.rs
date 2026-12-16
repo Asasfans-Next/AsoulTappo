@@ -37,9 +37,14 @@ const MANIFEST_FILE: &str = "ota-manifest.json";
 const SIG_FILE: &str = "ota-manifest.json.sig";
 const STATE_FILE: &str = "state.json";
 const FILES_DIR: &str = "files";
-const GITHUB_RELEASES: &str = "https://github.com/LEN5010/AsoulTappo/releases/download";
-/// Where `OtaReleaseOffer.urls` may point.
-const TRUSTED_PREFIXES: [&str; 2] = ["https://dl.len5010.top/", "https://github.com/LEN5010/AsoulTappo/"];
+const GITHUB_RELEASES: &str = "https://github.com/Asasfans-Next/AsoulTappo/releases/download";
+/// Where `OtaReleaseOffer.urls` may point. The repository moved from LEN5010 to Asasfans-Next; the old address
+/// stays trusted because GitHub redirects it and a server may still offer URLs written under that name.
+const TRUSTED_PREFIXES: [&str; 3] = [
+    "https://dl.len5010.top/",
+    "https://github.com/Asasfans-Next/AsoulTappo/",
+    "https://github.com/LEN5010/AsoulTappo/",
+];
 /// Starts of a trial without a health report after which the bundle is revoked.
 const MAX_TRIES: u32 = 2;
 const WATCHDOG: Duration = Duration::from_secs(60);
@@ -1442,7 +1447,7 @@ mod tests {
             defaults,
             [
                 "https://cdn.example/tappo/ota/v1.3.4/ota-manifest.json",
-                "https://github.com/LEN5010/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
+                "https://github.com/Asasfans-Next/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
             ]
         );
         assert_eq!(
@@ -1456,8 +1461,9 @@ mod tests {
             "https://dl.len5010.top.evil.example/ota-manifest.json",
             "https://dl.len5010.top@evil.example/ota-manifest.json",
             "https://github.com/someone/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
-            "https://github.com/LEN5010/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json?x=1",
+            "https://github.com/Asasfans-Next/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json?x=1",
             "https://dl.len5010.top/tappo/ota/v1.3.4/other.json",
+            "https://github.com/Asasfans-Next/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
             "https://github.com/LEN5010/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
         ]));
         let kept: Vec<String> = candidate_urls(&listed, "https://cdn.example").iter().map(Url::to_string).collect();
@@ -1465,6 +1471,7 @@ mod tests {
             kept,
             [
                 "https://dl.len5010.top/tappo/ota/v1.3.4/ota-manifest.json",
+                "https://github.com/Asasfans-Next/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
                 "https://github.com/LEN5010/AsoulTappo/releases/download/web-v1.3.4/ota-manifest.json",
             ]
         );

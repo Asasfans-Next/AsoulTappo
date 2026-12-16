@@ -105,7 +105,7 @@ REFRESH_ATTEMPTS = 3
 REFRESH_WAIT_S = 10
 # URLs in one prefetch request.
 PREFETCH_BATCH = 100
-USER_AGENT = "AsoulTappo-release (+https://github.com/LEN5010/AsoulTappo)"
+USER_AGENT = "AsoulTappo-release (+https://github.com/Asasfans-Next/AsoulTappo)"
 VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
 
 # aws picks Content-Type from the extension; a few release files would otherwise get a wrong or no type.

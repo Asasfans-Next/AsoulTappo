@@ -15,7 +15,7 @@ mod names {
     pub const DISPLAY_NAME: &str = "AsoulTappo";
     /// Links the About section may open in the system browser or mail app.
     pub const ABOUT_LINKS: &[&str] = &[
-        "https://github.com/LEN5010/AsoulTappo",
+        "https://github.com/Asasfans-Next/AsoulTappo",
         "https://space.bilibili.com/107261543",
         "mailto:len5010@qq.com",
         "https://len5010.top/dynamics/download?app=tappo",
@@ -34,7 +34,7 @@ mod names {
     pub const DISPLAY_NAME: &str = "AsoulTappo 单机版";
     /// Without the main site's pages: the standalone edition has no account and no downloads there.
     pub const ABOUT_LINKS: &[&str] = &[
-        "https://github.com/LEN5010/AsoulTappo",
+        "https://github.com/Asasfans-Next/AsoulTappo",
         "https://space.bilibili.com/107261543",
         "mailto:len5010@qq.com",
         "https://len5010.me/sponsor/",

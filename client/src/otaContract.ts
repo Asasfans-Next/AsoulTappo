@@ -4,7 +4,7 @@
  */
 
 export const OFFICIAL_CDN_BASE = "https://dl.len5010.top/tappo";
-export const OFFICIAL_GITHUB_RELEASE_BASE = "https://github.com/LEN5010/AsoulTappo/releases/download";
+export const OFFICIAL_GITHUB_RELEASE_BASE = "https://github.com/Asasfans-Next/AsoulTappo/releases/download";
 export const APP_IDENTIFIER = "io.github.len5010.asoultappo";
 
 export interface OtaBaseFileEntry {
