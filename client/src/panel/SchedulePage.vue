@@ -376,7 +376,15 @@ let folding = false;
 let foldTimer: ReturnType<typeof setTimeout> | undefined;
 let landTimer: ReturnType<typeof setTimeout> | undefined;
 let unfoldTimer: ReturnType<typeof setTimeout> | undefined;
-const onStageBusy = (on: boolean) => (stageBusy = on);
+function onStageBusy(on: boolean): void {
+  stageBusy = on;
+  // Today's card refused (checked in on another device meanwhile, or offline): the check-in that went done while it was
+  // pressed takes the stage off now, as it would have then (watch(checkinWaits) below).
+  if (!on && staged.value && !checkinWaits.value && !folding) {
+    if (pageActive.value) void closeStage("fade");
+    else staged.value = false;
+  }
+}
 
 /** The small calendar to fold into; none in a narrow panel, which hides it. */
 function foldTarget(): FoldTarget | null {
