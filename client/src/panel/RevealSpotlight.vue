@@ -6,6 +6,12 @@
 // stays smooth under them. A holo version (镭射款) is drawn by its shading instead: it swings once
 // left and right so the light runs across the foil, and then follows the pointer.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
+import beilaArt from "../assets/reveal/circus-beila.webp";
+import beilaScene from "../assets/reveal/circus-beila-scene.webp";
+import jiaranArt from "../assets/reveal/circus-jiaran.webp";
+import jiaranScene from "../assets/reveal/circus-jiaran-scene.webp";
+import nailinArt from "../assets/reveal/circus-nailin.webp";
+import nailinScene from "../assets/reveal/circus-nailin-scene.webp";
 import { usePageActive } from "../composables/usePageActive";
 import { assetUrl } from "../asset";
 import { vCardSound } from "../audio/cardSound";
@@ -58,6 +64,13 @@ const fullReady = ref(false);
 const card = computed(() => props.entry.card);
 const skin = computed(() => props.entry.item.kind === "character");
 const skinChar = computed(() => (skin.value ? getCharacter(props.entry.item.ref) : undefined));
+/** A 好戏开场 skin comes on before the key visual: a corner of its scenery, and its member cut from it. */
+const POSTERS: Record<string, { art: string; scene: string }> = {
+  嘉然好戏开场: { art: jiaranArt, scene: jiaranScene },
+  乃琳好戏开场: { art: nailinArt, scene: nailinScene },
+  贝拉好戏开场: { art: beilaArt, scene: beilaScene },
+};
+const poster = computed(() => (skin.value && !props.night ? POSTERS[props.entry.item.ref] : undefined));
 const hidden = computed(() => card.value?.tier === "big" || card.value?.tier === "small");
 const big = computed(() => props.entry.drop.rarity === "legendary");
 /**
@@ -460,8 +473,9 @@ defineExpose({ close, requestClose, stepForm });
     role="group" :aria-label="`${entry.kind}：${entry.title}`" @click="requestClose"
   >
     <i ref="veil" class="veil" aria-hidden="true"></i>
-    <div ref="band" class="band" aria-hidden="true">
-      <template v-if="skin && !night"><i class="beam beam-l"></i><i class="beam beam-r"></i></template>
+    <div ref="band" class="band" :class="{ postered: poster }" :style="poster && { '--scene': `url(${poster.scene})` }" aria-hidden="true">
+      <template v-if="skin && !night && !poster"><i class="beam beam-l"></i><i class="beam beam-r"></i></template>
+      <img v-if="poster" class="stage-art" :src="poster.art" alt="" draggable="false" />
       <i v-if="landed && !calm" class="flash"></i>
     </div>
     <div class="stage">
@@ -769,6 +783,30 @@ defineExpose({ close, requestClose, stepForm });
   bottom: 7px;
   height: 10px;
   background: var(--bulbs);
+}
+/* A 好戏开场 skin's band shows the key visual instead of velvet: the scenery behind the desk, darkened toward the words,
+ * and the member fading in at the right. */
+.stage-art {
+  display: none;
+}
+:root[data-brand="circus"] .spot.skin:not(.night):not(.tone-legendary) .band.postered {
+  background:
+    linear-gradient(90deg, rgb(52 3 12 / 0) 36%, rgb(52 3 12 / 0.66) 52%, rgb(42 2 9 / 0.88) 72%),
+    var(--scene) center / cover no-repeat,
+    #4a0711;
+}
+:root[data-brand="circus"] .spot:not(.night) .stage-art {
+  display: block;
+  position: absolute;
+  top: 0;
+  /* The band runs 4% past each side of the stage. */
+  right: 3.7%;
+  height: 100%;
+  aspect-ratio: 5 / 6;
+  object-fit: cover;
+  object-position: center top;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%);
+  mask-image: linear-gradient(90deg, transparent, #000 42%);
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary) .flash {
   background: #fff3e6;
