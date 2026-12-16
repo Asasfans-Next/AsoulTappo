@@ -128,6 +128,22 @@ onDeactivated(() => emit("close"));
 :root[data-theme="aulos"] .sheet.well {
   background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
 }
+/* Circus paper sheets carry a double rose-gold hairline frame (two 1px lines, 2px apart, 6px inside the paper edge),
+ * echoing the launch invitation; well sheets stay plain --c-100. */
+:root[data-theme="circus"] .sheet:not(.well) {
+  --frame-line: color-mix(in srgb, var(--rose-gold-edge) 76%, var(--surface));
+  box-shadow:
+    inset 0 0 0 6px var(--surface),
+    inset 0 0 0 7px var(--frame-line),
+    inset 0 0 0 9px var(--surface),
+    inset 0 0 0 10px var(--frame-line),
+    0 2px 4px rgba(var(--shadow-rgb), 0.08),
+    0 24px 48px -20px rgba(var(--shadow-rgb), 0.45);
+}
+:root[data-theme="circus"] .sheet:not(.well):not(.flush) .sheet-head {
+  padding-top: 4px;
+  padding-right: 14px;
+}
 .sheet.still {
   animation: fade var(--dur-base) var(--ease-out);
 }

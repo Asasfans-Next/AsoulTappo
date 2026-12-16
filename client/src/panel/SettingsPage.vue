@@ -778,6 +778,9 @@ async function exportLogFile() {
   background: var(--grad-sky);
   --paper: 0;
 }
+:root[data-theme="circus"] .look.default {
+  background: linear-gradient(180deg, #FFAD8A, #FC966E 30%);
+}
 .look.dark,
 .look.aulos {
   background: linear-gradient(180deg, #1b1b1f, #111113 46%, #0d0d0f);
@@ -806,12 +809,18 @@ async function exportLogFile() {
   outline: 2px solid var(--c-500);
   outline-offset: 3px;
 }
+:root[data-theme="circus"] .theme.picked .look {
+  outline-color: var(--c-700);
+}
 .theme:focus-visible {
   outline: none;
 }
 .theme:focus-visible .look {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+:root[data-theme="circus"] .theme:focus-visible .look {
+  outline-color: var(--focus);
 }
 .theme.shut {
   cursor: default;

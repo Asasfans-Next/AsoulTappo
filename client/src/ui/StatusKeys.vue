@@ -117,4 +117,10 @@ const root = ref<HTMLElement>();
   outline: 2px solid var(--c-500);
   outline-offset: -2px;
 }
+:root[data-theme="circus"] .tile.on,
+:root[data-theme="circus"] .none.on {
+  background: linear-gradient(180deg, var(--velvet-lit), var(--c-800));
+  --paper: 0;
+  color: var(--velvet-ink);
+}
 </style>

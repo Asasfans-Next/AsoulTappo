@@ -16,9 +16,15 @@ const player = new EmotePlayer((value) => (frame.value = value), () => 2500);
 
 /** On the Aulos pool and under the Aulos look it is the black alpaca, and says only this. */
 const AULOS_LINE = "AULOS不灭!";
+/** On the 好戏开场 pool and under the circus look it is the ringmaster alpaca, and bows with this line. */
+const CIRCUS_LINE = "好戏开场!";
 const emit = defineEmits<{ aulos: [] }>();
 
 function surprise() {
+  if (ground.circus || (currentTheme() === "circus" && !ground.aulos)) {
+    say(CIRCUS_LINE, true);
+    return;
+  }
   if (ground.aulos || currentTheme() === "aulos") {
     say(AULOS_LINE);
     emit("aulos");
@@ -37,7 +43,7 @@ const button = ref<HTMLButtonElement>();
 let hush: ReturnType<typeof setTimeout> | undefined;
 const sayKey = ref(0);
 watch(alpacaLine, (line) => { if (line) say(line.text); });
-function say(text: string) {
+function say(text: string, bow = false) {
   silly();
   player.clear();
   said.value = text;
@@ -45,12 +51,18 @@ function say(text: string) {
   clearTimeout(hush);
   hush = setTimeout(() => (said.value = ""), SAY_MS);
   if (reducedMotion.value) return;
-  button.value?.animate([
+  button.value?.animate(bow ? [
+    { transform: "rotate(-5deg)" },
+    { transform: "rotate(10deg) translateY(7px) scale(1.02, 0.94)", offset: 0.42 },
+    { transform: "rotate(10deg) translateY(7px) scale(1.02, 0.94)", offset: 0.56 },
+    { transform: "rotate(-6deg) translateY(-2px)", offset: 0.84 },
+    { transform: "rotate(-5deg)" },
+  ] : [
     { transform: "rotate(-5deg)" },
     { transform: "rotate(-5deg) translateY(-12px) scale(1.04, 0.96)", offset: 0.4 },
     { transform: "rotate(-5deg) translateY(0) scale(0.96, 1.04)", offset: 0.7 },
     { transform: "rotate(-5deg)" },
-  ], { duration: 460, easing: "ease-out" });
+  ], { duration: bow ? 540 : 460, easing: bow ? "cubic-bezier(0.22, 1, 0.36, 1)" : "ease-out" });
 }
 function quiet() {
   player.clear();

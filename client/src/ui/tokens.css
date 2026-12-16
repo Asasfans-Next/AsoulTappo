@@ -241,27 +241,42 @@
 }
 
 /*
- * The 好戏开场 circus look (src/uiTheme.ts writes data-theme="circus" and data-brand="circus"): the paper stays light,
- * warmed to ivory, and the ramp turns from coral to the rose gold of the pool's CIRCUS ADVENTURE lettering, so keys,
- * tags and tints are rose gold; coral text deepens to the tent's red. Ink, gold, cards and the stages are not touched.
- * The large coral bands turn to the tent's red velvet (--velvet-band, set per band beside its --night-band rule) with
- * a rose-gold edge (--velvet-band-rim); words on velvet are white or rose gold (--rose-gold-ink, --rose-gold for
- * lettering); a strip with room carries a row of marquee bulbs (--bulbs, a background layer drawn across it).
+ * The 好戏开场 circus look (src/uiTheme.ts writes data-theme="circus" and data-brand="circus"): parchment ground with
+ * warm ivory paper, a rose-gold ramp deepening to tent red and velvet, warm ink and warm shadows. Primary keys,
+ * latched controls, switches and progress fills wear the tent's red velvet lettered in warm ivory; flat tags drop
+ * their fill for a 1px rose-gold hairline. The large coral bands turn to the tent's red velvet (--velvet-band, set per
+ * band beside its --night-band rule) with a rose-gold edge (--velvet-band-rim); words on velvet are white or rose gold
+ * (--rose-gold-ink, --rose-gold for lettering); a strip with room carries a row of marquee bulbs (--bulbs, a background
+ * layer drawn across it).
  */
 :root[data-theme="circus"] {
-  --c-50: #FFF8F1;
-  --c-100: #FCEEE4;
-  --c-200: #F6DCCD;
-  --c-300: #EEC3AC;
-  --c-400: #E8AC8E;
-  --c-500: #DB9175;
-  --c-600: #C87760;
-  --c-700: #A8383A;
-  --c-800: #8C2533;
-  --c-900: #5A1622;
-  --c-500-rgb: 219, 145, 117;
-  --c-900-rgb: 90, 22, 34;
-  --key-white-shade: #FFFAF4;
+  --c-50: #F8EEE1;
+  --c-100: #F6E6D8;
+  --c-200: #EFD3BF;
+  --c-300: #E3B79C;
+  --c-400: #D29A7D;
+  --c-500: #BF7D63;
+  --c-600: #A9604D;
+  --c-700: #9E2430;
+  --c-800: #7C1722;
+  --c-900: #4E0D16;
+  --c-500-rgb: 191, 125, 99;
+  --c-900-rgb: 78, 13, 22;
+  --shadow-rgb: 74, 18, 26;
+  --ink: #3A1B20;
+  --ink-2: #6A4A4D;
+  --ink-3: #86696A;
+  --surface: #FFFBF5;
+  --key-white: #FFFCF7;
+  --key-white-lit: #FFFFFF;
+  --key-white-shade: #FBF0E3;
+  --key-white-lip: #E8C6AC;
+  --knob: #FFFBF5;
+  --velvet-lit: #A8303A;
+  --velvet-ink: #FFF3E6;
+  --focus: var(--c-500);
+  --shadow-backlight: 0 7px 16px -5px rgba(124, 23, 34, 0.68);
+  --glow-l: 0 0 20px 2px rgba(168, 48, 58, 0.55);
 }
 :root[data-brand="circus"] {
   --velvet: #7C1722;
@@ -666,6 +681,47 @@
   --face: rgb(255 255 255 / 0.06);
   color: rgb(246 201 174 / 0.5);
 }
+/* Circus paper controls: primary keys and latched controls wear red velvet with a rose-gold top highlight and warm
+ * ivory ink; paper tabs on velvet bands (.on-coral) and posters (.on-poster) keep their own rules above and below. */
+:root[data-theme="circus"] .ui-btn.primary:not(:disabled) {
+  --key-top: var(--velvet-lit);
+  --key-bottom: var(--c-800);
+  --key-lip: var(--c-900);
+  --key-glow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 76%, var(--velvet-ink)), var(--shadow-backlight);
+  color: var(--velvet-ink);
+}
+:root[data-theme="circus"] .ui-btn.primary:hover:not(:disabled) {
+  --key-top: #BC3A45;
+  --key-bottom: #8E1D29;
+}
+:root[data-theme="circus"] .ui-btn:not(.ghost):is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) {
+  --key-top: var(--velvet-lit);
+  --key-bottom: var(--c-800);
+  --key-lip: var(--c-900);
+  --key-glow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 72%, var(--velvet-ink));
+  color: var(--velvet-ink);
+}
+:root[data-theme="circus"] .ui-btn.primary:is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) {
+  --key-top: var(--c-800);
+  --key-bottom: var(--c-800);
+}
+:root[data-theme="circus"] .ui-btn.primary:active:not(:disabled) {
+  --key-top: #8E1F2A;
+  --key-bottom: #6A121C;
+}
+:root[data-theme="circus"] .ui-chip.on {
+  --key-top: var(--velvet-lit);
+  --key-bottom: var(--c-800);
+  --key-lip: var(--c-900);
+  --key-glow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 72%, var(--velvet-ink));
+  color: var(--velvet-ink);
+}
+:root[data-theme="circus"] .ui-tab.on:not(.on-coral):not(.on-poster) {
+  --face: linear-gradient(180deg, var(--velvet-lit), var(--c-800));
+  --face-inset: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 76%, var(--velvet-ink));
+  --lip: var(--c-900);
+  color: var(--velvet-ink);
+}
 /* On a key visual: a faint light over a plate of the picture's own dark, so the lip below shows darker, lettered in
  * white; picked, white and lettered in that dark on a lip of its mist. No coral touches the picture. The page sets
  * --poster-dark and --poster-mist from the series' look. */
@@ -738,6 +794,9 @@
 }
 .ui-input:focus {
   box-shadow: 0 0 0 2px var(--ink);
+}
+:root[data-theme="circus"] .ui-input:focus {
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 /* Section heading: the Chinese title and a count. */
@@ -836,6 +895,9 @@
   outline: 2px solid var(--c-500);
   outline-offset: -2px;
 }
+:root[data-theme="circus"] .ui-tile.picked .ui-well {
+  outline-color: var(--c-700);
+}
 .ui-tile.common .ui-well {
   background: var(--rar-common-bg);
   --paper: 1;
@@ -909,6 +971,14 @@
 .ui-tag.gold {
   --tag-bg: var(--gold);
   --tag-fg: var(--ink);
+}
+:root[data-theme="circus"] .ui-tag {
+  background: var(--tag-bg, transparent);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+  color: var(--tag-fg, var(--coral-ink));
+}
+:root[data-theme="circus"] .ui-tag:is(.dark, .gold) {
+  box-shadow: none;
 }
 
 /*
@@ -1064,6 +1134,9 @@
   background: linear-gradient(90deg, var(--c-400), var(--c-500));
   transition: width var(--dur-stage) var(--ease-out);
 }
+:root[data-theme="circus"] .ui-bar > i {
+  background: linear-gradient(90deg, var(--c-800), var(--c-700));
+}
 
 /* Toggle: a coral track with a small white key riding on it. */
 .ui-switch {
@@ -1102,6 +1175,12 @@
 }
 .ui-switch:checked:active::after {
   transform: translate(18px, 1px);
+}
+:root[data-theme="circus"] .ui-switch:checked {
+  background: var(--c-800);
+}
+:root[data-theme="circus"] .ui-switch:checked::after {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 2px 0 var(--c-900), 0 3px 5px -2px rgba(var(--shadow-rgb), 0.35);
 }
 
 /* range: track filled up to --fill (set by RangeInput.vue); the thumb is a small white key */
@@ -1153,6 +1232,23 @@
   border-radius: 50%;
   background: var(--knob);
   box-shadow: 0 2px 0 var(--c-300), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.35);
+}
+:root[data-theme="circus"] .ui-range::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(90deg, var(--c-800), var(--c-700)) 0 0 / var(--fill, 50%) 100% no-repeat,
+    var(--c-200);
+}
+:root[data-theme="circus"] .ui-range::-webkit-slider-thumb {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 2px 0 var(--c-300), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.35);
+}
+:root[data-theme="circus"] .ui-range:active::-webkit-slider-thumb {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 1px 0 var(--c-300), 0 2px 4px -2px rgba(var(--shadow-rgb), 0.35);
+}
+:root[data-theme="circus"] .ui-range::-moz-range-progress {
+  background: linear-gradient(90deg, var(--c-800), var(--c-700));
+}
+:root[data-theme="circus"] .ui-range::-moz-range-thumb {
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), 0 2px 0 var(--c-300), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.35);
 }
 
 .ui-scroll {

@@ -4,6 +4,8 @@
 // Under the Aulos look a page turn is a change of channel instead: the page goes out like an old screen, squeezed to a
 // bright line that shrinks to nothing; the next page's title comes up split in colour for two frames, and the screen
 // opens from that line onto the page.
+// Under the circus look two velvet curtains close from the left and right edges to meet along a 1px rose-gold seam,
+// then pull back apart to uncover the next page.
 import { onBeforeUnmount, ref } from "vue";
 import { currentTheme } from "../stores/uiTheme";
 import { EASE_IN_OUT as EASE } from "../ui/motion";
@@ -22,6 +24,10 @@ const root = ref<HTMLElement>();
 const under = ref<HTMLElement>();
 const over = ref<HTMLElement>();
 const line = ref<HTMLElement>();
+const curtainL = ref<HTMLElement>();
+const curtainR = ref<HTMLElement>();
+const curtainSeam = ref<HTMLElement>();
+const curtainTitle = ref<HTMLElement>();
 
 // ---- the Aulos channel change
 const channel = () => currentTheme() === "aulos";
@@ -75,6 +81,60 @@ function channelOn(opening: boolean): Animation[] {
     ], { duration, fill: "both" }),
   ];
 }
+
+// ---- the circus velvet curtain
+const circus = () => currentTheme() === "circus";
+const CURTAIN_LEFT = "translateX(-102%)";
+const CURTAIN_RIGHT = "translateX(102%)";
+const CURTAIN_COVER_MS = 320;
+const CURTAIN_OPEN_MS = 340;
+const CURTAIN_TURN_MS = 380;
+
+function curtainHold(): Animation[] {
+  return [
+    curtainL.value!.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }),
+    curtainR.value!.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }),
+    curtainSeam.value!.animate([{ opacity: 1, transform: "translateX(-0.5px) scaleY(1)" }], { duration: 0, fill: "forwards" }),
+    curtainTitle.value!.animate([{ opacity: 1 }], { duration: 0, fill: "forwards" }),
+  ];
+}
+function curtainCover(): Animation[] {
+  return [
+    curtainL.value!.animate([{ transform: CURTAIN_LEFT }, { transform: HOME }],
+      { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
+    curtainR.value!.animate([{ transform: CURTAIN_RIGHT }, { transform: HOME }],
+      { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
+    curtainSeam.value!.animate([
+      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.35)" },
+      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.35)", offset: 0.72 },
+      { opacity: 1, transform: "translateX(-0.5px) scaleY(1)" },
+    ], { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
+    curtainTitle.value!.animate([
+      { opacity: 0 },
+      { opacity: 0, offset: 0.55 },
+      { opacity: 1 },
+    ], { duration: CURTAIN_COVER_MS, easing: EASE, fill: "both" }),
+  ];
+}
+function curtainReveal(opening: boolean): Animation[] {
+  const duration = opening ? CURTAIN_OPEN_MS : CURTAIN_TURN_MS;
+  return [
+    curtainL.value!.animate([{ transform: HOME }, { transform: CURTAIN_LEFT }],
+      { duration, easing: EASE, fill: "both" }),
+    curtainR.value!.animate([{ transform: HOME }, { transform: CURTAIN_RIGHT }],
+      { duration, easing: EASE, fill: "both" }),
+    curtainSeam.value!.animate([
+      { opacity: 1, transform: "translateX(-0.5px) scaleY(1)" },
+      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.6)", offset: 0.24 },
+      { opacity: 0, transform: "translateX(-0.5px) scaleY(0.6)" },
+    ], { duration, easing: EASE, fill: "both" }),
+    curtainTitle.value!.animate([
+      { opacity: 1 },
+      { opacity: 0, offset: 0.34 },
+      { opacity: 0 },
+    ], { duration, easing: EASE, fill: "both" }),
+  ];
+}
 let held: Animation[] = [];
 /** Bumped on every cover so the title's letters rise again. */
 const take = ref(0);
@@ -97,13 +157,19 @@ function hold() {
   show(true);
   held = channel()
     ? [over.value!.animate([{ transform: HOME, clipPath: SHUT_SLIT }], { duration: 0, fill: "forwards" })]
-    : [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
+    : circus()
+      ? curtainHold()
+      : [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
 }
 
 async function cover() {
   take.value++;
   show(true);
-  held = channel() ? channelOff() : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
+  held = channel()
+    ? channelOff()
+    : circus()
+      ? curtainCover()
+      : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
   await settled(held);
 }
 
@@ -111,7 +177,11 @@ async function cover() {
 async function reveal(opening: boolean): Promise<boolean> {
   const { revealMs, lagMs } = opening ? OPEN : TURN;
   const previous = held;
-  held = channel() ? channelOn(opening) : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
+  held = channel()
+    ? channelOn(opening)
+    : circus()
+      ? curtainReveal(opening)
+      : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
   previous.forEach((a) => a.cancel());
   revealing = true;
   rewound = false;
@@ -142,6 +212,15 @@ defineExpose({ hold, cover, reveal, rewind });
     <div ref="over" class="band over">
       <span :key="take" class="title">
         <b><i v-for="(c, n) in [...title]" :key="n" :style="{ '--n': n }">{{ c }}</i></b>
+        <small>{{ label }}</small>
+      </span>
+    </div>
+    <div class="curtains">
+      <div ref="curtainL" class="curtain curtain-l"></div>
+      <div ref="curtainR" class="curtain curtain-r"></div>
+      <i ref="curtainSeam" class="curtain-seam"></i>
+      <span ref="curtainTitle" class="curtain-title">
+        <b>{{ title }}</b>
         <small>{{ label }}</small>
       </span>
     </div>
@@ -232,6 +311,83 @@ defineExpose({ hold, cover, reveal, rewind });
 }
 :root[data-theme="aulos"] .title small {
   color: var(--ink-paper-2);
+}
+/* The circus look: velvet curtains meet at the page's centre along a 1px rose-gold seam. */
+.curtains {
+  display: none;
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--side-w);
+  right: 0;
+  overflow: hidden;
+}
+:root[data-brand="circus"] .band {
+  display: none;
+}
+:root[data-brand="circus"] .curtains {
+  display: block;
+}
+.curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--velvet-band);
+  will-change: transform;
+}
+.curtain-l {
+  left: 0;
+  transform: translateX(-102%);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);
+}
+.curtain-r {
+  right: 0;
+  transform: translateX(102%);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);
+}
+.curtain-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  z-index: 2;
+  opacity: 0;
+  transform: translateX(-0.5px);
+  background: linear-gradient(
+    180deg,
+    transparent 4%,
+    var(--rose-gold-edge) 22%,
+    var(--velvet-ink) 50%,
+    var(--rose-gold-edge) 78%,
+    transparent 96%
+  );
+}
+.curtain-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+.curtain-title b {
+  font: 800 112px/0.9 var(--font-latin);
+  letter-spacing: 0.01em;
+  background: var(--rose-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.curtain-title small {
+  margin-top: 6px;
+  font: 800 var(--fs-title) var(--font);
+  color: var(--velvet-ink);
 }
 @keyframes letter-rise {
   0% { opacity: 0; transform: translateY(60%) scaleY(1.3); }

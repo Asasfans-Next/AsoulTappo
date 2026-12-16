@@ -649,6 +649,15 @@ function badgeOf(id: Page): number {
   z-index: -1;
   overflow: hidden;
 }
+/* Under the circus look, a soft warm spotlight falls from the top centre of the page onto the parchment ground. */
+:root[data-brand="circus"] .face:not(.aulos):not(.dark) .page-ground {
+  background: radial-gradient(
+    ellipse 58% 48% at calc(50% + var(--side-w) / 2) 0%,
+    color-mix(in srgb, var(--key-white-lit) 72%, transparent) 0%,
+    color-mix(in srgb, var(--surface) 30%, transparent) 44%,
+    transparent 100%
+  );
+}
 /* The drag handle: the shard balance (with the park's coins and jackpot on the park page) and the window keys sit on its right. */
 .topbar {
   position: relative;
@@ -663,6 +672,9 @@ function badgeOf(id: Page): number {
   gap: 4px;
   cursor: grab;
   user-select: none;
+}
+:root[data-brand="circus"] .face:not(.aulos):not(.dark):not(.whole) .topbar {
+  box-shadow: inset 0 -1px 0 var(--rose-gold-edge);
 }
 .topbar:active {
   cursor: grabbing;
@@ -698,6 +710,10 @@ function badgeOf(id: Page): number {
   box-shadow: var(--shadow-paper);
   color: var(--c-500);
   cursor: default;
+}
+:root[data-brand="circus"] .face:not(.aulos) .wallet {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), var(--shadow-paper);
 }
 .wallet b {
   min-width: 2ch;
