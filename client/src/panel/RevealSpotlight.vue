@@ -461,6 +461,7 @@ defineExpose({ close, requestClose, stepForm });
   >
     <i ref="veil" class="veil" aria-hidden="true"></i>
     <div ref="band" class="band" aria-hidden="true">
+      <template v-if="skin && !night"><i class="beam beam-l"></i><i class="beam beam-r"></i></template>
       <i v-if="landed && !calm" class="flash"></i>
     </div>
     <div class="stage">
@@ -663,6 +664,75 @@ defineExpose({ close, requestClose, stepForm });
 }
 .landed:not(.leaving) .skin-podium {
   opacity: 1;
+}
+/*
+ * The circus look: a skin comes on under two warm stage lights hung above the band, either side of its desk scene. They
+ * swing in onto it as it lands, then sway a little, crossing and parting; the floor under it takes their warm light.
+ * The hero sits in the stage's first column (1.05fr of 2.05fr), about 27% across the band and 67% down it.
+ */
+.beam {
+  display: none;
+  position: absolute;
+  top: -8%;
+  width: 36%;
+  height: 96%;
+  transform-origin: 50% 0;
+  clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%);
+  background:
+    radial-gradient(ellipse 16% 10% at 50% 0, rgb(255 253 248 / 0.95), transparent),
+    linear-gradient(180deg, rgb(255 250 240 / 0.9), rgb(255 236 214 / 0.5) 40%, rgb(255 228 200 / 0.18) 80%, rgb(255 224 194 / 0));
+  filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-brand="circus"] .beam {
+  display: block;
+}
+/* Hung at 4% and 52% across the band, each crossing the other onto the desk scene. */
+.beam-l {
+  left: -14%;
+  --from: -64deg;
+  --to: -38deg;
+  --sway: 5deg;
+}
+.beam-r {
+  left: 34%;
+  --from: 64deg;
+  --to: 38deg;
+  --sway: -5deg;
+}
+/* Under the lights the band's top lies in the tent's shade, and the lights stand in for the turning rays. */
+:root[data-brand="circus"] .spot.skin:not(.night) .band {
+  background: linear-gradient(180deg, rgb(70 10 20 / 0.2), transparent 50%), var(--tone-fill);
+}
+:root[data-brand="circus"] .spot.skin:not(.night) .spot-rays {
+  display: none;
+}
+.landed .beam {
+  animation:
+    beam-in 820ms var(--ease-out) both,
+    beam-sway 4.6s ease-in-out 820ms infinite alternate;
+}
+.calm .beam {
+  animation: none;
+  opacity: 1;
+  rotate: var(--to);
+}
+.paused .beam {
+  animation-play-state: paused;
+}
+@keyframes beam-in {
+  from { opacity: 0; rotate: var(--from); }
+  to { opacity: 1; rotate: var(--to); }
+}
+@keyframes beam-sway {
+  from { opacity: 1; rotate: var(--to); }
+  to { opacity: 1; rotate: calc(var(--to) + var(--sway)); }
+}
+:root[data-brand="circus"] .spot:not(.night) .skin-podium {
+  width: min(50cqw, 520px);
+  height: 58px;
+  background: radial-gradient(ellipse at center, rgb(255 248 236 / 0.9) 0%, rgb(255 228 200 / 0.4) 46%, transparent 74%);
 }
 .ring {
   position: absolute;
