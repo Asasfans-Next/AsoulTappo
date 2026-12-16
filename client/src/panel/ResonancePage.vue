@@ -868,10 +868,10 @@ async function nextBatch() {
   color: var(--c-800);
   fill: rgba(255, 255, 255, 0.42);
 }
-:root[data-theme="circus"] .once:not(.primary):not(:disabled) .act-cost svg {
+:root[data-theme="circus"] .once:not(.primary):not(:disabled) .act-cost svg:not(.night *) {
   color: var(--c-700);
 }
-:root[data-theme="circus"] .act.primary:not(:disabled) .act-cost svg {
+:root[data-theme="circus"] .act.primary:not(:disabled) .act-cost svg:not(.night *) {
   color: var(--rose-gold-ink);
   fill: color-mix(in srgb, var(--rose-gold-ink) 35%, transparent);
 }

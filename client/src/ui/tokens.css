@@ -695,30 +695,43 @@
   color: rgb(246 201 174 / 0.5);
 }
 /* Circus paper controls: primary keys and latched controls wear red velvet with a rose-gold top highlight and warm
- * ivory ink; paper tabs on velvet bands (.on-coral) and posters (.on-poster) keep their own rules above and below. */
-:root[data-theme="circus"] .ui-btn.primary:not(:disabled) {
+ * ivory ink; paper tabs on velvet bands (.on-coral) and posters (.on-poster) keep their own rules above and below. The
+ * Aulos pool's night (.night) keeps the coral ramp and coral keys: its surfaces are that pool's, not the velvet's. */
+:root[data-theme="circus"] .night {
+  --c-300: #FFC6AA;
+  --c-400: #FFAD8A;
+  --c-500: #FC966E;
+  --c-600: #F17D5C;
+  --c-700: #C34637;
+  --c-800: #A12F35;
+  --c-900: #652330;
+  --c-500-rgb: 252, 150, 110;
+  --coral-ink: #C34637;
+  --shadow-backlight: 0 7px 16px -5px rgba(252, 150, 110, 0.85);
+}
+:root[data-theme="circus"] .ui-btn.primary:not(:disabled):not(.night *) {
   --key-top: var(--velvet-lit);
   --key-bottom: var(--c-800);
   --key-lip: var(--c-900);
   --key-glow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 76%, var(--velvet-ink)), var(--shadow-backlight);
   color: var(--velvet-ink);
 }
-:root[data-theme="circus"] .ui-btn.primary:hover:not(:disabled) {
+:root[data-theme="circus"] .ui-btn.primary:hover:not(:disabled):not(.night *) {
   --key-top: #BC3A45;
   --key-bottom: #8E1D29;
 }
-:root[data-theme="circus"] .ui-btn:not(.ghost):is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) {
+:root[data-theme="circus"] .ui-btn:not(.ghost):is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled):not(.night *) {
   --key-top: var(--velvet-lit);
   --key-bottom: var(--c-800);
   --key-lip: var(--c-900);
   --key-glow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 72%, var(--velvet-ink));
   color: var(--velvet-ink);
 }
-:root[data-theme="circus"] .ui-btn.primary:is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) {
+:root[data-theme="circus"] .ui-btn.primary:is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled):not(.night *) {
   --key-top: var(--c-800);
   --key-bottom: var(--c-800);
 }
-:root[data-theme="circus"] .ui-btn.primary:active:not(:disabled) {
+:root[data-theme="circus"] .ui-btn.primary:active:not(:disabled):not(.night *) {
   --key-top: #8E1F2A;
   --key-bottom: #6A121C;
 }
