@@ -79,7 +79,9 @@ watch(() => track.value?.workId, (id) => { if (id && id !== versions.value.id) v
 function pickVersion(version: PerformanceDTO) {
   void fm("playPerformance", version, { from: playerState.playFrom });
 }
-const nextTrack = computed(() => (following.value ? null : playerState.queue[playerState.currentIndex + 1] ?? null));
+// Shuffled or on repeat, the song after this one in the list is not the one that plays next.
+const nextTrack = computed(() => (following.value || playerState.playMode !== "list"
+  ? null : playerState.queue[playerState.currentIndex + 1] ?? null));
 
 // ---- lyrics
 const mode = computed(() => lyrics.mode.value);

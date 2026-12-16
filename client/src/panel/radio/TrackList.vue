@@ -126,6 +126,8 @@ const menuItems = computed<RadioMenuItem[]>(() => {
 });
 
 function onKey(e: KeyboardEvent, item: TrackListItem) {
+  // A key on the row's own buttons (favorite, more) is theirs.
+  if (e.target !== e.currentTarget) return;
   if (e.key === "Enter") {
     e.preventDefault();
     play(item);

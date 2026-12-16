@@ -31,6 +31,10 @@ const PlayerSettings = defineAsyncComponent(() => import("./PlayerSettings.vue")
 
 const top = computed(() => radioNav.stack.at(-1));
 const hasQueue = computed(() => playerState.queue.length > 0);
+// An emptied queue closes what showed it: the next song played does not bring them back up by itself.
+watch(hasQueue, (has) => {
+  if (!has) radioLayers.nowPlaying = radioLayers.queue = false;
+});
 
 // ---- search in the band
 const searching = ref(false);
@@ -144,8 +148,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
             </button>
             <component :is="DETAIL_PAGES[top.kind]" :id="top.id" :key="`${radioNav.stack.length}:${top.kind}:${top.id}`" />
           </div>
-          <KeepAlive v-else>
-            <component :is="TAB_PAGES[radioNav.tab]" :key="radioNav.tab" />
+          <!-- Kept while a detail is open, so a tab comes back as it was left (its search, filters and pages). -->
+          <KeepAlive>
+            <component :is="TAB_PAGES[radioNav.tab]" v-if="!top" :key="radioNav.tab" />
           </KeepAlive>
         </div>
         <Transition name="radio-cover">
