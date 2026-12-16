@@ -1198,7 +1198,8 @@ onDeactivated(() => {
 }
 
 /* The circus look: the board lies under the tent's roof with its flags strung over the strip and its paper bar under the
- * carousel hat's scallops, and a single draw's band is the stage's velvet, as the spotlight's (RevealSpotlight.vue). */
+ * carousel hat's scallops, and a single draw's band is the stage's velvet, as the spotlight's (RevealSpotlight.vue); a
+ * big hidden card keeps its gold one. */
 :root[data-brand="circus"] .reveal:not(.night) .board {
   isolation: isolate;
 }
@@ -1243,21 +1244,21 @@ onDeactivated(() => {
   pointer-events: none;
   background: var(--awning);
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-holo) {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-holo):not(.tone-legendary) {
   background:
     radial-gradient(ellipse 36% 90% at 30% 58%, color-mix(in srgb, var(--tone-glow, transparent) 80%, transparent), transparent 72%),
     var(--velvet-band);
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band::before,
-:root[data-brand="circus"] .reveal:not(.night) .solo-band::after {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::before,
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   pointer-events: none;
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band::before {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::before {
   top: 0;
   height: 18px;
   background:
@@ -1265,17 +1266,17 @@ onDeactivated(() => {
     radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
     radial-gradient(circle at 50% 0, var(--circus-pink) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 24px 0 / 48px 100% repeat-x;
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-band::after {
+:root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::after {
   bottom: 7px;
   height: 10px;
   background: var(--bulbs);
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-holo) {
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-holo):not(.tone-legendary) {
   /* Lower than on the flat band, clear of the valance. */
   translate: 0 -10px;
   color: var(--velvet-ink);
 }
-:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-holo) .solo-word {
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-holo):not(.tone-legendary) .solo-word {
   color: var(--rose-gold-ink);
   text-shadow: 0 3px 0 rgb(48 4 12 / 0.6), 0 0 22px rgb(246 201 174 / 0.45);
 }
