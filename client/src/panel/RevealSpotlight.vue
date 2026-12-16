@@ -6,12 +6,6 @@
 // stays smooth under them. A holo version (镭射款) is drawn by its shading instead: it swings once
 // left and right so the light runs across the foil, and then follows the pointer.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
-import beilaArt from "../assets/reveal/circus-beila.webp";
-import beilaScene from "../assets/reveal/circus-beila-scene.webp";
-import jiaranArt from "../assets/reveal/circus-jiaran.webp";
-import jiaranScene from "../assets/reveal/circus-jiaran-scene.webp";
-import nailinArt from "../assets/reveal/circus-nailin.webp";
-import nailinScene from "../assets/reveal/circus-nailin-scene.webp";
 import { usePageActive } from "../composables/usePageActive";
 import { assetUrl } from "../asset";
 import { vCardSound } from "../audio/cardSound";
@@ -25,6 +19,8 @@ import Icon from "../ui/Icon.vue";
 import { vReleaseVideo } from "../ui/releaseVideo";
 import type { BoardEntry } from "./reveal-board";
 import FormOverlay from "./FormOverlay.vue";
+import { stagePoster } from "./stage-posters";
+import StageScene from "./StageScene.vue";
 import { aftershock, decodeInto, factLines, type FactLine, framesMs, hauntFrames, lockFrames, pickOf, SPOT_BUGS, spotBugAt } from "./haunt";
 
 const props = defineProps<{
@@ -64,13 +60,8 @@ const fullReady = ref(false);
 const card = computed(() => props.entry.card);
 const skin = computed(() => props.entry.item.kind === "character");
 const skinChar = computed(() => (skin.value ? getCharacter(props.entry.item.ref) : undefined));
-/** A 好戏开场 skin comes on before the key visual: a corner of its scenery, and its member cut from it. */
-const POSTERS: Record<string, { art: string; scene: string }> = {
-  嘉然好戏开场: { art: jiaranArt, scene: jiaranScene },
-  乃琳好戏开场: { art: nailinArt, scene: nailinScene },
-  贝拉好戏开场: { art: beilaArt, scene: beilaScene },
-};
-const poster = computed(() => (skin.value && !props.night ? POSTERS[props.entry.item.ref] : undefined));
+/** What the 好戏开场 look shows in the band. */
+const poster = computed(() => (props.night ? undefined : stagePoster(props.entry)));
 const hidden = computed(() => card.value?.tier === "big" || card.value?.tier === "small");
 const big = computed(() => props.entry.drop.rarity === "legendary");
 /**
@@ -473,9 +464,8 @@ defineExpose({ close, requestClose, stepForm });
     role="group" :aria-label="`${entry.kind}：${entry.title}`" @click="requestClose"
   >
     <i ref="veil" class="veil" aria-hidden="true"></i>
-    <div ref="band" class="band" :class="{ postered: poster }" :style="poster && { '--scene': `url(${poster.scene})` }" aria-hidden="true">
-      <template v-if="skin && !night && !poster"><i class="beam beam-l"></i><i class="beam beam-r"></i></template>
-      <img v-if="poster" class="stage-art" :src="poster.art" alt="" draggable="false" />
+    <div ref="band" class="band" aria-hidden="true">
+      <StageScene v-if="poster" :poster="poster" />
       <i v-if="landed && !calm" class="flash"></i>
     </div>
     <div class="stage">
@@ -579,6 +569,8 @@ defineExpose({ close, requestClose, stepForm });
   height: 56%;
   overflow: hidden;
   background: var(--tone-fill);
+  /* The band runs 4% past each side of the stage (StageScene.vue). */
+  --art-right: 3.7%;
   --paper: 0;
   color: var(--ground-ink, currentColor);
   box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.58), 0 22px 44px -22px var(--tone-glow);
@@ -679,66 +671,9 @@ defineExpose({ close, requestClose, stepForm });
 .landed:not(.leaving) .skin-podium {
   opacity: 1;
 }
-/*
- * The circus look: a skin comes on under two warm stage lights hung above the band, either side of its desk scene. They
- * swing in onto it as it lands, then sway a little, crossing and parting; the floor under it takes their warm light.
- * The hero sits in the stage's first column (1.05fr of 2.05fr), about 27% across the band and 67% down it.
- */
-.beam {
-  display: none;
-  position: absolute;
-  top: -8%;
-  width: 36%;
-  height: 96%;
-  transform-origin: 50% 0;
-  clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%);
-  background:
-    radial-gradient(ellipse 16% 10% at 50% 0, rgb(255 253 248 / 0.95), transparent),
-    linear-gradient(180deg, rgb(255 250 240 / 0.9), rgb(255 236 214 / 0.5) 40%, rgb(255 228 200 / 0.18) 80%, rgb(255 224 194 / 0));
-  filter: blur(2px);
-  opacity: 0;
-  pointer-events: none;
-}
-:root[data-brand="circus"] .beam {
-  display: block;
-}
-/* Hung at 4% and 52% across the band, each crossing the other onto the desk scene. */
-.beam-l {
-  left: -14%;
-  --from: -64deg;
-  --to: -38deg;
-  --sway: 5deg;
-}
-.beam-r {
-  left: 34%;
-  --from: 64deg;
-  --to: 38deg;
-  --sway: -5deg;
-}
-/* For a skin the lights stand in for the turning rays. */
+/* A skin's scenery stands in for the turning rays. */
 :root[data-brand="circus"] .spot.skin:not(.night) .spot-rays {
   display: none;
-}
-.landed .beam {
-  animation:
-    beam-in 820ms var(--ease-out) both,
-    beam-sway 4.6s ease-in-out 820ms infinite alternate;
-}
-.calm .beam {
-  animation: none;
-  opacity: 1;
-  rotate: var(--to);
-}
-.paused .beam {
-  animation-play-state: paused;
-}
-@keyframes beam-in {
-  from { opacity: 0; rotate: var(--from); }
-  to { opacity: 1; rotate: var(--to); }
-}
-@keyframes beam-sway {
-  from { opacity: 1; rotate: var(--to); }
-  to { opacity: 1; rotate: calc(var(--to) + var(--sway)); }
 }
 :root[data-brand="circus"] .spot:not(.night) .skin-podium {
   width: min(50cqw, 520px);
@@ -746,8 +681,8 @@ defineExpose({ close, requestClose, stepForm });
   background: radial-gradient(ellipse at center, rgb(255 248 236 / 0.9) 0%, rgb(255 228 200 / 0.4) 46%, transparent 74%);
 }
 /*
- * The circus look shows a result on the tent's stage: the band is its velvet under a scalloped valance, edged in rose
- * gold, with a row of marquee bulbs along its foot, and the drawn one's tone glows where the art lands. Words are rose
+ * The circus look shows a result on the tent's stage: the band is the key visual's scenery (StageScene.vue) under a
+ * scalloped valance, edged in rose gold, with a row of marquee bulbs along its foot. Words are rose
  * gold and warm ivory. A holo version keeps its own spectrum for its band and word; a big hidden card keeps its gold
  * stage as in every look.
  */
@@ -755,9 +690,6 @@ defineExpose({ close, requestClose, stepForm });
   background: color-mix(in srgb, var(--velvet) 20%, color-mix(in srgb, var(--c-50) 92%, transparent));
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .band {
-  background:
-    radial-gradient(ellipse 40% 92% at 27% 60%, color-mix(in srgb, var(--tone-glow) 80%, transparent), transparent 72%),
-    var(--velvet-band);
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
 }
 :root[data-brand="circus"] .spot.big:not(.night):not(.tone-legendary):not(.tone-holo) .band {
@@ -783,30 +715,6 @@ defineExpose({ close, requestClose, stepForm });
   bottom: 7px;
   height: 10px;
   background: var(--bulbs);
-}
-/* A 好戏开场 skin's band shows the key visual instead of velvet: the scenery behind the desk, darkened toward the words,
- * and the member fading in at the right. */
-.stage-art {
-  display: none;
-}
-:root[data-brand="circus"] .spot.skin:not(.night):not(.tone-legendary) .band.postered {
-  background:
-    linear-gradient(90deg, rgb(52 3 12 / 0) 36%, rgb(52 3 12 / 0.66) 52%, rgb(42 2 9 / 0.88) 72%),
-    var(--scene) center / cover no-repeat,
-    #4a0711;
-}
-:root[data-brand="circus"] .spot:not(.night) .stage-art {
-  display: block;
-  position: absolute;
-  top: 0;
-  /* The band runs 4% past each side of the stage. */
-  right: 3.7%;
-  height: 100%;
-  aspect-ratio: 5 / 6;
-  object-fit: cover;
-  object-position: center top;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%);
-  mask-image: linear-gradient(90deg, transparent, #000 42%);
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary) .flash {
   background: #fff3e6;

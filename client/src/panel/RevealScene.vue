@@ -24,6 +24,8 @@ import { usePageActive } from "../composables/usePageActive";
 import { decodeInto, factLines, type FactLine, HAUNTS, hauntDelay, hauntTarget, pickOf, type Haunt } from "./haunt";
 import RevealBands from "./RevealBands.vue";
 import RevealSpotlight from "./RevealSpotlight.vue";
+import { stagePoster } from "./stage-posters";
+import StageScene from "./StageScene.vue";
 import RevealTile from "./RevealTile.vue";
 import { entriesOf, type BoardEntry } from "./reveal-board";
 
@@ -484,6 +486,8 @@ async function fadeOut() {
 
 /** A single draw gets a band of its tone and the facts beside it, instead of one card on a bare page. */
 const solo = computed(() => (single.value ? entries.value[0] : undefined));
+/** What the 好戏开场 look shows in the single draw's band, once it is turned: sealed, it stays the plain velvet. */
+const soloPoster = computed(() => (!night && solo.value && opened.has(0) ? stagePoster(solo.value) : undefined));
 /** Only a first copy gets the stamp; how many are owned is already in the line under the name. */
 const soloWord = computed(() => (solo.value?.drop.new ? "NEW" : ""));
 /** Over the Aulos stage a single draw's facts come through the signal one line after another, as the spotlight's. */
@@ -646,7 +650,9 @@ onDeactivated(() => {
         </header>
 
         <div class="deal ui-scroll" :class="{ solo: !!solo }" :style="shape">
-          <i v-if="solo" class="solo-band" :class="[opened.has(0) ? solo.tone : 'tone-sealed', { calm }]" :style="opened.has(0) ? solo.toneStyle : undefined" aria-hidden="true"></i>
+          <i v-if="solo" class="solo-band" :class="[opened.has(0) ? solo.tone : 'tone-sealed', { calm }]" :style="opened.has(0) ? solo.toneStyle : undefined" aria-hidden="true">
+            <StageScene v-if="soloPoster" :poster="soloPoster" />
+          </i>
           <RevealTile
             v-for="(e, i) in entries" :key="e.key"
             :entry="e" :index="i" :open="opened.has(i)" :turned="turned.has(i)" :lifted="spot?.index === i" :calm="calm" :dense="grouped"
@@ -1198,8 +1204,8 @@ onDeactivated(() => {
 }
 
 /* The circus look: the board lies under the tent's roof with its flags strung over the strip and its paper bar under the
- * carousel hat's scallops, and a single draw's band is the stage's velvet, as the spotlight's (RevealSpotlight.vue); a
- * big hidden card keeps its gold one. */
+ * carousel hat's scallops. A single draw's band is the stage's velvet while sealed and the key visual once turned
+ * (StageScene.vue), as the spotlight's (RevealSpotlight.vue); a big hidden card keeps its gold one. */
 :root[data-brand="circus"] .reveal:not(.night) .board {
   isolation: isolate;
 }
@@ -1245,9 +1251,7 @@ onDeactivated(() => {
   background: var(--awning);
 }
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-holo):not(.tone-legendary) {
-  background:
-    radial-gradient(ellipse 36% 90% at 30% 58%, color-mix(in srgb, var(--tone-glow, transparent) 80%, transparent), transparent 72%),
-    var(--velvet-band);
+  background: var(--velvet-band);
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
 }
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::before,
@@ -1261,6 +1265,7 @@ onDeactivated(() => {
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary)::before {
   top: 0;
   height: 18px;
+  z-index: 1;
   background:
     linear-gradient(var(--rose-gold-edge), var(--rose-gold-edge)) 0 0 / 100% 2px no-repeat,
     radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
