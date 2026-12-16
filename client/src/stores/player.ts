@@ -167,6 +167,7 @@ export async function heartbeat(): Promise<void> {
         void refresh(true);
       }
       if (economyDue()) void loadEconomy();
+      loadServerInfo(session, toHttpBase(settings.serverUrl));
     }
   } catch (e) {
     if (session === current && gen === generation) {
@@ -237,15 +238,29 @@ function sessionFor(base: string): Session {
 let currentBase = toHttpBase(settings.serverUrl);
 let serverInfoBase = "";
 let serverInfoPendingBase = "";
+/** When `/api/info` of serverInfoBase was read, or last failed to be. */
+let serverInfoAt = 0;
+let serverInfoFailed = false;
+/** A failed read is tried again after this; one read is read again after SERVER_INFO_MAX_AGE_MS (a server updated
+ * while the client runs offers the radio then). */
+const SERVER_INFO_RETRY_MS = 60_000;
+const SERVER_INFO_MAX_AGE_MS = 10 * 60_000;
 let current = sessionFor(currentBase);
 
-/** Fetches `/api/info` once per server base after `refresh()` succeeds to discover `packBase`. Errors are ignored. */
+/**
+ * Fetches `/api/info` after `refresh()` and with each heartbeat to discover `packBase` and the radio's `fmApi`: once
+ * per server base, again after a failure and when it is old. A failure keeps what was read.
+ */
 function loadServerInfo(session: Session, base: string): void {
-  if (STANDALONE || !agreed.value || !base || serverInfoBase === base || serverInfoPendingBase === base) return;
+  if (STANDALONE || !agreed.value || !base || serverInfoPendingBase === base) return;
+  if (serverInfoBase === base
+    && Date.now() - serverInfoAt < (serverInfoFailed ? SERVER_INFO_RETRY_MS : SERVER_INFO_MAX_AGE_MS)) return;
   serverInfoPendingBase = base;
   void session.api.info().then((info) => {
     if (toHttpBase(settings.serverUrl) !== base) return;
     serverInfoBase = base;
+    serverInfoAt = Date.now();
+    serverInfoFailed = false;
     const packBase = typeof info?.packBase === "string" ? info.packBase.trim() : "";
     serverPackBase.value = packBase || null;
     setConfiguredPackBase(base, serverPackBase.value);
@@ -253,7 +268,11 @@ function loadServerInfo(session: Session, base: string): void {
     serverFmApi.value = /^https?:\/\//.test(fmApi) ? fmApi.replace(/\/+$/, "") : null;
     serverMainApi.value = accountLoginTrusted(base, info?.mainApi) ? info.mainApi!.replace(/\/+$/, "") : null;
   }, () => {
-    /* optional server metadata: ignore network failures and mocks that do not serve /api/info */
+    // Optional server metadata: a network failure, or a mock that does not serve /api/info, is tried again later.
+    if (toHttpBase(settings.serverUrl) !== base) return;
+    serverInfoBase = base;
+    serverInfoAt = Date.now();
+    serverInfoFailed = true;
   }).finally(() => {
     if (serverInfoPendingBase === base) serverInfoPendingBase = "";
   });
