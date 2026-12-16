@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The player bar at the bottom of the radio page: the now-playing key and the track on the left, the transport and the progress in the middle,
-// and three keys on the right (favorite, the shared lyrics controls and the queue). While
+// The player bar at the bottom of the radio page: the track with its favorite key on the left, the transport and the progress in the middle,
+// and three keys on the right (now playing, the shared lyrics controls and the queue). While
 // listening together the song is the room's: the keys that would move it are off, and pausing only quiets this machine.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
@@ -84,16 +84,16 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 <template>
   <section v-if="track" class="player-bar" aria-label="电台播放器">
     <div class="left">
-      <button
-        type="button" class="ui-btn small ghost key" :class="{ on: radioLayers.nowPlaying }" title="正在播放" aria-label="正在播放"
-        :aria-pressed="radioLayers.nowPlaying" @click="radioLayers.nowPlaying = !radioLayers.nowPlaying"
-      ><Icon name="menu" :size="16" /></button>
       <button type="button" class="cover-key" title="正在播放" aria-label="正在播放" @click="radioLayers.nowPlaying = true">
         <Cover :url="fmCoverUrl(track)" size="sm" />
       </button>
       <div class="meta">
         <div class="line">
           <button type="button" class="title" @click="radioLayers.nowPlaying = true">{{ track.title }}</button>
+          <button
+            type="button" class="ui-btn small ghost key star" :class="{ on: favorite }" :title="favorite ? '取消收藏' : '收藏'"
+            :aria-label="favorite ? '取消收藏' : '收藏'" :aria-pressed="favorite" @click="fm('toggleFavorite', track)"
+          ><Icon name="star5" :size="16" /></button>
           <span v-if="following" class="ui-tag">一起听</span>
           <span v-else-if="playerState.playFrom === 'replay'" class="ui-tag">录播</span>
         </div>
@@ -150,9 +150,9 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 
     <div class="right">
       <button
-        type="button" class="ui-btn small ghost key star" :class="{ on: favorite }" :title="favorite ? '取消收藏' : '收藏'"
-        :aria-label="favorite ? '取消收藏' : '收藏'" :aria-pressed="favorite" @click="fm('toggleFavorite', track)"
-      ><Icon name="star5" :size="16" /></button>
+        type="button" class="ui-btn small ghost key" :class="{ on: radioLayers.nowPlaying }" title="正在播放" aria-label="正在播放"
+        :aria-pressed="radioLayers.nowPlaying" @click="radioLayers.nowPlaying = !radioLayers.nowPlaying"
+      ><Icon name="menu" :size="16" /></button>
 
       <div ref="lyricsWrap" class="lyrics-ctl">
         <button
@@ -188,6 +188,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 .meta { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .line .ui-tag { flex: none; }
+.line .star { flex: none; margin: -4px 0; }
 .title {
   min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-strong); font-weight: 800;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; text-align: left;
