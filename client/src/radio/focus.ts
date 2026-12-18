@@ -1,13 +1,13 @@
 // The radio making way for the app's other sounds, on the desk where it plays. While a pool's film or a card's video
 // plays with its sound in the panel (audio/cardSound.ts asks through `hush`), the radio pauses and plays on once the
 // last one is over, unless it was already paused or was played or paused by hand in between. While listening together
-// (radio/listen.ts) it keeps playing under them at a seventh of its volume instead, so it stays in step with the room.
+// (radio/listen.ts) it keeps playing under them at half of its volume instead, so it stays in step with the room.
 import { reactive, watch } from "vue";
 import { setFmOutputScale } from "../fm/output-level";
 import { getCurrentTrack, pause, playerState, togglePlay } from "../fm/player-store";
 
-const DUCKED = 0.15;
-const DUCK_LEVEL = 0.35;
+const DUCKED = 0.5;
+const DUCK_LEVEL = 0.8;
 const DUCK_DOWN_MS = 80;
 const DUCK_HOLD_MS = 120;
 const DUCK_UP_MS = 450;

@@ -20,9 +20,9 @@ it("lowers the radio gradually over 80 ms", () => {
   duckRadioFor(300);
   expect(fmOutputLevel.scale).toBe(1);
   vi.advanceTimersByTime(40);
-  expect(fmOutputLevel.scale).toBeCloseTo(0.675);
+  expect(fmOutputLevel.scale).toBeCloseTo(0.9);
   vi.advanceTimersByTime(40);
-  expect(fmOutputLevel.scale).toBe(0.35);
+  expect(fmOutputLevel.scale).toBe(0.8);
 });
 
 it("holds until 120 ms after the latest finish, then rises over 450 ms", () => {
@@ -32,9 +32,9 @@ it("holds until 120 ms after the latest finish, then rises over 450 ms", () => {
   vi.advanceTimersByTime(100);
   duckRadioFor(80);
   vi.advanceTimersByTime(420);
-  expect(fmOutputLevel.scale).toBe(0.35);
+  expect(fmOutputLevel.scale).toBe(0.8);
   vi.advanceTimersByTime(150);
-  expect(fmOutputLevel.scale).toBeCloseTo(0.35 + 0.65 / 3);
+  expect(fmOutputLevel.scale).toBeCloseTo(0.8 + 0.2 / 3);
   vi.advanceTimersByTime(300);
   expect(fmOutputLevel.scale).toBe(1);
 });
@@ -43,14 +43,14 @@ it("turns back down from the current level while rising", () => {
   duckRadioFor(300);
   vi.advanceTimersByTime(620);
   const rising = fmOutputLevel.scale;
-  expect(rising).toBeGreaterThan(0.35);
+  expect(rising).toBeGreaterThan(0.8);
   expect(rising).toBeLessThan(1);
   duckRadioFor(200);
   expect(fmOutputLevel.scale).toBeCloseTo(rising);
   vi.advanceTimersByTime(40);
-  expect(fmOutputLevel.scale).toBeCloseTo((rising + 0.35) / 2);
+  expect(fmOutputLevel.scale).toBeCloseTo((rising + 0.8) / 2);
   vi.advanceTimersByTime(40);
-  expect(fmOutputLevel.scale).toBe(0.35);
+  expect(fmOutputLevel.scale).toBe(0.8);
 });
 
 it("leaves a paused radio alone", () => {

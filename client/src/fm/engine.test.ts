@@ -160,7 +160,7 @@ test("暂停继续复用媒体，同步音量、均衡、静音和分段相对�
   expect(audio.paused).toBe(true);
   setVolume(0.5);
   await nextTick();
-  expect(audio.volume).toBeCloseTo((0.5 / 0.6) * 10 ** (-6 / 20));
+  expect(audio.volume).toBeCloseTo(0.5 * 10 ** (-6 / 20));
   toggleLoudnessEnabled();
   toggleMute();
   togglePlay();

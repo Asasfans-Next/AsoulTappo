@@ -45,7 +45,7 @@ it("keeps playing under the other sound while listening together, at a lower vol
   focus.setRadioHush(true);
   await Promise.resolve();
   expect(player.playerState.isPlaying).toBe(true);
-  expect(level.fmOutputLevel.scale).toBeCloseTo(0.15);
+  expect(level.fmOutputLevel.scale).toBeCloseTo(0.5);
   focus.setRadioHush(false);
   await Promise.resolve();
   expect(level.fmOutputLevel.scale).toBe(1);

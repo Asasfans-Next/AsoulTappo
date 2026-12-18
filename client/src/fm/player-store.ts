@@ -647,7 +647,7 @@ export function computeNormalizedVolume(volume: number, gainDb: number): number 
   if (!Number.isFinite(gainDb) || gainDb === 0) {
     return safeVolume;
   }
-  const normalized = (safeVolume / 0.6) * 10 ** (gainDb / 20);
+  const normalized = safeVolume * 10 ** (Math.max(-14, Math.min(10, gainDb)) / 20);
   if (!Number.isFinite(normalized)) return safeVolume;
   return Math.max(0, Math.min(1, normalized));
 }

@@ -1,3 +1,5 @@
+import { StereoLevel } from "./loudness-dsp";
+import levelUrl from "./loudness-worklet.ts?worker&url";
 import { computeNormalizedVolume } from "./player-store";
 
 export type LoudnessSourceMode = "netease" | "bilibili";
@@ -18,28 +20,14 @@ export interface LoudnessTrackConfig {
 type TelemetryListener = (telemetry: LoudnessTelemetry) => void;
 
 const TARGET_RMS_DB = -16;
-const SILENCE_GATE_DB = -45;
-const SAMPLE_INTERVAL_MS = 166; // ~6 Hz
-const ANALYSER_FFT_SIZE = 2048;
 const RESUME_PROBE_TIMEOUT_MS = 280;
 
 const PRE_GAIN_MIN_DB = -14;
 const PRE_GAIN_MAX_DB = 10;
 
-const NETEASE_AGC_MIN_DB = -4;
-const NETEASE_AGC_MAX_DB = 4;
-
-const BILI_AGC_MIN_DB = -10;
-const BILI_AGC_MAX_DB = 10;
-
-const AGC_ATTACK_SEC = 0.45;
-const AGC_RELEASE_SEC = 1.2;
 const MASTER_RAMP_SEC = 0.02;
 const PRE_GAIN_RAMP_SEC = 0.03;
-const RESET_AGC_RAMP_SEC = 0.04;
 const TELEMETRY_EPSILON_DB = 0.2;
-
-const RMS_EMA_ALPHA = 0.38;
 
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -53,11 +41,6 @@ function clampVolume(volume: number): number {
 
 function dbToLinear(db: number): number {
   return 10 ** (db / 20);
-}
-
-function linearToDb(linear: number): number {
-  if (!Number.isFinite(linear) || linear <= 1e-6) return -120;
-  return 20 * Math.log10(linear);
 }
 
 function roundTenth(value: number): number {
@@ -86,8 +69,7 @@ function isContextRunning(ctx: AudioContext | null): boolean {
   return ctx !== null && ctx.state === "running";
 }
 
-// Measure both channels after AGC, ahead of the limiter and master volume.
-// Bind the media element only after the audio context starts running.
+// Source -> track gain -> linked stereo levelling and peak protection -> volume.
 export class LoudnessEngine {
   private ctx: AudioContext | null = null;
   private audioEl: HTMLAudioElement | null = null;
@@ -95,18 +77,12 @@ export class LoudnessEngine {
   private sourceNodeCache = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
 
   private preGainNode: GainNode | null = null;
-  private agcGainNode: GainNode | null = null;
-  private splitterNode: ChannelSplitterNode | null = null;
-  private analyserLeft: AnalyserNode | null = null;
-  private analyserRight: AnalyserNode | null = null;
-  private silentSinkNode: GainNode | null = null;
-  private limiterNode: DynamicsCompressorNode | null = null;
+  private levelNode: AudioWorkletNode | ScriptProcessorNode | null = null;
+  private loadModule: Promise<boolean> | null = null;
+  private legacyDsp: StereoLevel | null = null;
   private masterGainNode: GainNode | null = null;
 
-  private leftBuffer: Float32Array<ArrayBuffer> | null = null;
-  private rightBuffer: Float32Array<ArrayBuffer> | null = null;
   private readonly cancelResumeProbes = new Set<() => void>();
-  private sampleTimer: ReturnType<typeof setInterval> | null = null;
 
   private webAudioFailed = false;
   private contextSuspended = false;
@@ -122,11 +98,6 @@ export class LoudnessEngine {
 
   private currentPreGainDb = 0;
   private currentAgcGainDb = 0;
-  private agcLastLinear = 1;
-  private agcTargetLinear = 1;
-  private agcLastTime = 0;
-  private agcTimeConstant = 0;
-  private smoothedMeanSq: number | null = null;
 
   private readonly listeners = new Set<TelemetryListener>();
   private lastTelemetry: LoudnessTelemetry = {
@@ -246,7 +217,7 @@ export class LoudnessEngine {
     const changed = this.enabled !== enabled;
     this.enabled = enabled;
     if (this.isMediaElementBound()) {
-      this.syncEnabledNodes();
+      if (changed) this.syncEnabledNodes();
     } else {
       this.applyFallbackVolume();
     }
@@ -285,8 +256,9 @@ export class LoudnessEngine {
     this.trackGainDb = nextGain;
 
     if (this.isMediaElementBound()) {
-      if (this.enabled) {
+      if (this.enabled && (modeChanged || gainChanged)) {
         this.applyPreGain(nextGain);
+        if (modeChanged) this.configureLevel(true);
       }
       if (modeChanged || gainChanged) {
         const active = this.isWebAudioActive() && this.enabled;
@@ -317,34 +289,10 @@ export class LoudnessEngine {
   }
 
   resetTrack(): void {
-    this.smoothedMeanSq = null;
     this.currentAgcGainDb = 0;
-
-    if (this.ctx && this.agcGainNode && this.isMediaElementBound()) {
-      const now = this.ctx.currentTime;
-      const current = this.resolveCurrentAgcLinear(now);
-      const param = this.agcGainNode.gain;
-      param.cancelScheduledValues(now);
-      param.setValueAtTime(current, now);
-      param.linearRampToValueAtTime(1, now + RESET_AGC_RAMP_SEC);
-      this.agcLastLinear = 1;
-      this.agcTargetLinear = 1;
-      this.agcLastTime = now + RESET_AGC_RAMP_SEC;
-      this.agcTimeConstant = 0;
-    } else {
-      this.agcLastLinear = 1;
-      this.agcTargetLinear = 1;
-      this.agcLastTime = 0;
-      this.agcTimeConstant = 0;
-    }
-
-    const active = this.isWebAudioActive() && this.enabled;
-    const applied = active
-      ? this.currentPreGainDb
-      : this.contextSuspended
-        ? 0
-        : this.computeFallbackGainDb();
-    this.emitTelemetry(active, null, applied, this.contextSuspended, true);
+    this.configureLevel(true);
+    this.emitTelemetry(this.isWebAudioActive() && this.enabled, null,
+      this.enabled ? this.currentPreGainDb : 0, this.contextSuspended, true);
   }
 
   getTelemetry(): LoudnessTelemetry {
@@ -359,15 +307,7 @@ export class LoudnessEngine {
     };
   }
 
-  stopSampler(): void {
-    if (this.sampleTimer !== null) {
-      clearInterval(this.sampleTimer);
-      this.sampleTimer = null;
-    }
-  }
-
   dispose(): void {
-    this.stopSampler();
     for (const cancel of this.cancelResumeProbes) cancel();
     this.cancelResumeProbes.clear();
     this.removeGestureRetryListeners();
@@ -380,12 +320,9 @@ export class LoudnessEngine {
 
     safeDisconnect(this.sourceNode);
     safeDisconnect(this.preGainNode);
-    safeDisconnect(this.agcGainNode);
-    safeDisconnect(this.splitterNode);
-    safeDisconnect(this.analyserLeft);
-    safeDisconnect(this.analyserRight);
-    safeDisconnect(this.silentSinkNode);
-    safeDisconnect(this.limiterNode);
+    if (this.levelNode && "port" in this.levelNode) this.levelNode.port.close();
+    else if (this.levelNode) this.levelNode.onaudioprocess = null;
+    safeDisconnect(this.levelNode);
     safeDisconnect(this.masterGainNode);
 
     const ctxToClose = this.ctx;
@@ -404,25 +341,14 @@ export class LoudnessEngine {
     this.sourceNode = null;
     this.sourceNodeCache = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
     this.preGainNode = null;
-    this.agcGainNode = null;
-    this.splitterNode = null;
-    this.analyserLeft = null;
-    this.analyserRight = null;
-    this.silentSinkNode = null;
-    this.limiterNode = null;
+    this.levelNode = null;
     this.masterGainNode = null;
-    this.leftBuffer = null;
-    this.rightBuffer = null;
-
+    this.loadModule = null;
+    this.legacyDsp = null;
     this.webAudioFailed = false;
     this.contextSuspended = false;
-    this.smoothedMeanSq = null;
     this.currentPreGainDb = 0;
     this.currentAgcGainDb = 0;
-    this.agcLastLinear = 1;
-    this.agcTargetLinear = 1;
-    this.agcLastTime = 0;
-    this.agcTimeConstant = 0;
     this.lastTelemetry = {
       active: false,
       measuredDb: null,
@@ -455,6 +381,9 @@ export class LoudnessEngine {
       };
       ctx.addEventListener("statechange", this.onContextStateChange);
       this.ctx = ctx;
+      this.loadModule = ctx.audioWorklet
+        ? ctx.audioWorklet.addModule(levelUrl).then(() => true, () => false)
+        : Promise.resolve(false);
       return ctx;
     } catch {
       this.webAudioFailed = true;
@@ -492,7 +421,6 @@ export class LoudnessEngine {
   }
 
   private handleContextUnavailable(ctx: AudioContext): void {
-    this.stopSampler();
     const suspendedWhileBound = Boolean(this.sourceNode);
     this.contextSuspended = suspendedWhileBound;
 
@@ -544,65 +472,42 @@ export class LoudnessEngine {
     this.handleContextUnavailable(ctx);
   }
 
-  private bindMediaElementGraph(audioEl: HTMLAudioElement): boolean {
-    if (!this.ctx || this.ctx.state !== "running" || this.webAudioFailed) {
+  private async bindMediaElementGraph(audioEl: HTMLAudioElement): Promise<boolean> {
+    const ctx = this.ctx;
+    const ready = await this.loadModule;
+    if (!ctx || ctx !== this.ctx || ctx.state !== "running" || this.audioEl !== audioEl || this.webAudioFailed) {
       return false;
     }
-
     try {
-      if (
-        !this.preGainNode ||
-        !this.agcGainNode ||
-        !this.splitterNode ||
-        !this.analyserLeft ||
-        !this.analyserRight ||
-        !this.silentSinkNode ||
-        !this.limiterNode ||
-        !this.masterGainNode
-      ) {
-        this.preGainNode = this.ctx.createGain();
-        this.agcGainNode = this.ctx.createGain();
-        this.agcGainNode.channelCount = 2;
-        this.agcGainNode.channelCountMode = "explicit";
-        this.agcGainNode.channelInterpretation = "speakers";
-
-        this.splitterNode = this.ctx.createChannelSplitter(2);
-
-        this.analyserLeft = this.ctx.createAnalyser();
-        this.analyserLeft.fftSize = ANALYSER_FFT_SIZE;
-        this.analyserLeft.smoothingTimeConstant = 0.2;
-
-        this.analyserRight = this.ctx.createAnalyser();
-        this.analyserRight.fftSize = ANALYSER_FFT_SIZE;
-        this.analyserRight.smoothingTimeConstant = 0.2;
-
-        // Keep both analyser channels connected so WebKit pulls samples.
-        this.silentSinkNode = this.ctx.createGain();
-        this.silentSinkNode.gain.value = 0;
-
-        this.limiterNode = this.ctx.createDynamicsCompressor();
-        this.limiterNode.threshold.value = -1.5;
-        this.limiterNode.knee.value = 6;
-        this.limiterNode.ratio.value = 12;
-        this.limiterNode.attack.value = 0.003;
-        this.limiterNode.release.value = 0.15;
-
-        this.masterGainNode = this.ctx.createGain();
-
-        this.preGainNode.connect(this.agcGainNode);
-        this.agcGainNode.connect(this.limiterNode);
-        this.limiterNode.connect(this.masterGainNode);
-        this.masterGainNode.connect(this.ctx.destination);
-
-        this.agcGainNode.connect(this.splitterNode);
-        this.splitterNode.connect(this.analyserLeft, 0);
-        this.splitterNode.connect(this.analyserRight, 1);
-        this.analyserLeft.connect(this.silentSinkNode);
-        this.analyserRight.connect(this.silentSinkNode);
-        this.silentSinkNode.connect(this.ctx.destination);
-
-        this.leftBuffer = new Float32Array(new ArrayBuffer(ANALYSER_FFT_SIZE * 4));
-        this.rightBuffer = new Float32Array(new ArrayBuffer(ANALYSER_FFT_SIZE * 4));
+      if (!this.levelNode) {
+        this.preGainNode = ctx.createGain();
+        this.masterGainNode = ctx.createGain();
+        if (ready) {
+          const node = new AudioWorkletNode(ctx, "fm-level", {
+            processorOptions: { range: this.range },
+            channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2],
+          });
+          node.port.onmessage = ({ data }) => this.reportLevel(data.measured, data.gain);
+          this.levelNode = node;
+        } else {
+          // Older WebViews lack AudioWorklet. Use the same kernel and stereo layout.
+          const node = ctx.createScriptProcessor(1024, 2, 2);
+          const dsp = this.legacyDsp = new StereoLevel(ctx.sampleRate);
+          let frames = 0;
+          node.onaudioprocess = ({ inputBuffer, outputBuffer }) => {
+            dsp.process(inputBuffer.getChannelData(0), inputBuffer.getChannelData(1),
+              outputBuffer.getChannelData(0), outputBuffer.getChannelData(1), this.range);
+            frames += inputBuffer.length;
+            if (frames >= ctx.sampleRate / 6) {
+              frames = 0;
+              this.reportLevel(dsp.measuredDb, dsp.gainDb);
+            }
+          };
+          this.levelNode = node;
+        }
+        this.preGainNode.connect(this.levelNode);
+        this.levelNode.connect(this.masterGainNode);
+        this.masterGainNode.connect(ctx.destination);
       }
 
       let mediaSource = this.sourceNodeCache.get(audioEl);
@@ -614,7 +519,7 @@ export class LoudnessEngine {
       if (this.sourceNode !== mediaSource) {
         safeDisconnect(this.sourceNode);
         safeDisconnect(mediaSource);
-        mediaSource.connect(this.preGainNode);
+        mediaSource.connect(this.preGainNode!);
         this.sourceNode = mediaSource;
       }
 
@@ -636,7 +541,6 @@ export class LoudnessEngine {
     } catch {
       this.webAudioFailed = true;
       this.contextSuspended = false;
-      this.stopSampler();
       this.removeGestureRetryListeners();
       this.applyFallbackVolume();
       this.emitTelemetry(false, null, this.computeFallbackGainDb(), false, true);
@@ -715,152 +619,28 @@ export class LoudnessEngine {
     param.linearRampToValueAtTime(targetLinear, now + PRE_GAIN_RAMP_SEC);
   }
 
+  private get range(): number {
+    return this.enabled ? (this.sourceMode === "netease" ? 4 : 10) : 0;
+  }
+
+  private configureLevel(reset: boolean): void {
+    if (reset) this.legacyDsp?.reset();
+    if (this.levelNode && "port" in this.levelNode) {
+      this.levelNode.port.postMessage({ range: this.range, reset });
+    }
+  }
+
   private syncEnabledNodes(): void {
-    if (!this.isMediaElementBound() || !this.ctx || !this.agcGainNode) return;
-
-    if (!this.enabled) {
-      this.stopSampler();
-      this.smoothedMeanSq = null;
-      this.currentAgcGainDb = 0;
-      this.applyPreGain(0);
-
-      const now = this.ctx.currentTime;
-      const current = this.resolveCurrentAgcLinear(now);
-      const agcParam = this.agcGainNode.gain;
-      agcParam.cancelScheduledValues(now);
-      agcParam.setValueAtTime(current, now);
-      agcParam.linearRampToValueAtTime(1, now + PRE_GAIN_RAMP_SEC);
-      this.agcLastLinear = 1;
-      this.agcTargetLinear = 1;
-      this.agcLastTime = now + PRE_GAIN_RAMP_SEC;
-      this.agcTimeConstant = 0;
-      return;
-    }
-
-    const preDb = this.sourceMode === "netease" ? this.trackGainDb : 0;
-    this.applyPreGain(preDb);
-    if (this.ctx.state === "running") {
-      this.startSampler();
-    } else {
-      this.stopSampler();
-    }
+    if (!this.isMediaElementBound()) return;
+    this.applyPreGain(this.enabled ? this.trackGainDb : 0);
+    if (!this.enabled) this.currentAgcGainDb = 0;
+    this.configureLevel(false);
   }
 
-  private startSampler(): void {
-    if (this.sampleTimer !== null || typeof window === "undefined") return;
-    this.sampleTimer = setInterval(() => {
-      this.sampleTick();
-    }, SAMPLE_INTERVAL_MS);
-  }
-
-  // Evaluate the gain ramp directly because WebKit can report a stale AudioParam.value.
-  private resolveCurrentAgcLinear(now: number): number {
-    if (this.agcTimeConstant > 0 && now > this.agcLastTime) {
-      const dt = now - this.agcLastTime;
-      const value =
-        this.agcTargetLinear +
-        (this.agcLastLinear - this.agcTargetLinear) * Math.exp(-dt / this.agcTimeConstant);
-      return clamp(value, 0.05, 4);
-    }
-    return clamp(this.agcLastLinear, 0.05, 4);
-  }
-
-  private sampleTick(): void {
-    if (
-      !this.enabled ||
-      !this.ctx ||
-      !this.analyserLeft ||
-      !this.analyserRight ||
-      !this.agcGainNode ||
-      !this.leftBuffer ||
-      !this.rightBuffer ||
-      !this.audioEl
-    ) {
-      return;
-    }
-
-    if (this.ctx.state !== "running") {
-      this.handleContextUnavailable(this.ctx);
-      return;
-    }
-
-    if (this.audioEl.paused || this.audioEl.ended) {
-      return;
-    }
-
-    this.analyserLeft.getFloatTimeDomainData(this.leftBuffer);
-    this.analyserRight.getFloatTimeDomainData(this.rightBuffer);
-
-    let sumSqL = 0;
-    let sumSqR = 0;
-    const len = this.leftBuffer.length;
-    for (let i = 0; i < len; i += 1) {
-      const l = this.leftBuffer[i] ?? 0;
-      const r = this.rightBuffer[i] ?? 0;
-      sumSqL += l * l;
-      sumSqR += r * r;
-    }
-    const meanSqL = sumSqL / len;
-    const meanSqR = sumSqR / len;
-    // Measure channel power separately to avoid phase cancellation.
-    const instantMeanSq = (meanSqL + meanSqR) / 2;
-    const instantPostDb = linearToDb(Math.sqrt(Math.max(0, instantMeanSq)));
-
-    const now = this.ctx.currentTime;
-    const agcParam = this.agcGainNode.gain;
-    const liveAgcLinear = this.resolveCurrentAgcLinear(now);
-    const liveAgcDb = linearToDb(liveAgcLinear);
-    this.currentAgcGainDb = liveAgcDb;
-
-    const instantPreAgcDb = instantPostDb - liveAgcDb;
-
-    if (instantPostDb < SILENCE_GATE_DB || instantPreAgcDb < SILENCE_GATE_DB) {
-      agcParam.cancelScheduledValues(now);
-      agcParam.setValueAtTime(liveAgcLinear, now);
-      this.agcLastLinear = liveAgcLinear;
-      this.agcTargetLinear = liveAgcLinear;
-      this.agcLastTime = now;
-      this.agcTimeConstant = 0;
-      this.emitTelemetry(true, null, this.currentPreGainDb + liveAgcDb, false, false);
-      return;
-    }
-
-    if (this.smoothedMeanSq === null) {
-      this.smoothedMeanSq = instantMeanSq;
-    } else {
-      this.smoothedMeanSq =
-        this.smoothedMeanSq * (1 - RMS_EMA_ALPHA) + instantMeanSq * RMS_EMA_ALPHA;
-    }
-
-    const rms = Math.sqrt(Math.max(0, this.smoothedMeanSq));
-    const postRmsDb = linearToDb(rms);
-    const preAgcDb = postRmsDb - liveAgcDb;
-
-    if (postRmsDb < SILENCE_GATE_DB || preAgcDb < SILENCE_GATE_DB) {
-      agcParam.cancelScheduledValues(now);
-      agcParam.setValueAtTime(liveAgcLinear, now);
-      this.agcLastLinear = liveAgcLinear;
-      this.agcTargetLinear = liveAgcLinear;
-      this.agcLastTime = now;
-      this.agcTimeConstant = 0;
-      this.emitTelemetry(true, null, this.currentPreGainDb + liveAgcDb, false, false);
-      return;
-    }
-
-    const minAgcDb = this.sourceMode === "netease" ? NETEASE_AGC_MIN_DB : BILI_AGC_MIN_DB;
-    const maxAgcDb = this.sourceMode === "netease" ? NETEASE_AGC_MAX_DB : BILI_AGC_MAX_DB;
-
-    const desiredAgcDb = clamp(TARGET_RMS_DB - preAgcDb, minAgcDb, maxAgcDb);
-    const desiredAgcLinear = dbToLinear(desiredAgcDb);
-    const timeConstant = desiredAgcDb < liveAgcDb ? AGC_ATTACK_SEC : AGC_RELEASE_SEC;
-
-    agcParam.setTargetAtTime(desiredAgcLinear, now, timeConstant);
-    this.agcLastLinear = liveAgcLinear;
-    this.agcTargetLinear = desiredAgcLinear;
-    this.agcLastTime = now;
-    this.agcTimeConstant = timeConstant;
-
-    this.emitTelemetry(true, postRmsDb, this.currentPreGainDb + liveAgcDb, false, false);
+  private reportLevel(measured: number | null, gain: number): void {
+    if (!this.enabled || !this.isWebAudioActive()) return;
+    this.currentAgcGainDb = gain;
+    this.emitTelemetry(true, measured, this.currentPreGainDb + gain, false, false);
   }
 
   private emitTelemetry(

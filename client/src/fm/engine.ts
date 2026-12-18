@@ -623,6 +623,8 @@ function installEngine(audioEl: HTMLAudioElement): void {
     loadedGeneration = -1;
     loadedSourceKey = null;
     loadedMediaKey = null;
+    const sameRecording = activeLoadedTarget?.kind === "bilibili" &&
+      activeLoadedTarget.targetKey === target.targetKey && activeLoadedSegmentIndex !== segIndex;
     activeLoadedTarget = null;
     activeLoadedSegmentIndex = segIndex;
     endedHandledKey = null;
@@ -636,7 +638,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
       audioEl.pause();
       isSwitchingSource = false;
     }
-    loudnessEngine.resetTrack();
+    if (!sameRecording) loudnessEngine.resetTrack();
 
     setPlayerState({
       isLoading: true,
