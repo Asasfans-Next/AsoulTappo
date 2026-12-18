@@ -31,7 +31,7 @@ function grip(e: PointerEvent) {
 <template>
   <div class="web-desk-lyrics" :style="{ translate: `${offset.x}px ${offset.y}px` }" aria-live="off">
     <DeskLyricsView
-      :text="line" :playing="clock.playing" :size="settings.fmDeskLyricsSize" :locked="settings.fmDeskLyricsLocked"
+      :frame="line" :playing="clock.playing" :size="settings.fmDeskLyricsSize" :locked="settings.fmDeskLyricsLocked"
       @op="runLyricsOp" @grip="grip"
     />
   </div>

@@ -1,8 +1,7 @@
-// What the desk sends the radio's lyrics window (LyricsApp.vue), and what that window shows: one line, the one being
-// sung, switched to the next as it starts.
+import type { LyricLine } from "../fm/lyrics";
 
 /** A line of lyrics: when it starts, in seconds into the track, and its text. */
-export interface DeskLyricLine { t: number; text: string }
+export interface DeskLyricLine { t: number; text: string; words?: LyricLine["words"] }
 
 /** The track and its lines, sent when either changes (`fm:lyrics`). */
 export interface DeskLyrics {
@@ -60,4 +59,28 @@ export function deskLine(lyrics: DeskLyrics, time: number): string {
   const i = lineAt(lyrics.lines, time);
   if (i >= 0) return lyrics.lines[i]!.text;
   return lyrics.artist ? `${lyrics.title} - ${lyrics.artist}` : lyrics.title;
+}
+
+export function deskFrame(lyrics: DeskLyrics, time: number, idle: string) {
+  const early = lineAt(lyrics.lines, time);
+  // Plain LRC may lead slightly. A word-timed line must keep its true onset and final syllable.
+  const exact = lineAt(lyrics.lines, time, 0);
+  const index = lyrics.lines[early]?.words?.length || lyrics.lines[exact]?.words?.length ? exact : early;
+  const current = lyrics.lines[index];
+  return {
+    index, words: current?.words,
+    text: current?.text ?? (lyrics.has ? [lyrics.title, lyrics.artist].filter(Boolean).join(" · ") : idle),
+    next: lyrics.lines[index + 1]?.text,
+    elapsed: current ? (time - current.t) * 1000 : 0,
+  };
+}
+
+/** Whole words plus the fraction of the current word that has been sung. Hold in rests. */
+export function wordCursor(words: NonNullable<DeskLyricLine["words"]>, elapsed: number): number {
+  for (let i = 0; i < words.length; ++i) {
+    const [, start, duration] = words[i]!;
+    if (elapsed <= start) return i;
+    if (elapsed < start + duration) return i + (elapsed - start) / duration;
+  }
+  return words.length;
 }

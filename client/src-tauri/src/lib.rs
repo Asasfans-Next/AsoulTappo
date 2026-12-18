@@ -1288,10 +1288,10 @@ fn set_todo_on_top(app: tauri::AppHandle, on: bool) -> Result<(), String> {
     }
 }
 
-/// The radio's lyrics over the desktop (src/LyricsApp.vue), in logical pixels: a line at the largest size and the keys
+/// The radio's lyrics over the desktop (src/LyricsApp.vue), in logical pixels: two rows at the largest size and the keys
 /// above it.
 #[cfg(not(feature = "standalone"))]
-const LYRICS_SIZE: (f64, f64) = (760.0, 108.0);
+const LYRICS_SIZE: (f64, f64) = (760.0, 166.0);
 /// Its distance from the bottom of the work area the first time it opens, in logical pixels.
 #[cfg(not(feature = "standalone"))]
 const LYRICS_MARGIN: f64 = 96.0;

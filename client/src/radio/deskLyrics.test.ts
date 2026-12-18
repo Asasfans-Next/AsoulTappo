@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockTime, deskLine, lineAt, untilNextLine, type DeskLyrics } from "./deskLyrics";
+import { clockTime, deskFrame, wordCursor, deskLine, lineAt, untilNextLine, type DeskLyrics } from "./deskLyrics";
 
 const lyrics: DeskLyrics = {
   has: true, title: "歌", artist: "嘉然",
@@ -39,4 +39,22 @@ describe("desk lyrics", () => {
   it("shows the title alone without timed lines", () => {
     expect(deskLine({ ...lyrics, lines: [] }, 5)).toBe("歌 - 嘉然");
   });
+});
+
+it("逐字显示按实际起点换行，停顿保留已唱进度，回拖后重算", () => {
+  const data: DeskLyrics = { ...lyrics, lines: [
+    { t: 2, text: "星光", words: [["星", 0, 500], ["光", 1500, 1000]] },
+    { t: 6, text: "晚风" },
+  ] };
+  expect(deskFrame(data, 1.94, "").index).toBe(-1);
+  const at = (t: number) => {
+    const frame = deskFrame(data, t, "");
+    return wordCursor(frame.words!, frame.elapsed);
+  };
+  expect(at(2.25)).toBe(0.5);
+  expect(at(3.25)).toBe(1);
+  expect(at(4)).toBe(1.5);
+  expect(at(5.99)).toBe(2);
+  expect(at(2)).toBe(0);
+  expect(deskFrame(data, 6, "").text).toBe("晚风");
 });

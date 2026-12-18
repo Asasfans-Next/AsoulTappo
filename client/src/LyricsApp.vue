@@ -48,7 +48,7 @@ onMounted(async () => {
 <template>
   <main class="lyrics-window">
     <DeskLyricsView
-      :text="line" :playing="playing" :size="settings.fmDeskLyricsSize" :locked="settings.fmDeskLyricsLocked"
+      :frame="line" :playing="playing" :size="settings.fmDeskLyricsSize" :locked="settings.fmDeskLyricsLocked"
       @op="op" @grip="grip"
     />
   </main>

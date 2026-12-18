@@ -1,21 +1,23 @@
-// The line the desktop lyrics show (LyricsApp.vue, WebDeskLyrics.vue), from the track's lines and a clock: it changes
-// as the next line starts, on a timer set to that moment, and stands still while the track is paused.
-import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from "vue";
-import { clockTime, deskLine, untilNextLine, type DeskLyrics, type DeskLyricsClock } from "./deskLyrics";
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type Ref } from "vue";
+import { clockTime, deskFrame, type DeskLyrics, type DeskLyricsClock } from "./deskLyrics";
 
-/** `idle`: shown while no track is in the player. */
-export function useDeskLine(lyrics: Ref<DeskLyrics>, clock: Ref<DeskLyricsClock>, idle: string): ComputedRef<string> {
-  const now = ref(Date.now());
+export function useDeskLine(lyrics: Ref<DeskLyrics>, clock: Ref<DeskLyricsClock>, idle: string, enabled = () => true) {
+  const now = shallowRef(Date.now());
+  const frame = computed(() => deskFrame(lyrics.value, clockTime(clock.value, now.value), idle));
   let timer: ReturnType<typeof setTimeout> | undefined;
   function wake() {
     clearTimeout(timer);
     now.value = Date.now();
-    if (!clock.value.playing) return;
-    const wait = untilNextLine(lyrics.value.lines, clockTime(clock.value, now.value));
-    // A little past the moment, so the next line has started when it is read.
-    if (wait !== null) timer = setTimeout(wake, wait * 1000 + 20);
+    if (!enabled() || !clock.value.playing) return;
+    const { index, words, elapsed } = frame.value;
+    const last = words?.at(-1);
+    const next = lyrics.value.lines[index + 1];
+    const lead = next?.words?.length || last ? 0 : 0.12;
+    const wait = next ? (next.t - lead - clockTime(clock.value, now.value)) * 1000 : Infinity;
+    const delay = last && elapsed < last[1] + last[2] ? Math.min(wait, 1000 / 30) : wait;
+    if (Number.isFinite(delay)) timer = setTimeout(wake, Math.max(4, Math.ceil(delay)));
   }
-  watch([lyrics, clock], wake, { immediate: true });
+  onMounted(() => watch([lyrics, clock, enabled], wake, { immediate: true }));
   onBeforeUnmount(() => clearTimeout(timer));
-  return computed(() => lyrics.value.has ? deskLine(lyrics.value, clockTime(clock.value, now.value)) : idle);
+  return frame;
 }

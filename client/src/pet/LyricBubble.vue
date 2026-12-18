@@ -5,9 +5,10 @@
 import { computed, onBeforeUnmount, watch } from "vue";
 import { formatPerformanceMembers } from "../fm/asfm";
 import { currentTrack } from "../fm/playback";
-import { fmClock, playerState } from "../fm/player-store";
-import { deskLyricsNow } from "../radio/desk";
-import { lineAt } from "../radio/deskLyrics";
+import { playerState } from "../fm/player-store";
+import { deskLyricsNow, deskLyricsClockNow } from "../radio/desk";
+import KaraokeText from "../radio/KaraokeText.vue";
+import { useDeskLine } from "../radio/useDeskLine";
 import { fm } from "../radio/remote";
 import { together } from "../radio/together";
 import { settings } from "../stores/settings";
@@ -20,12 +21,8 @@ import PetBubble from "./PetBubble.vue";
 
 const props = defineProps<{ shift: number; below: boolean; paused?: boolean }>();
 
-const line = computed(() => {
-  const lines = deskLyricsNow.value.lines;
-  if (!lines.length) return null;
-  const i = lineAt(lines, fmClock.currentTimeSec);
-  return i >= 0 ? { i, text: lines[i]!.text } : null;
-});
+const frame = useDeskLine(deskLyricsNow, computed(deskLyricsClockNow), "", () => !props.paused);
+const line = computed(() => frame.value.index >= 0 ? frame.value : null);
 const track = computed(() => currentTrack.value);
 const members = computed(() => (track.value ? formatPerformanceMembers(track.value) : ""));
 const passive = computed(() => settings.clickThrough);
@@ -67,8 +64,8 @@ function openRadio() {
         type="button" class="line" :disabled="passive" :aria-expanded="lyricMenu.open" aria-label="歌词" aria-live="off"
         @click="toggle"
       >
-        <Transition :name="reducedMotion ? '' : 'line'" mode="out-in">
-          <span v-if="line" :key="line.i" class="text">{{ line.text }}</span>
+        <Transition :name="reducedMotion ? '' : 'line'">
+          <KaraokeText v-if="line" :key="line.index" :text="line.text" :words="line.words" :elapsed="line.elapsed" class="text" />
           <span v-else key="rest" class="text rest">♪</span>
         </Transition>
         <span v-if="!lyricMenu.open && !passive" class="grip" aria-hidden="true"></span>
@@ -117,7 +114,7 @@ function openRadio() {
 <style scoped>
 .lyric { display: flex; flex-direction: column; }
 .line {
-  position: relative; display: grid; place-items: center; min-height: 22px; width: 100%; padding: 0 4px; border: 0; background: none;
+  position: relative; display: grid; grid-template-columns: minmax(0,1fr); place-items: center; min-height: 22px; width: 100%; padding: 0 4px; border: 0; background: none;
   font: inherit; color: inherit; cursor: pointer;
 }
 .line:disabled { cursor: default; }
@@ -126,7 +123,10 @@ function openRadio() {
   width: 18px; height: 3px; border-radius: 2px; background: var(--c-300);
 }
 .text {
-  font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--coral-ink); text-align: center;
+  grid-area: 1/1; width: 100%; font-size: 14px; font-weight: 800; line-height: 1.4;
+  color: var(--coral-ink); --lyric-ink: var(--coral-ink); --lyric-rest: var(--ink-3); text-align: center;
+}
+.text:not(.timed) {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .rest { color: var(--ink-3); }
@@ -149,7 +149,7 @@ function openRadio() {
 .word { font-size: 13px; font-weight: 800; }
 .keys .ui-tag { margin-left: 4px; }
 .gap { flex: 1; }
-.line-enter-active, .line-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.line-enter-active, .line-leave-active { transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease; }
 .line-enter-from { opacity: 0; transform: translateY(4px); }
 .line-leave-to { opacity: 0; transform: translateY(-4px); }
 </style>

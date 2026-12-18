@@ -30,7 +30,7 @@ export const deskLyricsNow = computed<DeskLyrics>(() => {
   const lines = lyrics.mode.value === "synced"
     ? lyrics.parsed.value.lines.flatMap((line, i) => {
       const t = times[i];
-      return t == null || !line.text.trim() ? [] : [{ t, text: line.text }];
+      return t == null || !line.text.trim() ? [] : [{ t, text: line.text, words: line.words }];
     })
     : [];
   return { has: true, title: track.title, artist: formatPerformanceMembers(track), lines };
@@ -115,8 +115,8 @@ export async function startRadioDesk(): Promise<() => void> {
       }
       const now = deskLyricsClockNow();
       // Paused, any move is a seek the window cannot run into by itself: only a running clock is let drift a little.
-      const slack = now.playing ? 0.25 : 0.001;
-      if (sent && sent.playing === now.playing && Math.abs(clockTime(sent, now.at) - now.time) < slack) return;
+      const slack = now.playing ? 0.06 : 0.001;
+      if (sent && sent.playing === now.playing && now.at - sent.at < 1000 && Math.abs(clockTime(sent, now.at) - now.time) < slack) return;
       sent = now;
       void emitTo("lyrics", "fm:lyrics-clock", now);
     });

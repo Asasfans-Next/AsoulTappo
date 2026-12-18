@@ -1,6 +1,8 @@
 import { afterEach, expect, it } from "vitest";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
+import { lyrics } from "../fm/lyrics-state";
+import { deskLyricsNow } from "../radio/desk";
 import { setPlayerState } from "../fm/player-store";
 import { together } from "../radio/together";
 import { settings } from "../stores/settings";
@@ -11,6 +13,8 @@ const song = { id: "bili:BV1", title: "雪落下的声音", members: ["嘉然", 
 const render = () => renderToString(createSSRApp({ render: () => h(LyricBubble, { shift: 0, below: false }) }));
 
 afterEach(() => {
+  lyrics.lyricsState.data = null;
+  lyrics.lyricsState.status = "loading";
   lyricMenu.open = false;
   together.joined = false;
   settings.clickThrough = false;
@@ -53,4 +57,19 @@ it("lets the mouse through with click-through on", async () => {
   expect(html).toMatch(/class="passive bubble[ "]/);
   expect(html).not.toContain("data-hit");
   expect(html).toMatch(/<button[^>]*class="line"[^>]*disabled/);
+});
+
+it("把逐字数据传给独立窗口，气泡按同一行的播放位置填色", async () => {
+  const track = { ...song, id: "123", neteaseSongId: "123" };
+  setPlayerState({ queue: [track as never], currentIndex: 0, currentTimeSec: 1.25, isPlaying: true, isLoading: true });
+  lyrics.lyricsState.data = {
+    performanceId: track.id, workId: "w", source: "mms_fa", hasLiveTimeline: true, audioSourceKind: "netease",
+    lrcText: "[00:01]风起", wordTimings: { 0: { method: "mms", words: [["风", 0, 500], ["起", 700, 300]] } },
+  };
+  lyrics.lyricsState.status = "ready";
+  expect(JSON.parse(JSON.stringify(deskLyricsNow.value)).lines[0].words).toEqual([["风", 0, 500], ["起", 700, 300]]);
+  const html = await render();
+  expect(html).toContain('data-phase="now"');
+  expect(html).toContain('data-phase="rest"');
+  expect(html).toContain('50%');
 });
