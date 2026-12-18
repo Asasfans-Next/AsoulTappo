@@ -10,7 +10,7 @@ import { isFavorite } from "../../fm/favorites-store";
 import { lyrics } from "../../fm/lyrics-state";
 import { currentTrack, hasPerformanceVideo, SOURCE_LABELS } from "../../fm/playback";
 import {
-  getPlaybackSourceTargets, performanceVideoBvid, playbackSource, playerState, resolveCurrentAudioTarget,
+  fmClock, getPlaybackSourceTargets, performanceVideoBvid, playbackSource, playerState, resolveCurrentAudioTarget,
   selectPrimaryReplayAnchor, type AudioPlaybackTarget, type PlaybackSource,
 } from "../../fm/player-store";
 import { settings as fmSettings } from "../../fm/settings-store";
@@ -86,7 +86,24 @@ const nextTrack = computed(() => (following.value || playerState.playMode !== "l
 // ---- lyrics
 const mode = computed(() => lyrics.mode.value);
 const lines = computed(() => lyrics.parsed.value.lines);
-const active = computed(() => lyrics.activeLineIndex.value);
+const clock = ref(0);
+const hasWords = computed(() => mode.value === "synced" && lines.value.some(line => line.words));
+watch([() => fmClock.currentTimeSec, () => playerState.isPlaying, () => playerState.isLoading, hasWords],
+  ([position, playing, loading, timed], _, cleanup) => {
+    clock.value = position;
+    if (!playing || loading || !timed) return;
+    const at = performance.now();
+    let frame = 0;
+    function tick() {
+      const delta = performance.now() - at;
+      clock.value = position + Math.min(delta, 250) / 1000;
+      if (delta < 250) frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    cleanup(() => cancelAnimationFrame(frame));
+  }, { immediate: true });
+const active = computed(() => hasWords.value ? lyrics.lineAt(clock.value) : lyrics.activeLineIndex.value);
+const wordMs = computed(() => (clock.value - (lyrics.timeline.value[active.value] ?? 0)) * 1000);
 const syncSource = computed(() => lyrics.syncSource.value);
 const showStatic = ref(false);
 const canSeek = (i: number) => mode.value === "synced" && lyrics.timeline.value[i] != null && !following.value;
@@ -267,7 +284,10 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
             <button
               v-if="canSeek(i)" type="button" class="text" :aria-current="i === active ? 'true' : undefined"
               @click="seekLine(i)" @contextmenu.prevent="openVersions(i, $event.currentTarget as HTMLElement)"
-            >{{ line.text }}</button>
+            ><template v-if="i === active && line.words"><span
+              v-for="([part, start, duration], j) in line.words" :key="j"
+              :class="{ upcoming: wordMs < start, singing: wordMs >= start && wordMs < start + duration }"
+            >{{ part }}</span></template><template v-else>{{ line.text }}</template></button>
             <span v-else class="text">{{ line.text }}</span>
             <button
               v-if="canSeek(i)" type="button" class="more ui-btn small ghost" title="按这句换版本" :aria-label="`按这句换版本：${line.text}`"
@@ -335,6 +355,8 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
   opacity: calc(1 - var(--far, 0) * 0.12);
 }
 span.text { cursor: default; }
+.line.on .upcoming { opacity: .55; }
+.line.on .singing { text-decoration: underline; text-underline-offset: .18em; }
 .line.on .text { color: var(--coral-ink); opacity: 1; }
 button.text:hover { color: var(--ink); }
 .line .more { width: 28px; padding: 0; opacity: 0; }

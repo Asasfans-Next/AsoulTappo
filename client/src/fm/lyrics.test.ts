@@ -175,3 +175,14 @@ test("换版本按副歌出现次数对应，忽略标点和空白", () => {
   expect(findMatchingLyricLine(lines, 2, candidate.slice(0, 2))).toBeNull();
   expect(findMatchingLyricLine(lines, 1, candidate.slice(0, 1))).toBeNull();
 });
+
+test("逐字时间只绑定排序后原文相同的行，切换片段保持行内偏移", () => {
+  const { lines } = parseLrc("[offset:-120]\n[00:03.00][00:01.00]你好\n[00:02]别句", {
+    0: { method: "mms", words: [["你", 30, 170], ["好", 260, 520]] },
+    1: { method: "krc", words: [["错误", 0, 300]] },
+  });
+  expect(lines[0]?.timeSec).toBeCloseTo(.88);
+  expect(lines[0]?.words?.[1]).toEqual(["好", 260, 520]);
+  expect(lines[1]?.words).toBeUndefined();
+  expect(lines[2]?.words).toBeUndefined();
+});

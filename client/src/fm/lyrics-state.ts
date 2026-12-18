@@ -48,7 +48,7 @@ export function createLyricsState(active?: () => boolean) {
     lyricsState.open = open;
   }
 
-  const parsed = computed(() => parseLrc(lyricsState.data?.lrcText ?? ""));
+  const parsed = computed(() => parseLrc(lyricsState.data?.lrcText ?? "", lyricsState.data?.wordTimings));
   const timeline = computed(() => {
     const audio = target.value;
     const lyrics = lyricsState.data;
@@ -65,9 +65,8 @@ export function createLyricsState(active?: () => boolean) {
     return parsed.value.synced ? "reference" : "plain";
   });
 
-  const activeLineIndex = computed(() => {
+  function lineAt(now: number) {
     if (mode.value !== "synced") return -1;
-    const now = fmClock.currentTimeSec + 0.12;
     let index = -1;
     let previous = -1;
     timeline.value.forEach((time, i) => {
@@ -77,7 +76,8 @@ export function createLyricsState(active?: () => boolean) {
       }
     });
     return index;
-  });
+  }
+  const activeLineIndex = computed(() => lineAt(fmClock.currentTimeSec + (lyricsState.data?.wordTimings ? 0 : 0.12)));
 
   function startFmLyrics(): () => void {
     const scope = effectScope(true);
@@ -170,7 +170,7 @@ export function createLyricsState(active?: () => boolean) {
   }
 
   return {
-    lyricsState, startFmLyrics, setLyricsOpen, track, parsed, mode, timeline, activeLineIndex,
+    lyricsState, startFmLyrics, setLyricsOpen, track, parsed, mode, timeline, lineAt, activeLineIndex,
     seekToLine, retry, exportSrt, downloadSrt, syncSource,
   };
 }

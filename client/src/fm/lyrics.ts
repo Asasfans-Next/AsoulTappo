@@ -3,6 +3,7 @@ import { fetchLyrics } from "./api";
 import type { AudioPlaybackTarget } from "./player-store";
 
 export interface LyricLine {
+  words?: NonNullable<LyricsResponseDTO["wordTimings"]>[number]["words"];
   timeSec: number;
   text: string;
 }
@@ -21,7 +22,7 @@ const TIMESTAMP_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 const OFFSET_RE = /\[offset:([+-]?\d+)\]/i;
 const META_TAG_RE = /^\[(ti|ar|al|by|offset|re|ve):.*\]$/i;
 
-export function parseLrc(lrcText: string): ParsedLyrics {
+export function parseLrc(lrcText: string, timings?: LyricsResponseDTO["wordTimings"]): ParsedLyrics {
   const normalized = lrcText.replace(/\r\n?/g, "\n").trim();
   if (!normalized) return { synced: false, lines: [] };
 
@@ -65,7 +66,11 @@ export function parseLrc(lrcText: string): ParsedLyrics {
     timedEntries.sort((a, b) => a.timeSec - b.timeSec || a.order - b.order);
     return {
       synced: true,
-      lines: timedEntries.map(({ timeSec, text }) => ({ timeSec, text })),
+      lines: timedEntries.map(({ timeSec, text }, i) => {
+        const words = timings?.[i]?.words;
+        return words?.length && words.map(([part]) => part).join("") === text
+          ? { timeSec, text, words } : { timeSec, text };
+      }),
     };
   }
 

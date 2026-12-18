@@ -516,7 +516,14 @@ export interface BiliAudioStreamDTO {
   expiresAt: string;
 }
 
+/** Milliseconds relative to the time-sorted LRC line, before playback source offsets. */
+export interface WordTiming {
+  method: "yrc" | "krc" | "qrc" | "mms";
+  words: [text: string, startMs: number, durationMs: number][];
+}
+
 export interface LyricsResponseDTO {
+  wordTimings?: Record<number, WordTiming>;
   performanceId: string;
   workId: string;
   lrcText: string | null;
