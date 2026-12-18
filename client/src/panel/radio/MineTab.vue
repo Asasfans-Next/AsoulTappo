@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addTracks } from "../../radio/personal";
 // Favorites and recent plays share a row of view, ordering, playback and account controls.
 import { computed, onActivated, ref, toRef, watch } from "vue";
 import { fmAccountId } from "../../fm/account";
@@ -162,6 +163,7 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
     <header class="tools">
       <SegTabs v-model="radioNav.mineView" :tabs="views" label="我的" />
       <h2 v-if="recent ? data && !pending : favoritesStatus.loaded" class="count numbers">{{ formatNumber(count) }} 首</h2>
+      <button v-if="!recent && favoriteQueue.length" type="button" class="ui-btn small ghost" @click="addTracks(favoriteQueue,'我的收藏')">加入歌单</button>
       <template v-if="!recent">
         <RadioPicker label="收藏排序依据" :options="orderOptions" :value="order" @pick="order = $event" />
         <button type="button" class="ui-btn ghost small icon" :title="direction" :aria-label="'切换为' + direction" @click="newestFirst = !newestFirst">

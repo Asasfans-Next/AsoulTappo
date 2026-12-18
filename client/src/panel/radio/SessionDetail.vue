@@ -46,7 +46,7 @@ const sessionActions = computed<RadioMenuItem[]>(() => {
     >
       <template #tags><span v-if="info.tags.length" class="tags">{{ info.tags.join(" · ") }}</span></template>
       <template #below><DetailMembers v-if="session.members.length" :members="session.members" /></template>
-      <DetailActions :items="session.performances" replay :actions="sessionActions" />
+      <DetailActions allow-add :items="session.performances" replay :actions="sessionActions" />
     </DetailHeader>
     <TrackList
       v-if="session.performances.length" :items="session.performances" :queue-items="session.performances"

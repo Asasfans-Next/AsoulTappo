@@ -1,5 +1,5 @@
 import { ApiError, apiErrorFields, FmUnavailableError, jsonRequest } from "./api-core";
-import { AuthChangedError, libraryBase, libraryToken } from "./account";
+import { AuthChangedError, getAuthState, libraryBase, libraryToken } from "./account";
 
 export { setFmLibraryAccess, AuthChangedError } from "./account";
 
@@ -65,3 +65,51 @@ export async function clearRecentPlays(): Promise<void> {
 export function saveFmPreferences(preferences: FmPreferencesDTO): Promise<FmPreferencesDTO> {
   return call("/preferences", "设置保存失败", jsonRequest("PUT", preferences));
 }
+
+export interface PlaylistSummary {
+  id: string; name: string; revision: number; count: number; firstId: string | null; shared: boolean;
+}
+export interface SharedList { name: string; revision: number; performanceIds: string[] }
+export interface PersonalList extends SharedList { id: string; shared: boolean }
+
+function checkPlaylistOwner(owner: string) {
+  if (!owner || getAuthState().user?.id !== owner) throw new AuthChangedError();
+}
+function personalPath(owner: string, id: string) {
+  checkPlaylistOwner(owner);
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) throw new Error("歌单编号无效");
+  return `/playlists/${id}`;
+}
+
+// The desk checks the opaque account number from the panel before attaching its session.
+export const playlistOps = {
+  listPersonal(owner: string) {
+    checkPlaylistOwner(owner);
+    return call<{items: PlaylistSummary[]}>("/playlists", "歌单读取失败", { cache: "no-store" });
+  },
+  getPersonal(owner: string, id: string) {
+    return call<PersonalList>(personalPath(owner, id), "歌单读取失败", { cache: "no-store" });
+  },
+  savePersonal(owner: string, id: string, name: string, performanceIds: string[], baseRevision: number) {
+    return call<PersonalList>(personalPath(owner, id), "歌单保存失败",
+      jsonRequest("PUT", { name: name.trim(), performanceIds, baseRevision }));
+  },
+  removePersonal(owner: string, id: string, revision: number) {
+    return call<{ok: true}>(`${personalPath(owner,id)}?revision=${Number(revision)}`, "歌单删除失败", { method: "DELETE" });
+  },
+  sharePersonal(owner: string, id: string, action: "enable" | "reset" | "disable") {
+    return call<{token: string | null}>(`${personalPath(owner,id)}/share${action === "reset" ? "?reset=1" : ""}`,
+      "分享设置失败", { method: action === "disable" ? "DELETE" : "POST" });
+  },
+  async resolvePersonal(token: string) {
+    const base = libraryBase();
+    if (!base) throw new FmUnavailableError();
+    const res = await fetch(`${base}/fm/shares/resolve`, jsonRequest("POST", { token }, { credentials: "omit", cache: "no-store" }));
+    if (!res.ok) throw new Error(res.status === 404 ? "分享已关闭或歌单已删除" : "分享读取失败");
+    return await res.json() as SharedList;
+  },
+  copyPersonal(owner: string, token: string, revision: number, id: string, name: string) {
+    checkPlaylistOwner(owner);
+    return call<PersonalList>("/shares/copy", "另存失败", jsonRequest("POST", { token, revision, id, name }));
+  },
+};

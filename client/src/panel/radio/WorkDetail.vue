@@ -43,7 +43,7 @@ const sortMenu = computed(() => [
   <template v-if="work">
     <DetailHeader kind="作品" :seed="work.id" :title="work.canonicalTitle" :cover="cover" :facts="workFacts(work)">
       <template #below><DetailMembers v-if="work.members.length" :members="work.members" /></template>
-      <DetailActions v-slot="{ close }" :items="all" menu-label="作品操作" :menu-items="sortMenu">
+      <DetailActions v-slot="{ close }" :items="versions" allow-add menu-label="作品操作" :menu-items="sortMenu">
         <button type="button" role="menuitem" class="ui-btn ghost copy" @click="close(); copyRadioLink(fmWorkPath(work.id))">
           <Icon name="copy" :size="16" />复制作品链接
         </button>

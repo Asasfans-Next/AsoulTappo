@@ -4,6 +4,7 @@
 // plain data only.
 import { isMirrorWindow } from "../composables/tauri";
 import { requestDesktop } from "../desktop/transport";
+import { playlistOps } from "../fm/library-api";
 import * as favorites from "../fm/favorites-store";
 import { dismissFmNotice, fmNotify } from "../fm/notify";
 import * as playback from "../fm/playback";
@@ -23,6 +24,7 @@ export function setLyricsOpHandler(run: (op: DeskLyricsOp) => void): void {
 }
 
 const OPS = {
+  ...playlistOps,
   playQueue: player.playQueue,
   playIndex: player.playIndex,
   playPerformance: player.playPerformance,

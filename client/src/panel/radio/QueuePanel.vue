@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addTracks } from "../../radio/personal";
 // The queue on a right-hand sheet highlights the current track above upcoming tracks and playback history.
 // Upcoming tracks can be reordered by dragging or with Alt and the arrow keys. The shared queue shows each
 // requester and a withdrawal key for the listener's own pending songs.
@@ -62,6 +63,8 @@ function requester(id: string) {
   <aside class="queue" aria-label="播放队列">
     <header class="head">
       <h3>{{ together.joined ? "一起听的歌单" : "播放队列" }}</h3>
+      <button v-if="!together.joined && current" type="button" class="ui-btn small ghost"
+        @click="addTracks(playerState.queue.slice(playerState.currentIndex),'正在播放和接下来')">存为歌单</button>
       <button v-if="!together.joined" type="button" class="ui-btn small ghost" :disabled="!playerState.queue.length" @click="confirming = true">清空队列</button>
       <button type="button" class="ui-btn small ghost key" title="关闭" aria-label="关闭" @click="radioLayers.queue = false"><Icon name="close" :size="16" /></button>
     </header>

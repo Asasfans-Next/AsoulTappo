@@ -9,6 +9,8 @@ import { openRadioTab, radioBack, radioLayers, radioNav, radioViewKey, TABS, typ
 import { fm } from "../../radio/remote";
 import { arrowSelect } from "../../ui/focus";
 import Icon from "../../ui/Icon.vue";
+import { playlistDialog } from "../../radio/personal";
+import PlaylistDialog from "./PlaylistDialog.vue";
 import RadioToast from "./RadioToast.vue";
 
 const TAB_PAGES = {
@@ -18,7 +20,10 @@ const TAB_PAGES = {
   playlists: defineAsyncComponent(() => import("./PlaylistsTab.vue")),
   mine: defineAsyncComponent(() => import("./MineTab.vue")),
 } satisfies Record<RadioTab, unknown>;
+const PersonalDetail = defineAsyncComponent(() => import("./PersonalDetail.vue"));
 const DETAIL_PAGES = {
+  personal: PersonalDetail,
+  shared: PersonalDetail,
   session: defineAsyncComponent(() => import("./SessionDetail.vue")),
   work: defineAsyncComponent(() => import("./WorkDetail.vue")),
   playlist: defineAsyncComponent(() => import("./PlaylistDetail.vue")),
@@ -146,7 +151,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
             <button type="button" class="back ui-btn small ghost" title="返回" aria-label="返回" @click="radioBack">
               <Icon name="back" :size="16" />
             </button>
-            <component :is="DETAIL_PAGES[top.kind]" :id="top.id" :key="`${radioNav.stack.length}:${top.kind}:${top.id}`" />
+            <component :is="DETAIL_PAGES[top.kind]" :id="top.id" v-bind="top.kind === 'shared' ? {shared:true} : {}" :key="`${radioNav.stack.length}:${top.kind}:${top.id}`" />
           </div>
           <!-- Kept while a detail is open, so a tab comes back as it was left (its search, filters and pages). -->
           <KeepAlive>
@@ -162,6 +167,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
         <RadioToast v-if="fmNotices.length" class="toast" />
       </div>
 
+      <PlaylistDialog v-if="playlistDialog" />
       <PlayerBar v-if="hasQueue" />
       <PlayerSettings v-if="radioLayers.settings" @close="radioLayers.settings = false" />
     </section>

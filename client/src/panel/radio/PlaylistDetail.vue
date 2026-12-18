@@ -26,7 +26,7 @@ const actions = computed(() => {
       :facts="[playlist.category, `${playlist.songCount} 首`, playlistDuration(playlist.totalDurationMs)]"
     >
       <template #below><p v-if="playlist.description" class="description">{{ playlist.description }}</p></template>
-      <DetailActions :items="playlist.items" :actions="actions" />
+      <DetailActions allow-add :items="playlist.items" :actions="actions" />
     </DetailHeader>
     <TrackList v-if="playlist.items.length" :items="playlist.items" :queue-items="playlist.items" label="歌单曲目" />
     <RadioState v-else text="歌单还没有曲目" />

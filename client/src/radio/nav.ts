@@ -4,7 +4,7 @@
 import { reactive } from "vue";
 
 export type RadioTab = "home" | "songs" | "sessions" | "playlists" | "mine";
-export type RadioDetailKind = "session" | "work" | "playlist" | "member";
+export type RadioDetailKind = "session" | "work" | "playlist" | "personal" | "shared" | "member";
 export interface RadioDetail { kind: RadioDetailKind; id: string }
 
 /** What the catalog tab starts from when another page sends it there (a search, a genre, a mood). */

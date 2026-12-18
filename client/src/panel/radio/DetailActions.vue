@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addTracks } from "../../radio/personal";
 // Playback and page actions share one row. Extra choices open in the page's menu.
 import { computed, onDeactivated, ref } from "vue";
 import { isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
@@ -10,6 +11,7 @@ import RadioMenu, { type RadioMenuItem } from "./RadioMenu.vue";
 
 const props = defineProps<{
   items: readonly PerformanceDTO[];
+  allowAdd?: boolean;
   replay?: boolean;
   playText?: string;
   actions?: readonly RadioMenuItem[];
@@ -42,6 +44,9 @@ function play(shuffle: boolean) {
       <Icon name="shuffle" :size="18" />
     </button>
   </template>
+  <button v-if="allowAdd && items.length" type="button" class="ui-btn ghost action" @click="addTracks(items)">
+    <Icon name="plus" :size="16" />加入歌单
+  </button>
   <button
     v-for="action in actions" :key="action.label" type="button" class="ui-btn ghost action"
     :disabled="action.disabled" @click="action.run()"

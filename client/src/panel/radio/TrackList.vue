@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addTracks } from "../../radio/personal";
 // Shared radio tracks with a cover or number, one title tag and trailing actions. Full rows show a subtitle and
 // aligned times; compact rows keep just the title and actions. Bars mark the current track in either layout.
 import { computed, ref } from "vue";
@@ -120,6 +121,7 @@ const menuItems = computed<RadioMenuItem[]>(() => {
   }
   const faved = isFavorite(item.id);
   out.push({ label: faved ? "取消收藏" : "收藏", icon: "star5", run: () => void toggleFavorite(item) });
+  out.push({ label: "加入歌单", icon: "plus", run: () => addTracks([item]) });
   out.push({ label: "复制链接", icon: "copy", run: () => void copyLink(item) });
   out.push(...(props.extraMenu?.(item) ?? []));
   return out;

@@ -32,6 +32,6 @@ defineProps<{ kind: string; title: string; cover?: string | null; facts?: readon
   margin: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--ink-2);
   font: 600 var(--fs-body)/1.4 var(--font-latin); font-variant-numeric: tabular-nums;
 }
-.keys { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; }
 .keys:empty { display: none; }
 </style>
