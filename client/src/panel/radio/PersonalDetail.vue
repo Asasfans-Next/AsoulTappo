@@ -32,9 +32,9 @@ const busy = ref(false);
 const reload = ref(0);
 const question = ref<"delete" | "enable" | "reset">();
 const prompts = {
-  delete: ["删除歌单并使分享链接失效？", "删除"],
-  enable: ["开启分享，持有链接的人可收听最新曲目并另存副本。", "开启并复制"],
-  reset: ["更换链接后原链接立即失效。", "更换并复制"],
+  delete: ["删除这张歌单？", "删除"],
+  enable: ["开启歌单链接分享？", "开启并复制"],
+  reset: ["更换链接并停用原链接？", "更换并复制"],
 } as const;
 let drag: number | undefined;
 let active = true;
@@ -77,7 +77,7 @@ function move(from: number, to: number) {
 }
 async function perform(action: "save" | "fork" | "copy" | "delete" | "disable" | "enable" | "reset") {
   const owner = fmAccountId.value, item = list.value;
-  if (!owner) { error.value = "登录后可以另存到我的歌单"; return; }
+  if (!owner) { error.value = "登录后另存歌单"; return; }
   if (!item || busy.value) return;
   busy.value = true;
   error.value = "";

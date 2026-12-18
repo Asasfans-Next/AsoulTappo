@@ -42,7 +42,7 @@ async function submit(target?: string) {
     const order = list ? (await resolveSongs(list.performanceIds, controller.signal)).map(t => t.id) : [];
     const additions = ids.filter(id => !order.includes(id));
     if (ids.length && !additions.length) { error.value = "所选演唱已经在歌单里"; return; }
-    if (order.length + additions.length > 500) { error.value = "每张歌单最多 500 首，请减少所选曲目"; return; }
+    if (order.length + additions.length > 500) { error.value = "每张歌单最多 500 首"; return; }
     if (controller.signal.aborted) return;
     const saved = await fm("savePersonal", owner, target ?? newId, list?.name ?? value.value, [...order, ...additions], list?.revision ?? 0);
     if (fmAccountId.value !== owner) return;
