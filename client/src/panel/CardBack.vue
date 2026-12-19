@@ -78,12 +78,11 @@ defineProps<{ calm?: boolean }>();
   animation: none;
 }
 
-/* Under the circus look (and outside an Aulos pool draw), the sealed back keeps the plain back's one mark over
- * RESONANCE: tent red under a soft spotlight, edged and lettered in rose gold, the circus logo for its mark. */
+/* Sealed cards use the same cloth as the sidebar. */
 :root[data-brand="circus"]:not(:has(.reveal.night, .tile.night)) .back {
-  background: radial-gradient(ellipse 92% 60% at 50% 42%, var(--velvet-lit), transparent 74%), var(--velvet);
-  box-shadow: inset 0 0 0 3px var(--rose-gold-edge);
-  color: var(--rose-gold-ink);
+  background: var(--theatre-cloth);
+  box-shadow: inset 0 0 0 1px var(--theatre-rule);
+  color: var(--c-200);
 }
 :root[data-brand="circus"]:not(:has(.reveal.night, .tile.night)) .rule {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent);

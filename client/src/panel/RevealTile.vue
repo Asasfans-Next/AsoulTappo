@@ -687,6 +687,11 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
   box-shadow: 0 0 0 2px #fff, 0 4px 10px -3px rgba(var(--c-900-rgb), 0.42);
   pointer-events: none;
 }
+:root[data-brand="circus"] .tile:not(.night, .tone-limited, .tone-legendary) .fresh {
+  --tag-bg: var(--c-800);
+  --tag-fg: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface);
+}
 .tone-legendary .fresh {
   --tag-bg: var(--grad-gold);
   --paper: 0;

@@ -485,7 +485,7 @@ function fireEmote(key: string) {
 }
 :root[data-theme="circus"] .stage-bg {
   background: linear-gradient(180deg, var(--c-100), var(--c-200));
-  box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
+  box-shadow: inset 0 0 0 1px var(--theatre-rule);
 }
 :root[data-theme="circus"] .stage-light {
   background: radial-gradient(ellipse 50% 60% at 50% 46%, color-mix(in srgb, var(--surface) 82%, transparent), transparent 100%);
@@ -776,6 +776,9 @@ function fireEmote(key: string) {
   background: rgba(255, 255, 255, 0.85);
   --paper: 0;
   box-shadow: 0 2px 0 var(--c-200);
+}
+:root[data-theme="circus"] .slot-no {
+  color: var(--c-600);
 }
 :root[data-theme="circus"] .dropping .sq-slot:not(.filled) {
   outline-color: var(--c-700);

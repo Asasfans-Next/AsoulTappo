@@ -1,7 +1,7 @@
 // What a reveal band shows under the 好戏开场 look (StageScene.vue): a corner of the official key visual
 // (assets/reveal/). A 好戏开场 skin has its member's corner with the member beside it; any other drop has one of three
 // bright corners with no one in them, at random, kept while its board is up. A big hidden card keeps its gold stage,
-// a holo version its spectrum.
+// a holo version prints its own art on the paper.
 import balloonsScene from "../assets/reveal/circus-balloons.webp";
 import beilaArt from "../assets/reveal/circus-beila.webp";
 import beilaScene from "../assets/reveal/circus-beila-scene.webp";
@@ -15,6 +15,7 @@ import type { BoardEntry } from "./reveal-board";
 
 export interface StagePoster {
   scene: string;
+  print?: boolean;
   /** The member, for a 好戏开场 skin. */
   art?: string;
 }
@@ -29,7 +30,8 @@ const SCENES = [buntingScene, balloonsScene, starScene];
 const picks = new WeakMap<BoardEntry, StagePoster>();
 
 export function stagePoster(entry: BoardEntry): StagePoster | undefined {
-  if (entry.holo || entry.drop.rarity === "legendary") return undefined;
+  if (entry.holo) return { scene: entry.art, print: true };
+  if (entry.drop.rarity === "legendary") return undefined;
   const own = entry.item.kind === "character" ? SKINS[entry.item.ref] : undefined;
   if (own) return own;
   let pick = picks.get(entry);

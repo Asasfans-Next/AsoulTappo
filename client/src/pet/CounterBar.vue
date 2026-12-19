@@ -343,7 +343,7 @@ watch(
 
 :root[data-theme="circus"] .bar {
   background: var(--surface);
-  outline: 1px solid var(--rose-gold-edge);
+  outline: 1px solid var(--theatre-rule);
   outline-offset: -1px;
 }
 :root[data-theme="circus"] .count small { color: var(--coral-ink); }

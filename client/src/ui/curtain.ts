@@ -6,9 +6,9 @@
  */
 export type CurtainMove = "close" | "open";
 
-const PLEATS = 9;
-const SLICES = 7;
-const ROWS = 30;
+const PLEATS = 6;
+const HEM_STEPS = PLEATS * 16;
+const ROWS = 60;
 const OVERLAP = 14;
 /** Height of the tie-back, in parts of the drape. */
 const TIE = 0.6;
@@ -62,18 +62,31 @@ export function drapeAt(move: CurtainMove, t: number, full: number): Drape {
   return { width, away, lift, roped: move === "open" };
 }
 
-const MID = [124, 23, 34];
-const CREST = [178, 58, 62];
-const VALLEY = [56, 6, 14];
-const ROSE_GOLD = "#E2A98C";
-const GOLD = "#E8B26A";
+const ROSE_GOLD = "#DBB577";
+const GOLD = "#E4BD79";
 
-/** The velvet's colour at `phase` (0 to 1) across one pleat; `depth` sharpens the folds as they gather. */
-function velvet(phase: number, depth: number): string {
-  const lum = Math.cos(2 * Math.PI * (phase - 0.45));
-  const to = lum > 0 ? CREST : VALLEY;
-  const k = clamp01(Math.abs(lum) * depth);
-  return `rgb(${MID.map((c, i) => Math.round(c + (to[i] - c) * k)).join(" ")})`;
+/** One continuous strip of velvet. The long fall into shade and the short highlight vary with each fold. */
+let velvetStrip: HTMLCanvasElement | undefined;
+function velvet() {
+  if (velvetStrip) return velvetStrip;
+  const strip = document.createElement("canvas");
+  strip.width = 2048;
+  strip.height = 1;
+  const ctx = strip.getContext("2d")!;
+  const cloth = ctx.createLinearGradient(0, 0, strip.width, 0);
+  for (let i = 0; i < PLEATS; i++) {
+    const crest = i % 2 ? 0.42 : 0.54;
+    cloth.addColorStop(i / PLEATS, "#401125");
+    cloth.addColorStop((i + 0.15) / PLEATS, "#53162B");
+    cloth.addColorStop((i + crest) / PLEATS, i % 2 ? "#852E43" : "#91354A");
+    cloth.addColorStop((i + 0.74) / PLEATS, "#75213A");
+    cloth.addColorStop((i + 0.92) / PLEATS, "#4B1227");
+  }
+  cloth.addColorStop(1, "#401125");
+  ctx.fillStyle = cloth;
+  ctx.fillRect(0, 0, strip.width, 1);
+  velvetStrip = strip;
+  return strip;
 }
 
 type Pt = [number, number];
@@ -95,12 +108,13 @@ function drawDrape(ctx: CanvasRenderingContext2D, drape: Drape, h: number) {
   const rows = Array.from({ length: ROWS }, (_, j) => j / (ROWS - 1));
   const edge = (u: number) => rows.map((v) => point(drape, h, u, v));
   const hemAt = (lower: number) =>
-    Array.from({ length: PLEATS * SLICES + 1 }, (_, i) => {
-      const u = i / (PLEATS * SLICES);
+    Array.from({ length: HEM_STEPS + 1 }, (_, i) => {
+      const u = i / HEM_STEPS;
       const [x, y] = point(drape, h, u, 1);
       return [x, y - lower] as Pt;
     });
-  const outline = [...edge(0), ...hemAt(0), ...edge(1).reverse()];
+  const lead = edge(1);
+  const outline = [...edge(0), ...hemAt(0), ...lead.slice().reverse()];
 
   // The shadow it casts onto the page, past its inner edge.
   ctx.save();
@@ -110,16 +124,32 @@ function drawDrape(ctx: CanvasRenderingContext2D, drape: Drape, h: number) {
   ctx.fill();
   ctx.restore();
 
-  const count = PLEATS * SLICES;
-  const depth = 1 + 0.8 * clamp01(1 - drape.width(TIE) / Math.max(1, drape.width(0)));
-  const overlap = 0.9 / Math.max(1, drape.width(TIE));
-  for (let s = 0; s < count; s++) {
-    const u0 = s / count;
-    const u1 = Math.min(1, (s + 1) / count + overlap);
-    ctx.fillStyle = velvet(((s % SLICES) + 0.5) / SLICES, depth);
-    trace(ctx, [...edge(u0), ...edge(u1).reverse()], true);
-    ctx.fill();
+  // Stretch the strip to the moving edge. A straight curtain takes one fill; a gathered one follows the
+  // tie and hem in device-pixel-aligned rows so the folds bend without seams or hard colour steps.
+  ctx.save();
+  trace(ctx, outline, true);
+  ctx.clip();
+  ctx.translate(-drape.away, 0);
+  const texture = velvet();
+  const scale = ctx.getTransform().d;
+  ctx.scale(1, 1 / scale);
+  const straight = drape.lift === 0 && drape.width(0) === drape.width(TIE);
+  const stops = straight ? [lead[0]!, lead[lead.length - 1]!] : lead;
+  let y = 0;
+  for (let i = 1; i < stops.length; i++) {
+    const [x0] = stops[i - 1]!;
+    const [x1, bottom] = stops[i]!;
+    const end = i === stops.length - 1 ? Math.ceil(h * scale) : Math.round(bottom * scale);
+    const steps = Math.min(end - y, Math.max(1, Math.ceil(Math.abs(x1 - x0) * scale)));
+    const start = y;
+    for (let k = 1; k <= steps; k++) {
+      const next = Math.round(start + (end - start) * k / steps);
+      const width = drape.away + x0 + (x1 - x0) * (k - 0.5) / steps;
+      ctx.drawImage(texture, 0, y, width + 1, next - y);
+      y = next;
+    }
   }
+  ctx.restore();
 
   // Lit from above, deepening toward the floor.
   const light = ctx.createLinearGradient(0, 0, 0, h);
@@ -135,8 +165,11 @@ function drawDrape(ctx: CanvasRenderingContext2D, drape: Drape, h: number) {
   ctx.lineJoin = "round";
   ctx.strokeStyle = ROSE_GOLD;
   ctx.lineWidth = 1.6;
-  trace(ctx, edge(1), false);
+  trace(ctx, lead, false);
   ctx.stroke();
+  ctx.save();
+  trace(ctx, outline, true);
+  ctx.clip();
   ctx.lineWidth = 3;
   ctx.strokeStyle = GOLD;
   trace(ctx, hemAt(30), false);
@@ -151,6 +184,7 @@ function drawDrape(ctx: CanvasRenderingContext2D, drape: Drape, h: number) {
     ctx.lineTo(x, y - 17);
   }
   ctx.stroke();
+  ctx.restore();
 
   // The rope and its tassel show once the pinch is clear.
   const gathered = drape.roped ? clamp01((1 - drape.width(TIE) / Math.max(1, drape.width(0)) - 0.35) * 4) : 0;
@@ -187,8 +221,8 @@ function drawValance(ctx: CanvasRenderingContext2D, w: number, up: number) {
   ctx.save();
   ctx.translate(0, -up);
   const fill = ctx.createLinearGradient(0, 0, 0, 58);
-  fill.addColorStop(0, "#A42A34");
-  fill.addColorStop(1, "#520913");
+  fill.addColorStop(0, "#832C43");
+  fill.addColorStop(1, "#461123");
   for (let i = 0; i < count; i++) {
     const x0 = i * step;
     const x1 = x0 + step;

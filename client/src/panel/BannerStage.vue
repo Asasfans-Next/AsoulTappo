@@ -54,6 +54,7 @@ import CardHand from "./CardHand.vue";
 import CollectionRows from "./CollectionRows.vue";
 import Standee from "./Standee.vue";
 import StageFilm from "./StageFilm.vue";
+import CircusLayers from "./CircusLayers.vue";
 import { dropStageSource, holdStageSource } from "./stageSource";
 import { playCardVideo, vCardSound } from "../audio/cardSound";
 import type { Plate } from "../pet/plates";
@@ -1259,6 +1260,7 @@ onBeforeUnmount(() => {
                   </span>
                   <div class="wide-page">
                     <img class="wide-pic" :src="wideArt" alt="" draggable="false" />
+                    <CircusLayers v-if="circusLook && !reducedMotion" :active="playing && !whole && !leaving" />
                     <i v-for="(star, i) in STARS" :key="i" class="star" :style="star"></i>
                     <i class="leak violet"></i>
                     <i class="leak milk"></i>

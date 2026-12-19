@@ -1,14 +1,12 @@
 <script setup lang="ts">
-// Under the 好戏开场 look, a reveal band shows the key visual over its velvet (stage-posters.ts). For a 好戏开场 skin
-// its member fades in at the right and the scenery darkens toward them; any other drop is darkened only behind the
-// words. Other looks draw nothing.
+// 好戏开场 skins keep their member artwork. A holo draw prints its own thumbnail on the right.
 import type { StagePoster } from "./stage-posters";
 
 defineProps<{ poster: StagePoster }>();
 </script>
 
 <template>
-  <i class="stage-scene" :class="{ bare: !poster.art }" :style="{ '--scene': `url(${poster.scene})` }">
+  <i class="stage-scene" :class="{ bare: !poster.art && !poster.print, print: poster.print }" :style="{ '--scene': `url(${poster.scene})` }">
     <img v-if="poster.art" class="stage-art" :src="poster.art" alt="" draggable="false" />
   </i>
 </template>
@@ -29,6 +27,18 @@ defineProps<{ poster: StagePoster }>();
 }
 :root[data-brand="circus"] .stage-scene.bare {
   --shade: linear-gradient(90deg, transparent 38%, rgb(60 6 14 / 0.74) 50%, rgb(60 6 14 / 0.74) 68%, transparent 88%);
+}
+:root[data-brand="circus"] .stage-scene.print {
+  inset: 0 var(--art-right, 0) 0 auto;
+  width: 32%;
+  background: var(--scene) center 20% / cover no-repeat;
+  opacity: 0.38;
+  mask-image: linear-gradient(90deg, transparent, #000 85%);
+}
+@container reveal (max-width: 680px) {
+  :root[data-brand="circus"] .stage-scene.print {
+    opacity: 0.16;
+  }
 }
 .stage-art {
   position: absolute;

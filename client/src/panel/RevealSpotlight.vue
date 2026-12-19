@@ -671,6 +671,26 @@ defineExpose({ close, requestClose, stepForm });
 .landed:not(.leaving) .skin-podium {
   opacity: 1;
 }
+/* On programme paper the card carries the light. Keep the reveal motion, without the tent trim. */
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .veil {
+  background: color-mix(in srgb, var(--c-50) 97%, transparent);
+}
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .band {
+  animation: none;
+}
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .band::before,
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .band::after,
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .spot-rays {
+  display: none;
+}
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .ring {
+  box-shadow: 0 0 0 2px var(--theatre-rule), 0 0 20px var(--surface);
+}
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .burst svg,
+:root[data-brand="circus"] .spot.tone-holo:not(.night) .spark {
+  fill: var(--c-400);
+  filter: none;
+}
 /* A skin's scenery stands in for the turning rays. */
 :root[data-brand="circus"] .spot.skin:not(.night) .spot-rays {
   display: none;
@@ -683,8 +703,7 @@ defineExpose({ close, requestClose, stepForm });
 /*
  * The circus look shows a result on the tent's stage: the band is the key visual's scenery (StageScene.vue) under a
  * scalloped valance, edged in rose gold, with a row of marquee bulbs along its foot. Words are rose
- * gold and warm ivory. A holo version keeps its spectrum and a big hidden card its gold, bare of all this, as in every
- * look.
+ * gold and warm ivory. Holo cards use the paper treatment above. Big hidden cards keep their gold.
  */
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .veil {
   background: color-mix(in srgb, var(--velvet) 20%, color-mix(in srgb, var(--c-50) 92%, transparent));

@@ -1203,53 +1203,51 @@ onDeactivated(() => {
   fill: currentColor;
 }
 
-/* The circus look: the board lies under the tent's roof with its flags strung over the strip and its paper bar under the
- * carousel hat's scallops. A single draw's band is the stage's velvet while sealed and the key visual once turned
- * (StageScene.vue), as the spotlight's (RevealSpotlight.vue); a big hidden card and a holo version keep their own. */
+/* The quiet board leaves the stage to the draw. */
 :root[data-brand="circus"] .reveal:not(.night) .board {
   isolation: isolate;
-}
-:root[data-brand="circus"] .reveal:not(.night) .board::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-conic-gradient(
-    from 180deg at 50% -70px,
-    transparent 0 4.6deg,
-    rgb(158 36 48 / 0.09) 5deg 9.6deg,
-    transparent 10deg 14.6deg,
-    rgb(47 138 128 / 0.1) 15deg 19.6deg,
-    transparent 20deg
-  );
-  -webkit-mask-image: radial-gradient(ellipse 80% 95% at 50% 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
-  mask-image: radial-gradient(ellipse 80% 95% at 50% 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
-}
-:root[data-brand="circus"] .reveal:not(.night) .head {
-  position: relative;
-  isolation: isolate;
-}
-:root[data-brand="circus"] .reveal:not(.night) .head::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 44px auto 0;
-  height: 40px;
-  pointer-events: none;
-  background: url("../assets/brand/bunting-circus.svg") 0 0 / 240px 40px round no-repeat;
+  background: var(--c-50);
 }
 :root[data-brand="circus"] .reveal:not(.night) .foot {
-  position: relative;
+  box-shadow: 0 -4px 16px -8px rgba(var(--shadow-rgb), 0.14);
 }
-:root[data-brand="circus"] .reveal:not(.night) .foot::before {
-  content: "";
-  position: absolute;
-  inset: 0 20px auto;
-  height: 9px;
-  pointer-events: none;
-  background: var(--awning);
+/* Foil stays on the collectible and its label, both here and in the close-up. */
+:root[data-brand="circus"] .reveal:not(.night) .solo-band.tone-holo,
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .band) {
+  background: var(--surface);
+  box-shadow: none;
 }
+:root[data-brand="circus"] .reveal:not(.night, .closing) .solo-band.tone-holo:not(.calm) {
+  animation-name: solo-band-in;
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts.tone-holo,
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .facts) {
+  color: var(--ink);
+}
+:root[data-brand="circus"] .reveal:not(.night) .tone-holo .solo-word,
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .word) {
+  color: var(--c-800);
+  text-shadow: none;
+}
+:root[data-brand="circus"] .reveal:not(.night) .tone-holo .solo-kind,
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .kind) {
+  --tag-bg: var(--grad-pearl);
+  --tag-fg: var(--night);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts.tone-holo .who,
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .who) {
+  background: var(--c-100);
+  box-shadow: none;
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts.tone-holo .own,
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .own) {
+  color: var(--ink-2);
+}
+:root[data-brand="circus"] .reveal:not(.night) .solo-facts.tone-holo .own :deep(svg),
+:root[data-brand="circus"] .reveal:not(.night) :deep(.spot.tone-holo .own svg) {
+  fill: var(--c-500);
+}
+
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-holo):not(.tone-legendary) {
   background: var(--velvet-band);
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);

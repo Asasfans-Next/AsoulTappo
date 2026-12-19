@@ -577,6 +577,7 @@ function badgeOf(id: Page): number {
 <style scoped>
 .panel {
   --side-w: 168px;
+  --panel-bar-height: 46px;
   position: absolute;
   z-index: 40;
   box-sizing: border-box;
@@ -646,48 +647,11 @@ function badgeOf(id: Page): number {
   z-index: -1;
   overflow: hidden;
 }
-/* Under the circus look, a soft warm spotlight falls from the top centre of the page onto the parchment ground. */
-:root[data-brand="circus"] .face:not(.aulos):not(.dark) .page-ground {
-  background: radial-gradient(
-    ellipse 58% 48% at calc(50% + var(--side-w) / 2) 0%,
-    color-mix(in srgb, var(--key-white-lit) 72%, transparent) 0%,
-    color-mix(in srgb, var(--surface) 30%, transparent) 44%,
-    transparent 100%
-  );
-}
-/* Inside the circus tent: wedges of the roof's canvas, pink-red and mint in turn, run out from above the page's top
- * centre and fade into the parchment; flags strung along the top. Both keep off the picture pages. */
-:root[data-brand="circus"] .face:not(.aulos):not(.dark):not(.whole):not(.film) .page-ground::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-conic-gradient(
-    from 180deg at calc(50% + var(--side-w) / 2) -70px,
-    transparent 0 4.6deg,
-    rgb(158 36 48 / 0.09) 5deg 9.6deg,
-    transparent 10deg 14.6deg,
-    rgb(47 138 128 / 0.1) 15deg 19.6deg,
-    transparent 20deg
-  );
-  -webkit-mask-image: radial-gradient(ellipse 80% 95% at calc(50% + var(--side-w) / 2) 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
-  mask-image: radial-gradient(ellipse 80% 95% at calc(50% + var(--side-w) / 2) 0%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 92%);
-}
-:root[data-brand="circus"] .face:not(.aulos):not(.dark):not(.whole):not(.film) .topbar::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 44px auto 0;
-  height: 40px;
-  pointer-events: none;
-  /* Whole swags only, stopping short of the window keys. */
-  background: url("../assets/brand/bunting-circus.svg") 0 0 / 240px 40px round no-repeat;
-}
 /* The drag handle: the shard balance (with the park's coins and jackpot on the park page) and the window keys sit on its right. */
 .topbar {
   position: relative;
   z-index: 3;
-  height: 46px;
+  height: var(--panel-bar-height);
   flex: none;
   margin-left: var(--side-w);
   padding-right: 8px;
@@ -697,9 +661,6 @@ function badgeOf(id: Page): number {
   gap: 4px;
   cursor: grab;
   user-select: none;
-}
-:root[data-brand="circus"] .face:not(.aulos):not(.dark):not(.whole) .topbar {
-  box-shadow: inset 0 -1px 0 var(--rose-gold-edge);
 }
 .topbar:active {
   cursor: grabbing;
@@ -738,10 +699,8 @@ function badgeOf(id: Page): number {
 }
 :root[data-brand="circus"] .face:not(.aulos) .wallet {
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--rose-gold-edge), var(--shadow-paper);
-}
-:root[data-brand="circus"] .face:not(.aulos) .wallet {
-  color: var(--circus-teal);
+  color: var(--c-600);
+  box-shadow: inset 0 0 0 1px var(--theatre-rule);
 }
 .wallet b {
   min-width: 2ch;
@@ -1140,8 +1099,12 @@ nav button.on .nav-label {
   to { rotate: 1turn; }
 }
 :root[data-brand="circus"] .face:not(.aulos) nav button:not(.on) .pip {
-  background: var(--circus-mint);
-  color: var(--circus-teal-ink);
+  background: #F0D9AC;
+  color: var(--c-900);
+}
+:root[data-brand="circus"] .face:not(.aulos) nav button.on .pip {
+  background: var(--c-800);
+  color: var(--surface);
 }
 nav button.on .pip {
   background: var(--c-500);
@@ -1241,9 +1204,7 @@ nav button.on .pip {
   90% { opacity: 1; translate: 0 0; }
   91% { opacity: 1; translate: 0 -9%; }
 }
-/* On the 好戏开场 pool (in every look) and across the panel under the circus look, the sidebar is the circus tent's red
- * velvet: deep vertical folds under a static warm-white top spotlight, edged on the right by a 1px rose-gold hairline
- * fading at both ends. */
+/* The limited pool and the app theme share one continuous sidebar. */
 .side::before {
   content: "";
   position: absolute;
@@ -1251,34 +1212,7 @@ nav button.on .pip {
   z-index: -1;
   pointer-events: none;
   opacity: 0;
-  background:
-    linear-gradient(
-      180deg,
-      transparent 0%,
-      color-mix(in srgb, var(--rose-gold-edge, #E2A98C) 72%, transparent) 14%,
-      var(--rose-gold-edge, #E2A98C) 30%,
-      var(--rose-gold-edge, #E2A98C) 70%,
-      color-mix(in srgb, var(--rose-gold-edge, #E2A98C) 72%, transparent) 86%,
-      transparent 100%
-    ) right top / 1px 100% no-repeat,
-    radial-gradient(
-      ellipse 70% 34% at 50% 0%,
-      rgb(255 245 228 / 0.25) 0%,
-      rgb(255 232 204 / 0.11) 42%,
-      rgb(255 220 185 / 0.02) 74%,
-      transparent 100%
-    ),
-    linear-gradient(180deg, transparent 0%, transparent 56%, rgb(18 2 5 / 0.48) 100%),
-    repeating-linear-gradient(
-      90deg,
-      rgb(20 1 6 / 0.52) 0px,
-      rgb(20 1 6 / 0.24) 6px,
-      rgb(255 176 154 / 0.14) 13px,
-      rgb(255 176 154 / 0.09) 16px,
-      rgb(20 1 6 / 0.28) 22px,
-      rgb(20 1 6 / 0.52) 28px
-    ),
-    linear-gradient(180deg, #881924, var(--velvet, #7c1722) 48%, #4d0a13);
+  background: var(--theatre-cloth);
   transition: opacity 520ms var(--ease-out);
 }
 .face.circus .side::before,
@@ -1293,8 +1227,7 @@ nav button.on .pip {
 .calm .side::before {
   transition: none;
 }
-/* Velvet foregrounds: direct ink is white, unselected nav keys use rose-gold ink over a warm velvet hover face, while
- * the selected tab (.on) keeps its cutout thumb and theme-matched contrast. */
+/* The cream active tab keeps the colour of the page. */
 :root .face.circus .side,
 :root[data-brand="circus"] .face:not(.aulos) .side {
   --focus: var(--rose-gold-ink, #F6C9AE);
@@ -1303,7 +1236,11 @@ nav button.on .pip {
 }
 :root .face.circus nav button:not(.on),
 :root[data-brand="circus"] .face:not(.aulos) nav button:not(.on) {
-  color: var(--rose-gold-ink, #F6C9AE);
+  color: #F5E4CB;
+}
+:root .face.circus nav button:not(.on) .nav-icon,
+:root[data-brand="circus"] .face:not(.aulos) nav button:not(.on) .nav-icon {
+  color: #E7C58A;
 }
 :root .face.circus nav button:not(.on):hover,
 :root[data-brand="circus"] .face:not(.aulos) nav button:not(.on):hover {

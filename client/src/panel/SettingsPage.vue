@@ -787,12 +787,8 @@ async function exportLogFile() {
   --paper: 0;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
-/* The circus look's sidebar: the tent's red velvet in soft folds (MainPanel.vue), under its rose-gold logo. */
 .look.circus {
-  background:
-    linear-gradient(180deg, rgb(255 196 150 / 0.12), transparent 40%, rgb(20 3 6 / 0.36)),
-    repeating-linear-gradient(90deg, rgb(30 2 8 / 0.3) 0, rgb(255 170 150 / 0.07) 9px, rgb(30 2 8 / 0.3) 19px),
-    linear-gradient(180deg, #8f1d27, #741520 52%, #530c15);
+  background: var(--theatre-cloth);
   --paper: 0;
 }
 .circus-logo {
@@ -1012,17 +1008,8 @@ async function exportLogFile() {
   background: var(--c-500);
   --paper: 0;
 }
-/* The profile card wears the same scalloped roof as the sheets below it (ui/tokens.css). */
-:root[data-theme="circus"] .profile::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 9px;
-  pointer-events: none;
-  background: var(--awning);
-}
 :root[data-theme="circus"] .portrait::before {
-  background: var(--circus-mint);
+  background: var(--c-200);
 }
 .bust {
   position: absolute;

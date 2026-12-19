@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manifest } from "../manifest";
 import { entriesOf, memberTone } from "./reveal-board";
+import { stagePoster } from "./stage-posters";
 
 describe("memberTone", () => {
   it("fills a skin's reveal with its member's colour", () => {
@@ -38,5 +39,26 @@ describe("entriesOf", () => {
     expect(plain!.kind).not.toBe("镭射款");
     expect(plain!.tone).toBe("tone-common");
     expect(again!.key).not.toBe(plain!.key);
+  });
+});
+
+describe("好戏开场 reveal art", () => {
+  it("prints the drawn card only for the foil version", () => {
+    const card = manifest.cards.find((c) => c.holo)!;
+    const plain = { item: `card:${card.id}`, rarity: "common" as const, new: true, count: 1, shards: 0 };
+    const [base, foil] = entriesOf([plain, { ...plain, holo: true }]);
+    expect(stagePoster(foil!)).toEqual({ scene: foil!.art, print: true });
+    expect(stagePoster(base!)?.print).toBeUndefined();
+  });
+
+  it("keeps the three featured skins on their own illustrated stages", () => {
+    const portraits = ["嘉然", "乃琳", "贝拉"].map((member) => {
+      const [skin] = entriesOf([{ item: `char:${member}好戏开场`, rarity: "skin", new: true, count: 1, shards: 0 }]);
+      const poster = stagePoster(skin!);
+      expect(poster?.art).toBeTruthy();
+      expect(poster?.print).toBeUndefined();
+      return poster!.art;
+    });
+    expect(new Set(portraits).size).toBe(3);
   });
 });

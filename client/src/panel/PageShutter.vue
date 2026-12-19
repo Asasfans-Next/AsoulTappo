@@ -4,13 +4,12 @@
 // Under the Aulos look a page turn is a change of channel instead: the page goes out like an old screen, squeezed to a
 // bright line that shrinks to nothing; the next page's title comes up split in colour for two frames, and the screen
 // opens from that line onto the page.
-// Under the circus look a theatre curtain (CurtainStage.vue) closes over the page, then is hauled open on the next one.
+// The circus theme fades through the same paper as the page, keeping the sidebar and window controls in place.
 // Whatever the look, a page that brings its own opening over the whole panel (`away`: a pool's film, PV or key visual)
 // takes over from the turn: the shutter is gone at once rather than opening over it.
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { currentTheme } from "../stores/uiTheme";
 import { EASE_IN_OUT as EASE } from "../ui/motion";
-import CurtainStage from "./CurtainStage.vue";
 
 const props = defineProps<{ title: string; label: string; away?: boolean }>();
 
@@ -26,10 +25,9 @@ const root = ref<HTMLElement>();
 const under = ref<HTMLElement>();
 const over = ref<HTMLElement>();
 const line = ref<HTMLElement>();
-const curtain = ref<InstanceType<typeof CurtainStage>>();
+const heading = ref<HTMLElement>();
 
 // ---- the Aulos channel change
-const channel = () => currentTheme() === "aulos";
 /** The night over the page, but for a slit from `top` to `bottom` (% of its height) the page shows through. */
 const slit = (top: number, bottom: number) =>
   `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 ${top}%, 100% ${top}%, 100% ${bottom}%, 0 ${bottom}%, 0 ${top}%)`;
@@ -81,19 +79,38 @@ function channelOn(opening: boolean): Animation[] {
   ];
 }
 
-// ---- the circus velvet curtain
-const circus = () => currentTheme() === "circus";
-const CURTAIN_COVER_MS = 340;
-const CURTAIN_OPEN_MS = 620;
-const CURTAIN_TURN_MS = 560;
+// The ink appears only after the old page has faded, and lifts away before the new one comes up.
+function paperTurn(phase: "cover" | "open" | "reveal"): Animation[] {
+  const cover = phase === "cover";
+  const timing: KeyframeAnimationOptions = {
+    duration: cover ? 170 : phase === "open" ? 280 : 215,
+    direction: cover ? "reverse" : "normal",
+    fill: "both",
+  };
+  return [
+    over.value!.animate([
+      { opacity: 1 },
+      { opacity: 1, offset: 0.38, easing: "ease-in-out" },
+      { opacity: 0 },
+    ], timing),
+    heading.value!.animate([
+      { opacity: 1, translate: "0 0", easing: "ease-in-out" },
+      { opacity: 0, translate: cover ? "0 10px" : "0 -10px", offset: 0.52 },
+      { opacity: 0 },
+    ], timing),
+  ];
+}
 
 /** The way the current turn goes, picked when it covers: a pool that brings its own look may change the look while the
  *  page is covered, and the turn still opens the way it closed. */
-type Turn = "sweep" | "channel" | "curtain";
+type Turn = "sweep" | "channel" | "paper";
 const turn = ref<Turn>("sweep");
-const pickTurn = (): Turn => (channel() ? "channel" : circus() ? "curtain" : "sweep");
+function pickTurn(): Turn {
+  const theme = currentTheme();
+  return theme === "aulos" ? "channel" : theme === "circus" ? "paper" : "sweep";
+}
 /** The bands and their title keep the colours of the look they closed in until they are open again: the page swapped in
- *  under them may bring its own look (stores/uiTheme.ts poolLook). The curtains' velvet is the same in every look. */
+ *  under them may bring its own look (stores/uiTheme.ts poolLook). */
 const FROZEN = ["background-color", "background-image", "color", "text-shadow", "box-shadow", "--paper"] as const;
 let frozen: HTMLElement[] = [];
 function freeze() {
@@ -136,11 +153,6 @@ function hold() {
   show(true);
   turn.value = pickTurn();
   freezeDrawn();
-  if (turn.value === "curtain") {
-    held = [];
-    void nextTick(() => curtain.value?.hold());
-    return;
-  }
   held = turn.value === "channel"
     ? [over.value!.animate([{ transform: HOME, clipPath: SHUT_SLIT }], { duration: 0, fill: "forwards" })]
     : [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
@@ -153,12 +165,8 @@ async function cover() {
   freezeDrawn();
   covering = true;
   try {
-    if (turn.value === "curtain") {
-      held = [];
-      await curtain.value?.cover(CURTAIN_COVER_MS);
-      return;
-    }
-    held = turn.value === "channel" ? channelOff() : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
+    held = turn.value === "paper" ? paperTurn("cover")
+      : turn.value === "channel" ? channelOff() : sweep(under.value!, over.value!, LEFT, HOME, COVER_MS, TURN.lagMs);
     await settled(held);
   } finally {
     covering = false;
@@ -170,7 +178,6 @@ async function cover() {
 function aside() {
   if (covering || rewound) return;
   show(false);
-  curtain.value?.clear();
   held.forEach((a) => a.finish());
 }
 watch(() => props.away, (on) => { if (on) aside(); });
@@ -186,14 +193,9 @@ async function reveal(opening: boolean): Promise<boolean> {
     thaw();
     return false;
   }
-  if (turn.value === "curtain") {
-    if (await curtain.value?.reveal(opening ? CURTAIN_OPEN_MS : CURTAIN_TURN_MS)) return true;
-    show(false);
-    thaw();
-    return false;
-  }
   const previous = held;
-  held = turn.value === "channel" ? channelOn(opening) : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
+  held = turn.value === "paper" ? paperTurn(opening ? "open" : "reveal")
+    : turn.value === "channel" ? channelOn(opening) : sweep(over.value!, under.value!, HOME, RIGHT, revealMs, lagMs);
   previous.forEach((a) => a.cancel());
   revealing = true;
   rewound = false;
@@ -208,10 +210,6 @@ async function reveal(opening: boolean): Promise<boolean> {
 }
 
 function rewind() {
-  if (turn.value === "curtain") {
-    curtain.value?.rewind();
-    return;
-  }
   if (!revealing || rewound) return;
   rewound = true;
   held.forEach((a) => a.reverse());
@@ -223,22 +221,14 @@ defineExpose({ hold, cover, reveal, rewind });
 </script>
 
 <template>
-  <div ref="root" class="shutter" :class="{ 'curtain-turn': turn === 'curtain', 'channel-turn': turn === 'channel' }" aria-hidden="true">
+  <div ref="root" class="shutter" :class="{ 'paper-turn': turn === 'paper', 'channel-turn': turn === 'channel' }" aria-hidden="true">
     <div ref="under" class="band under"></div>
     <i ref="line" class="line"></i>
     <div ref="over" class="band over">
-      <span :key="take" class="title">
-        <b><i v-for="(c, n) in [...title]" :key="n" :style="{ '--n': n }">{{ c }}</i></b>
+      <span ref="heading" class="title">
+        <b :key="take"><i v-for="(c, n) in [...title]" :key="n" :style="{ '--n': n }">{{ c }}</i></b>
         <small>{{ label }}</small>
       </span>
-    </div>
-    <div class="curtains">
-      <CurtainStage ref="curtain">
-        <span class="curtain-title">
-          <b>{{ title }}</b>
-          <small>{{ label }}</small>
-        </span>
-      </CurtainStage>
     </div>
   </div>
 </template>
@@ -328,46 +318,30 @@ defineExpose({ hold, cover, reveal, rewind });
 :root[data-theme="aulos"] .title small {
   color: var(--ink-paper-2);
 }
-/* The circus look: a theatre curtain over the page. */
-.curtains {
-  display: none;
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  left: var(--side-w);
-  right: 0;
-  overflow: hidden;
-}
-.curtain-turn .band {
+/* Only the content area changes. The selected nav tab runs straight into the paper. */
+.paper-turn .under {
   display: none;
 }
-.curtain-turn .curtains {
-  display: block;
+.paper-turn .over {
+  inset: var(--panel-bar-height) 0 0 var(--side-w);
+  width: auto;
+  transform: none;
+  container-type: inline-size;
+  background: var(--c-50);
+  --paper: 1;
 }
-.curtain-title {
-  position: absolute;
+.paper-turn .title {
   left: 50%;
-  top: 50%;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-  filter: drop-shadow(0 3px 0 rgb(30 2 8 / 0.5));
 }
-.curtain-title b {
-  font: 800 112px/0.9 var(--font-latin);
-  letter-spacing: 0.01em;
-  background: var(--rose-gold);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.paper-turn .title i {
+  animation: none;
 }
-.curtain-title small {
-  margin-top: 6px;
-  font: 800 var(--fs-title) var(--font);
-  color: var(--velvet-ink);
+.paper-turn .title b {
+  font-size: min(112px, 18cqw);
+  color: var(--c-800);
+}
+.paper-turn .title small {
+  color: var(--ink-2);
 }
 @keyframes letter-rise {
   0% { opacity: 0; transform: translateY(60%) scaleY(1.3); }

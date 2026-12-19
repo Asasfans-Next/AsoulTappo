@@ -201,8 +201,8 @@ onBeforeUnmount(() => observer.disconnect());
   opacity: 1;
 }
 :root[data-theme="circus"] .seg:not(.plain) .thumb::before {
-  background: linear-gradient(180deg, var(--velvet-lit), var(--c-800));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-edge) 72%, var(--velvet-ink)), 0 1px 0 var(--c-900);
+  background: linear-gradient(180deg, var(--c-700), var(--c-800));
+  box-shadow: 0 1px 0 var(--c-900);
 }
 :root[data-theme="circus"] .seg:not(.plain) button.on {
   color: var(--velvet-ink);
