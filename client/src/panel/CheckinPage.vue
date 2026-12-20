@@ -815,6 +815,14 @@ watch(() => [status.value?.player, status.value?.checkin?.available] as const, (
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff);
   animation: burst-fly 720ms var(--ease-out) 260ms both;
 }
+:root[data-theme="circus"] .future .num,
+:root[data-theme="circus"] .missed .num {
+  color: var(--ink-3);
+  opacity: 1;
+}
+:root[data-theme="circus"] .future.weekend .num {
+  color: var(--coral-ink);
+}
 :root[data-theme="circus"] .today .tile {
   outline-color: var(--c-700);
 }

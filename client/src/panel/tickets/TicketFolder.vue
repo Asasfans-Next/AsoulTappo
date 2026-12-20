@@ -289,7 +289,7 @@ ul {
 }
 .owed-key b {
   font: 800 var(--fs-strong)/1 var(--font-latin);
-  color: var(--coral-ink);
+  color: var(--key-detail, var(--coral-ink));
 }
 .owed-key .chev {
   margin-left: auto;

@@ -1204,7 +1204,7 @@ function onPopKey(e: KeyboardEvent) {
               <li v-for="h in past" :key="h.day" :class="{ 'mine-hit': (h.won ?? 0) > 0, played: h.won !== null }">
                 <span class="h-day">{{ shortDay(h.day) }}</span>
                 <b>{{ h.number }}</b>
-                <span class="winners" :class="{ none: !h.top.length }">{{ h.winners }}</span>
+                <span class="winners" :class="{ none: !h.top.length }" :title="h.winners">{{ h.winners }}</span>
                 <span class="prize" :class="{ none: !h.top.length }">
                   <template v-if="h.top.length"><Icon name="shard" :size="13" />{{ fmt(h.each) }}</template>
                   <template v-else>—</template>
@@ -1686,7 +1686,7 @@ function onPopKey(e: KeyboardEvent) {
 }
 .face {
   font: 800 68px/1 var(--font-latin);
-  color: var(--ink);
+  color: var(--key-content, var(--ink));
   animation: face-in 200ms var(--ease-pop) both;
 }
 /* A stepped digit comes in from the side it was stepped from; a typed one from above. */
@@ -1713,7 +1713,7 @@ function onPopKey(e: KeyboardEvent) {
   height: 50px;
   margin-left: -1.5px;
   border-radius: 2px;
-  background: var(--c-500);
+  background: var(--key-detail, var(--c-500));
   --paper: 0;
   color: var(--ground-ink, currentColor);
   animation: caret 1.1s steps(1) infinite;
@@ -1765,7 +1765,7 @@ function onPopKey(e: KeyboardEvent) {
   display: grid;
   place-items: center;
   font: 800 68px/1 var(--font-latin);
-  color: var(--ink);
+  color: var(--key-content, var(--ink));
   transition: color var(--dur-base);
   will-change: transform;
 }
@@ -2014,7 +2014,7 @@ function onPopKey(e: KeyboardEvent) {
   padding: 0 11px 0 9px;
 }
 .past-key svg {
-  color: var(--coral-ink);
+  color: var(--key-detail, var(--coral-ink));
 }
 .past-dot {
   position: absolute;
@@ -2252,10 +2252,11 @@ function onPopKey(e: KeyboardEvent) {
 .history-head,
 .history li {
   display: grid;
-  grid-template-columns: 4.5em 3em minmax(0, 1fr) 74px 72px;
+  grid-template-columns: 58px 34px minmax(0, 1fr) 74px 68px;
   align-items: center;
   gap: 8px;
-  padding: 0 6px;
+  padding: 0 6px 0 10px;
+  font-variant-numeric: tabular-nums;
 }
 .history-head {
   padding-bottom: 4px;
@@ -2289,7 +2290,6 @@ function onPopKey(e: KeyboardEvent) {
   color: var(--ink-2);
 }
 .history li.mine-hit {
-  padding-left: 9px;
   background: var(--c-50);
   --paper: 1;
   color: var(--ink);
@@ -2322,7 +2322,7 @@ function onPopKey(e: KeyboardEvent) {
   white-space: nowrap;
 }
 .history .won.none {
-  opacity: 0.55;
+  color: var(--ink-3);
 }
 .history .won.on {
   font: 800 var(--fs-number)/1 var(--font-latin);

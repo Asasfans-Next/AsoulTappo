@@ -219,7 +219,7 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
 .facet b, .panel-actions label { color: var(--ink-2); font: 700 var(--fs-body)/28px var(--font); }
 .choices { flex-wrap: wrap; gap: 10px 8px; }
 .moods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.moods .num { color: var(--ink-3); }
+.moods .num { color: var(--key-detail, var(--ink-3)); }
 .panel-actions { padding-top: 4px; }
 .panel-actions label { cursor: pointer; }
 .group .ui-label { margin: 4px 0 6px; font-size: var(--fs-strong); }

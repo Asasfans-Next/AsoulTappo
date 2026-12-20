@@ -39,8 +39,10 @@ export async function sendFeedback(draft: FeedbackDraft): Promise<FeedbackResult
   };
   const r = await attempt((api) => api.feedback(body));
   if (r?.ok) return { ok: true, left: r.value.left };
-  // The server's own words for a refusal (the day's limit); anything else is the network or the server.
   const e = r?.error;
+  if (e instanceof ApiError && e.status === 413) {
+    return { ok: false, message: log ? "反馈过大，请取消附带运行日志后重试" : "反馈过大，请缩短内容后重试" };
+  }
   return { ok: false, message: e instanceof ApiError && e.status >= 400 && e.status < 500 && e.code !== "http_error" ? e.message : FAILED };
 }
 

@@ -198,7 +198,8 @@ onMounted(() => {
       0 calc(var(--s) * 0.1) calc(var(--s) * 0.16) calc(var(--s) * -0.05) rgba(var(--c-900-rgb), 0.4));
 }
 :root[data-theme="circus"] .tinted .pips i {
-  background: var(--surface);
+  background: color-mix(in oklab, var(--die) 44%, var(--c-900));
+  box-shadow: none;
 }
 .f2 i:nth-child(1) { grid-area: 1 / 1; }
 .f2 i:nth-child(2) { grid-area: 3 / 3; }

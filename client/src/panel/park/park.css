@@ -36,7 +36,7 @@
   padding: 0 14px 0 12px;
 }
 .park-actions > .park-ledger-key svg {
-  color: var(--coral-ink);
+  color: var(--key-detail, var(--coral-ink));
 }
 .park-actions > .park-actions-main {
   margin-left: auto;

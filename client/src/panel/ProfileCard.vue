@@ -596,6 +596,13 @@ button.art-box:hover .art {
   border-color: var(--c-400);
   color: var(--c-500);
 }
+:root[data-theme="circus"] .pin.empty {
+  color: var(--c-600);
+}
+:root[data-theme="circus"] .pin.empty:hover {
+  border-color: var(--c-600);
+  color: var(--coral-ink);
+}
 /* A pinned card the owner can drag along the row; while one is dragged, the row keeps its pointer off the others. */
 .pin.movable {
   touch-action: none;

@@ -1445,7 +1445,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 }
 .form .race-die {
   --s: 12px;
-  --die-shadow: none;
+  --die-shadow: 0 0 transparent;
 }
 .mine {
   display: inline-flex;

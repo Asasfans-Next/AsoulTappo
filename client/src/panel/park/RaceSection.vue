@@ -931,7 +931,7 @@ function openReplay(id: number) {
 .odds b {
   font: 800 var(--fs-section)/1.05 var(--font-latin);
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--key-content, var(--ink));
 }
 /* Odds that just moved: an arrow beside them a moment, coral and up or grey and down, the number sliding in. */
 .odds .arrow {
@@ -945,14 +945,14 @@ function openReplay(id: number) {
   animation: tick-arrow 1.6s var(--ease-out) both;
 }
 .odds.up {
-  color: var(--coral-ink);
+  color: var(--key-detail, var(--coral-ink));
 }
 .odds.up b {
-  color: var(--coral-ink);
+  color: var(--key-detail, var(--coral-ink));
   animation: tick-num 500ms var(--ease-pop) both;
 }
 .odds.down {
-  color: var(--ink-3);
+  color: var(--key-detail, var(--ink-3));
 }
 .odds.down b {
   animation: tick-num-down 500ms var(--ease-pop) both;
@@ -979,7 +979,7 @@ function openReplay(id: number) {
     0 calc(var(--key-lip-h) + 1px) calc(var(--key-lip-h) * 2 + 2px) -3px rgba(var(--c-900-rgb), 0.25);
 }
 .runner.on .name {
-  color: var(--ink);
+  color: var(--key-content, var(--ink));
 }
 .runner:disabled .face {
   opacity: 0.85;
@@ -1020,7 +1020,7 @@ function openReplay(id: number) {
 }
 .form .race-die {
   --s: 13px;
-  --die-shadow: none;
+  --die-shadow: 0 0 transparent;
 }
 /* The runner's skill this race: a coral tab stuck on the key's other corner. */
 .skill {
@@ -1144,7 +1144,7 @@ function openReplay(id: number) {
 }
 .kind-key.on small {
   font-weight: 800;
-  color: var(--ink);
+  color: var(--key-content, var(--ink));
 }
 .kind-key .odds b {
   font-size: var(--fs-number);
@@ -1167,10 +1167,10 @@ function openReplay(id: number) {
 /* The odds dropped on the way: the old ones struck out, the new ones flare once. */
 .kind-key s {
   font: 700 var(--fs-label)/1 var(--font-latin);
-  color: var(--ink-3);
+  color: var(--key-detail, var(--ink-3));
 }
 .kind-key.repriced .odds b {
-  color: var(--coral-ink);
+  color: var(--key-detail, var(--coral-ink));
   animation: tick-num-down 500ms var(--ease-pop) both;
 }
 /* The coins on the kind: a thin bar along the key's foot, as long as their weight in the odds. */
@@ -1295,6 +1295,18 @@ function openReplay(id: number) {
 }
 :root[data-theme="circus"] .runner-pool > i {
   background: linear-gradient(90deg, var(--velvet), var(--c-700));
+}
+:root[data-theme="circus"] .runner.on .kind-pill {
+  background: var(--c-100);
+  color: var(--c-800);
+}
+:root[data-theme="circus"] .runner.on:not(:disabled) .runner-pool,
+:root[data-theme="circus"] .kind-key.on:not(:disabled) .pool {
+  background: rgb(255 243 230 / 0.25);
+}
+:root[data-theme="circus"] .runner.on:not(:disabled) .runner-pool > i,
+:root[data-theme="circus"] .kind-key.on:not(:disabled) .pool > i {
+  background: var(--circus-butter);
 }
 :root[data-theme="circus"] .skill {
   background: var(--velvet);

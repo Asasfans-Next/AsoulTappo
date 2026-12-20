@@ -706,6 +706,9 @@
   --key-bottom: var(--c-800);
   --key-lip: var(--c-900);
   --key-glow: inset 0 1px 0 rgb(255 227 180 / 0.24);
+  /* Only the key face changes ground. Coin badges inside it still use paper ink. */
+  --key-content: var(--surface);
+  --key-detail: var(--rose-gold-ink);
   color: var(--surface);
 }
 :root[data-theme="circus"] .ui-btn.primary:hover:not(:disabled):not(.night *) {

@@ -843,7 +843,7 @@ async function copy() {
   top: -0.03em;
 }
 .status-pick .chev {
-  color: var(--ink-2);
+  color: var(--key-detail, var(--ink-2));
   transition: rotate var(--dur-fast) var(--ease-out);
 }
 .status-pick[aria-expanded="true"] .chev {

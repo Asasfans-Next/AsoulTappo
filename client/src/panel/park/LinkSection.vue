@@ -887,7 +887,7 @@ watch(linkState, (s) => {
 }
 .hint-key svg,
 .full-key svg {
-  color: var(--c-600);
+  color: var(--key-detail, var(--c-600));
 }
 .full-key {
   gap: 5px;
