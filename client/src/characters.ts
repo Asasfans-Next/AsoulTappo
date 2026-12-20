@@ -92,6 +92,8 @@ export interface CharacterAssets {
   mouse: string;
   leftClick: string;
   rightClick: string;
+  /** Optional backpack-only outfit. Kept separate from forms triggered by typing. */
+  withoutCape?: string;
   /** The second picture of a two-form skin, in the same three sizes as `bg`. */
   form?: { bg: string; bgSmall: string; bgMedium: string; loop?: FormLoopSpec & { src: string }; glitch?: boolean };
   /** The skin's official poster, spread over the left of a limited pool's stage. Only the skin's own folder counts: a
@@ -172,6 +174,7 @@ function build(): Record<string, CharacterAssets> {
       mouse: f.mouseImage,
       leftClick: f.leftClickImage ?? f.mouseImage,
       rightClick: f.rightClickImage ?? f.mouseImage,
+      ...(own.withoutCape ? { withoutCape: own.withoutCape } : {}),
       ...(own.poster ? { poster: own.poster } : {}),
       ...(own.posterTitle && title ? { posterTitle: { src: own.posterTitle, text: title.text, ...(title.ratio ? { ratio: title.ratio } : {}), ...(title.jitter ? { jitter: true } : {}), ...(own.posterFlame ? { flame: own.posterFlame } : {}), ...(title.whole ? { whole: title.whole } : {}), ...(own.posterTitleMotion && own.posterTitleMotionStill && title.motion ? { motion: { src: own.posterTitleMotion, still: own.posterTitleMotionStill, box: title.motion } } : {}) } } : {}),
       ...(pv ? { pv } : {}),

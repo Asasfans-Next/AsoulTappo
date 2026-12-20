@@ -84,6 +84,11 @@ const stageForms = computed(() => {
   const c = getCharacter(settings.character);
   return c?.form ? [c.bg, c.form.bg] : null;
 });
+const hasCape = computed(() => !!getCharacter(settings.character)?.withoutCape);
+const capeOn = computed({
+  get: () => skinFormPin(settings.character) !== true,
+  set: (on: boolean) => setSkinForm(settings.character, on ? null : true),
+});
 
 const petSkins = computed(() =>
   Object.values(characters)
@@ -244,7 +249,7 @@ function fireEmote(key: string) {
 <template>
   <div class="emotes-page">
     <section class="showcase">
-      <div class="stage" data-rise @click="pokeStage">
+      <div class="stage" :class="{ 'has-cape': hasCape }" data-rise @click="pokeStage">
         <span class="stage-bg" aria-hidden="true">
           <i class="stage-light"></i>
           <i class="stage-floor"></i>
@@ -254,9 +259,12 @@ function fireEmote(key: string) {
           <StagePet :character="settings.character" :emote="preview" />
         </div>
         <button type="button" class="stage-name ui-btn" title="更换桌宠" @click.stop="mainTab = 'pet'">
-          <i aria-hidden="true"></i>{{ shownSkinName(settings.character) }}<Icon name="down" :size="12" />
+          <i aria-hidden="true"></i><span>{{ shownSkinName(settings.character) }}</span><Icon name="down" :size="12" />
         </button>
-        <div v-if="stageForms" class="stage-forms" role="group" aria-label="形态" @click.stop>
+        <label v-if="hasCape" class="cape-toggle" @click.stop>
+          披风<input v-model="capeOn" class="ui-switch" type="checkbox" />
+        </label>
+        <div v-else-if="stageForms" class="stage-forms" role="group" aria-label="形态" @click.stop>
           <button
             v-for="(src, i) in stageForms" :key="i" type="button" class="ui-tab small on-coral stage-form"
             :class="{ on: skinFormPin(settings.character) === !!i }" :aria-pressed="skinFormPin(settings.character) === !!i"
@@ -539,6 +547,30 @@ function fireEmote(key: string) {
 }
 .stage-name .icon {
   color: var(--ink-3);
+}
+.has-cape .stage-name {
+  max-width: calc(100% - 128px);
+}
+.has-cape .stage-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cape-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--radius-key);
+  background: var(--surface);
+  --paper: 1;
+  box-shadow: var(--shadow-paper);
+  color: var(--ink);
+  font: 700 var(--fs-body)/1 var(--font);
+  cursor: pointer;
 }
 /* A two-form skin's forms, one above the other: the pet held in the first or the second, or changed by typing. */
 .stage-forms {
@@ -996,6 +1028,23 @@ function fireEmote(key: string) {
 }
 /* Short windows give the stage's height to the shelves. */
 @container panel (max-height: 580px) {
+  .has-cape .stage-name,
+  .cape-toggle {
+    top: 6px;
+    height: 28px;
+    box-sizing: border-box;
+    font-size: var(--fs-label);
+  }
+  .has-cape .stage-name {
+    left: 8px;
+    gap: 4px;
+    padding: 0 8px;
+    max-width: calc(100% - 116px);
+  }
+  .cape-toggle {
+    right: 8px;
+    padding: 2px 6px 2px 10px;
+  }
   .showcase {
     height: 142px;
   }

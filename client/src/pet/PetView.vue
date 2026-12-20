@@ -261,7 +261,7 @@ const bubbleAnchor = computed(() => ({
   <div ref="root" class="pet" :class="{ 'smooth-mouse': smoothMouse, 'remote-motion': !!motionId, 'direct-pose': direct, 'on-windows': ON_WINDOWS }" :style="box">
     <div v-if="assets" class="art" :style="opacity !== undefined && opacity < 1 ? { opacity } : undefined">
       <div class="still">
-        <img class="layer bg" :class="{ under: formOn, cut: glitch }" :src="sized(assets)" :style="{ width: box.width }" draggable="false" alt="" />
+        <img class="layer bg" :class="{ under: formOn, cut: glitch }" :src="props.form && assets.withoutCape ? assets.withoutCape : sized(assets)" :style="{ width: box.width }" draggable="false" alt="" />
         <Transition :name="loop?.entrance === 'summon' ? 'loop-summon' : 'loop'">
           <span v-if="loop?.behind && formOn && active" class="layer loop" :style="loopStyle"><img ref="loopImg" :class="{ 'grid-loop': loopGridMode }" :style="loopSheetStyle" :src="loop.src" draggable="false" alt="" /></span>
         </Transition>
