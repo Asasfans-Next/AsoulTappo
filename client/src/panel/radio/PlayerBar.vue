@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The player bar at the bottom of the radio page: the track with its favorite key on the left, the transport and the progress in the middle,
-// and three keys on the right (now playing, the shared lyrics controls and the queue). While
+// and controls on the right for now playing, lyrics, volume and the queue. While
 // listening together the song is the room's: the keys that would move it are off, and pausing only quiets this machine.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
@@ -15,6 +15,7 @@ import { together } from "../../radio/together";
 import { settings } from "../../stores/settings";
 import Icon from "../../ui/Icon.vue";
 import Cover from "./Cover.vue";
+import NowVolume from "./NowVolume.vue";
 
 const track = computed(() => currentTrack.value);
 const following = computed(() => together.joined);
@@ -153,6 +154,8 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
         type="button" class="ui-btn small ghost key" :class="{ on: radioLayers.nowPlaying }" title="正在播放" aria-label="正在播放"
         :aria-pressed="radioLayers.nowPlaying" @click="radioLayers.nowPlaying = !radioLayers.nowPlaying"
       ><Icon name="menu" :size="16" /></button>
+
+      <NowVolume above />
 
       <div ref="lyricsWrap" class="lyrics-ctl">
         <button

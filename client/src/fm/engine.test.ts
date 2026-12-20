@@ -169,6 +169,10 @@ test("暂停继续复用媒体，同步音量、均衡、静音和分段相对�
   await nextTick();
   expect(audio.volume).toBe(0.5);
   expect(audio.muted).toBe(true);
+  setVolume(0.35);
+  await nextTick();
+  expect(audio.muted).toBe(false);
+  expect(audio.volume).toBeCloseTo(0.35);
   expect(audio.paused).toBe(false);
   expect(audio.currentTime).toBe(20);
   expect(fetchMock).toHaveBeenCalledTimes(1);

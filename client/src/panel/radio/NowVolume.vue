@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Volume control in the now-playing toolbar: a key that opens a paper popover with a mute toggle, a slider and the
+// Volume control shared by the player bar and now-playing toolbar: a key that opens a paper popover with a mute toggle, a slider and the
 // numeric level. Clicking outside or pressing Esc closes it.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { playerState } from "../../fm/player-store";
 import { fm } from "../../radio/remote";
 import Icon from "../../ui/Icon.vue";
+
+defineProps<{ above?: boolean }>();
 
 const wrap = ref<HTMLElement>();
 const trigger = ref<HTMLButtonElement>();
@@ -16,7 +18,6 @@ const percent = computed(() => Math.round(shownLevel.value * 100));
 function onVolume(e: Event) {
   const v = (e.target as HTMLInputElement).valueAsNumber;
   level.value = v;
-  if (playerState.muted && v > 0) void fm("toggleMute");
   void fm("setVolume", v);
 }
 
@@ -60,7 +61,7 @@ onBeforeUnmount(() => {
     ><Icon :name="playerState.muted || !shownLevel ? 'mute' : 'sound'" :size="16" /></button>
 
     <Transition name="vol-pop">
-      <div v-if="open" class="vol-pop" role="menu" aria-label="音量">
+      <div v-if="open" class="vol-pop" :class="{ above }" role="menu" aria-label="音量">
         <button
           type="button"
           class="ui-btn small ghost key"
@@ -113,6 +114,10 @@ onBeforeUnmount(() => {
   --paper: 1;
   color: var(--ink);
   box-shadow: var(--shadow-paper);
+}
+.vol-pop.above {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 :root[data-theme="circus"] .vol-pop {
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge), var(--shadow-paper);
