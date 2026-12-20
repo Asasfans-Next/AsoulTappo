@@ -17,11 +17,11 @@ export function pawPainter(el: HTMLElement, scale: number, preview = false): (po
   return (pose, pressed) => {
     let x = pose.dx * scale, y = pose.dy * scale;
     if (preview) {
-      // Sample the backpack's second view of the mouse at 30 Hz. Draw button edges and the
+      // Sample the backpack's second view of the mouse at 60 Hz. Draw button edges and the
       // first and last movement immediately. Round away the subpixel tail as it settles.
       x = Math.round(x * 2) / 2;
       y = Math.round(y * 2) / 2;
-      const slot = Math.floor(performance.now() * 30 / 1000);
+      const slot = Math.floor(performance.now() * 60 / 1000);
       if (last && pressed === last.pressed && pose.left === last.left && pose.right === last.right) {
         if (x === last.x && y === last.y) return;
         if (slot === last.slot && (x || y) && (last.x || last.y)) return;

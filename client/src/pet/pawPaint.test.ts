@@ -31,7 +31,7 @@ async function drawnByProps(pose: PawPose, scale: number) {
 }
 
 describe("painting a pet's paws straight onto its layers", () => {
-  it.each([60, 120, 144])("samples only the backpack preview at 30 Hz on a %d Hz display", (hz) => {
+  it.each([60, 120, 144])("samples only the backpack preview at 60 Hz on a %d Hz display", (hz) => {
     let now = 0;
     const time = vi.spyOn(performance, "now").mockImplementation(() => now);
     try {
@@ -48,7 +48,7 @@ describe("painting a pet's paws straight onto its layers", () => {
         changes.add(preview.mouse.style.transform!);
         expect(desk.mouse.style.transform).toBe(`translate(${i + 1}px, 0px)`);
       }
-      expect(changes.size).toBe(30);
+      expect(changes.size).toBe(60);
       // A button changes and the pointer settles within the same display frame.
       pose.left = true;
       mirror(pose, true);
