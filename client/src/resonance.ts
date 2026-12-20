@@ -36,6 +36,15 @@ export function runningBanners(now: number): Banner[] {
   return (economy.value?.resonance.banners ?? []).filter((b) => b.start <= at && at < b.end).sort((a, b) => a.end - b.end);
 }
 
+/** Open the most recently started pool without changing the tabs' closing-time order. */
+export function defaultPoolId(running: readonly Banner[]): string {
+  let newest: Banner | undefined;
+  for (const banner of running) {
+    if (!newest || banner.start > newest.start) newest = banner;
+  }
+  return newest?.id ?? "";
+}
+
 /**
  * The pool to open for [id]: the running limited pool that features it, or the one that gives its tier odds when the
  * standing pool gives it none, else the standing pool ("").

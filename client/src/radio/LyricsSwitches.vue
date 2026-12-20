@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The same lyric controls in the player, its settings and the pet's strip.
+// Shared lyric controls for the player bar and player settings.
 import { useId } from "vue";
 import { settings } from "../stores/settings";
 

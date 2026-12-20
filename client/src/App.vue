@@ -48,7 +48,6 @@ import PetView from "./pet/PetView.vue";
 import CounterBar from "./pet/CounterBar.vue";
 import QuickEmote from "./pet/QuickEmote.vue";
 import StatusDock from "./pet/StatusDock.vue";
-import LyricsDock from "./pet/LyricsDock.vue";
 import PomodoroDock from "./pet/PomodoroDock.vue";
 import GripMenu from "./pet/GripMenu.vue";
 import CooldownBubble from "./pet/CooldownBubble.vue";
@@ -209,12 +208,11 @@ const statusOpen = ref(false);
  */
 const gripOpen = ref(false);
 const hasRadioTrack = computed(() => radioOn.value && !!getCurrentTrack());
-const lyricsOpen = ref(false);
 /** The tomato timer's page: under the own name plate, or in place of the quick emotes under the strip. */
 const pomodoroOpen = ref(false);
-const stripPopupOpen = computed(() => ui.quickOpen || statusOpen.value || pomodoroOpen.value || gripOpen.value || lyricsOpen.value);
+const stripPopupOpen = computed(() => ui.quickOpen || statusOpen.value || pomodoroOpen.value || gripOpen.value);
 function closeStripPopups() {
-  ui.quickOpen = statusOpen.value = gripOpen.value = pomodoroOpen.value = lyricsOpen.value = false;
+  ui.quickOpen = statusOpen.value = gripOpen.value = pomodoroOpen.value = false;
 }
 const PEEK_MS = 6000;
 let peekTimer: ReturnType<typeof setTimeout> | undefined;
@@ -289,7 +287,7 @@ function toggleFold() {
 function onGrip() {
   if (!barPinned.value && !docked.value) return toggleFold();
   gripOpen.value = !gripOpen.value;
-  lyricsOpen.value = statusOpen.value = ui.quickOpen = false;
+  statusOpen.value = ui.quickOpen = false;
 }
 function foldBar() {
   gripOpen.value = false;
@@ -311,7 +309,7 @@ function swapPlate() {
  * comes out for it (a docked pet rises off the edge).
  */
 function openPomodoro() {
-  lyricsOpen.value = gripOpen.value = statusOpen.value = false;
+  gripOpen.value = statusOpen.value = false;
   pomodoroOpen.value = true;
   if (!barPinned.value) peek.value = true;
   if (!plateShown.value) ui.quickOpen = true;
@@ -321,7 +319,7 @@ function closePomodoro() {
 }
 /** The todos' own window, from its key on the quick emotes, the strip's menu or the bubble for several todos. */
 function openTodo() {
-  lyricsOpen.value = gripOpen.value = statusOpen.value = pomodoroOpen.value = false;
+  gripOpen.value = statusOpen.value = pomodoroOpen.value = false;
   // The tune of a todo rings here: a press in this window lets it play later.
   if (settings.todoSound) wakeAudio();
   openTodoWindow();
@@ -376,7 +374,6 @@ const ownNick = computed(() => settings.nick.trim() || settings.character);
 // The room sees the status only while this desk is in one, so the own tag shows it only then too.
 const ownStatus = computed(() => (inRoom.value ? shownStatus.value : null));
 watch(barShown, (shown) => { if (!shown) closeStripPopups(); });
-watch([hasRadioTrack, plateShown], ([track, plate]) => { if (!track || plate) lyricsOpen.value = false; });
 watch(inRoom, (inside) => { if (!inside) statusOpen.value = false; });
 watch([peek, stripPopupOpen], keepPeek);
 // Daily tap statistics and the local counter use the same China calendar day.
@@ -400,18 +397,13 @@ function pickStatus(id: string) {
   settings.status = id;
   statusOpen.value = ui.quickOpen = false;
 }
-function toggleLyrics() {
-  if (!hasRadioTrack.value) return;
-  lyricsOpen.value = !lyricsOpen.value;
-  ui.quickOpen = statusOpen.value = gripOpen.value = pomodoroOpen.value = false;
-}
 function toggleQuick() {
   ui.quickOpen = !ui.quickOpen;
-  lyricsOpen.value = statusOpen.value = gripOpen.value = pomodoroOpen.value = false;
+  statusOpen.value = gripOpen.value = pomodoroOpen.value = false;
 }
 function toggleStatus() {
   statusOpen.value = !statusOpen.value;
-  lyricsOpen.value = gripOpen.value = pomodoroOpen.value = false;
+  gripOpen.value = pomodoroOpen.value = false;
 }
 function closeQuick(e: Event) {
   notePomodoroPress();
@@ -422,14 +414,12 @@ function closeQuick(e: Event) {
   if (!t?.closest?.(".status-dock, .own-tag, .dock, .spark")) statusOpen.value = false;
   if (!t?.closest?.(".pomo-dock, .pomo, .dock, .spark, .grip-menu")) pomodoroOpen.value = false;
   if (!t?.closest?.(".grip-menu, .grip, .plate-grip")) gripOpen.value = false;
-  if (!t?.closest?.(".lyrics-dock, .lyrics-key")) lyricsOpen.value = false;
   if (!t?.closest?.("[data-own-pet]")) peek.value = false;
   // The duel key over a partner's pet closes on a press anywhere else; a click on a pet shows it again.
   if (!insidePick(e.target)) closePick();
 }
 function closeOnEscape(e: KeyboardEvent) {
   if (e.key !== "Escape") return;
-  lyricsOpen.value = false;
   closePick();
 }
 
@@ -832,7 +822,7 @@ watch(() => settings.clickThrough, (v) => {
     closeStripPopups();
   }
 });
-watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomodoroOpen.value, lyricsOpen.value, draws.value, !!pomodoro.value], kick, { flush: "post" });
+watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomodoroOpen.value, draws.value, !!pomodoro.value], kick, { flush: "post" });
 </script>
 
 <template>
@@ -943,7 +933,6 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
         v-else-if="barShown" key="bar" :count="shownCount" :view="settings.tapView" :width="bar.layout" :zoom="bar.zoom"
         :style="{ left: `${barShift}px` }"
         :quick-open="ui.quickOpen" :draws="STANDALONE ? 0 : draws"
-        :lyrics="hasRadioTrack ? settings.fmPetLyrics || settings.fmDeskLyrics : null" :lyrics-open="lyricsOpen" @lyrics="toggleLyrics"
         @toggle-view="settings.tapView = settings.tapView === 'today' ? 'total' : 'today'"
         @quick="toggleQuick" @menu="raisePanel" @resonance="openPanel('resonance')"
         :grip="barPinned || docked ? 'menu' : 'pin'" :grip-open="gripOpen" @grip="onGrip"
@@ -956,8 +945,7 @@ watch(() => [ui.panelOpen, ui.quickOpen, statusOpen.value, gripOpen.value, pomod
           @fold="foldBar" @swap="swapPlate" @shard-pop="settings.shardPop = !settings.shardPop" @pomodoro="openPomodoro"
           @todo="openTodo" @schedule="gripOpen = false; openPanel('schedule')" @next-monitor="nextMonitor"
         />
-        <LyricsDock v-if="lyricsOpen" :ceiling="plateCeiling" />
-        <PomodoroDock v-else-if="ui.quickOpen && pomodoroOpen" :ceiling="plateCeiling" @done="closePomodoro" />
+        <PomodoroDock v-if="ui.quickOpen && pomodoroOpen" :ceiling="plateCeiling" @done="closePomodoro" />
         <StatusDock v-else-if="ui.quickOpen && statusOpen" :model-value="settings.status" :ceiling="plateCeiling" @update:model-value="pickStatus" />
         <QuickEmote
           v-else-if="ui.quickOpen" :keys="quickKeys" :status="ownStatus" :pomodoro="!!pomodoro" :todo="todoLate"

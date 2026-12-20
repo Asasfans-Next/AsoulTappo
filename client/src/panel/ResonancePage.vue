@@ -6,7 +6,7 @@ import { getCard, type ManifestCard, type Rarity } from "../manifest";
 import { type Banner, economy } from "../stores/economy";
 import { getCharacter } from "../characters";
 import { type Item, RARITY_DESC, RARITY_LABEL } from "../items";
-import { bannerBaseRates, bannerLeft, bannerRates, baseRates, featuredItems, heldItems, pityOpen, poolDone, poolOf, effectiveRates, poolNow, runningBanners } from "../resonance";
+import { bannerBaseRates, bannerLeft, bannerRates, baseRates, defaultPoolId, featuredItems, heldItems, pityOpen, poolDone, poolOf, effectiveRates, poolNow, runningBanners } from "../resonance";
 import { formatCount, nextTapText, todayIncome } from "../income";
 import { collection, resonate, draws, shards, status, online, error, loadEconomy } from "../stores/player";
 import { loadPhotocards, photoError, photoOn } from "../stores/photocards";
@@ -90,8 +90,8 @@ watch(() => ui.pool, (id) => {
   eventSide.value = "poster";
   ui.pool = PHOTO_POOL;
 }, { immediate: true });
-/** The pool on show: the one picked, else a running limited pool, else the standing pool. */
-const poolId = computed(() => (ui.pool === PHOTO_POOL && !eventsOn.value ? null : ui.pool) ?? banners.value[0]?.id ?? "");
+/** An explicit pick takes priority over the newest running pool. */
+const poolId = computed(() => (ui.pool === PHOTO_POOL && !eventsOn.value ? null : ui.pool) ?? defaultPoolId(banners.value));
 const official = computed(() => eventsOn.value && poolId.value === PHOTO_POOL);
 /** The event on show, and its poster ("" without one). */
 const event = computed(() => shopSeries.value);

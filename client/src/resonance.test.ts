@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { getCard, manifest } from "./manifest";
 import { craftCost, getItem, ownsCharacter } from "./items";
-import { bannerBaseRates, bannerLeft, bannerRates, baseRates, commonKindRates, effectiveRates, featuredItems, heldItems, isHeld, leftToFind, pityOpen, poolDone, poolFor, poolOf, runningBanners, standingPool, tiersIn, type ResonancePool } from "./resonance";
+import { bannerBaseRates, bannerLeft, bannerRates, baseRates, commonKindRates, defaultPoolId, effectiveRates, featuredItems, heldItems, isHeld, leftToFind, pityOpen, poolDone, poolFor, poolOf, runningBanners, standingPool, tiersIn, type ResonancePool } from "./resonance";
 import { economy, setEconomy } from "./stores/economy";
 import { exampleEconomy } from "./test/economy";
 import { realPoolCounts, realPoolSize } from "./test/pool";
@@ -132,6 +132,18 @@ it("runs a banner between its start and its end", () => {
     expect(poolFor("char:嘉然山海经", T0)).toBe("");
     expect(featuredItems(BANNER).map((i) => i.name)).toEqual(["嘉然然龙", "乃琳法师"]);
   });
+});
+it("opens 好戏开场 ahead of Aulos during their overlap while keeping the tab order", () => {
+  const aulos = { ...BANNER, id: "dawn-2026-12", name: "Aulos" };
+  const circus = { ...BANNER, id: "circus-2026-12", name: "好戏开场", start: aulos.start + 86400, end: aulos.end + 86400 };
+  setEconomy({ ...exampleEconomy, resonance: { ...exampleEconomy.resonance, banners: [aulos, circus] } });
+  try {
+    expect(defaultPoolId(runningBanners(T0))).toBe(aulos.id);
+    const both = runningBanners(circus.start * 1000);
+    expect(defaultPoolId(both)).toBe(circus.id);
+    expect(both.map((b) => b.id)).toEqual([aulos.id, circus.id]);
+    expect(defaultPoolId(runningBanners(circus.end * 1000))).toBe("");
+  } finally { setEconomy(exampleEconomy); }
 });
 it("counts a banner's time down in days, hours and minutes", () => {
   const end = BANNER.end * 1000;

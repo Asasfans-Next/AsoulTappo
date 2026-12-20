@@ -17,7 +17,7 @@ export const ui = reactive({
   scheduleView: "" as ScheduleView,
   /**
    * The pool picked on the resonance page: a limited pool's id, or "" for the standing pool. null until one is picked:
-   * the page then shows the first running limited pool, else the standing one.
+   * the page then shows the newest running limited pool, else the standing one.
    */
   pool: null as string | null,
   /** Desk window only: the dou dizhu table's window is open and not minimized, as it last reported (desktop/bridge.ts). */
