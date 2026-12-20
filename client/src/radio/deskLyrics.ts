@@ -21,6 +21,8 @@ export interface DeskLyricsClock {
   /** `Date.now()` on the desk when `time` was read. */
   at: number;
   playing: boolean;
+  /** Playback is requested, but the playhead waits for audio. */
+  buffering?: boolean;
 }
 
 /** What the lyrics window's keys ask of the desk (`fmLyrics` requests). */
@@ -30,7 +32,7 @@ export const EMPTY_DESK_LYRICS: DeskLyrics = { has: false, title: "", artist: ""
 
 /** The time now on the window's own clock, `now` being its `Date.now()`. */
 export function clockTime(clock: DeskLyricsClock, now: number): number {
-  return clock.playing ? clock.time + Math.max(0, now - clock.at) / 1000 : clock.time;
+  return clock.playing && !clock.buffering ? clock.time + Math.max(0, now - clock.at) / 1000 : clock.time;
 }
 
 /** A line starting this many seconds ahead counts already. */

@@ -9,6 +9,7 @@ const lyrics: DeskLyrics = {
 describe("desk lyrics", () => {
   it("runs the clock only while playing", () => {
     expect(clockTime({ time: 10, at: 1000, playing: true }, 3500)).toBe(12.5);
+    expect(clockTime({ time: 10, at: 1000, playing: true, buffering: true }, 3500)).toBe(10);
     expect(clockTime({ time: 10, at: 1000, playing: false }, 3500)).toBe(10);
   });
 

@@ -37,7 +37,7 @@ export const deskLyricsNow = computed<DeskLyrics>(() => {
 });
 
 export function deskLyricsClockNow(): DeskLyricsClock {
-  return { time: fmClock.currentTimeSec, at: Date.now(), playing: playerState.isPlaying && !playerState.isLoading };
+  return { time: fmClock.currentTimeSec, at: Date.now(), playing: playerState.isPlaying, buffering: playerState.isLoading };
 }
 
 /** One of the lyrics keys, done here: from the lyrics window, or from the browser preview's stand-in for it. */
@@ -90,9 +90,10 @@ export async function startRadioDesk(): Promise<() => void> {
     watch(() => radioOn.value && settings.fmDeskLyrics, (open) => {
       if (open) {
         lyricsShown = true;
-        const x = settings.fmDeskLyricsX >= 0 ? settings.fmDeskLyricsX : null;
-        const y = settings.fmDeskLyricsY >= 0 ? settings.fmDeskLyricsY : null;
-        void invoke("open_lyrics", { x, y, locked: settings.fmDeskLyricsLocked }).catch(() => {});
+        const { fmDeskLyricsX: x, fmDeskLyricsY: y } = settings;
+        // Only the pair (-1, -1) is unset. Monitors above or left of the primary have negative coordinates.
+        const position = x === -1 && y === -1 ? { x: null, y: null } : { x, y };
+        void invoke("open_lyrics", { ...position, locked: settings.fmDeskLyricsLocked }).catch(() => {});
       } else if (lyricsShown) {
         lyricsShown = false;
         closingLyrics = true;
@@ -116,7 +117,7 @@ export async function startRadioDesk(): Promise<() => void> {
       const now = deskLyricsClockNow();
       // Paused, any move is a seek the window cannot run into by itself: only a running clock is let drift a little.
       const slack = now.playing ? 0.06 : 0.001;
-      if (sent && sent.playing === now.playing && now.at - sent.at < 1000 && Math.abs(clockTime(sent, now.at) - now.time) < slack) return;
+      if (sent && sent.playing === now.playing && sent.buffering === now.buffering && now.at - sent.at < 1000 && Math.abs(clockTime(sent, now.at) - now.time) < slack) return;
       sent = now;
       void emitTo("lyrics", "fm:lyrics-clock", now);
     });
@@ -124,8 +125,8 @@ export async function startRadioDesk(): Promise<() => void> {
 
   if (isTauri) {
     unlisten.push(await listen<[number, number]>("lyrics:moved", ({ payload: [x, y] }) => {
-      settings.fmDeskLyricsX = Math.max(0, Math.round(x));
-      settings.fmDeskLyricsY = Math.max(0, Math.round(y));
+      settings.fmDeskLyricsX = Math.round(x);
+      settings.fmDeskLyricsY = Math.round(y);
     }, { target: "main" }));
     // Closed by the desk, nothing changes; closed some other way (the system), the setting follows.
     unlisten.push(await listen("lyrics:closed", () => {

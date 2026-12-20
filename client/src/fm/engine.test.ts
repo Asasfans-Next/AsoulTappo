@@ -3,6 +3,7 @@ import { nextTick } from "vue";
 import type { PerformanceDTO, ReplayAnchorDTO } from "./asfm";
 import { setFmLibraryAccess } from "./account";
 import { setFmApiBase } from "./api";
+import { fmEndHold } from "./output-level";
 import { startFmEngine } from "./engine";
 import { activeSegmentIndex, commitSeek, previewSeek, retryPlayback } from "./playback";
 import {
@@ -78,6 +79,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  fmEndHold.on = false;
   stop();
   clearQueue();
   resetSettings();
@@ -210,7 +212,12 @@ test("同一分 P 内跳段不重拉，跨分 P 延续进度，列表最后一�
   expect(activeSegmentIndex.value).toBe(1);
   expect(audio.currentTime).toBe(50);
   expect(audio.sources).toHaveLength(1);
+  pause();
+  await flush();
+  seekTo(22);
+  await flush();
   seekTo(23);
+  togglePlay();
   await flush();
   audio.emit("loadedmetadata");
   expect(activeSegmentIndex.value).toBe(2);
@@ -307,6 +314,12 @@ test("MediaSession 同步媒体信息和位置，停止引擎撤销系统操作"
   handlers.get("seekto")!({ action: "seekto", seekTime: 18 });
   expect(audio.currentTime).toBe(18);
   expect(session.setPositionState).toHaveBeenCalledWith({ duration: 240, playbackRate: 1, position: 18 });
+  fmEndHold.on = true;
+  handlers.get("seekto")!({ action: "seekto", seekTime: 64 });
+  handlers.get("previoustrack")!({ action: "previoustrack" });
+  handlers.get("nexttrack")!({ action: "nexttrack" });
+  await flush();
+  expect(audio.currentTime).toBe(18);
   handlers.get("pause")!({ action: "pause" });
   await nextTick();
   expect(session.playbackState).toBe("paused");

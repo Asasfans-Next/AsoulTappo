@@ -17,7 +17,7 @@ export function useDeskLine(lyrics: Ref<DeskLyrics>, clock: Ref<DeskLyricsClock>
   function tick() {
     const now = Date.now();
     time.value = clockTime(clock.value, now) + remaining(now);
-    if (!enabled() || !clock.value.playing) return;
+    if (!enabled() || !clock.value.playing || clock.value.buffering) return;
     const { index, words, elapsed } = frame.value;
     const last = words?.at(-1);
     if (last && elapsed < last[1] + last[2]) {
@@ -33,7 +33,7 @@ export function useDeskLine(lyrics: Ref<DeskLyrics>, clock: Ref<DeskLyricsClock>
     stop();
     const now = Date.now();
     // Blend small audio-clock corrections across frames. Seeks, pauses and track changes take effect immediately.
-    const drift = on && wasOn && song === previous && old?.playing && sample.playing
+    const drift = on && wasOn && song === previous && old?.playing && !old.buffering && sample.playing && !sample.buffering
       ? clockTime(old, now) + remaining(now) - clockTime(sample, now) : 0;
     correction = Math.abs(drift) < 0.08 ? drift : 0;
     correctedAt = now;

@@ -801,7 +801,9 @@ function installEngine(audioEl: HTMLAudioElement): void {
 
     if (track && target && target.kind === "bilibili" && target.segments.length > 1) {
       const located = locateTrackTimeInTarget(target, clampedTrackRel, loadedSegIdx, rawDur);
-      if (located.segmentIndex !== loadedSegIdx) {
+      // A paused seek can select a new part before it loads. A second seek into that part
+      // must replace its pending offset too, otherwise resuming plays from the first one.
+      if (located.segmentIndex !== loadedSegIdx || pendingSegmentSeek?.segmentIndex === located.segmentIndex) {
         const targetIdentity = buildTargetIdentity(track.id, target, retryNonce.value);
         pendingSegmentSeek = {
           targetIdentity,
@@ -872,12 +874,12 @@ function installEngine(audioEl: HTMLAudioElement): void {
       },
     ],
     ["pause", () => pause()],
-    ["previoustrack", () => prevTrack()],
-    ["nexttrack", () => nextTrack()],
+    ["previoustrack", () => { if (!fmEndHold.on) prevTrack(); }],
+    ["nexttrack", () => { if (!fmEndHold.on) nextTrack(); }],
     [
       "seekto",
       (details) => {
-        if (typeof details.seekTime === "number" && Number.isFinite(details.seekTime)) {
+        if (!fmEndHold.on && typeof details.seekTime === "number" && Number.isFinite(details.seekTime)) {
           seekTo(details.seekTime);
         }
       },
@@ -900,12 +902,12 @@ function installEngine(audioEl: HTMLAudioElement): void {
     if (isEditableElement(event.target)) return;
     if (isBlockedByExternalModal()) return;
 
-    if (event.shiftKey && event.key === "ArrowLeft") {
+    if (!fmEndHold.on && event.shiftKey && event.key === "ArrowLeft") {
       event.preventDefault();
       prevTrack();
       return;
     }
-    if (event.shiftKey && event.key === "ArrowRight") {
+    if (!fmEndHold.on && event.shiftKey && event.key === "ArrowRight") {
       event.preventDefault();
       nextTrack();
       return;
