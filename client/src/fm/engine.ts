@@ -9,6 +9,7 @@ import {
   fetchNetEaseStream,
   fmCoverUrl,
   neteaseAudioProxyUrl,
+  neteaseCdnUrl,
 } from "./api";
 import { loudnessEngine } from "./loudness-engine";
 import { recentPlays } from "./recent-store";
@@ -326,7 +327,48 @@ function installEngine(audioEl: HTMLAudioElement): void {
     }
   }
 
+  let proxyRetry: string | null = null;
+  let directTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function stopDirectTimer(): void {
+    clearTimeout(directTimer);
+    directTimer = undefined;
+  }
+
+  function watchDirectLoad(): void {
+    if (!proxyRetry || directTimer !== undefined || !playerState.isPlaying) return;
+    directTimer = setTimeout(() => {
+      directTimer = undefined;
+      if (playerState.isPlaying && audioEl.readyState < 3) retryViaProxy();
+    }, 6000);
+  }
+
+  function retryViaProxy(): boolean {
+    if (!proxyRetry || !isCurrentLoadedMedia()) return false;
+    const url = proxyRetry;
+    proxyRetry = null;
+    stopDirectTimer();
+    // A rejected play() from the old URL can arrive after the media error.
+    loadedGeneration = ++loadGeneration;
+    pendingSeekSec ??= fmClock.currentTimeSec;
+    pendingSeekGeneration = loadedGeneration;
+    segmentStartCorrected = false;
+    fmClock.bufferedSec = 0;
+    setPlayerState({ isLoading: playerState.isPlaying });
+    isSwitchingSource = true;
+    try {
+      audioEl.src = url;
+      audioEl.load();
+    } finally {
+      isSwitchingSource = false;
+    }
+    if (playerState.isPlaying) startPlayback(loadedGeneration);
+    return true;
+  }
+
   function resetAudioElement(): void {
+    stopDirectTimer();
+    proxyRetry = null;
     loadedGeneration = -1;
     loadedSourceKey = null;
     loadedMediaKey = null;
@@ -378,6 +420,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
     void loudnessEngine.attach(audioEl);
     applyAudioVolume();
 
+    watchDirectLoad();
     const playPromise = audioEl.play();
     if (!playPromise) return;
     void playPromise.catch((err: unknown) => {
@@ -387,6 +430,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
         setPlayerState({ isPlaying: false, isLoading: false });
         return;
       }
+      if (retryViaProxy()) return;
       const track = currentTrack.value;
       const failedTarget = activeLoadedTarget ?? audioTarget.value;
       const failedSegIndex = activeLoadedTarget ? activeLoadedSegmentIndex : activeSegmentIndex.value;
@@ -619,6 +663,8 @@ function installEngine(audioEl: HTMLAudioElement): void {
       pendingSegmentSeek = null;
     }
 
+    stopDirectTimer();
+    proxyRetry = null;
     // Ignore events from the old media until the new stream is ready.
     loadedGeneration = -1;
     loadedSourceKey = null;
@@ -720,7 +766,10 @@ function installEngine(audioEl: HTMLAudioElement): void {
           suppressNextPause = false;
           isSwitchingSource = true;
           try {
-            audioEl.src = neteaseAudioProxyUrl(target.songId);
+            const direct = neteaseCdnUrl(stream.url);
+            const proxy = neteaseAudioProxyUrl(target.songId);
+            proxyRetry = direct ? proxy : null;
+            audioEl.src = direct ?? proxy;
             audioEl.load();
           } finally {
             isSwitchingSource = false;
@@ -742,7 +791,10 @@ function installEngine(audioEl: HTMLAudioElement): void {
   }
 
   watch(() => playerState.isPlaying, (playing) => {
-    if (!playing) persistPlayerState();
+    if (!playing) {
+      stopDirectTimer();
+      persistPlayerState();
+    }
   }, { immediate: true });
 
   watch([currentTrack, () => playerState.isPlaying, resolveFmApiBase], () => {
@@ -1174,6 +1226,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
     if (!isCurrentLoadedMedia() || !audioEl.getAttribute("src")) return;
     const track = currentTrack.value;
     const failedTarget = activeLoadedTarget ?? audioTarget.value;
+    if (retryViaProxy()) return;
     const failedSegIndex = activeLoadedTarget ? activeLoadedSegmentIndex : activeSegmentIndex.value;
     if (track && failedTarget) {
       handleSourceFailure(
@@ -1219,15 +1272,18 @@ function installEngine(audioEl: HTMLAudioElement): void {
     progress: handleProgress,
     waiting() {
       if (!isCurrentLoadedMedia()) return;
+      watchDirectLoad();
       setPlayerState({ isLoading: true });
     },
     canplay() {
       if (!isCurrentLoadedMedia()) return;
+      stopDirectTimer();
       handleProgress();
       setPlayerState({ isLoading: false });
     },
     playing() {
       if (!isCurrentLoadedMedia()) return;
+      stopDirectTimer();
       suppressNextPause = false;
       const target = activeLoadedTarget ?? audioTarget.value;
       const segIndex = activeLoadedTarget ? activeLoadedSegmentIndex : activeSegmentIndex.value;

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
-  biliAudioProxyUrl, fetchSongs, fmFrameUrl, fmWebUrl, FmUnavailableError, neteaseAudioProxyUrl,
+  biliAudioProxyUrl, fetchSongs, fmFrameUrl, fmWebUrl, FmUnavailableError, neteaseAudioProxyUrl, neteaseCdnUrl,
   resolveFmApiBase, setFmApiBase,
 } from "./api";
 import {
@@ -75,4 +75,11 @@ test("收到响应前和解析响应期间换令牌都丢弃结果", async () =>
   await expect(second).rejects.toBeInstanceOf(AuthChangedError);
   await expect(fetchAccountFavorites()).rejects.toBeInstanceOf(AuthChangedError);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("网易云直连只接受 HTTPS 音乐 CDN 地址", () => {
+  for (const url of [undefined, "invalid", "http://m7.music.126.net/a", "https://m7.music.126.net.evil.test/a",
+    "https://user@m7.music.126.net/a", "https://m7.music.126.net:8443/a"]) {
+    expect(neteaseCdnUrl(url)).toBeNull();
+  }
 });

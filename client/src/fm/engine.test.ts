@@ -355,3 +355,59 @@ test("音频上下文尚未恢复时停止，关闭上下文并清理定时器",
     vi.useRealTimers();
   }
 });
+
+const cdn = "https://m7.music.126.net/audio/song.mp3?x=a%2Fb&y=1";
+
+test("网易云直连保留签名，播放中断后从原片段位置通过主站续播一次", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ url: cdn, br: 128000 }));
+  playQueue([track("cut", { neteaseStartSec: 15, neteaseEndSec: 55 })]);
+  await flush();
+  expect(audio.src).toBe(cdn);
+  audio.emit("loadedmetadata");
+  audio.tick(24);
+  audio.emit("error");
+  await flush();
+  expect(audio.sources).toEqual([cdn, base + "/stream/netease/cut/audio"]);
+  audio.emit("loadedmetadata");
+  expect(audio.currentTime).toBe(24);
+  expect(playerState.failedAudioTargets).toEqual([]);
+  expect(playerState.isPlaying).toBe(true);
+  audio.emit("error");
+  await flush();
+  expect(playerState.failedAudioTargets).toContain("netease");
+  expect(audio.sources).toHaveLength(2);
+});
+
+test("直连播放请求被拒时，先切回同一音源的代理", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ url: cdn }));
+  audio.play.mockRejectedValueOnce(new DOMException("unsupported", "NotSupportedError"));
+  playQueue([track("one")]);
+  await flush();
+  expect(audio.sources).toEqual([cdn, base + "/stream/netease/one/audio"]);
+  expect(playerState.isPlaying).toBe(true);
+});
+
+test("直连持续缓冲时回退，暂停会取消计时，换曲后重新尝试直连", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ url: cdn }));
+  playQueue([track("first"), track("second")]);
+  await flush();
+  vi.useFakeTimers();
+  try {
+    audio.emit("waiting");
+    pause();
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(6100);
+    expect(audio.src).toBe(cdn);
+    togglePlay();
+    await nextTick();
+    audio.emit("waiting");
+    await vi.advanceTimersByTimeAsync(6100);
+    expect(audio.src).toBe(base + "/stream/netease/first/audio");
+    fetchMock.mockResolvedValueOnce(Response.json({ url: cdn }));
+    nextTrack();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(audio.src).toBe(cdn);
+  } finally {
+    vi.useRealTimers();
+  }
+});

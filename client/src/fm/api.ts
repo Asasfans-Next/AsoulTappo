@@ -243,6 +243,19 @@ export function fetchNetEaseStream(songId: string, opts: FmRequestOptions = {}):
   return requestJson(`/stream/netease/${encodeURIComponent(songId)}`, opts.signal);
 }
 
+/** Keep the signed query intact. Older catalogs may only return a proxy path. */
+export function neteaseCdnUrl(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !url.hostname.endsWith(".music.126.net")) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function neteaseAudioProxyUrl(songId: string): string {
   return `${apiBase()}/stream/netease/${encodeURIComponent(songId)}/audio`;
 }
