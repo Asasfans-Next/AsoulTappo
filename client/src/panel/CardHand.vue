@@ -146,7 +146,7 @@ function leanEnd() {
 
 const pageActive = usePageActive();
 const playing = computed(() => pageActive.value && !reducedMotion.value && !props.busy && !props.paused);
-watch(playing, (on) => { if (!on) writeLean(0, 0); });
+watch(playing, (on) => { if (!on) leanEnd(); });
 onBeforeUnmount(() => {
   cancelAnimationFrame(leanFrame);
   window.clearTimeout(stepTimer);
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="hand" :class="{ hold: !pageActive || busy || paused || hold || pointing, calm: reducedMotion }">
     <div ref="fanEl" class="fan" :class="{ rush }" :style="{ '--lean': `${LEAN_DEG}deg` }" @pointerenter="leanStart" @pointermove="leanMove" @pointerleave="leanEnd">
-      <i class="rays" aria-hidden="true"><i></i></i>
+      <i class="rays" aria-hidden="true"></i>
       <TransitionGroup :name="dealing > 0 ? 'fan-fwd' : 'fan-back'" :css="!reducedMotion">
         <button
           v-for="f in fan" :key="f.item.id" type="button"
@@ -242,15 +242,12 @@ onBeforeUnmount(() => {
   mask: radial-gradient(circle, #000 18%, transparent 66%);
   opacity: 0.45;
   pointer-events: none;
-}
-.rays i {
-  position: absolute;
-  inset: -20%;
+  /* The mask is radial. Turn the masked disc as one layer, at 24 angular steps per second. */
   background: repeating-conic-gradient(rgba(255, 255, 255, 0.85) 0 4deg, transparent 4deg 20deg);
-  animation: rays-turn 96s linear infinite;
+  animation: rays-turn 96s steps(2304) infinite;
 }
-.hold .rays i,
-.calm .rays i {
+.hold .rays,
+.calm .rays {
   animation-play-state: paused;
 }
 .fan-card {
@@ -520,7 +517,7 @@ onBeforeUnmount(() => {
   --paper: 0;
   color: var(--ground-ink, currentColor);
   transform-origin: 0 50%;
-  animation: tick 6s linear both;
+  animation: tick 6s steps(120) both;
 }
 :root[data-theme="circus"] .lineup .mini.on {
   box-shadow: 0 0 0 2px var(--c-700);

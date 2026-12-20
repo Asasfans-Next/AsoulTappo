@@ -1,6 +1,6 @@
 import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PetView from "./PetView.vue";
 import { pawPainter, type PawPose } from "./pawPaint";
 import { FakeNode } from "./testNodes";
@@ -31,6 +31,41 @@ async function drawnByProps(pose: PawPose, scale: number) {
 }
 
 describe("painting a pet's paws straight onto its layers", () => {
+  it.each([60, 120, 144])("samples only the backpack preview at 30 Hz on a %d Hz display", (hz) => {
+    let now = 0;
+    const time = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      const preview = layers(), desk = layers();
+      const mirror = pawPainter(preview.root as unknown as HTMLElement, 1, true);
+      const live = pawPainter(desk.root as unknown as HTMLElement, 1);
+      const pose = { keyDown: false, left: false, right: false, dx: 0, dy: 0 };
+      const changes = new Set<string>();
+      for (let i = 0; i < hz; i++) {
+        now = (i + 0.5) * 1000 / hz;
+        pose.dx = i + 1;
+        mirror(pose, false);
+        live(pose, false);
+        changes.add(preview.mouse.style.transform!);
+        expect(desk.mouse.style.transform).toBe(`translate(${i + 1}px, 0px)`);
+      }
+      expect(changes.size).toBe(30);
+      // A button changes and the pointer settles within the same display frame.
+      pose.left = true;
+      mirror(pose, true);
+      expect(preview.left.style.display).toBe("block");
+      expect(preview.kb.classList.contains("down")).toBe(true);
+      pose.left = false;
+      mirror(pose, false);
+      expect(preview.left.style.display).toBe("none");
+      expect(preview.kb.classList.contains("down")).toBe(false);
+      pose.dx = 0.2;
+      mirror(pose, false);
+      expect(preview.mouse.style.transform).toBe("translate(0px, 0px)");
+    } finally {
+      time.mockRestore();
+    }
+  });
+
   const poses: [PawPose, number][] = [
     [{ dx: 0, dy: 0, keyDown: false, left: false, right: false }, 1],
     [{ dx: 7, dy: -3, keyDown: true, left: true, right: false }, 1],

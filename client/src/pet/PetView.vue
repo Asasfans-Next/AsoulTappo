@@ -33,6 +33,8 @@ const props = withDefaults(
      * moving never render this view or its parent. In place of keyDown, formPress, mouseDx/Dy and left/rightDown.
      */
     pose?: Readonly<PawPose & { formPress: number }>;
+    /** The backpack mirrors the same mouse paw already moving on the desk. */
+    preview?: boolean;
     scale?: number;
     /** Local pet: keyboard layer pressed state (driven by global key hook). */
     keyDown?: boolean;
@@ -125,13 +127,14 @@ const pressed = computed(() => props.keyDown || pulseDown.value);
 // The own pet's pose, painted whenever it changes; bound to the layers again when the pet is drawn anew.
 let paintOwn: ((pose: PawPose, pressed: boolean) => void) | null = null;
 const ownPressed = () => !!props.pose?.keyDown || pulseDown.value;
-watch([() => props.pose, () => props.motionId, () => props.scale, assets, root], () => {
-  const el = root.value, pose = props.pose;
-  paintOwn = pose && !props.motionId && el && assets.value ? pawPainter(el, props.scale) : null;
+const ownPose = computed(() => !props.motionId && (!props.preview || (active.value && inView.value)) ? props.pose : undefined);
+watch([ownPose, () => props.scale, assets, root], () => {
+  const el = root.value, pose = ownPose.value;
+  paintOwn = pose && el && assets.value ? pawPainter(el, props.scale, props.preview) : null;
   if (paintOwn && pose) paintOwn(pose, ownPressed());
 }, { flush: "post", immediate: true });
-watch(() => (props.pose ? [props.pose.dx, props.pose.dy, props.pose.left, props.pose.right, ownPressed()] : null), () => {
-  if (paintOwn && props.pose) paintOwn(props.pose, ownPressed());
+watch(() => (ownPose.value ? [ownPose.value.dx, ownPose.value.dy, ownPose.value.left, ownPose.value.right, ownPressed()] : null), () => {
+  if (paintOwn && ownPose.value) paintOwn(ownPose.value, ownPressed());
 }, { flush: "post" });
 
 // ---- the second form of a two-form skin: the own pet times its presses, another member's pet its tap batches

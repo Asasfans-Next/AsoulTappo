@@ -15,7 +15,7 @@ const BUBBLE = { x: 36, y: 62 };
 
 <template>
   <PetView
-    :character="character" :scale="SCALE" :pose="pet" :form="skinFormPin(character)"
+    :character="character" :scale="SCALE" :pose="pet" :form="skinFormPin(character)" preview
     :emote="emote" :min-emote="38" :max-emote="EMOTE" :bubble-shift="BUBBLE"
   />
 </template>
@@ -25,5 +25,14 @@ const BUBBLE = { x: 36, y: 62 };
    inside .art, and a filter on .art would redraw the whole pet on every pointer frame. Same split as the room seats. */
 :deep(.still) {
   filter: var(--sticker-lg);
+  transform: none;
+  backface-visibility: visible;
+}
+/* Rasterize the static body and outline together. A composited child under the five drop shadows
+   would take the filter chain onto the compositor along with every crossing paw frame. */
+:deep(.still .bg) {
+  transform: none;
+  backface-visibility: visible;
+  will-change: auto;
 }
 </style>

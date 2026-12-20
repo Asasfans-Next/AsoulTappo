@@ -8,13 +8,27 @@ export interface PawPose { dx: number; dy: number; keyDown: boolean; left: boole
  * The paw layers of the pet drawn in [el] at [scale]; the returned function puts them in a pose, the keyboard paw down
  * while [pressed]. The layers are looked up once: bind again when the pet is drawn anew.
  */
-export function pawPainter(el: HTMLElement, scale: number): (pose: PawPose, pressed: boolean) => void {
+export function pawPainter(el: HTMLElement, scale: number, preview = false): (pose: PawPose, pressed: boolean) => void {
   const mouse = [...el.querySelectorAll<HTMLElement>(".mouse")];
   const keyboard = el.querySelector<HTMLElement>(".kb");
   const left = el.querySelector<HTMLElement>(".click-left");
   const right = el.querySelector<HTMLElement>(".click-right");
+  let last: { x: number; y: number; slot: number; pressed: boolean; left: boolean; right: boolean } | undefined;
   return (pose, pressed) => {
-    const at = `translate(${pose.dx * scale}px, ${pose.dy * scale}px)`;
+    let x = pose.dx * scale, y = pose.dy * scale;
+    if (preview) {
+      // Sample the backpack's second view of the mouse at 30 Hz. Draw button edges and the
+      // first and last movement immediately. Round away the subpixel tail as it settles.
+      x = Math.round(x * 2) / 2;
+      y = Math.round(y * 2) / 2;
+      const slot = Math.floor(performance.now() * 30 / 1000);
+      if (last && pressed === last.pressed && pose.left === last.left && pose.right === last.right) {
+        if (x === last.x && y === last.y) return;
+        if (slot === last.slot && (x || y) && (last.x || last.y)) return;
+      }
+      last = { x, y, slot, pressed, left: pose.left, right: pose.right };
+    }
+    const at = `translate(${x}px, ${y}px)`;
     for (const layer of mouse) layer.style.transform = at;
     if (keyboard) {
       keyboard.style.transform = `translateY(${(pressed ? PET_BASE.keyboard.pressOffset : 0) * scale}px)`;

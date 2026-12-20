@@ -240,7 +240,7 @@ button.c-row:focus-visible {
   --paper: 0;
   color: var(--ground-ink, currentColor);
   background-size: 300% 100%;
-  animation: holo-drift 7s ease-in-out infinite alternate;
+  animation: holo-drift 7s steps(84) infinite alternate;
 }
 .hold .thumb.foil,
 .calm .thumb.foil,
@@ -270,7 +270,7 @@ button.c-row:focus-visible {
   mask-repeat: no-repeat;
   mix-blend-mode: soft-light;
   opacity: 0.7;
-  animation: holo-drift 5s ease-in-out infinite alternate;
+  animation: holo-drift 5s steps(60) infinite alternate;
   transition: opacity var(--dur-base) var(--ease-out);
 }
 .thumb.lit .foil-sheen {

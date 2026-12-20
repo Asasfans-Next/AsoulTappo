@@ -177,7 +177,7 @@ onBeforeUnmount(disconnect);
   <section
     class="pool-stage"
     :class="{ calm: reducedMotion, marquee: canMarquee, run: scrolling, tabbed: $slots.switch, full: closetOn && $slots.switch }"
-    :style="{ '--marquee': marqueeDuration }"
+    :style="{ '--marquee': marqueeDuration, '--marquee-steps': skinWidth }"
   >
     <div class="wash" aria-hidden="true">
       <Transition name="wash" :css="!reducedMotion">
@@ -245,7 +245,7 @@ onBeforeUnmount(disconnect);
         @focusout="skinFocused = ($event.currentTarget as HTMLElement).contains($event.relatedTarget as Node | null)"
       >
         <div class="skin-track">
-        <div v-for="copy in reducedMotion ? 1 : 2" :key="copy" ref="skinGroup" class="skin-group" :aria-hidden="copy === 2 ? true : undefined">
+        <div v-for="copy in canMarquee ? 2 : 1" :key="copy" ref="skinGroup" class="skin-group" :aria-hidden="copy === 2 ? true : undefined">
         <button
           v-for="item in skins" :key="item.id" type="button" class="skin-stand"
           :tabindex="copy === 2 ? -1 : undefined"
@@ -636,7 +636,8 @@ h3 {
 .skins::-webkit-scrollbar { display: none; }
 .skin-track { display: flex; width: max-content; }
 .marquee .skin-track {
-  animation: skin-marquee var(--marquee, 40s) linear infinite;
+  /* Advance one CSS pixel at a time, independent of the display refresh rate. */
+  animation: skin-marquee var(--marquee) steps(var(--marquee-steps)) infinite;
   animation-play-state: paused;
 }
 .run .skin-track {

@@ -59,7 +59,8 @@ watch([playing, plate, canvas, inner], () => {
   const ctx = cvs?.getContext("2d");
   if (!playing.value || !cvs || !ctx || !src || !(cr || fixed)) return;
   const { w, h } = inner.value;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // Only the narrow video strip needs a backing canvas. The name and frame stay at full resolution.
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   cvs.width = Math.round(w * dpr);
   cvs.height = Math.round(h * dpr);
   const staticArt: ArtBox | null = fixed ?? (cr && !cr.pan ? plateArt(videoFace(cr, 0), w, h) : null);
