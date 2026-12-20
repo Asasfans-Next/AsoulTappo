@@ -44,6 +44,7 @@ it("opens into the song and its keys, without skip keys while the room decides t
 
   together.joined = true;
   const room = await render();
+  expect(room.match(/<button[^>]*class="line"[^>]*>(.*?)<\/button>/s)?.[1]).toContain("雪落下的声音");
   expect(room).not.toContain('aria-label="上一首"');
   expect(room).not.toContain('aria-label="下一首"');
   expect(room).toContain("一起听");
@@ -69,7 +70,6 @@ it("把逐字数据传给独立窗口，气泡按同一行的播放位置填色"
   lyrics.lyricsState.status = "ready";
   expect(JSON.parse(JSON.stringify(deskLyricsNow.value)).lines[0].words).toEqual([["风", 0, 500], ["起", 700, 300]]);
   const html = await render();
-  expect(html).toContain('data-phase="now"');
-  expect(html).toContain('data-phase="rest"');
-  expect(html).toContain('50%');
+  expect(html).toContain('data-ink="风起"');
+  expect(html).toContain('--sung:25%');
 });

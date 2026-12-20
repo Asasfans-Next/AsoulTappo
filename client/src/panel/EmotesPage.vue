@@ -15,6 +15,7 @@ import { EmotePlayer, type EmoteFrame } from "../pet/EmotePlayer";
 import MemberStrip from "./MemberStrip.vue";
 import StagePet from "./StagePet.vue";
 import PetBust from "./PetBust.vue";
+import SkinPortrait from "./SkinPortrait.vue";
 import NamePill from "../pet/NamePill.vue";
 import NamePlate from "../pet/NamePlate.vue";
 import PlateDetail from "./PlateDetail.vue";
@@ -330,7 +331,7 @@ function fireEmote(key: string) {
                 @click="settings.character = skin.name; pokeStage()"
               >
                 <span class="pet-well ui-frame ui-well">
-                  <PetBust class="pet-svg" :src="skin.bg" />
+                  <SkinPortrait class="pet-svg" :name="skin.name" />
                   <span v-if="settings.character === skin.name" class="badge in-use" aria-label="当前使用"><Icon name="check" :size="11" /></span>
                   <span v-else-if="!ownsCharacter(skin.name, collection.owned)" class="badge lock" aria-label="未解锁"><Icon name="lock" :size="11" /></span>
                 </span>

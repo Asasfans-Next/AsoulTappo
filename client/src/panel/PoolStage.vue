@@ -18,6 +18,7 @@ import { economy } from "../stores/economy";
 import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
 import PetBust from "./PetBust.vue";
+import SkinPortrait from "./SkinPortrait.vue";
 import CardHand from "./CardHand.vue";
 import CollectionRows from "./CollectionRows.vue";
 
@@ -39,10 +40,7 @@ const pool = computed(() => standingPool(heldItems()));
 const all = computed(() => Object.values(pool.value).flat());
 /** The dynamic cards the standing pool can deal. */
 const previews = computed(() => [...pool.value.legendary, ...pool.value.epic].filter((i) => i.kind === "card"));
-const skins = computed(() => pool.value.skin.flatMap((item) => {
-  const bg = getCharacter(item.ref)?.bg;
-  return bg ? [{ item, bg }] : [];
-}));
+const skins = computed(() => pool.value.skin.filter((item) => getCharacter(item.ref)?.bg));
 const have = (items: Item[]) => items.filter((i) => collection.owned[i.id]).length;
 const meter = computed(() =>
   STATS.filter((s) => pool.value[s.rarity].length).map((s) => {
@@ -249,11 +247,11 @@ onBeforeUnmount(disconnect);
         <div class="skin-track">
         <div v-for="copy in reducedMotion ? 1 : 2" :key="copy" ref="skinGroup" class="skin-group" :aria-hidden="copy === 2 ? true : undefined">
         <button
-          v-for="{ item, bg } in skins" :key="item.id" type="button" class="skin-stand"
+          v-for="item in skins" :key="item.id" type="button" class="skin-stand"
           :tabindex="copy === 2 ? -1 : undefined"
           :disabled="busy" :title="item.name" :aria-label="`查看${item.name}`" @click="emit('inspect', item)"
         >
-          <span class="stand"><PetBust class="skin-bust" :src="bg" /></span>
+          <span class="stand"><SkinPortrait class="skin-bust" :name="item.ref" /></span>
           <b class="skin-name">{{ item.name }}</b>
         </button>
         </div>

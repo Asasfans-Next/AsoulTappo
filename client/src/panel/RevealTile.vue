@@ -14,7 +14,9 @@ import { cardFrame } from "../cards";
 import type { BoardEntry } from "./reveal-board";
 import HoloBadge from "../holo/HoloBadge.vue";
 import CardBack from "./CardBack.vue";
-import PetBust from "./PetBust.vue";
+import SkinPortrait from "./SkinPortrait.vue";
+import { skinSeries } from "../manifest";
+import circusTitle from "../assets/characters/嘉然好戏开场/posterTitle.webp";
 import Icon from "../ui/Icon.vue";
 
 const props = defineProps<{
@@ -147,7 +149,8 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
           </span>
           <img v-else-if="entry.card" class="card-art card-face" :src="entry.art" alt="" draggable="false" />
           <span v-else-if="entry.item.kind === 'character'" class="plate">
-            <PetBust class="bust" :src="entry.art" />
+            <img v-if="skinSeries(entry.item.ref) === '好戏开场'" class="circus-title" :src="circusTitle" alt="" draggable="false" />
+            <SkinPortrait class="bust" :name="entry.item.ref" />
           </span>
           <template v-else>
             <i v-if="plated" class="pad" aria-hidden="true"></i>
@@ -567,13 +570,19 @@ const SPARKS = Array.from({ length: 8 }, (_, n) => ({
 :root[data-brand="circus"] .tile.open:not(.night):not(.calm):is(:hover, :focus-visible) .plate {
   box-shadow: 0 0 0 3px var(--rose-gold-ink), 0 16px 26px -12px rgba(var(--shadow-rgb), 0.56);
 }
+.circus-title {
+  position: absolute; width: 48%; left: 26%; top: 9%;
+  filter: drop-shadow(0 2px 2px rgb(61 7 17 / .28));
+}
 .bust {
   display: block;
-  width: 112%;
-  height: 92%;
+  width: 93%;
+  height: 72%;
+  margin-bottom: 21%;
   filter: var(--contour);
   transition: transform var(--dur-base) var(--ease-out);
 }
+.circus-title + .bust { margin-bottom: 8%; }
 .open:not(.calm):hover .bust {
   transform: translateY(-2px) scale(1.03);
 }

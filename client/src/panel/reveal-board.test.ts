@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manifest } from "../manifest";
 import { entriesOf, memberTone } from "./reveal-board";
-import { stagePoster } from "./stage-posters";
+import { stagePoster, ticketPortrait } from "./stage-posters";
 
 describe("memberTone", () => {
   it("fills a skin's reveal with its member's colour", () => {
@@ -43,11 +43,27 @@ describe("entriesOf", () => {
 });
 
 describe("好戏开场 reveal art", () => {
+  it("reserves the ticket for a new circus skin, including grouped draws", () => {
+    const skin = { rarity: "skin" as const, new: true, count: 1, shards: 0 };
+    const [diana, bella, eileen, repeat, other] = entriesOf([
+      ...["嘉然", "贝拉", "乃琳"].map((member) => ({ ...skin, item: `char:${member}好戏开场` })),
+      { ...skin, item: "char:嘉然好戏开场", new: false },
+      { ...skin, item: "char:嘉然Aulos" },
+    ]);
+    const art = [diana, bella, eileen].map((entry) => ticketPortrait(entry!)!.src);
+    expect(new Set(art).size).toBe(3);
+    expect(ticketPortrait(repeat!)).toBeUndefined();
+    expect(ticketPortrait(other!)).toBeUndefined();
+    const [group] = entriesOf(Array.from({ length: 12 }, (_, i) => ({ ...skin, item: "char:嘉然好戏开场", new: i === 0 })));
+    expect(ticketPortrait(group!)?.src).toBe(art[0]);
+  });
+
   it("prints the drawn card only for the foil version", () => {
     const card = manifest.cards.find((c) => c.holo)!;
     const plain = { item: `card:${card.id}`, rarity: "common" as const, new: true, count: 1, shards: 0 };
     const [base, foil] = entriesOf([plain, { ...plain, holo: true }]);
     expect(stagePoster(foil!)).toEqual({ scene: foil!.art, print: true });
+    expect(ticketPortrait(foil!)).toBeUndefined();
     expect(stagePoster(base!)?.print).toBeUndefined();
   });
 

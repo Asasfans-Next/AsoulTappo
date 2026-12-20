@@ -14,6 +14,7 @@ import { pet } from "../stores/pet";
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
 import PetView from "../pet/PetView.vue";
+import SkinPortrait from "./SkinPortrait.vue";
 import SkinArt from "./SkinArt.vue";
 import { stepIndex } from "./album";
 import ArtViewer from "./ArtViewer.vue";
@@ -113,7 +114,7 @@ watch(() => props.name, () => (formPin.value = null));
         :steps="!!names" :prev="!!prevName" :next="!!nextName"
         @step="step" @close="viewing = false"
       >
-        <img :key="name" class="full" :src="getCharacter(name)!.bg" :alt="skinTitle(name)" draggable="false" />
+        <SkinPortrait :key="name" class="full" :name="name" detail desk viewBox="0 -23 240 158" />
       </ArtViewer>
     </template>
   </Modal>
@@ -126,7 +127,7 @@ watch(() => props.name, () => (formPin.value = null));
 .zoom { position: absolute; inset: 0; z-index: 3; padding: 0; border: 0; border-radius: inherit; background: none; cursor: zoom-in; }
 .zoom:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: -2px; }
 /* The skin picture has no ground of its own; it sits on the same paper as in the album. */
-.full { background-color: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); }
+.full { display: block; width: 100%; height: 100%; background-color: var(--c-100); --paper: 1; color: var(--ground-ink, currentColor); }
 .info { display: flex; flex: 1; min-width: 0; align-items: flex-start; flex-direction: column; gap: 9px; padding-top: 4px; }
 .name-row { display: flex; align-items: center; gap: 6px; width: 100%; margin: 6px 0 2px; }
 h3 { min-width: 0; margin: 0; font: 800 clamp(22px, 3cqw, 28px)/1.25 var(--font); text-wrap: balance; overflow-wrap: anywhere; }

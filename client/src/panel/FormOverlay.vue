@@ -4,6 +4,7 @@
 // here everything is in shares of the picture, so the box may be any size.
 import { computed, ref } from "vue";
 import { getCharacter } from "../characters";
+import SkinPortrait from "./SkinPortrait.vue";
 import { reducedMotion } from "../stores/theme";
 import { loopGrid, loopImgStyle, useSheetLoop } from "../pet/loopSheet";
 
@@ -36,7 +37,7 @@ const loop = computed(() => {
     <span v-if="loop?.behind" class="fit" :style="loop.fit">
       <span class="loop" :class="{ summon: loop.summon }" :style="loop.box"><img ref="loopImg" :class="{ 'grid-loop': loop.grid }" :style="loop.imgStyle" :src="loop.src" alt="" draggable="false" /></span>
     </span>
-    <img class="second" :src="form.bg" alt="" draggable="false" />
+    <SkinPortrait class="second" :name="name" second detail desk />
     <span v-if="loop && !loop.behind" class="fit" :style="loop.fit">
       <span class="loop" :class="{ summon: loop.summon }" :style="loop.box"><img ref="loopImg" :class="{ 'grid-loop': loop.grid }" :style="loop.imgStyle" :src="loop.src" alt="" draggable="false" /></span>
     </span>
@@ -60,7 +61,6 @@ const loop = computed(() => {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 /* The picture's own box inside the one it is fitted into. */
 .fit {

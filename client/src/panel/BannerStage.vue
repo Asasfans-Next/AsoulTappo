@@ -50,6 +50,7 @@ import { arrowSelect } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
 import PetView from "../pet/PetView.vue";
 import PetBust from "./PetBust.vue";
+import SkinPortrait from "./SkinPortrait.vue";
 import CardHand from "./CardHand.vue";
 import CollectionRows from "./CollectionRows.vue";
 import Standee from "./Standee.vue";
@@ -1352,7 +1353,7 @@ onBeforeUnmount(() => {
             :disabled="busy" :title="item.name" :aria-pressed="i === at" @click="go(i - at)"
           >
             <span class="mini-art">
-              <PetBust v-if="item.kind === 'character'" :src="getCharacter(item.ref)!.bg" />
+              <SkinPortrait v-if="item.kind === 'character'" :name="item.ref" />
               <img v-else :src="assetUrl(item.art)" :alt="item.name" draggable="false" />
             </span>
             <i v-if="i === at && !reducedMotion" class="tick" aria-hidden="true" @animationend="go(1)"></i>
@@ -1449,7 +1450,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="i === at" @click="i === at ? emit('inspect', item) : go(i - at)"
               >
                 <span class="stand" aria-hidden="true">
-                  <PetBust v-if="item.kind === 'character'" class="stand-bust" :src="getCharacter(item.ref)!.bg" />
+                  <SkinPortrait v-if="item.kind === 'character'" class="stand-bust" :name="item.ref" />
                   <span v-else class="stand-card frame-pearl"><img :src="assetUrl(item.art)" alt="" draggable="false" /></span>
                 </span>
                 <b class="stand-name"><Icon :name="owns(item) ? 'check' : 'lock'" :size="11" /><span>{{ item.name }}</span></b>

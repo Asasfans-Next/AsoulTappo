@@ -68,11 +68,13 @@ function openRadio() {
           <KaraokeText v-if="line" :key="line.index" :text="line.text" :words="line.words" :elapsed="line.elapsed" class="text" />
           <span v-else key="rest" class="text rest">♪</span>
         </Transition>
+        <span class="metadata" :aria-hidden="!lyricMenu.open">
+          <span v-if="track" class="song"><b>{{ track.title }}</b><template v-if="members"> · {{ members }}</template></span>
+        </span>
         <span v-if="!lyricMenu.open && !passive" class="grip" aria-hidden="true"></span>
       </button>
       <div class="more" :inert="!lyricMenu.open">
         <div class="inner">
-          <span v-if="track" class="song"><b>{{ track.title }}</b><template v-if="members"> · {{ members }}</template></span>
           <div class="keys">
             <button
               v-if="!together.joined" type="button" class="ui-btn small ghost key" title="上一首" aria-label="上一首"
@@ -114,12 +116,15 @@ function openRadio() {
 <style scoped>
 .lyric { display: flex; flex-direction: column; }
 .line {
-  position: relative; display: grid; grid-template-columns: minmax(0,1fr); place-items: center; min-height: 22px; width: 100%; padding: 0 4px; border: 0; background: none;
+  /* Keep the handle above the rotated paper tip of the circus bubble. */
+  z-index: 1;
+  position: relative; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(22px,auto) auto;
+  align-items: center; margin: -8px -10px 0; padding: 8px 14px 0; border: 0; background: none;
   font: inherit; color: inherit; cursor: pointer;
 }
 .line:disabled { cursor: default; }
 .grip {
-  position: absolute; left: 50%; bottom: -7px; translate: -50% 0;
+  position: absolute; left: 50%; bottom: -6px; translate: -50% 0;
   width: 18px; height: 3px; border-radius: 2px; background: var(--c-300);
 }
 .text {
@@ -131,23 +136,28 @@ function openRadio() {
 }
 .rest { color: var(--ink-3); }
 /* The bubble's foot stays on the pet's head, so the added rows push the line up. */
-.more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-fast) var(--ease-out); }
-.opened .more { grid-template-rows: 1fr; }
-.inner {
-  min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; opacity: 0;
+.more, .metadata { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-fast) var(--ease-out); }
+.more { margin-inline: -8px; }
+.metadata { grid-area: 2/1; min-width: 0; }
+.opened .more, .opened .metadata { grid-template-rows: 1fr; }
+.inner, .song {
+  min-height: 0; overflow: hidden; opacity: 0;
   transition: opacity var(--dur-fast) ease;
 }
-.opened .inner { padding-top: 4px; opacity: 1; }
+.inner { padding-inline: 8px; }
+.opened .inner, .opened .song { opacity: 1; }
 .song {
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; line-height: 1.4;
-  color: var(--ink-3);
+  white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; line-height: 27px;
+  color: var(--ink-3); font-weight: 400;
 }
 .song b { color: var(--ink-2); }
-.keys { display: flex; align-items: center; gap: 2px; padding: 2px 0 1px; }
+/* The key lip and shadow extend below the button, inside the sliding row's clip. */
+.keys { display: flex; align-items: center; gap: 2px; padding: 2px 0 7px; }
+.keys .primary { --key-glow: 0 0 0 transparent; }
 .key { width: 28px; padding: 0; justify-content: center; }
 .key.on { color: var(--coral-ink); }
 .word { font-size: 13px; font-weight: 800; }
-.keys .ui-tag { margin-left: 4px; }
+.keys .ui-tag { margin-left: 5px; line-height: 20px; --tag-bg: var(--c-100); --tag-fg: var(--coral-ink); }
 .gap { flex: 1; }
 .line-enter-active, .line-leave-active { transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease; }
 .line-enter-from { opacity: 0; transform: translateY(4px); }

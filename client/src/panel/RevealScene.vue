@@ -24,7 +24,8 @@ import { usePageActive } from "../composables/usePageActive";
 import { decodeInto, factLines, type FactLine, HAUNTS, hauntDelay, hauntTarget, pickOf, type Haunt } from "./haunt";
 import RevealBands from "./RevealBands.vue";
 import RevealSpotlight from "./RevealSpotlight.vue";
-import { stagePoster } from "./stage-posters";
+import { stagePoster, ticketPortrait } from "./stage-posters";
+import CircusTicket from "./CircusTicket.vue";
 import StageScene from "./StageScene.vue";
 import RevealTile from "./RevealTile.vue";
 import { entriesOf, type BoardEntry } from "./reveal-board";
@@ -117,6 +118,8 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 const bands = ref<InstanceType<typeof RevealBands>>();
 const spotlight = ref<InstanceType<typeof RevealSpotlight>>();
+const ticket = ref<InstanceType<typeof CircusTicket>>();
+const portrait = computed(() => spot.value && ticketPortrait(entries.value[spot.value.index]!));
 const repeatBtn = ref<HTMLButtonElement>();
 
 const grouped = computed(() => drops.value.length > DEAL_LIMIT);
@@ -548,7 +551,8 @@ function onKey(e: KeyboardEvent) {
       spotlight.value?.stepForm(1);
     } else if (isActionKey) {
       e.preventDefault();
-      spotlight.value?.requestClose();
+      if (ticket.value) ticket.value.requestClose();
+      else spotlight.value?.requestClose();
     }
     return;
   }
@@ -655,7 +659,7 @@ onDeactivated(() => {
           </i>
           <RevealTile
             v-for="(e, i) in entries" :key="e.key"
-            :entry="e" :index="i" :open="opened.has(i)" :turned="turned.has(i)" :lifted="spot?.index === i" :calm="calm" :dense="grouped"
+            :entry="e" :index="i" :open="opened.has(i)" :turned="turned.has(i)" :lifted="spot?.index === i && !ticket?.returning" :calm="calm" :dense="grouped"
             :haunt="haunted?.index === i ? haunted : null" :night="night"
             :exchanged="exchanged.has(i)"
             @press="press(i)"
@@ -706,8 +710,13 @@ onDeactivated(() => {
 
         <div ref="flightLayer" class="flights" aria-hidden="true"></div>
 
+        <CircusTicket
+          v-if="spot && portrait" ref="ticket" :key="spot.index"
+          :entry="entries[spot.index]!" :portrait="portrait" :tile="spot.tile" :calm="calm"
+          @done="spotClosed"
+        />
         <RevealSpotlight
-          v-if="spot" ref="spotlight" :key="spot.index"
+          v-else-if="spot" ref="spotlight" :key="spot.index"
           :entry="entries[spot.index]!" :tile="spot.tile" :calm="calm" :night="night" :sound="spotSound(spot.index)" :haunted="spotHaunted(spot.index)"
           @done="spotClosed"
         />

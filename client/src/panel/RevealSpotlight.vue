@@ -21,6 +21,7 @@ import type { BoardEntry } from "./reveal-board";
 import FormOverlay from "./FormOverlay.vue";
 import { stagePoster } from "./stage-posters";
 import StageScene from "./StageScene.vue";
+import SkinPortrait from "./SkinPortrait.vue";
 import { aftershock, decodeInto, factLines, type FactLine, framesMs, hauntFrames, lockFrames, pickOf, SPOT_BUGS, spotBugAt } from "./haunt";
 
 const props = defineProps<{
@@ -209,7 +210,7 @@ function onTile(): { transform: string; parts: Part[] } | null {
     const bh = parseFloat(bs.height);
     const bx = w / 2 + (cos * dx + sin * dy) - bw / 2;
     const by = h / 2 + (-sin * dx + cos * dy) - bh / 2;
-    // PetBust fits its viewBox with xMidYMax meet; one unit of it is one pixel of the desk scene.
+    // SkinPortrait fits its viewBox with xMidYMax meet; one unit of it is one pixel of the desk scene.
     const vb = bust.viewBox.baseVal;
     const unit = Math.min(bw / vb.width, bh / vb.height);
     ox = bx + (bw - vb.width * unit) / 2 - vb.x * unit;
@@ -480,7 +481,9 @@ defineExpose({ close, requestClose, stepForm });
             <template v-if="skin">
               <i ref="plate" class="plate" aria-hidden="true"></i>
               <span ref="frameEl" class="frame" :class="{ shifted: formOn && !leaving && !calm }">
-                <img ref="pet" class="pet" :class="{ under: formOn && landed && !leaving }" :src="entry.art" :alt="entry.title" draggable="false" />
+                <span ref="pet" class="pet" :class="{ under: formOn && landed && !leaving }">
+                  <SkinPortrait :name="entry.item.ref" desk detail />
+                </span>
                 <FormOverlay v-if="twoForm && landed && !leaving" class="pet-form" :name="entry.item.ref" :on="formOn" />
               </span>
             </template>
@@ -944,12 +947,12 @@ defineExpose({ close, requestClose, stepForm });
 .frame.shifted {
   animation: form-shift 420ms var(--ease-spring);
 }
+.pet svg { display: block; width: 100%; height: 100%; }
 .pet {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   filter: var(--sticker-lg);
   opacity: 1;
   transition: opacity var(--dur-slow) var(--ease-out);

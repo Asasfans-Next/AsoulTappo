@@ -53,8 +53,9 @@ const FILTERS: readonly { id: SkinFilter; label: string }[] = STANDALONE
     <div class="wall ui-scroll"><div class="skin-grid">
       <button v-for="skin in skins" :key="skin.name" type="button" class="skin-card ui-tile" :aria-label="STANDALONE ? `${shownSkinName(skin.name)}，查看详情` : `${shownSkinName(skin.name)}，${owned(skin.name) ? '已拥有' : '未解锁'}，查看详情`" @click="selected = skin.name">
         <span class="cover">
-          <SkinArt :name="skin.name" :owned="owned(skin.name)" />
-          <span v-if="!STANDALONE || settings.character === skin.name" class="state ui-tag" :class="{ dark: owned(skin.name) }"><Icon :name="settings.character === skin.name ? 'check' : owned(skin.name) ? 'shirt' : 'lock'" :size="11" />{{ settings.character === skin.name ? '已装备' : owned(skin.name) ? '已拥有' : '未解锁' }}</span>
+          <SkinArt :name="skin.name" :owned="owned(skin.name)">
+            <span v-if="!STANDALONE || settings.character === skin.name" class="state ui-tag" :class="{ dark: owned(skin.name) }"><Icon :name="settings.character === skin.name ? 'check' : owned(skin.name) ? 'shirt' : 'lock'" :size="11" />{{ settings.character === skin.name ? '已装备' : owned(skin.name) ? '已拥有' : '未解锁' }}</span>
+          </SkinArt>
           <span v-if="owned(skin.name) && isRandomSkin(skin.name)" class="rand-mark ui-tag" title="已在开机随机池"><Icon name="dice" :size="11" /></span>
         </span>
         <span class="meta"><b>{{ shownSkinName(skin.name) }}</b><small><i :style="{ background: characterColor(skin.member) }"></i>{{ skin.member }}<span>查看详情 <Icon name="back" :size="11" /></span></small></span>
@@ -77,7 +78,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .skin-card:hover :deep(.figure) { transform: translateY(-4px); }
 /* Unowned skins stay a dimmed original until the pointer lights them up. */
 .skin-card:hover :deep(.locked .figure) { filter: var(--contour) drop-shadow(0 0 2.5px rgba(255, 255, 255, 0.9)); }
-.state { position: absolute; z-index: 3; top: 14px; right: 12px; display: flex; align-items: center; gap: 4px; font-size: var(--fs-caption); }
+.state { flex: none; display: flex; align-items: center; gap: 4px; font-size: var(--fs-caption); }
 .rand-mark { position: absolute; z-index: 3; left: 12px; bottom: 12px; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; box-shadow: 0 2px 6px -2px rgba(var(--c-900-rgb), 0.3); }
 .meta { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
 .meta b { font-size: var(--fs-strong); font-weight: 800; }
