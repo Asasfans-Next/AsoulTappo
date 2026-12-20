@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
+import AccountCaptcha from "./AccountCaptcha.vue";
 import Modal from "../ui/Modal.vue";
 import SegTabs from "../ui/SegTabs.vue";
 import { Api, ApiError, type SaveSummary } from "../net/api";
@@ -31,6 +32,8 @@ const confirm = ref("");
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
+const captcha = ref<InstanceType<typeof AccountCaptcha>>();
+const capToken = ref("");
 const cooldown = ref(0);
 const resetSent = ref(false);
 const bindSentTo = ref("");
@@ -61,6 +64,7 @@ async function run(action: () => Promise<void>) {
   finally { busy.value = false; }
 }
 function switchTo(next: Step) {
+  capToken.value = "";
   step.value = next;
   error.value = "";
   notice.value = "";
@@ -93,7 +97,9 @@ async function proceed(session: MainSession) {
 
 const login = () => run(async () => proceed(await main.login(account.value.trim(), password.value)));
 const sendSignupCode = () => run(async () => {
-  await main.sendRegistrationCode(email.value.trim());
+  if (!capToken.value) throw new Error("请先完成人机验证");
+  try { await main.sendRegistrationCode(email.value.trim(), capToken.value); }
+  finally { captcha.value?.reset(); }
   startCooldown();
   notice.value = `验证码已发送到 ${email.value.trim()}，10 分钟内有效`;
 });
@@ -102,7 +108,9 @@ const register = () => run(async () => {
   await proceed(await main.register(username.value.trim(), email.value.trim(), code.value.trim(), password.value));
 });
 const requestReset = () => run(async () => {
-  await main.requestPasswordReset(account.value.trim());
+  if (!capToken.value) throw new Error("请先完成人机验证");
+  try { await main.requestPasswordReset(account.value.trim(), capToken.value); }
+  finally { captcha.value?.reset(); }
   resetSent.value = true;
   notice.value = "如果该账号已绑定邮箱，验证码已发到邮箱";
 });
@@ -160,11 +168,12 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
         <form v-else-if="step === 'register'" key="register" class="fields" @submit.prevent="register">
           <label><span>用户名</span><input v-model="username" class="ui-input" autocomplete="username" required minlength="3" maxlength="32" placeholder="3–32 个字母、数字或 _.-" /></label>
           <label><span>邮箱</span><input v-model="email" class="ui-input" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" /></label>
+          <AccountCaptcha ref="captcha" v-model="capToken" :base="mainApi" />
           <label>
             <span>邮箱验证码</span>
             <span class="pair">
               <input v-model="code" class="ui-input code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" placeholder="6 位数字" />
-              <button type="button" class="ui-btn" :disabled="busy || cooldown > 0 || !email.trim()" @click="sendSignupCode">{{ cooldown > 0 ? `${cooldown} 秒` : "发送验证码" }}</button>
+              <button type="button" class="ui-btn" :disabled="busy || cooldown > 0 || !email.trim() || !capToken" @click="sendSignupCode">{{ cooldown > 0 ? `${cooldown} 秒` : "发送验证码" }}</button>
             </span>
           </label>
           <label><span>密码</span><input v-model="password" class="ui-input" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="至少 8 个字符" /></label>
@@ -174,12 +183,13 @@ const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh
 
         <form v-else-if="step === 'reset'" key="reset" class="fields" @submit.prevent="resetSent ? confirmReset() : requestReset()">
           <label><span>用户名或邮箱</span><input v-model="account" class="ui-input" autocomplete="username" required maxlength="254" :readonly="resetSent" /></label>
+          <AccountCaptcha v-if="!resetSent" ref="captcha" v-model="capToken" :base="mainApi" />
           <template v-if="resetSent">
             <label><span>验证码</span><input v-model="code" class="ui-input code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" placeholder="6 位数字" /></label>
             <label><span>新密码</span><input v-model="password" class="ui-input" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="至少 8 个字符" /></label>
             <label><span>确认新密码</span><input v-model="confirm" class="ui-input" type="password" autocomplete="new-password" required minlength="8" maxlength="128" /></label>
           </template>
-          <button class="ui-btn primary large" type="submit" :disabled="busy">{{ resetSent ? "重设密码" : "发送验证码" }}</button>
+          <button class="ui-btn primary large" type="submit" :disabled="busy || (!resetSent && !capToken)">{{ resetSent ? "重设密码" : "发送验证码" }}</button>
           <button type="button" class="link center" @click="resetSent = false; switchTo('login')">返回登录</button>
         </form>
 

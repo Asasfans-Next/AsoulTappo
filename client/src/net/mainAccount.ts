@@ -34,10 +34,10 @@ export class MainAccountApi {
 
   /** [account] is a username or a verified email address. */
   login = (account: string, password: string) => this.session("auth/native/login", { username: account, password });
-  sendRegistrationCode = (email: string) => this.call("auth/register/code", { client_id: CLIENT_ID, email });
+  sendRegistrationCode = (email: string, capToken: string) => this.call("auth/register/code", { client_id: CLIENT_ID, email, capToken });
   register = (username: string, email: string, code: string, password: string) =>
     this.session("auth/native/register", { username, email, code, password });
-  requestPasswordReset = (account: string) => this.call("auth/password-reset/request", { client_id: CLIENT_ID, account });
+  requestPasswordReset = (account: string, capToken: string) => this.call("auth/password-reset/request", { client_id: CLIENT_ID, account, capToken });
   confirmPasswordReset = (account: string, code: string, newPassword: string) =>
     this.call("auth/password-reset/confirm", { account, code, newPassword });
   /** Old accounts bind an address before they can link a save. */

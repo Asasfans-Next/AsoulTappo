@@ -15,6 +15,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@cap.js/widget": "0.1.58",
     "@tauri-apps/api": "^2.1.0",
     "@tauri-apps/plugin-clipboard-manager": "2.5.0",
     "@tauri-apps/plugin-process": "2.4.0",
