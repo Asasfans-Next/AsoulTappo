@@ -1,3 +1,4 @@
+import { fetchSongQueue, lookupSongs } from "./api";
 import {
   AUDIO_HEALTH_ALL,
   AUDIO_HEALTH_BILI_CLIP,
@@ -10,9 +11,12 @@ import {
   type AudioSourceKind,
   type PerformanceDTO,
   type ReplayAnchorDTO,
+  type SongsQueryParams,
 } from "./asfm";
 import { reactive, shallowRef } from "vue";
 import { preferredSourceOrder } from "./source-preference";
+
+import { fmNotify as reportCatalogError } from "./notify";
 
 export type PlayMode = "list" | "repeat-one" | "shuffle";
 
@@ -771,6 +775,7 @@ export function clearFailedAudioTargets(): void {
 }
 
 export function playPerformance(perf: PerformanceDTO, options: PlayOptions = {}): void {
+  catalogRequest++;
   const playFrom = options.from ?? "auto";
   const existingIndex = playerState.queue.findIndex((item) => item.id === perf.id);
   if (existingIndex >= 0) {
@@ -846,6 +851,8 @@ export function playPerformance(perf: PerformanceDTO, options: PlayOptions = {})
 }
 
 export function playQueue(items: readonly PerformanceDTO[], startIndex = 0, options: PlayOptions = {}): void {
+  catalogRequest++;
+  catalog = undefined;
   const playFrom = options.from ?? "auto";
   const deduped: PerformanceDTO[] = [];
   const seen = new Set<string>();
@@ -892,6 +899,7 @@ export function playQueue(items: readonly PerformanceDTO[], startIndex = 0, opti
 }
 
 export function playIndex(index: number): void {
+  catalogRequest++;
   if (!Number.isInteger(index) || index < 0 || index >= playerState.queue.length) return;
   const target = playerState.queue[index];
   if (index === playerState.currentIndex) {
@@ -928,6 +936,7 @@ export function playIndex(index: number): void {
     error: null,
   });
   persistPlayerState();
+  prefetchCatalog();
 }
 
 export function addToQueue(perf: PerformanceDTO): void {
@@ -974,7 +983,9 @@ export function removeFromQueue(performanceId: string): void {
   const idx = playerState.queue.findIndex((item) => item.id === performanceId);
   if (idx < 0) return;
   const nextQueue = playerState.queue.filter((item) => item.id !== performanceId);
+  if (catalog) catalog.ids = catalog.ids.filter((id) => id !== performanceId);
   if (nextQueue.length === 0) {
+    catalog = undefined;
     setPlayerState({
       queue: [],
       currentIndex: -1,
@@ -1031,6 +1042,8 @@ export function removeFromQueue(performanceId: string): void {
 }
 
 export function clearQueue(): void {
+  catalogRequest++;
+  catalog = undefined;
   setPlayerState({
     queue: [],
     currentIndex: -1,
@@ -1105,11 +1118,108 @@ function nextShuffleIndex(): number {
   return index >= 0 ? index : (playerState.currentIndex + 1) % queue.length;
 }
 
+// Keep the full order as IDs. Only the current window crosses the player/UI boundary.
+const CATALOG_BATCH = 50;
+interface CatalogQueue {
+  ids: string[];
+  pending: string[];
+  loading?: Promise<void>;
+}
+let catalog: CatalogQueue | undefined;
+let catalogRequest = 0;
+
+function catalogOrder(ids: string[], mode: PlayMode, start?: string): string[] {
+  if (mode === "shuffle") {
+    return start ? [start, ...shuffledIds(ids.filter((id) => id !== start))] : shuffledIds(ids);
+  }
+  return ids.slice(start ? Math.max(0, ids.indexOf(start)) : 0);
+}
+
+async function catalogBatch(order: string[]): Promise<PerformanceDTO[]> {
+  const ids = order.slice(0, CATALOG_BATCH);
+  const { performances } = await lookupSongs(ids);
+  return ids.flatMap((id) => {
+    const item = performances[id];
+    return item && isPerformanceAudioPlayable(item) ? [item] : [];
+  });
+}
+
+export async function playCatalog(params: SongsQueryParams, mode?: PlayMode, start?: string): Promise<void> {
+  const request = ++catalogRequest;
+  try {
+    const { ids } = await fetchSongQueue(params);
+    if (request !== catalogRequest) return;
+    const chosen = mode ?? playerState.playMode;
+    const order = catalogOrder(ids, chosen, start && ids.includes(start) ? start : undefined);
+    const items = order.length ? await catalogBatch(order) : [];
+    if (request !== catalogRequest) return;
+    if (!items.length) return reportCatalogError("当前筛选下没有可播放的曲目");
+    setPlayerState({ playMode: chosen });
+    playQueue(items);
+    catalog = { ids, pending: order.slice(CATALOG_BATCH) };
+  } catch {
+    if (request === catalogRequest) reportCatalogError("曲库播放列表加载失败，请重试");
+  }
+}
+
+export function catalogHasMore(includeLoop = false): boolean {
+  return !!catalog && (catalog.pending.length > 0 || (includeLoop && catalog.ids.length > 1));
+}
+
+function refillCatalog(state: CatalogQueue): Promise<void> {
+  if (state.loading) return state.loading;
+  state.loading = catalogBatch(state.pending).then((items) => {
+    if (state !== catalog) return;
+    state.pending.splice(0, CATALOG_BATCH);
+    const offset = Math.max(0, playerState.currentIndex - CATALOG_BATCH);
+    const queue = playerState.queue.slice(offset);
+    const present = new Set(queue.map((item) => item.id));
+    setPlayerState({
+      queue: [...queue, ...items.filter((item) => !present.has(item.id))],
+      currentIndex: playerState.currentIndex - offset,
+    });
+    persistPlayerState();
+  }).catch(() => {
+    if (state === catalog) reportCatalogError("后续曲目加载失败，请重试");
+  }).finally(() => { state.loading = undefined; });
+  return state.loading;
+}
+
+function prefetchCatalog(): void {
+  if (catalog?.pending.length && playerState.queue.length - playerState.currentIndex <= 10) {
+    void refillCatalog(catalog);
+  }
+}
+
+// Changing modes keeps the current audio playing, then draws from the entire selection.
+function reorderCatalog(mode: PlayMode): void {
+  const current = getCurrentTrack();
+  if (!current || !catalog) return;
+  const { ids } = catalog;
+  const pending = catalogOrder(ids, mode, current.id).filter((id) => id !== current.id);
+  catalog = { ids, pending };
+  setPlayerState({ queue: [current], currentIndex: 0 });
+  prefetchCatalog();
+}
+
 export function nextTrack(): void {
   const len = playerState.queue.length;
   if (len === 0) return;
+  if (catalog && playerState.currentIndex === len - 1 && catalog.ids.length > 1) {
+    const state = catalog;
+    if (!state.pending.length) {
+      state.pending = catalogOrder(state.ids, playerState.playMode);
+      if (state.pending[0] === getCurrentTrack()?.id) state.pending.push(state.pending.shift()!);
+      setPlayerState({ queue: [playerState.queue[len - 1]!], currentIndex: 0 });
+    }
+    const current = getCurrentTrack();
+    void refillCatalog(state).then(() => {
+      if (catalog === state && getCurrentTrack()?.id === current?.id && playerState.currentIndex + 1 < playerState.queue.length) nextTrack();
+    });
+    return;
+  }
   let nextIndex = (playerState.currentIndex + 1) % len;
-  if (playerState.playMode === "shuffle" && len > 1) {
+  if (!catalog && playerState.playMode === "shuffle" && len > 1) {
     nextIndex = nextShuffleIndex();
   }
   const was = playerState.currentIndex;
@@ -1132,6 +1242,7 @@ export function nextTrack(): void {
   // The only song: the same source plays on where it was unless it is sent back too.
   if (nextIndex === was) seekTo(0);
   persistPlayerState();
+  prefetchCatalog();
 }
 
 export function prevTrack(): void {
@@ -1188,12 +1299,12 @@ export function toggleMute(): void {
 export function cyclePlayMode(): void {
   const order: PlayMode[] = ["list", "repeat-one", "shuffle"];
   const idx = order.indexOf(playerState.playMode);
-  setPlayerState({ playMode: order[(idx + 1) % order.length] ?? "list" });
-  persistPlayerState();
+  setPlayMode(order[(idx + 1) % order.length] ?? "list");
 }
 
 export function setPlayMode(mode: PlayMode): void {
   if (!VALID_PLAY_MODES.has(mode) || playerState.playMode === mode) return;
+  if ((mode === "shuffle") !== (playerState.playMode === "shuffle")) reorderCatalog(mode);
   setPlayerState({ playMode: mode });
   persistPlayerState();
 }

@@ -5,7 +5,7 @@ import { openLiveLink } from "../../composables/tauri";
 import { sessionCoverUrl } from "../../fm/api";
 import { isPerformanceAudioPlayable, SONG_QUERY_MAX_LENGTH } from "../../fm/asfm";
 import { canGroupBySession } from "../../fm/catalog-groups";
-import { countActiveFilters, formatNumber, ORDERED_MEMBERS, SEARCH_SCOPE_OPTIONS, SONG_SORT_OPTIONS } from "../../fm/songs-state";
+import { countActiveFilters, formatNumber, toSongsQueryParams, ORDERED_MEMBERS, SEARCH_SCOPE_OPTIONS, SONG_SORT_OPTIONS } from "../../fm/songs-state";
 import {
   countPanelFilters, genreOptions, moodOptions, PANEL_FILTER_DEFAULTS, panelChoices, presetFilters, toggleMember,
 } from "../../radio/catalog-filters";
@@ -66,7 +66,8 @@ const views = computed(() => [
 ]);
 const sessions = computed(() => page.value ? catalogSessions(page.value) : []);
 const days = computed(() => page.value ? catalogDays(page.value, filters.value.sort, currentYear) : []);
-const canPlay = computed(() => page.value?.items.some(isPerformanceAudioPlayable));
+const params = computed(() => toSongsQueryParams(filters.value));
+const canPlay = computed(() => page.value && (page.value.nextCursor || page.value.items.some(isPerformanceAudioPlayable)));
 function watchReplay(url: string) {
   void fm("pause");
   void openLiveLink(url);
@@ -94,8 +95,12 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
       :maxlength="SONG_QUERY_MAX_LENGTH" @search="search"
     >
       <template #action>
-        <button type="button" class="ui-btn primary" :disabled="!canPlay" @click="page && fm('playQueue', page.items)">
+        <button type="button" class="ui-btn primary" :disabled="!canPlay" @click="fm('playCatalog', params, 'list')">
           <Icon name="play" :size="16" />播放全部
+        </button>
+        <button type="button" class="ui-btn ghost" title="随机播放" aria-label="随机播放" :disabled="!canPlay"
+          @click="fm('playCatalog', params, 'shuffle')">
+          <Icon name="shuffle" :size="16" />
         </button>
       </template>
       <BrowsePicker
@@ -187,13 +192,13 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
             >看录播<Icon name="external" :size="14" /></button>
           </header>
           <h3 v-else class="ui-label">{{ group.title }}<small>{{ group.count }}</small></h3>
-          <TrackList :items="group.items" :label="group.title" :queue-items="page.items" :show-date="!group.session" />
+          <TrackList :items="group.items" :label="group.title" :catalog="params" :show-date="!group.session" />
         </article>
       </template>
       <template v-else>
         <section v-for="day in days" :key="day.key" class="group">
           <h3 v-if="day.label" class="ui-label num">{{ day.label }}</h3>
-          <TrackList :items="day.items" :label="day.label ?? '曲库结果'" :queue-items="page.items" :show-date="day.label === null" />
+          <TrackList :items="day.items" :label="day.label ?? '曲库结果'" :catalog="params" :show-date="day.label === null" />
         </section>
       </template>
       <footer v-if="page.nextCursor">

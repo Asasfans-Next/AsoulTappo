@@ -35,6 +35,7 @@ import {
   getAvailableAudioSources,
   getCurrentTrack,
   markAudioTargetFailed,
+  catalogHasMore,
   nextTrack,
   pause,
   persistPlayerState,
@@ -1178,7 +1179,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
     if (
       playerState.playMode === "list" &&
       settings.queueEnd === "stop" &&
-      playerState.currentIndex >= playerState.queue.length - 1
+      !catalogHasMore() && playerState.currentIndex >= playerState.queue.length - 1
     ) {
       if (track && target && target.kind === "bilibili" && segIndex > 0) {
         const targetIdentity = buildTargetIdentity(track.id, target, retryNonce.value);
@@ -1197,7 +1198,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
       setPlayerState({ currentTimeSec: 0, isPlaying: false });
       return;
     }
-    if (playerState.playMode === "repeat-one" || playerState.queue.length <= 1) {
+    if (playerState.playMode === "repeat-one" || (!catalogHasMore(true) && playerState.queue.length <= 1)) {
       if (track && target && target.kind === "bilibili" && segIndex > 0) {
         const targetIdentity = buildTargetIdentity(track.id, target, retryNonce.value);
         pendingSegmentSeek = null;

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { PerformanceDTO, ReplayAnchorDTO } from "./asfm";
 import { getPlayableReplayAnchorGroups } from "./player-store";
 
@@ -191,5 +191,47 @@ test("队列的下一首沿原始录播顺序", async () => {
     expect(playerState.queue.map((item) => item.id)).toEqual([track.id, "second"]);
   } finally {
     clearQueue();
+  }
+});
+
+test("曲库顺序和随机都覆盖全部编号，跨批次按需补歌，切到普通队列后停止补歌", async () => {
+  const player = await import("./player-store");
+  const api = await import("./api");
+  const ids = Array.from({ length: 257 }, (_, i) => String(i + 1));
+  const song = (id: string) => ({ id, title: id, neteaseSongId: id } as PerformanceDTO);
+  const list = vi.spyOn(api, "fetchSongQueue").mockResolvedValue({ ids });
+  const lookup = vi.spyOn(api, "lookupSongs").mockImplementation(async (batch) => ({
+    performances: Object.fromEntries(batch.map((id) => [id, song(id)])), removed: {},
+  }));
+  const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  try {
+    await player.playCatalog({ sort: "hot" }, "list");
+    expect(list).toHaveBeenCalledWith({ sort: "hot" });
+    expect(lookup.mock.calls[0]?.[0]).toEqual(ids.slice(0, 50));
+    player.playIndex(49);
+    player.nextTrack();
+    await tick();
+    expect(player.getCurrentTrack()?.id).toBe("51");
+    player.setPlayMode("shuffle");
+    await tick();
+    const played = new Set<string>();
+    for (const _id of ids) {
+      played.add(player.getCurrentTrack()!.id);
+      player.nextTrack();
+      if (player.playerState.queue.length - player.playerState.currentIndex <= 10) await tick();
+    }
+    expect(played).toEqual(new Set(ids));
+    expect(player.playerState.queue.length).toBeLessThan(200);
+    await player.playCatalog({}, "shuffle");
+    expect(player.playerState.playMode).toBe("shuffle");
+    player.playIndex(49);
+    player.playQueue([song("other")]);
+    await tick();
+    expect(player.playerState.queue.map((item) => item.id)).toEqual(["other"]);
+  } finally {
+    player.clearQueue();
+    player.setPlayMode("list");
+    list.mockRestore();
+    lookup.mockRestore();
   }
 });

@@ -4,7 +4,7 @@ import { addTracks } from "../../radio/personal";
 // aligned times; compact rows keep just the title and actions. Bars mark the current track in either layout.
 import { computed, ref } from "vue";
 import { formatDurationMs, formatPerformanceMembers, hasUncertainMembers, isPerformanceAudioPlayable, PERFORMANCE_REMOVAL_REASON_LABELS,
-  type PerformanceDTO } from "../../fm/asfm";
+  type PerformanceDTO, type SongsQueryParams } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { hasPerformanceVideo } from "../../fm/playback";
@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<{
   /** What a click plays: these, from the clicked track; by default the playable tracks of the list. */
   queueItems?: readonly PerformanceDTO[];
   playOptions?: PlayOptions;
+  catalog?: SongsQueryParams;
   /** Two columns of short rows (the home page): no date, duration or second line. */
   compact?: boolean;
   /** members: the singers are the row's main text (a work's versions). */
@@ -76,6 +77,10 @@ function play(item: TrackListItem) {
   // Listening together, a click asks the room for the song.
   if (together.joined) {
     void fm("listenRequest", item);
+    return;
+  }
+  if (props.catalog) {
+    void fm("playCatalog", props.catalog, undefined, item.id);
     return;
   }
   const list = queue.value;

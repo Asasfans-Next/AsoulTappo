@@ -43,6 +43,7 @@ const OPS = {
       fmNotify("反馈失败，请检查网络");
     }
   },
+  playCatalog: player.playCatalog,
   playQueue: player.playQueue,
   playIndex: player.playIndex,
   playPerformance: player.playPerformance,
@@ -92,7 +93,7 @@ const OPS = {
 
 /** What changes the queue or the place in it: the room decides both while listening together. */
 const ROOM_DECIDES = new Set<string>([
-  "playQueue", "playIndex", "playPerformance", "addToQueue", "playNext", "removeFromQueue", "moveUpcomingTrack", "clearQueue",
+  "playCatalog", "playQueue", "playIndex", "playPerformance", "addToQueue", "playNext", "removeFromQueue", "moveUpcomingTrack", "clearQueue",
   "nextTrack", "prevTrack", "seekTo", "setPlayMode", "playVersionAt",
 ]);
 

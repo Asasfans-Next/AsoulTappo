@@ -135,6 +135,12 @@ function songFilterQuery(params: SongsFacetsQueryParams): URLSearchParams {
   return query;
 }
 
+export function fetchSongQueue(params: SongsQueryParams): Promise<{ ids: string[] }> {
+  const query = songFilterQuery(params);
+  if (params.sort) query.set("sort", params.sort);
+  return requestJson(withQuery("/songs/queue", query));
+}
+
 export function fetchSongs(params: SongsQueryParams = {}, opts: FmRequestOptions = {}): Promise<SongsSearchResponse> {
   const query = songFilterQuery(params);
   if (params.sort) query.set("sort", params.sort);
