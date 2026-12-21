@@ -23,6 +23,10 @@ export interface Settings {
   mouseSensitivity: number;
   clickThrough: boolean;
   alwaysOnTop: boolean;
+  /** Whether the app appears in the macOS Dock. */
+  showDockIcon: boolean;
+  /** Whether the app shows an icon in the macOS menu bar. */
+  showTrayIcon: boolean;
   lastRoom: string;
   /** The room the save was in when the app last closed ("" = none), left neither on purpose nor by being turned
    * away: with autoRejoin the desk goes back into it once on start. */
@@ -266,6 +270,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mouseSensitivity: 0.3,
   clickThrough: false,
   alwaysOnTop: true,
+  showDockIcon: true,
+  showTrayIcon: true,
   lastRoom: "",
   rejoinRoom: "",
   autoRejoin: false,

@@ -5,7 +5,7 @@ import { getCharacter } from "../characters";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { PANEL_SIZES, settings } from "../stores/settings";
 import { largestPanelSize } from "./panelFit";
-import { adminStatus, autostartStatus, canStretchPanel, copyText, exportLog, isTauri, openAboutLink, setHotkey, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
+import { adminStatus, autostartStatus, canStretchPanel, copyText, exportLog, isTauri, openAboutLink, setDockIconVisibility, setHotkey, setTrayIconVisibility, setAutostart, setRunAsAdmin, type AdminStatus, type AutostartStatus, type HotkeySlot } from "../composables/tauri";
 import { emoteKeysLabel, emoteModsOf, setEmoteKeys, shortcutLabel, shortcutOf } from "../desktop/bossKey";
 import { status, saveCode, activeAccount, setAccount, refreshAccount, serverPackBase, collection } from "../stores/player";
 import { Api, type ServerInfo } from "../net/api";
@@ -112,6 +112,16 @@ const stretchAsk = ref(false);
 function toggleStretch() {
   if (settings.panelFree) settings.panelFree = false;
   else stretchAsk.value = true;
+}
+function changeDockIcon(event: Event) {
+  const visible = (event.currentTarget as HTMLInputElement).checked;
+  settings.showDockIcon = visible;
+  void setDockIconVisibility(visible, true);
+}
+function changeTrayIcon(event: Event) {
+  const visible = (event.currentTarget as HTMLInputElement).checked;
+  settings.showTrayIcon = visible;
+  void setTrayIconVisibility(visible);
 }
 function unlockStretch() {
   stretchAsk.value = false;
@@ -510,6 +520,14 @@ async function exportLogFile() {
                   <input id="set-capture" v-model="settings.captureOpen" class="ui-switch" type="checkbox" />
                 </span>
               </div>
+              <label v-if="isTauri && IS_MAC" class="ui-row">
+                <span>显示托盘图标</span>
+                <input :checked="settings.showTrayIcon" class="ui-switch" type="checkbox" @change="changeTrayIcon" />
+              </label>
+              <label v-if="isTauri && IS_MAC" class="ui-row">
+                <span>显示程序坞图标</span>
+                <input :checked="settings.showDockIcon" class="ui-switch" type="checkbox" @change="changeDockIcon" />
+              </label>
               <label v-if="autostart?.supported" class="ui-row">
                 <span>开机自启动</span>
                 <span class="version-side">

@@ -174,6 +174,11 @@ async function call(cmd: string, args: Record<string, unknown>): Promise<void> {
 
 export const setClickThrough = (enabled: boolean) => call("set_click_through", { enabled });
 export const setAlwaysOnTop = (enabled: boolean) => call("set_always_on_top", { enabled });
+/** Toggles whether the app appears in the macOS Dock. */
+export const setDockIconVisibility = (visible: boolean, restoreFocus = false) =>
+  call("set_dock_icon_visibility", { visible, restoreFocus });
+/** Toggles whether the app shows an icon in the macOS menu bar. */
+export const setTrayIconVisibility = (visible: boolean) => call("set_tray_icon_visibility", { visible });
 /** The panel window's drawn size (`panelSize` × PANEL_BASE): an open panel takes it at once, a closed one when it is next shown. */
 export const setPanelScale = (scale: number) => call("set_panel_scale", { scale });
 /** The panel's page size with its proportions unlocked, its window then stretched by its edges; null locks them
