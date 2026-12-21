@@ -1,25 +1,35 @@
 // Linked stereo gain. Read the input before levelling so a previous boost
 // cannot feed back into the next estimate. All time constants are in seconds.
+// Levelling follows a 3 s average, so the gain moves between passages and not
+// within a phrase. Output that would go more than CEILING_DB over the target
+// in the last 50 ms is pulled down at once, to that ceiling.
+const TARGET_DB = -16;
+const CEILING_DB = 8;
+
 export class StereoLevel {
   private power = 0;
+  private short = 0;
   private gain = 1;
   private limit = 1;
   private readonly decay: number;
+  private readonly shortDecay: number;
   private readonly attack: number;
   private readonly settle: number;
   private readonly release: number;
   private readonly recover: number;
 
   constructor(readonly rate: number) {
-    this.decay = Math.exp(-1 / (rate * 0.35));
-    this.settle = Math.exp(-1 / (rate * 0.15));
+    this.decay = Math.exp(-1 / (rate * 3));
+    this.shortDecay = Math.exp(-1 / (rate * 0.05));
+    this.settle = Math.exp(-1 / (rate * 1.5));
     this.attack = Math.exp(-1 / (rate * 0.008));
-    this.release = Math.exp(-1 / (rate * 1.2));
+    this.release = Math.exp(-1 / (rate * 3));
     this.recover = Math.exp(-1 / (rate * 0.15));
   }
 
   reset(): void {
     this.power = 0;
+    this.short = 0;
     this.gain = 1;
     this.limit = 1;
   }
@@ -40,19 +50,15 @@ export class StereoLevel {
       const from = this.gain;
       if (!range) {
         this.power = 0;
+        this.short = 0;
         this.gain = 1;
       } else if (power >= 10 ** (-45 / 10)) {
-        const previous = this.power || power;
-        this.power = power + (previous - power) * this.decay ** count;
-        // Catch a sudden entrance before the slow average has caught up.
-        // Ignore ordinary short peaks within 12 dB of the average.
-        const fast = power > previous * 16;
-        if (fast) this.power = Math.max(this.power, power * 0.85);
-        const db = -16 - 10 * Math.log10(fast ? power : this.power);
-        const wanted = 10 ** (Math.max(-range, Math.min(range, db)) / 20);
-        const urgent = fast || this.power * from * from > 0.0631; // above -12 dB RMS
-        const smoothing = wanted >= from ? this.release : urgent ? this.attack : this.settle;
-        this.gain = wanted + (from - wanted) * smoothing ** count;
+        this.power = power + ((this.power || power) - power) * this.decay ** count;
+        this.short = power + ((this.short || power) - power) * this.shortDecay ** count;
+        const level = 10 ** (Math.max(-range, Math.min(range, TARGET_DB - 10 * Math.log10(this.power))) / 20);
+        const top = 10 ** (Math.max(-range, TARGET_DB + CEILING_DB - 10 * Math.log10(this.short)) / 20);
+        const next = level + (from - level) * (level < from ? this.settle : this.release) ** count;
+        this.gain = Math.min(next, top < from ? top + (from - top) * this.attack ** count : top);
       }
       const step = (this.gain - from) / count;
       for (let i = start; i < end; i++) {
