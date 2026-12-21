@@ -15,6 +15,7 @@ import { STANDALONE } from "../edition";
 import { isPanelWindow, setDragging } from "../composables/tauri";
 import { usePageActive } from "../composables/usePageActive";
 import { clearHoloCache } from "../holo/renderer";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Icon from "../ui/Icon.vue";
 import { EASE_OUT, nextFrame, rise } from "../ui/motion";
@@ -194,7 +195,14 @@ let drag: { px: number; py: number; x: number; y: number; id: number } | null = 
 
 function down(e: PointerEvent) {
   if (e.button !== 0 || fullScreen.value || (e.target as HTMLElement).closest("button, input")) return;
-  if (isPanelWindow) { void getCurrentWindow().startDragging(); return; }
+  if (isPanelWindow) {
+    void invoke("start_panel_drag").catch((err) => {
+      // A frontend OTA can still be running in an older shell.
+      if (err === "Command start_panel_drag not found") return getCurrentWindow().startDragging();
+      throw err;
+    });
+    return;
+  }
   drag = { px: e.clientX, py: e.clientY, x: pos.value.x, y: pos.value.y, id: e.pointerId };
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   void setDragging(true);
