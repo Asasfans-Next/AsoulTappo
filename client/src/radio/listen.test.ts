@@ -94,6 +94,21 @@ it("plays the same recording of the room's song for every listener, whatever the
   expect(player.playerState.preferredAudioSource).toBe("netease");
 });
 
+it("uses the actual clip length for room time when the catalog duration includes another take", async () => {
+  const { room, listen } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  const api = await import("../fm/api");
+  const probe = vi.spyOn(api, "fetchBiliAudioStream").mockResolvedValue({ durationSec: 157.269 } as never);
+  try {
+    const id = "bili:BV1X8xb6vExt";
+    await listen.requestTogether({ ...(track(id, 313000) as object), biliBvid: "BV1QT4F6QEEp", biliPage: 1, audioHealthMask: 12 } as never);
+    expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: id, durationMs: 157269 });
+  } finally {
+    probe.mockRestore();
+  }
+});
+
 it("asks for songs, at most two of one's own at a time, and tells when one got in", async () => {
   const { room, listen, together, fmNotices, state } = await desk();
   room.listenHooks.onJoined!("r1" as never, true as never);
@@ -142,4 +157,15 @@ it("ends with the room: leaving it brings the own queue back, a reconnect joins 
   room.listenHooks.onClosed!();
   expect(together.joined).toBe(false);
   expect(player.playerState.queue.map((t) => t.id)).toEqual(["own1", "own2"]);
+});
+
+it("uses the measured AS CDN duration for room requests", async () => {
+  const { room, listen } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  const id = "bili:BV1X8xb6vExt";
+  await listen.requestTogether({ ...(track(id, 313000) as object), biliBvid: "BV1QT4F6QEEp", biliPage: 1, audioHealthMask: 12,
+    audioCdn: { sourceId: "BV1QT4F6QEEp", file: "clip.m4a", durationMs: 157269, page: 1, startMs: 0, endMs: null },
+  } as never);
+  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: id, durationMs: 157269 });
 });

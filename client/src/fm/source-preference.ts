@@ -46,7 +46,7 @@ export function ensureLyricsSourceDecision(
   available: readonly AudioSourceKind[],
   signal?: AbortSignal,
 ): void {
-  if (settings.sourcePreference !== "lyrics") return;
+  if (settings.sourcePreference !== "lyrics" || available.includes("cdn")) return;
   if (sourceDecisions[perf.id] !== undefined) return;
   forgetOldDecisions();
   if (!perf.hasLyrics || available.length <= 1) {

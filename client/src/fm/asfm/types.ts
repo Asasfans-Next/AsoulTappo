@@ -61,7 +61,7 @@ export const PLAYLIST_CATEGORIES = [
 ] as const;
 export type PlaylistCategory = (typeof PLAYLIST_CATEGORIES)[number];
 
-export type AudioSourceKind = "netease_studio" | "netease" | "bilibili";
+export type AudioSourceKind = "netease_studio" | "netease" | "bilibili" | "cdn";
 
 export type VerificationState = "verified" | "probable" | "conflict";
 export type SingingKind =
@@ -114,6 +114,7 @@ export const SOURCE_KINDS = [
   "bili_official",
   "bili_studio",
   "bili_clip",
+  "qq_music",
 ] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
@@ -127,6 +128,16 @@ export const SONG_QUERY_MAX_LENGTH = 200;
 export const SONG_QUERY_MAX_WORDS = 16;
 
 export interface PerformanceDTO {
+  /** 按演唱 ID 关联，起止时间是原音源中的位置，切好的 CDN 文件从零播放。 */
+  audioCdn?: {
+    file: string;
+    bitrate: number;
+    durationMs?: number;
+    sourceId: string;
+    page: number;
+    startMs: number;
+    endMs: number | null;
+  };
   id: string;
   workId: string;
   sessionId: string | null;

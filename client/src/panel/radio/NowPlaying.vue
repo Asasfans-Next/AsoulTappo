@@ -16,6 +16,7 @@ import {
 import { settings as fmSettings } from "../../fm/settings-store";
 import { findLyricVersions, workPerformances, type LyricVersion } from "../../fm/versions";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
+import { addTracks } from "../../radio/personal";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
 import { VERSION_TYPE_LABELS } from "../../radio/trackText";
@@ -41,6 +42,7 @@ const sourceKeys = computed(() => {
   const studio = byId.get("netease_studio");
   const netease = byId.get("netease");
   const out: { id: PlaybackSource; label: string; target?: AudioPlaybackTarget }[] = [];
+  if (byId.has("cdn")) out.push({ id: "cdn", label: SOURCE_LABELS.cdn, target: byId.get("cdn") });
   if (studio && netease) {
     out.push({ id: "netease_studio", label: "网易云精修", target: studio });
     out.push({ id: "netease", label: SOURCE_LABELS.netease, target: netease });
@@ -232,9 +234,13 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
         >{{ source.label }}</button>
       </div>
 
-      <div v-if="performanceVideoBvid(track) || hasPerformanceVideo(track)" class="videos">
+      <div class="videos">
+        <button type="button" class="ui-btn small ghost" @click="addTracks([track], '当前演唱')">
+          <Icon name="plus" :size="14" />加入歌单
+        </button>
+        <button type="button" class="ui-btn small ghost" @click="fm('reportTrack', track)">反馈播放异常</button>
         <button
-          v-if="performanceVideoBvid(track) || !selectPrimaryReplayAnchor(track)" type="button" class="ui-btn small ghost"
+          v-if="performanceVideoBvid(track) || (hasPerformanceVideo(track) && !selectPrimaryReplayAnchor(track))" type="button" class="ui-btn small ghost"
           @click="openTrackVideo(track)"
         ><Icon name="external" :size="14" />看视频</button>
         <button v-if="selectPrimaryReplayAnchor(track)" type="button" class="ui-btn small ghost" @click="openTrackVideo(track, true)">
@@ -321,7 +327,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 .names h3 { margin: 0; font-size: var(--fs-section); font-weight: 800; line-height: 1.3; }
 .members { margin: 4px 0 0; font-size: var(--fs-body); color: var(--ink-2); }
 .original { margin: 2px 0 0; font-size: var(--fs-label); color: var(--ink-3); }
-.sources { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--ink-3); white-space: nowrap; }
+.sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--ink-3); white-space: nowrap; }
 .sources .source-key { padding: 0 6px; }
 .source-key.on:not(:disabled) { color: var(--coral-ink); }
 .videos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }

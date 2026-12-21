@@ -88,6 +88,7 @@ export const SOURCE_KIND_LABELS: Record<SourceKind, string> = {
   bili_official: "B 站官方",
   bili_studio: "B 站工作室",
   bili_clip: "B 站切片",
+  qq_music: "QQ 音乐",
 };
 
 export interface SongsFilterState {

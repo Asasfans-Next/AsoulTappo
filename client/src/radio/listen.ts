@@ -4,7 +4,7 @@
 // or the radio going off) brings it back, paused where it was. Requests and withdrawals go to the server, which
 // answers every listener with the new list.
 import { watch } from "vue";
-import { lookupSongs } from "../fm/api";
+import { fetchBiliAudioStream, lookupSongs } from "../fm/api";
 import type { AudioSourceKind, PerformanceDTO } from "../fm/asfm";
 import { fmNotify } from "../fm/notify";
 import { fmEndHold } from "../fm/output-level";
@@ -31,6 +31,7 @@ const PERFORMANCE_ID = /^[A-Za-z0-9_:.-]{1,128}$/;
 const ROOM_SOURCES: readonly AudioSourceKind[] = ["netease", "bilibili", "netease_studio"];
 
 function roomSource(track: PerformanceDTO): AudioSourceKind | "auto" {
+  if (resolveAudioTarget(track, "auto", "auto")?.targetKey === "cdn") return "cdn";
   return ROOM_SOURCES.find((kind) => resolveAudioTarget(track, kind, "auto")?.kind === kind) ?? "auto";
 }
 
@@ -256,7 +257,7 @@ function leaveLocal() {
 }
 
 /** Asks for `track` to be played to the room, after the songs asked for before it. */
-export function requestTogether(track: PerformanceDTO): void {
+export async function requestTogether(track: PerformanceDTO): Promise<void> {
   if (!together.joined) return;
   // Reconnecting, the request would not be sent (stores/room.ts), and is not kept for later.
   if (!together.available || !listenOn.value) {
@@ -267,7 +268,30 @@ export function requestTogether(track: PerformanceDTO): void {
     fmNotify(`每人最多排 ${TOGETHER_PER_MEMBER} 首，等你的歌播完再点`);
     return;
   }
-  const durationMs = Math.round(estimateTrackDurationSec(track) * 1000);
+  // Room time follows the recording selected for everyone, including cuts of a longer replay.
+  const target = resolveAudioTarget(track, roomSource(track), "auto");
+  let seconds = estimateTrackDurationSec(track);
+  if (target?.targetKey === "cdn") {
+    seconds = (track.audioCdn?.durationMs ?? track.durationMs) / 1000;
+  } else if (target?.kind === "bilibili") {
+    if (target.segments.every(s => s.endSec !== null)) {
+      seconds = target.segments.reduce((total, s) => total + s.endSec! - s.startSec, 0);
+    } else {
+      const room = joinedRoom;
+      try {
+        const stream = await fetchBiliAudioStream(target.bvid, target.page);
+        const length = stream.durationSec - target.startSec;
+        if (length > 0 && Math.abs(length - seconds) > 1) seconds = length;
+      } catch {
+        // A cached recording can still play when Bilibili is unavailable.
+      }
+      if (!together.joined || joinedRoom !== room || !together.available || !listenOn.value) return;
+      if (myRequests(youId.value) >= TOGETHER_PER_MEMBER) return fmNotify(ERRORS.full);
+    }
+  } else if (target?.endSec != null) {
+    seconds = target.endSec - target.startSec;
+  }
+  const durationMs = Math.round(seconds * 1000);
   if (!PERFORMANCE_ID.test(track.id) || durationMs < 1000 || durationMs > 1_200_000) {
     fmNotify(ERRORS.bad_request);
     return;

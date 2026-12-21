@@ -28,6 +28,8 @@ import {
   setActiveSegmentIndex,
 } from "./playback";
 import {
+  audioCdnFor,
+  cdnMediaTarget,
   clearFailedAudioTargets,
   computeNormalizedVolume,
   getAvailableAudioSources,
@@ -108,6 +110,7 @@ function buildMediaKey(
   segIndex: number,
   nonce: number,
 ): string {
+  if (target.targetKey === "cdn") return `${trackId}:cdn:${nonce}`;
   if (target.kind === "bilibili") {
     const seg = getTargetSegment(target, segIndex);
     const bvid = seg?.bvid ?? target.bvid;
@@ -123,6 +126,7 @@ function buildSourceKey(
   segIndex: number,
   nonce: number,
 ): string {
+  if (target.targetKey === "cdn") return `${trackId}:cdn:${nonce}`;
   if (target.kind === "bilibili") {
     const seg = getTargetSegment(target, segIndex);
     const bvid = seg?.bvid ?? target.bvid;
@@ -346,6 +350,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
   function retryViaProxy(): boolean {
     if (!proxyRetry || !isCurrentLoadedMedia()) return false;
     const url = proxyRetry;
+    activeLoadedTarget = audioTarget.value;
     proxyRetry = null;
     stopDirectTimer();
     // A rejected play() from the old URL can arrive after the media error.
@@ -636,7 +641,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
 
     void loudnessEngine.attach(audioEl);
 
-    const useLyricsPreference = playerState.preferredAudioSource === "auto" &&
+    const useLyricsPreference = target.targetKey !== "cdn" && playerState.preferredAudioSource === "auto" &&
       !playerState.preferredAudioTargetKey && playerState.playFrom === "auto";
     if (useLyricsPreference && settings.sourcePreference === "lyrics") {
       ensureLyricsSourceDecision(track, availableSources.value, lifetime.signal);
@@ -694,7 +699,39 @@ function installEngine(audioEl: HTMLAudioElement): void {
       bitrate: null,
     });
 
-    if (target.kind === "bilibili") {
+    const cdn = target.targetKey === "cdn" ? audioCdnFor(track, target) : undefined;
+    // The routing table matches the complete URI. An explicit origin request skips CDN redirects.
+    const originUrl = (url: string) => track.audioCdn ? url + (url.includes("?") ? "&" : "?") + "origin=1" : url;
+    const loadMedia = (url: string, mediaTarget: AudioPlaybackTarget) => {
+      activeLoadedTarget = mediaTarget;
+      activeLoadedSegmentIndex = segIndex;
+      // 独立切片不复用原录播的媒体缓存。
+      loadedMediaKey = cdn ? null : mediaKey;
+      loadedSourceKey = sourceKey;
+      loadedGeneration = gen;
+      endedHandledKey = null;
+      segmentStartCorrected = false;
+      suppressNextPause = false;
+      isSwitchingSource = true;
+      try {
+        audioEl.src = url;
+        audioEl.load();
+      } finally {
+        isSwitchingSource = false;
+      }
+      if (playerState.isPlaying) startPlayback(gen);
+      else setPlayerState({ isLoading: false });
+    };
+
+    if (cdn) {
+      if (target.kind !== "cdn") {
+        proxyRetry = originUrl(target.kind === "bilibili"
+          ? biliAudioProxyUrl(target.bvid, target.page)
+          : neteaseAudioProxyUrl(target.songId));
+      }
+      setPlayerState({ bitrate: cdn.bitrate });
+      loadMedia("https://dl.len5010.top/fm/audio/" + cdn.file, cdnMediaTarget(target));
+    } else if (target.kind === "bilibili") {
       const seg = getTargetSegment(target, segIndex);
       const bvid = seg?.bvid ?? target.bvid;
       const page = seg?.page ?? target.page;
@@ -716,27 +753,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
           });
           applyAudioVolume();
 
-          activeLoadedTarget = target;
-          activeLoadedSegmentIndex = segIndex;
-          loadedMediaKey = mediaKey;
-          loadedSourceKey = sourceKey;
-          loadedGeneration = gen;
-          endedHandledKey = null;
-          segmentStartCorrected = false;
-          suppressNextPause = false;
-          isSwitchingSource = true;
-          try {
-            audioEl.src = biliAudioProxyUrl(bvid, page);
-            audioEl.load();
-          } finally {
-            isSwitchingSource = false;
-          }
-
-          if (playerState.isPlaying) {
-            startPlayback(gen);
-          } else {
-            setPlayerState({ isLoading: false });
-          }
+          loadMedia(originUrl(biliAudioProxyUrl(bvid, page)), target);
         })
         .catch((err: unknown) => {
           if (controller.signal.aborted || gen !== loadGeneration) return;
@@ -756,30 +773,10 @@ function installEngine(audioEl: HTMLAudioElement): void {
           });
           applyAudioVolume();
 
-          activeLoadedTarget = target;
-          activeLoadedSegmentIndex = 0;
-          loadedMediaKey = mediaKey;
-          loadedSourceKey = sourceKey;
-          loadedGeneration = gen;
-          endedHandledKey = null;
-          segmentStartCorrected = false;
-          suppressNextPause = false;
-          isSwitchingSource = true;
-          try {
-            const direct = neteaseCdnUrl(stream.url);
-            const proxy = neteaseAudioProxyUrl(target.songId);
-            proxyRetry = direct ? proxy : null;
-            audioEl.src = direct ?? proxy;
-            audioEl.load();
-          } finally {
-            isSwitchingSource = false;
-          }
-
-          if (playerState.isPlaying) {
-            startPlayback(gen);
-          } else {
-            setPlayerState({ isLoading: false });
-          }
+          const direct = neteaseCdnUrl(stream.url);
+          const proxy = originUrl(neteaseAudioProxyUrl(target.songId));
+          proxyRetry = direct ? proxy : null;
+          loadMedia(direct ?? proxy, target);
         })
         .catch((err: unknown) => {
           if (controller.signal.aborted || gen !== loadGeneration) return;
@@ -788,6 +785,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
           handleSourceFailure(track, target.targetKey, `音频加载失败（${message}）`);
         });
     }
+
   }
 
   watch(() => playerState.isPlaying, (playing) => {

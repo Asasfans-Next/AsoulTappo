@@ -90,7 +90,7 @@ function typing(e: KeyboardEvent) {
   return !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable='true']");
 }
 function onKey(e: KeyboardEvent) {
-  if (!active.value || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+  if (!active.value || e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
   if (radioLayers.settings || document.querySelector("[role='menu'], [aria-modal='true']")) return;
   if (e.key === "Escape") {
     if (radioLayers.queue) radioLayers.queue = false;
@@ -102,9 +102,10 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   if (!hasQueue.value) return;
-  if (e.key === " " && !(e.target as HTMLElement | null)?.closest?.("button, [role='listitem'], [role='slider']")) {
+  if (!e.shiftKey && (e.key === " " || e.code === "Space")) {
+    if ((e.target as HTMLElement | null)?.closest?.("button:focus-visible, [role='slider'], [role='menuitem']")) return;
     e.preventDefault();
-    void fm("togglePlay");
+    if (!e.repeat) void fm("togglePlay");
   } else if (e.shiftKey && e.key === "ArrowLeft") {
     e.preventDefault();
     void fm("prevTrack");

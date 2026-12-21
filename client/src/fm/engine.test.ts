@@ -7,7 +7,7 @@ import { fmEndHold } from "./output-level";
 import { startFmEngine } from "./engine";
 import { activeSegmentIndex, commitSeek, previewSeek, retryPlayback } from "./playback";
 import {
-  clearQueue, fmClock, nextTrack, pause, playQueue, playerState, seekTo, setPlayMode,
+  choosePlaybackSource, getPlaybackSourceTargets, clearQueue, fmClock, nextTrack, pause, playQueue, playerState, seekTo, setPlayMode,
   setVolume, toggleLoudnessEnabled, toggleMute, togglePlay,
 } from "./player-store";
 import { recentPlays } from "./recent-store";
@@ -410,4 +410,29 @@ test("直连持续缓冲时回退，暂停会取消计时，换曲后重新尝�
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("AS CDN 切片从零起播，回源恢复录播时间且能手选切回", async () => {
+  const song = track("clip", {
+    biliBvid: "BVclip", biliPage: 2, biliStartSec: 120, biliEndSec: 180,
+    audioCdn: { file: "cut.m4a", bitrate: 192000, sourceId: "BVclip", page: 2, startMs: 120000, endMs: 180000 },
+  });
+  playQueue([song]);
+  await flush();
+  expect(audio.src).toBe("https://dl.len5010.top/fm/audio/cut.m4a");
+  audio.emit("loadedmetadata");
+  expect(audio.currentTime).toBe(0);
+  audio.tick(12);
+  audio.emit("error");
+  await flush();
+  expect(audio.src).toBe(base + "/stream/bilibili/BVclip/audio?page=2&origin=1");
+  audio.emit("loadedmetadata");
+  expect(audio.currentTime).toBe(132);
+  const sources = getPlaybackSourceTargets(song);
+  choosePlaybackSource(sources.find(t => t.targetKey === "netease")!);
+  await flush();
+  expect(audio.src).toBe(base + "/stream/netease/clip/audio?origin=1");
+  choosePlaybackSource(sources.find(t => t.targetKey === "cdn")!);
+  await flush();
+  expect(audio.src).toBe("https://dl.len5010.top/fm/audio/cut.m4a");
 });

@@ -12,7 +12,7 @@ export type AudioPlayabilityInput = Pick<
   PerformanceDTO,
   "neteaseSongId" | "studioNeteaseSongId" | "biliBvid"
 > &
-  Partial<Pick<PerformanceDTO, "audioHealthMask" | "replayAnchors">>;
+  Partial<Pick<PerformanceDTO, "audioHealthMask" | "replayAnchors" | "id" | "audioCdn">>;
 
 const PLAYABLE_REPLAY_TARGET_KINDS: ReadonlySet<AnchorTargetKind> = new Set([
   "official_replay",
@@ -40,6 +40,7 @@ export function getPerformanceAudioSource(
       ? perf.audioHealthMask
       : AUDIO_HEALTH_ALL;
   if (mask === 0) return null;
+  if (perf.id?.startsWith("qq:") && perf.audioCdn?.sourceId === perf.id) return "cdn";
 
   const hasStudio = Boolean(perf.studioNeteaseSongId && (mask & AUDIO_HEALTH_STUDIO) !== 0);
   const hasNetease = Boolean(perf.neteaseSongId && (mask & AUDIO_HEALTH_NETEASE) !== 0);

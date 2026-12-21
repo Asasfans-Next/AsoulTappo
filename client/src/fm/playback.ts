@@ -117,4 +117,5 @@ export const SOURCE_LABELS: Record<AudioSourceKind, string> = {
   netease_studio: "精修版",
   netease: "网易云",
   bilibili: "B 站",
+  cdn: "AS CDN",
 };

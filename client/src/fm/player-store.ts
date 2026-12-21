@@ -33,9 +33,10 @@ export interface BilibiliPlaybackSegment {
 }
 
 export type AudioPlaybackTarget =
+  | { kind: "cdn"; targetKey: "cdn"; songId: string; file: string; startSec: 0; endSec: null }
   | {
       kind: "netease_studio" | "netease";
-      targetKey: "netease_studio" | "netease";
+      targetKey: "netease_studio" | "netease" | "cdn";
       songId: string;
       startSec: number;
       endSec: number | null;
@@ -355,6 +356,7 @@ function buildAudioTargetForKind(
   kind: AudioSourceKind,
   excluded: ReadonlySet<string> = EMPTY_EXCLUDED_TARGETS,
 ): AudioPlaybackTarget | null {
+  if (kind === "cdn") return cdnTarget(perf, excluded);
   if (kind === "netease_studio") {
     if (excluded.has("netease_studio")) return null;
     return perf.studioNeteaseSongId && hasAudioHealthBit(perf, AUDIO_HEALTH_STUDIO)
@@ -371,15 +373,52 @@ function buildAudioTargetForKind(
   return buildBilibiliTargets(perf, excluded)[0] ?? null;
 }
 
+/** 匹配原始版本和时间窗，避免同一场录播的其他歌曲命中。 */
+export function audioCdnFor(perf: PerformanceDTO, target: AudioPlaybackTarget) {
+  const cdn = perf.audioCdn;
+  if (!cdn) return;
+  if (target.kind === "bilibili") {
+    if (target.segments.length !== 1 || target.bvid !== cdn.sourceId || target.page !== cdn.page) return;
+  } else if (target.songId !== cdn.sourceId) return;
+  if (Math.round(target.startSec * 1000) !== cdn.startMs ||
+      (target.endSec === null ? null : Math.round(target.endSec * 1000)) !== cdn.endMs) return;
+  return cdn;
+}
+
+/** 播放器的媒体时钟从切片开头起算，歌词和音源选择仍使用原目标。 */
+export function cdnMediaTarget(target: AudioPlaybackTarget): AudioPlaybackTarget {
+  if (target.kind !== "bilibili") return { ...target, startSec: 0, endSec: null };
+  return {
+    ...target, startSec: 0, endSec: null,
+    segments: target.segments.map((segment) => ({ ...segment, startSec: 0, endSec: null })),
+  };
+}
+
+// Keep the recording and its lyric anchors, but give the CDN its own selection and retry key.
+function cdnTarget(perf: PerformanceDTO, excluded: ReadonlySet<string>): AudioPlaybackTarget | null {
+  const cdn = perf.audioCdn;
+  if (!cdn || excluded.has("cdn")) return null;
+  if (perf.id.startsWith("qq:") && cdn.sourceId === perf.id && perf.audioHealthMask !== 0) {
+    return { kind: "cdn", targetKey: "cdn", songId: perf.id, file: cdn.file, startSec: 0, endSec: null };
+  }
+  const candidates = cdn.sourceId.startsWith("BV")
+    ? buildBilibiliTargets(perf, excluded)
+    : [buildAudioTargetForKind(perf, "netease", excluded), buildAudioTargetForKind(perf, "netease_studio", excluded)];
+  const origin = candidates.find((target) => target && audioCdnFor(perf, target));
+  return origin ? { ...origin, targetKey: "cdn" } : null;
+}
+
 export type PlaybackSource = AudioSourceKind | "replay";
 
 export function playbackSource(target: AudioPlaybackTarget): PlaybackSource {
+  if (target.targetKey === "cdn") return "cdn";
   return target.kind === "bilibili" && target.segments[0]?.anchor ? "replay" : target.kind;
 }
 
 export function getPlaybackSourceTargets(perf: PerformanceDTO): AudioPlaybackTarget[] {
   const bili = buildBilibiliTargets(perf, EMPTY_EXCLUDED_TARGETS);
   return [
+    cdnTarget(perf, EMPTY_EXCLUDED_TARGETS),
     buildAudioTargetForKind(perf, "netease_studio"),
     buildAudioTargetForKind(perf, "netease"),
     bili.find((target) => playbackSource(target) === "bilibili"),
@@ -393,7 +432,7 @@ function findExactAudioTarget(
   excluded: ReadonlySet<string>,
 ): AudioPlaybackTarget | undefined {
   if (!key) return;
-  if (key === "netease" || key === "netease_studio") return buildAudioTargetForKind(perf, key, excluded) ?? undefined;
+  if (key === "cdn" || key === "netease" || key === "netease_studio") return buildAudioTargetForKind(perf, key, excluded) ?? undefined;
   if (excluded.has(key) || excluded.has("bilibili")) return;
   const known = buildBilibiliTargets(perf, excluded).find((target) => target.targetKey === key);
   if (known) return known;
@@ -421,6 +460,7 @@ export function resolveCurrentAudioTarget(
 
 export function getAvailableAudioSources(perf: PerformanceDTO): AudioSourceKind[] {
   const sources: AudioSourceKind[] = [];
+  if (cdnTarget(perf, EMPTY_EXCLUDED_TARGETS)) sources.push("cdn");
   if (buildAudioTargetForKind(perf, "netease_studio")) sources.push("netease_studio");
   if (buildAudioTargetForKind(perf, "netease")) sources.push("netease");
   if (buildAudioTargetForKind(perf, "bilibili")) sources.push("bilibili");
@@ -443,6 +483,8 @@ export function resolveAudioTargetExcluding(
     if (replay) return replay;
   }
 
+  const cached = cdnTarget(perf, excluded);
+  if (cached) return cached;
   for (const kind of preferredSourceOrder(perf.id)) {
     const target = buildAudioTargetForKind(perf, kind, excluded);
     if (target) return target;
