@@ -56,11 +56,30 @@ PROFILE_INTERVAL = 0.3
 # for the save that was host its host role and the room's public listing.
 RESTORE_SECONDS = 600.0
 # A room whose last member left is kept the same way for this long, so that members coming back to it later (a desk
-# can go back into its room on start) find its name, its removed saves and, with the save that was host last, its host
-# role and listing. Only a room with a name, a listing or removed saves is kept: any other comes back the same without.
+# can go back into its room on start) find its name, its creator, its removed saves and, with the save that was host
+# last, its host role and listing. Only a room with a name, a listing, a creator with a save or removed saves is kept:
+# any other comes back the same without.
 EMPTY_SECONDS = 24 * 3600.0
+# A save the room's creator removed stays out this long, even while the room keeps members the whole time.
+BAN_SECONDS = 24 * 3600.0
 # At most this many rooms are kept at once; past it the one kept longest goes first.
 RESTORE_MAX = 20000
+
+
+def _bans_left(bans: dict[str, float], now: float, made: float) -> dict[str, float]:
+    """[bans] (save -> until) for a snapshot entry made [made] seconds before [now]: the seconds each still stays out,
+    counted from when the entry was made, which is what the next run counts its age from (RoomManager.restore)."""
+    return {token: round(until - now + made, 3) for token, until in sorted(bans.items()) if until > now}
+
+
+def _bans_from(saved: Any, now: float, made: float) -> dict[str, float]:
+    """The bans of a saved entry made [made] seconds before [now], as save -> until on the manager's clock. A list
+    comes from a server from before bans ran out: each of its saves stays out BAN_SECONDS from [now]."""
+    if isinstance(saved, dict):
+        bans = {str(token): now + float(left) - made for token, left in saved.items()}
+    else:
+        bans = {str(token): now + BAN_SECONDS for token in saved or ()}
+    return {token: until for token, until in bans.items() if until > now}
 
 
 class PokeRefused(Exception):
@@ -325,12 +344,16 @@ class Room:
     # Taps not sent yet, by member id in the order they first came: [taps since the last tick, member's total].
     taps: dict[str, list[int]] = field(default_factory=dict)
     host: str | None = None
+    # The save that made the room (None when it had no save, or for a room from before creators were kept). The host
+    # role goes back to it when it comes back, other hosts cannot remove it, and only it bars saves.
+    owner: str | None = None
     public: bool = False
     # The name the host gave the room as typed (kept for masking again when the blocked words change), and as shown.
     raw_name: str = ""
     name: str = ""
-    # saves the host removed; kept with the room's other state once it empties (RoomManager._keep_emptied)
-    banned: set[str] = field(default_factory=set)
+    # Saves the creator removed, each until when it stays out (the manager's clock, BAN_SECONDS after); kept with the
+    # room's other state once it empties (RoomManager._keep_emptied).
+    banned: dict[str, float] = field(default_factory=dict)
     # This cheer round's paid taps by player id (a save that left keeps its taps on the bar), when each save with taps
     # on it left (monotonic clock; gone again when it comes back), and rounds finished.
     cheer: dict[str, int] = field(default_factory=dict)
@@ -355,12 +378,14 @@ class Restore:
     """A room as the last run left it, or as its last member left it; until is on the manager's clock."""
     public: bool
     host: str | None
-    banned: set[str]
+    # Room.banned as it was: save -> until, on the manager's clock.
+    banned: dict[str, float]
     until: float
     name: str = ""
     # How long the entry lasts from when it was made: RESTORE_SECONDS for a room of the last run, EMPTY_SECONDS for
     # a room that emptied.
     keep: float = RESTORE_SECONDS
+    owner: str | None = None
 
 
 class RoomManager:
@@ -388,8 +413,9 @@ class RoomManager:
         self.mask: Callable[[str], str] = lambda text: text
 
     def snapshot(self) -> list[dict]:
-        """What a restart would lose of each room: whether it is listed, the host's save, the removed saves and the
-        room's name. What this run still holds of the last one or of rooms that emptied goes in again with its "age"
+        """What a restart would lose of each room: whether it is listed, the host's save, the creator's save, the
+        removed saves (with the seconds each stays out, counted from when the entry was made) and the room's name.
+        What this run still holds of the last one or of rooms that emptied goes in again with its "age"
         (seconds since it was made) and "keep" (how long it lasts), so the next run lets it run out when this one
         would have: a room nobody came back to, and for a room whose members came back before its host, that host's
         claim to the role and the listing, which then stands in for the save holding the role meanwhile. One entry per
@@ -399,21 +425,24 @@ class RoomManager:
         for room_id, room in list(self.rooms.items()):
             host = room.peers.get(room.host) if room.host else None
             entry = {"room": room_id, "public": room.public, "host": host.token if host else None,
-                     "banned": sorted(room.banned), "name": room.raw_name}
+                     "owner": room.owner, "name": room.raw_name}
             pending = self.restoring.get(room_id)
+            made = 0.0
             if pending is not None and pending.host and pending.until > now:
                 entry["host"] = pending.host
                 entry["public"] = room.public or pending.public
-                entry["age"] = max(0.0, pending.keep - (pending.until - now))
+                entry["age"] = made = max(0.0, pending.keep - (pending.until - now))
                 entry["keep"] = pending.keep
-            if entry["public"] or entry["host"] or entry["banned"] or entry["name"]:
+            entry["banned"] = _bans_left(room.banned, now, made)
+            if entry["public"] or entry["host"] or entry["owner"] or entry["banned"] or entry["name"]:
                 out.append(entry)
         for room_id, pending in list(self.restoring.items()):
             if room_id in self.rooms or pending.until <= now:
                 continue
-            out.append({"room": room_id, "public": pending.public, "host": pending.host,
-                        "banned": sorted(pending.banned), "name": pending.name,
-                        "age": max(0.0, pending.keep - (pending.until - now)), "keep": pending.keep})
+            made = max(0.0, pending.keep - (pending.until - now))
+            out.append({"room": room_id, "public": pending.public, "host": pending.host, "owner": pending.owner,
+                        "banned": _bans_left(pending.banned, now, made), "name": pending.name,
+                        "age": made, "keep": pending.keep})
         return out
 
     def restore(self, rooms: list[dict], age: Callable[[dict], float]) -> None:
@@ -422,27 +451,29 @@ class RoomManager:
         now = self.clock()
         for entry in rooms:
             keep = float(entry.get("keep") or RESTORE_SECONDS)
-            left = keep - age(entry)
+            made = age(entry)
+            left = keep - made
             if left > 0:
                 self.restoring[entry["room"]] = Restore(bool(entry["public"]), entry["host"] or None,
-                                                        set(entry["banned"]), now + left, str(entry.get("name") or ""),
-                                                        keep)
+                                                        _bans_from(entry["banned"], now, made), now + left,
+                                                        str(entry.get("name") or ""), keep, entry.get("owner") or None)
         self._expire_restoring(now)
 
     def _keep_emptied(self, room_id: str, room: Room, last: Peer) -> None:
         """[room] has just lost its last member, [last]: what members coming back would miss of it is kept for
         EMPTY_SECONDS, as for a room of the last run. Its host there is [last] when it held the role, and a listing
-        still waiting for the last run's host goes with it. A room with no name, listing or removed saves is not kept,
-        and nor is anything the last run left of it."""
+        still waiting for the last run's host goes with it. A room with no name, listing, creator or removed saves is
+        not kept, and nor is anything the last run left of it."""
         now = self.clock()
         pending = self.restoring.pop(room_id, None)
         public = room.public or (pending is not None and pending.host is not None and pending.until > now
                                  and pending.public)
-        if not (public or room.raw_name or room.banned):
+        bans = {token: until for token, until in room.banned.items() if until > now}
+        if not (public or room.raw_name or room.owner or bans):
             return
         host = last.token if room.host == last.id else None
-        self.restoring[room_id] = Restore(public, host, set(room.banned), now + EMPTY_SECONDS, room.raw_name,
-                                          EMPTY_SECONDS)
+        self.restoring[room_id] = Restore(public, host, bans, now + EMPTY_SECONDS, room.raw_name, EMPTY_SECONDS,
+                                          room.owner)
         while len(self.restoring) > RESTORE_MAX:
             del self.restoring[next(iter(self.restoring))]
         self._restore_at = min(self._restore_at, now + EMPTY_SECONDS)
@@ -458,29 +489,36 @@ class RoomManager:
              token: str | None = None, may_list: bool = True, seq: int | None = None, only_open: bool = False,
              **profile: str | None) -> Peer:
         """[token]: the joining save's player id, None without a save. [may_list]: whether this joiner may host a
-        listed room, for a room of the last run whose host comes back. [seq]: the joiner's Peer.join_seq, taken when
-        its join came (next_seq); a new one when None. [only_open]: join only a room that has members now, and
-        raise RoomClosed rather than make one."""
+        listed room, for a room of the last run whose host comes back and for the room's creator coming back. [seq]:
+        the joiner's Peer.join_seq, taken when its join came (next_seq); a new one when None. [only_open]: join only a
+        room that has members now, and raise RoomClosed rather than make one."""
         room = self.rooms.get(room_id)
         if room is None and only_open:
             raise RoomClosed(room_id)
-        if self.restoring and (now := self.clock()) >= self._restore_at:
+        now = self.clock()
+        if self.restoring and now >= self._restore_at:
             self._expire_restoring(now)
         pending = self.restoring.get(room_id)
         if room is not None:
-            if token and token in room.banned:
+            if token and room.banned.get(token, 0.0) > now:
                 raise Banned(room_id)
             if room.public and not token:
                 raise NeedSave(room_id)
             if len(room.peers) >= self.max_size:
                 raise RoomFull(room_id)
+            if room.banned:
+                room.banned = {t: until for t, until in room.banned.items() if until > now}
         if room is None:
-            if pending is not None and token and token in pending.banned:
+            if pending is not None and token and pending.banned.get(token, 0.0) > now:
                 raise Banned(room_id)
             room = self.rooms[room_id] = Room(room_id)
             if pending is not None:
-                room.banned |= pending.banned
+                room.banned = {t: until for t, until in pending.banned.items() if until > now}
+                room.owner = pending.owner
                 self.rename(room, pending.name)
+            else:
+                # A new room: the joiner made it.
+                room.owner = token
         peer = Peer(id=secrets.token_hex(4), nick=nick, character=character, ws=ws,
                     token=token, send_timeout=self.send_timeout, room=room_id, **profile)
         peer.on_failure = lambda: self._failed(room_id, peer)
@@ -492,12 +530,31 @@ class RoomManager:
         if room.host is None:
             room.host = peer.id
         if pending is not None and token and token == pending.host:
-            # The host of the last run is back: the role returns to it, and the listing with it.
-            room.host = peer.id
-            if pending.public and may_list:
-                room.public = True
+            # The host of the last run is back: the role returns to it, and the listing with it, unless the room's
+            # creator holds the role.
+            if not self._creator_hosts(room):
+                room.host = peer.id
+                if pending.public and may_list:
+                    room.public = True
             del self.restoring[room_id]
+        if token and token == room.owner and not self._creator_hosts(room) and (may_list or not room.public):
+            # The creator is back: the host role returns to it, unless the room is listed and it may not host a listed
+            # room.
+            room.host = peer.id
         return peer
+
+    @staticmethod
+    def _creator_hosts(room: Room) -> bool:
+        host = room.peers.get(room.host) if room.host else None
+        return room.owner is not None and host is not None and host.token == room.owner
+
+    def bar(self, room: Room, token: str) -> None:
+        """Keeps [token] out of [room] for BAN_SECONDS."""
+        room.banned[token] = self.clock() + BAN_SECONDS
+
+    def bars(self, room: Room, token: str | None) -> bool:
+        """Whether [room] keeps save [token] out now."""
+        return bool(token) and room.banned.get(token, 0.0) > self.clock()
 
     def next_seq(self) -> int:
         """The next Peer.join_seq, shared by room joins and dou dizhu connections."""

@@ -1055,7 +1055,7 @@ class Tables:
         """Whether the room of [table] bans save [token]: it sits down at none of the room's tables, as it may not
         join the room. A hall table bans nobody."""
         room = self.manager.rooms.get(table.room) if table.room is not None else None
-        return room is not None and bool(token) and token in room.banned
+        return room is not None and self.manager.bars(room, token)
 
     def _public_table(self, peer: Peer, table_id: str) -> Table:
         """The public open table [table_id], while it waits with a seat empty, for [peer] to sit down at."""

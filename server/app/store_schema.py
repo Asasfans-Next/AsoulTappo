@@ -216,9 +216,11 @@ CREATE TABLE IF NOT EXISTS room_samples (
   public INTEGER NOT NULL
 );
 -- Rooms as the server left them when it stopped, and rooms that had emptied before and were still kept (see
--- RoomManager.snapshot); read back and emptied at the next start. host: the host's save; banned: JSON list of the
--- saves the host removed; saved: when the entry was made; name: the room's name as typed; keep: seconds the entry
--- lasts from then (NULL for rooms.RESTORE_SECONDS).
+-- RoomManager.snapshot); read back and emptied at the next start. host: the host's save; banned: JSON object of the
+-- saves the creator removed and the seconds each stays out counted from saved (a JSON list from before bans ran out:
+-- each of its saves stays out rooms.BAN_SECONDS from the next start); saved: when the entry was made; name: the room's
+-- name as typed; keep: seconds the entry lasts from then (NULL for rooms.RESTORE_SECONDS); owner: the save that made
+-- the room.
 CREATE TABLE IF NOT EXISTS room_restore (
   room TEXT PRIMARY KEY,
   public INTEGER NOT NULL,
@@ -226,7 +228,8 @@ CREATE TABLE IF NOT EXISTS room_restore (
   banned TEXT NOT NULL,
   saved REAL NOT NULL,
   name TEXT NOT NULL DEFAULT '',
-  keep REAL
+  keep REAL,
+  owner TEXT
 );
 -- Server-wide counts per China day (room joins, pokes, profile views, emotes, duel invites, cheer rounds).
 CREATE TABLE IF NOT EXISTS daily_counts (

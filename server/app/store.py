@@ -212,6 +212,9 @@ class Store(AdminStore, ParkStore, DdzStore, FeedbackStore, PhotoStore, PosterSt
             # room that had emptied before the stop lasts rooms.EMPTY_SECONDS from when it emptied.
             if "keep" not in self._columns("room_restore"):
                 self._db.execute("ALTER TABLE room_restore ADD COLUMN keep REAL")
+            # The save that made each room, which the table left out before.
+            if "owner" not in self._columns("room_restore"):
+                self._db.execute("ALTER TABLE room_restore ADD COLUMN owner TEXT")
             # v1 stored bare card ids in `cards`; items are namespaced (card:<id>)
             if self._db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cards'").fetchone():
                 self._db.execute(

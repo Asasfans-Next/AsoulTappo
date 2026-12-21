@@ -1856,12 +1856,12 @@ def _final(reason: str, message: str) -> dict:
 
 
 async def _kick(room_id: str, target: Peer, ban: bool) -> None:
-    """Tell the member why, then remove it; with [ban] its save stays out until the room closes."""
+    """Tell the member why, then remove it; with [ban] its save stays out for rooms.BAN_SECONDS."""
     room = manager.rooms.get(room_id)
     if room is None:
         return
     if ban and target.token:
-        room.banned.add(target.token)
+        manager.bar(room, target.token)
     try:
         await target.send(_final("kicked", "你已被移出这个房间"), manager.send_timeout)
     except Exception:  # a dead connection is removed all the same
@@ -2214,9 +2214,14 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     if target is None or target.id == peer.id:
                         await err("no_member", "no such member")
                         continue
-                    # The save is barred, so its other connections go too. The host's own save on
-                    # another connection is only removed: barring it would lock the host out.
-                    ban = bool(target.token) and target.token != peer.token
+                    if room.owner and target.token == room.owner and peer.token != room.owner:
+                        await err("room_owner", "不能移出创建房间的人")
+                        continue
+                    # Only the room's creator bars a save, so its other connections go too; a host that took the role
+                    # over only removes the member. The host's own save on another connection is only removed:
+                    # barring it would lock the host out.
+                    ban = (bool(target.token) and target.token != peer.token and room.owner is not None
+                           and peer.token == room.owner)
                     targets = [target] + [p for p in room.peers.values()
                                           if ban and p.token == target.token and p.id != target.id]
                     # Removing a member mid-duel would lose it the duel, which a host could play for.

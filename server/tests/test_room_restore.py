@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 import app.main as main
 from app.game import player_id_for
 from app.main import app, manager
-from app.rooms import RESTORE_SECONDS, Banned, RoomManager
+from app.rooms import BAN_SECONDS, RESTORE_SECONDS, Banned, RoomManager
 from app.store import Store
 
 from test_room_host import Dummy, join, token
@@ -30,15 +30,26 @@ def manager_at(clock):
 
 
 # ------------------------------------------------------------------ manager
-def test_a_snapshot_keeps_the_listing_the_host_save_and_the_removed_saves():
-    m = RoomManager()
+def test_a_snapshot_keeps_the_listing_the_host_and_creator_saves_and_the_removed_saves():
+    clock = [0.0]
+    m = manager_at(clock)
     m.join("x", "a", "c", Dummy(), token="pa")
     m.join("x", "b", "c", Dummy(), token="pb")
     m.rooms["x"].public = True
-    m.rooms["x"].banned.add("pz")
-    # A room whose host has no save and that nobody listed or guarded has nothing to keep.
+    m.bar(m.rooms["x"], "pz")
+    clock[0] = 100.0
+    # A room made without a save, whose host has none and that nobody listed or guarded, has nothing to keep.
     m.join("y", "c", "c", Dummy())
-    assert m.snapshot() == [{"room": "x", "public": True, "host": "pa", "banned": ["pz"], "name": ""}]
+    assert m.snapshot() == [{"room": "x", "public": True, "host": "pa", "owner": "pa",
+                             "banned": {"pz": BAN_SECONDS - 100}, "name": ""}]
+
+
+def test_bans_keep_their_time_across_a_restart_and_older_ones_start_from_it():
+    m = manager_at([0.0])
+    m.restore([{"room": "x", "public": False, "host": "pa", "owner": "pa", "banned": {"pz": 1000.0}, "name": "n"},
+               {"room": "y", "public": False, "host": "pa", "banned": ["pz"], "name": "n"}], lambda entry: 100.0)
+    assert (m.restoring["x"].banned, m.restoring["x"].owner) == ({"pz": 900.0}, "pa")
+    assert (m.restoring["y"].banned, m.restoring["y"].owner) == ({"pz": BAN_SECONDS}, None)
 
 
 def test_the_host_of_the_last_run_takes_its_room_back():
@@ -101,10 +112,10 @@ def test_the_store_hands_the_rooms_back_once():
 
 
 def test_every_part_of_a_snapshot_comes_back_from_the_store():
-    m = RoomManager()
+    m = manager_at([0.0])
     m.join("x", "a", "c", Dummy(), token="pa")
     m.rooms["x"].public = True
-    m.rooms["x"].banned.add("pz")
+    m.bar(m.rooms["x"], "pz")
     m.rename(m.rooms["x"], "自习室")
     s = Store(":memory:")
     s.save_rooms(m.snapshot(), 100.0)
@@ -145,7 +156,8 @@ def test_the_stop_signal_notes_the_rooms_before_the_server_closes_them(monkeypat
     finally:
         signal.signal(signal.SIGTERM, previous)
     assert seen == [signal.SIGTERM, signal.SIGTERM]
-    assert main._stopping_rooms == [{"room": "x", "public": False, "host": "pa", "banned": [], "name": ""}]
+    assert main._stopping_rooms == [{"room": "x", "public": False, "host": "pa", "owner": "pa", "banned": {},
+                                     "name": ""}]
 
 
 def test_a_restarted_room_is_handed_back_to_its_host(monkeypatch):
@@ -182,7 +194,7 @@ def named_public_room(m):
     m.join("x", "a", "c", Dummy(), token="pa")
     m.rename(m.rooms["x"], "夜间自习")
     m.rooms["x"].public = True
-    m.rooms["x"].banned.add("pz")
+    m.bar(m.rooms["x"], "pz")
 
 
 def test_a_room_still_waiting_for_its_host_survives_a_second_restart():
@@ -239,7 +251,7 @@ def test_a_room_whose_members_came_back_first_keeps_the_hosts_claim():
     [entry] = second.snapshot()
     s.save_rooms([entry], 405.0)
     [row] = s.take_rooms()
-    assert (row["host"], row["public"], row["banned"], row["name"]) == ("pa", True, ["pz"], "夜间自习")
+    assert (row["host"], row["public"], row["banned"], row["name"]) == ("pa", True, {"pz": BAN_SECONDS}, "夜间自习")
     # The host's claim runs out when it would have without the restart.
     assert row["saved"] == pytest.approx(100.0)
     s.save_rooms([entry], 405.0)
@@ -255,4 +267,5 @@ def test_a_live_room_without_a_pending_host_is_saved_as_it_is():
     m.restore([{"room": "x", "public": False, "host": None, "banned": ["pz"], "name": "n"}], lambda entry: 100.0)
     m.join("x", "b", "c", Dummy(), token="pb")
     m.rename(m.rooms["x"], "新名")
-    assert m.snapshot() == [{"room": "x", "public": False, "host": "pb", "banned": ["pz"], "name": "新名"}]
+    assert m.snapshot() == [{"room": "x", "public": False, "host": "pb", "owner": None, "banned": {"pz": BAN_SECONDS},
+                             "name": "新名"}]

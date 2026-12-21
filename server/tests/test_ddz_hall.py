@@ -123,7 +123,7 @@ def test_a_room_that_bans_the_save_keeps_its_tables_from_it():
         w = OpenWorld()
         ((x, _),), rtid = await w.opened("x")
         b, sb = w.queuer("b")
-        w.m.rooms["r"].banned.add(w.who["b"])
+        w.m.bar(w.m.rooms["r"], w.who["b"])
         with pytest.raises(Exception) as e:
             await w.t.hall_sit(b, rtid)
         assert e.value.code == "ddz_gone"
@@ -682,7 +682,7 @@ def test_an_empty_seat_is_not_offered_to_a_save_the_room_bans_which_keeps_its_pl
         ((x, _),), rtid = await w.opened("x")
         b, sb = w.queuer("b")
         c, sc = w.queuer("c")
-        w.m.rooms["r"].banned.add(w.who["b"])
+        w.m.bar(w.m.rooms["r"], w.who["b"])
         await w.t.queue(b, BASE)
         w.mono += QUEUE_INTERVAL
         await w.t.queue(c, BASE)
@@ -708,7 +708,7 @@ def test_a_save_the_room_bans_after_its_seat_was_offered_goes_back_to_its_place_
         t = w.t.by_id[rtid]
         assert w.t.by_save[w.who["b"]] is t and sb.of("ddz_invite")[-1]["table"] == rtid
         since = t.seats[1].since
-        w.m.rooms["r"].banned.add(w.who["b"])
+        w.m.bar(w.m.rooms["r"], w.who["b"])
         await w.t.answer(b, rtid, True)
         assert sb.of("ddz_over")[-1] == {"type": "ddz_over", "table": rtid, "reason": "gone"}
         assert w.t.by_save.get(w.who["b"]) is None and all(s.token != w.who["b"] for s in t.seats)
@@ -789,7 +789,7 @@ def test_the_lobby_list_is_sorted_once_per_change_and_its_tag_follows_it(monkeyp
         # A save a room bans: its own list and tag; everyone else's stay as they are.
         everyone = check()
         b, _ = w.queuer("b")
-        w.m.rooms["r"].banned.add(w.who["b"])
+        w.m.bar(w.m.rooms["r"], w.who["b"])
         assert check(w.who["b"]) != everyone and check() == everyone
         await w.t.idle()
 

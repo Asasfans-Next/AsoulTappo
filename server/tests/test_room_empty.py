@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 import app.rooms as rooms
 from app.game import player_id_for
 from app.main import app, manager
-from app.rooms import EMPTY_SECONDS, RESTORE_SECONDS, Banned, RoomManager
+from app.rooms import BAN_SECONDS, EMPTY_SECONDS, RESTORE_SECONDS, Banned, RoomManager
 from app.store import Store
 
 from test_room_host import Dummy, join, token
@@ -32,7 +32,7 @@ def named_room(m, room="x"):
     pb = m.join(room, "b", "c", Dummy(), token="pb")
     m.rename(m.rooms[room], "自习室")
     m.rooms[room].public = True
-    m.rooms[room].banned.add("pz")
+    m.bar(m.rooms[room], "pz")
     return pa, pb
 
 
@@ -45,7 +45,8 @@ def test_a_room_that_empties_keeps_its_name_bans_and_listing_for_its_host():
     m.leave("x", pa.id)
     assert "x" not in m.rooms
     kept = m.restoring["x"]
-    assert (kept.public, kept.host, kept.banned, kept.name) == (True, "pa", {"pz"}, "自习室")
+    assert (kept.public, kept.host, kept.owner, kept.banned, kept.name) == (
+        True, "pa", "pa", {"pz": BAN_SECONDS}, "自习室")
     assert (kept.until, kept.keep) == (EMPTY_SECONDS, EMPTY_SECONDS)
     clock[0] = EMPTY_SECONDS - 1
     with pytest.raises(Banned):
@@ -67,28 +68,40 @@ def test_the_host_kept_is_the_save_holding_the_role_when_the_room_emptied():
     m.leave("x", pa.id)
     m.leave("x", pb.id)
     assert m.restoring["x"].host == "pb"
-    back = m.join("x", "a", "c", Dummy(), token="pa")
-    assert m.rooms["x"].info() == {"host": back.id, "public": False, "name": "自习室"}
     host = m.join("x", "b", "c", Dummy(), token="pb")
     assert m.rooms["x"].info() == {"host": host.id, "public": True, "name": "自习室"}
+    # The room's creator coming back takes the role back; the listing stays.
+    back = m.join("x", "a", "c", Dummy(), token="pa")
+    assert m.rooms["x"].info() == {"host": back.id, "public": True, "name": "自习室"}
+
+
+def test_the_host_kept_does_not_take_the_role_from_the_creator():
+    m = RoomManager()
+    pa, pb = named_room(m)
+    m.leave("x", pa.id)
+    m.leave("x", pb.id)
+    back = m.join("x", "a", "c", Dummy(), token="pa")
+    m.join("x", "b", "c", Dummy(), token="pb")
+    assert m.rooms["x"].info() == {"host": back.id, "public": False, "name": "自习室"}
+    assert "x" not in m.restoring
 
 
 def test_a_room_with_nothing_to_miss_is_not_kept():
     m = RoomManager()
-    pa = m.join("x", "a", "c", Dummy(), token="pa")
-    m.leave("x", pa.id)
+    p = m.join("x", "a", "c", Dummy())
+    m.leave("x", p.id)
     assert m.restoring == {}
-    # Each part alone is enough to keep it.
-    for part in ("name", "public", "banned"):
-        p = m.join(part, "a", "c", Dummy(), token="pa")
+    # Each part alone is enough to keep it: a name, a listing, removed saves or a creator with a save.
+    for part in ("name", "public", "banned", "owner"):
+        p = m.join(part, "a", "c", Dummy(), token="pa" if part == "owner" else None)
         if part == "name":
             m.rename(m.rooms[part], "夜猫")
         elif part == "public":
             m.rooms[part].public = True
-        else:
-            m.rooms[part].banned.add("pz")
+        elif part == "banned":
+            m.bar(m.rooms[part], "pz")
         m.leave(part, p.id)
-    assert list(m.restoring) == ["name", "public", "banned"]
+    assert list(m.restoring) == ["name", "public", "banned", "owner"]
 
 
 def test_a_member_without_a_save_leaves_no_host_to_come_back():
@@ -124,11 +137,12 @@ def test_a_room_that_empties_again_is_kept_from_then():
     m.leave("x", pa.id)
     clock[0] = 100.0
     again = m.join("x", "a", "c", Dummy(), token="pa")
-    m.rooms["x"].banned.add("py")
+    m.bar(m.rooms["x"], "py")
     clock[0] = 200.0
     m.leave("x", again.id)
     kept = m.restoring["x"]
-    assert (kept.until, kept.banned, kept.public, kept.host) == (200.0 + EMPTY_SECONDS, {"pz", "py"}, True, "pa")
+    assert (kept.until, kept.banned, kept.public, kept.host) == (
+        200.0 + EMPTY_SECONDS, {"pz": BAN_SECONDS, "py": 100.0 + BAN_SECONDS}, True, "pa")
 
 
 def test_a_listing_still_waiting_for_the_last_runs_host_goes_to_the_host_when_the_room_empties():

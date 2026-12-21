@@ -61,19 +61,22 @@ class AdminStore(_StoreState):
         with self._lock:
             self._db.execute("DELETE FROM room_restore")
             self._db.executemany(
-                "INSERT INTO room_restore (room, public, host, banned, saved, name, keep) VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO room_restore (room, public, host, banned, saved, name, keep, owner) "
+                "VALUES (?,?,?,?,?,?,?,?)",
                 [(r["room"], int(r["public"]), r["host"], json.dumps(r["banned"]), ts - r.get("age", 0.0), r["name"],
-                  r.get("keep")) for r in rooms])
+                  r.get("keep"), r.get("owner")) for r in rooms])
             self._commit()
 
     def take_rooms(self) -> list[dict[str, Any]]:
-        """The saved rooms, which are removed: each start reads them once. "keep" only for a room saved with one."""
+        """The saved rooms, which are removed: each start reads them once. "keep" and "owner" only for a room saved
+        with one."""
         with self._lock:
             rows = self._db.execute("SELECT * FROM room_restore").fetchall()
             self._db.execute("DELETE FROM room_restore")
             self._commit()
         return [{"room": r["room"], "public": bool(r["public"]), "host": r["host"], "banned": json.loads(r["banned"]),
-                 "saved": r["saved"], "name": r["name"], **({"keep": r["keep"]} if r["keep"] is not None else {})}
+                 "saved": r["saved"], "name": r["name"], **({"keep": r["keep"]} if r["keep"] is not None else {}),
+                 **({"owner": r["owner"]} if r["owner"] is not None else {})}
                 for r in rows]
 
     def add_tap_flags(self, day: str, pid: str, dropped: int = 0, server: int = 0, client: int = 0,

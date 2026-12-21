@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, manager
-from app.rooms import EMPTY_SECONDS, Banned, NeedSave, RoomManager
+from app.rooms import BAN_SECONDS, EMPTY_SECONDS, Banned, NeedSave, RoomManager
 from fixtures import assert_pong
 
 
@@ -164,7 +164,7 @@ def test_members_without_a_save_already_inside_stay_when_the_room_goes_public():
         assert [p.id for p in manager.members("r1")][1] == jb["you"]
 
 
-def test_host_removes_a_member_whose_save_stays_out_until_the_room_is_forgotten(monkeypatch):
+def test_the_creator_removes_a_member_whose_save_stays_out_for_a_day(monkeypatch):
     c = TestClient(app).__enter__()
     with c.websocket_connect("/ws") as a, c.websocket_connect("/ws") as b:
         ja = join(a, nick="a", tok=token("a"))
@@ -189,7 +189,7 @@ def test_host_removes_a_member_whose_save_stays_out_until_the_room_is_forgotten(
             assert join(other, nick="d", tok=token("d"))["type"] == "joined"
             a.receive_json()
 
-    # everyone left: the room is gone, its bans are kept with it (rooms.EMPTY_SECONDS) and then gone too
+    # everyone left: the room is gone, its bans are kept with it (rooms.EMPTY_SECONDS, BAN_SECONDS) and then gone too
     assert "r1" not in manager.rooms
     with c.websocket_connect("/ws") as b:
         refused = join(b, nick="b", tok=token("b"))
@@ -223,7 +223,7 @@ def test_a_member_without_a_save_can_be_removed_but_not_barred():
         a.receive_json()
         a.send_json({"type": "kick", "id": jb["you"]})
         assert b.receive_json()["reason"] == "kicked"
-        assert manager.rooms["r1"].banned == set()
+        assert manager.rooms["r1"].banned == {}
         with c.websocket_connect("/ws") as again:
             assert join(again, nick="b")["type"] == "joined"
 
@@ -231,13 +231,67 @@ def test_a_member_without_a_save_can_be_removed_but_not_barred():
 def test_room_manager_join_checks():
     m = RoomManager()
     m.join("x", "a", "c", Dummy(), token="a")
-    m.rooms["x"].banned.add("b")
+    m.bar(m.rooms["x"], "b")
     with pytest.raises(Banned):
         m.join("x", "b", "c", Dummy(), token="b")
     m.rooms["x"].public = True
     with pytest.raises(NeedSave):
         m.join("x", "n", "c", Dummy())
     assert m.join("x", "d", "c", Dummy(), token="d").token == "d"
+
+
+def test_a_ban_runs_out_while_the_room_stays_open():
+    clock = [0.0]
+    m = RoomManager(clock=lambda: clock[0])
+    m.join("x", "a", "c", Dummy(), token="a")
+    m.bar(m.rooms["x"], "b")
+    clock[0] = BAN_SECONDS - 1
+    with pytest.raises(Banned):
+        m.join("x", "b", "c", Dummy(), token="b")
+    clock[0] = BAN_SECONDS
+    assert m.join("x", "b", "c", Dummy(), token="b").token == "b"
+    assert m.rooms["x"].banned == {}
+
+
+def test_a_host_that_took_the_role_over_only_removes_and_the_creator_takes_it_back():
+    c = TestClient(app).__enter__()
+    with c.websocket_connect("/ws") as a, c.websocket_connect("/ws") as b, c.websocket_connect("/ws") as d:
+        ja = join(a, nick="a", tok=token("a"))
+        jb = join(b, nick="b", tok=token("b"))
+        a.receive_json()  # member_joined b
+        jd = join(d, nick="d", tok=token("d"))
+        a.receive_json()
+        b.receive_json()  # member_joined d
+        a.send_json({"type": "leave"})
+        assert b.receive_json() == {"type": "member_left", "id": ja["you"]}
+        assert b.receive_json() == {"type": "room_info", "host": jb["you"], "public": False, "name": ""}
+        # b took the role over: it removes d, whose save may come straight back.
+        b.send_json({"type": "kick", "id": jd["you"]})
+        assert b.receive_json() == {"type": "member_left", "id": jd["you"]}
+        assert manager.rooms["r1"].banned == {}
+        with c.websocket_connect("/ws") as d2:
+            assert join(d2, nick="d", tok=token("d"))["type"] == "joined"
+            assert b.receive_json()["type"] == "member_joined"
+        assert b.receive_json()["type"] == "member_left"
+        # The creator comes back and the role goes back to it.
+        with c.websocket_connect("/ws") as a2:
+            ja2 = join(a2, nick="a", tok=token("a"))
+            assert ja2["info"] == {"host": ja2["you"], "public": False, "name": ""}
+            assert b.receive_json()["type"] == "member_joined"
+            assert b.receive_json() == {"type": "room_info", "host": ja2["you"], "public": False, "name": ""}
+
+
+def test_nobody_else_removes_the_creator():
+    c = TestClient(app).__enter__()
+    with c.websocket_connect("/ws") as a, c.websocket_connect("/ws") as b:
+        ja = join(a, nick="a", tok=token("a"))
+        jb = join(b, nick="b", tok=token("b"))
+        a.receive_json()
+        # As in a listed room whose creator may not host it: another member holds the role.
+        manager.rooms["r1"].host = jb["you"]
+        b.send_json({"type": "kick", "id": ja["you"]})
+        assert b.receive_json() == {"type": "error", "code": "room_owner", "message": "不能移出创建房间的人"}
+        assert len(manager.members("r1")) == 2
 
 
 def test_messages_of_older_clients_and_servers_keep_their_shape():
