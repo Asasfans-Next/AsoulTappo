@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -99,13 +101,13 @@ def test_activity_resonance_collection_flow(client):
     assert client.post("/api/presence", json={"session": "test-session-0001"}, headers=H).status_code == 200
 
 
-def test_resonance_draw_passes_the_client_version_to_the_pool(client, monkeypatch):
+def test_resonance_draw_uses_the_server_pool(client, monkeypatch):
     seen = []
     real = main.game.manifest.resonance_pool_for
     monkeypatch.setattr(main.game.manifest, "resonance_pool_for", lambda v, now=None: seen.append(v) or real(v, now))
     client.post("/api/resonance/draw", json={}, headers={**H, "X-Client-Version": "1.1.4"})
     client.post("/api/resonance/draw", json={}, headers=H)
-    assert seen == ["1.1.4", ""]
+    assert seen == [None, None]
 
 
 def test_daily_taps_sync_through_activity_presence_and_me(client):
@@ -166,6 +168,9 @@ def test_ws_emotes_need_ownership_and_are_rate_limited(client):
         assert joined["members"][0]["uid"]
         ws.send_json({"type": "emote", "emote": "e.02"})
         assert ws.receive_json()["code"] == "locked"
+        ws.send_json({"type": "emote", "emote": "e.02"})
+        assert ws.receive_json()["code"] == "rate_limited"
+        time.sleep(main.EMOTE_INTERVAL)
         ws.send_json({"type": "emote", "emote": "e.01"})          # starter
         assert ws.receive_json() == {"type": "emote", "id": joined["you"], "emote": "e.01"}
         ws.send_json({"type": "emote", "emote": "e.01"})          # too soon
@@ -251,3 +256,26 @@ def test_a_listed_pack_file_that_is_missing_is_not_kept(monkeypatch):
     monkeypatch.setitem(main.PACK_IDS, "pending.webp", "12345678")
     r = TestClient(main.app).get("/packs/pending.webp?v=12345678")
     assert r.status_code == 404 and r.headers["cache-control"] == "no-store"
+
+
+def test_socket_limits_release_capacity(client, monkeypatch):
+    from starlette.websockets import WebSocketDisconnect
+    monkeypatch.setattr(main, "MAX_CONNECTIONS", 1)
+    with client.websocket_connect("/ws"):
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/ws"):
+                pytest.fail("second connection admitted")
+    with client.websocket_connect("/ws") as ws:
+        monkeypatch.setattr(main, "MAX_ROOMS", 0)
+        ws.send_json({"type": "join", "room": "r", "nick": "a"})
+        assert ws.receive_json()["code"] == "room_full"
+
+
+def test_unknown_saves_do_not_displace_saved_rooms(client):
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "join", "room": "new", "nick": "a", "token": "u" * 32})
+        assert ws.receive_json()["type"] == "joined"
+        ws.send_json({"type": "set_name", "name": "study"})
+        assert ws.receive_json()["type"] == "room_info"
+        assert not main.manager.snapshot()
+    assert "new" not in main.manager.restoring

@@ -512,10 +512,9 @@ class Game:
 
     def resonate(self, token: str, count: int = 1, version: str | None = None,
                  banner_id: str | None = None) -> dict[str, Any]:
-        """[version] is the client's: cards, skins and emotes it cannot show stay out of its pool (see
-        Manifest.resonance_pool_for), and a tier left empty gives its odds to common.
+        """The server sets the active pool. Client compatibility only gates access to a whole banner.
 
-        A drawn card with a holo version the client can show (Manifest.holos_for) is that version at holoChance
+        A drawn card with a holo version is that version at holoChance
         percent: the save gets the holo version and the card. A first holo version pays no shards even when the card
         is a repeat (and the card's count stays). A repeat holo version uses its configured refund when present.
         Such a card whose holo version the save lacks keeps its tier in the roll. It is drawn no more often for it:
@@ -527,7 +526,7 @@ class Game:
         pid = player_id_for(token)
         cfg = self.manifest.resonance
         holo_chance = cfg.get("holoChance") or 0
-        holos = self.manifest.holos_for(version) if holo_chance > 0 else {}
+        holos = self.manifest.holos if holo_chance > 0 else {}
         drops = []
         with self.store.transaction() as st:
             now = self.now()
@@ -536,10 +535,10 @@ class Game:
                 raise GameError("no_banner", "这个卡池已经结束了")
             if banner:
                 rates = banner.tier_rates(cfg["rates"])
-                pool = self.manifest.resonance_pool_for(version, now, tiers=rates)
+                pool = self.manifest.resonance_pool_for(None, now, tiers=rates)
             else:
                 rates = cfg["rates"]
-                pool = self.manifest.resonance_pool_for(version, now)
+                pool = self.manifest.resonance_pool_for(None, now)
             p = st.get_player(pid, now)
             if p["shards"] < cfg["cost"]:
                 raise GameError("no_shards", "碎片不足")
@@ -959,7 +958,11 @@ class Game:
 
     # ------------------------------------------------------------------ status
     def status(self, token: str, *, include_park: bool = True) -> dict[str, Any]:
-        pid = player_id_for(token)
+        # Read one consistent snapshot without queueing again for each of the status queries.
+        with self.store.lock:
+            return self._status(player_id_for(token), include_park)
+
+    def _status(self, pid: str, include_park: bool) -> dict[str, Any]:
         now = self.now()
         day = day_of(now)
         p = self.store.get_player(pid, now)

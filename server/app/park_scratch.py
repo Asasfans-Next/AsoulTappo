@@ -123,10 +123,10 @@ class ParkScratch:
     def _answer(self, token: str, **extra: Any) -> dict[str, Any]:
         return {**self.park._answer(token), **self.state(token), **extra}
 
-    def buy(self, token: str, kind: str, version: str | None = None) -> dict[str, Any]:
+    def buy(self, token: str, kind: str) -> dict[str, Any]:
         """Buys a card of [kind]: its prize is decided now and paid by reveal. A card still to reveal is handed back
         as it is, at no charge, so a save never holds two. A `hidden` card is off sale; one bought before it was
-        hidden is still revealed. Skins the client of [version] cannot show stay out."""
+        hidden is still revealed."""
         card = self._card(kind)
         g = self.park.game
         pid = player_id_for(token)
@@ -135,10 +135,10 @@ class ParkScratch:
             if st.pending_park_scratch(pid) is None:
                 if card.get("hidden"):
                     raise GameError("card_hidden", "这种刮刮乐暂停发售")
-                self._buy(st, pid, kind, card, version, now)
+                self._buy(st, pid, kind, card, now)
         return self._answer(token)
 
-    def _buy(self, st: Store, pid: str, kind: str, card: dict[str, Any], version: str | None, now: float) -> None:
+    def _buy(self, st: Store, pid: str, kind: str, card: dict[str, Any], now: float) -> None:
         cfg = self.cfg
         g = self.park.game
         coins = card["coins"]
@@ -158,7 +158,7 @@ class ParkScratch:
         elif tier == "emote":
             item = self._pick(missing)
         elif tier in ("skin", "big"):
-            pool = self._items(tier, version)
+            pool = self._items(tier, now)
             left = [i for i in pool if i not in owned]
             if left:
                 item = self._pick(left)
@@ -180,13 +180,13 @@ class ParkScratch:
         rng = self.park.game.rng
         return items[min(int(rng.random() * len(items)), len(items) - 1)]
 
-    def _items(self, tier: str, version: str | None) -> list[str]:
-        """Skins a client of [version] can show, or the big hidden cards."""
+    def _items(self, tier: str, now: float) -> list[str]:
+        """Active skins, or the big hidden cards."""
         m = self.park.game.manifest
         if tier == "skin":
-            return [i["id"] for i in m.resonance_pool_for(version, self.park.game.now()).get("skin", [])
+            return [i["id"] for i in m.resonance_pool_for(None, now).get("skin", [])
                     if i["kind"] == "char"]
-        held = banners.held(m.banners, self.park.game.now())
+        held = banners.held(m.banners, now)
         return [f"card:{c['id']}" for c in m.data["cards"] if c.get("tier") == "big" and f"card:{c['id']}" not in held]
 
     def reveal(self, token: str, card_id: int) -> dict[str, Any]:

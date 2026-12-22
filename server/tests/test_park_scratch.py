@@ -311,15 +311,13 @@ def test_an_item_found_before_the_reveal_pays_its_shards(roll_at, tier, shards):
     assert g.collection(TOKEN)["owned"][item] == 1 and news(g) == []
 
 
-def test_skins_a_client_cannot_show_stay_out():
+def test_scratch_includes_all_active_skins():
     later = [i for i in SKINS if i not in OLD_SKINS]
     assert later
     g, ps, _, pid = setup(.426)
     for item in OLD_SKINS:
         g.store.add_item(pid, item, 0)
-    card = ps.buy(TOKEN, "premium", "1.1.0")["card"]
-    assert ps.reveal(TOKEN, card["id"])["prize"]["shards"] == 30000
-    card = ps.buy(TOKEN, "premium", "1.2.1")["card"]
+    card = ps.buy(TOKEN, "premium")["card"]
     assert ps.reveal(TOKEN, card["id"])["prize"]["item"] in later
 
 

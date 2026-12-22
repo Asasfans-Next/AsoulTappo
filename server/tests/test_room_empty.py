@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 import app.rooms as rooms
 from app.game import player_id_for
-from app.main import app, manager
+from app.main import app, game, manager
 from app.rooms import BAN_SECONDS, EMPTY_SECONDS, RESTORE_SECONDS, Banned, RoomManager
 from app.store import Store
 
@@ -91,7 +91,7 @@ def test_a_room_with_nothing_to_miss_is_not_kept():
     p = m.join("x", "a", "c", Dummy())
     m.leave("x", p.id)
     assert m.restoring == {}
-    # Each part alone is enough to keep it: a name, a listing, removed saves or a creator with a save.
+    # Anonymous rooms never consume recovery slots.
     for part in ("name", "public", "banned", "owner"):
         p = m.join(part, "a", "c", Dummy(), token="pa" if part == "owner" else None)
         if part == "name":
@@ -101,7 +101,7 @@ def test_a_room_with_nothing_to_miss_is_not_kept():
         elif part == "banned":
             m.bar(m.rooms[part], "pz")
         m.leave(part, p.id)
-    assert list(m.restoring) == ["name", "public", "banned", "owner"]
+    assert list(m.restoring) == ["owner"]
 
 
 def test_a_member_without_a_save_leaves_no_host_to_come_back():
@@ -109,9 +109,9 @@ def test_a_member_without_a_save_leaves_no_host_to_come_back():
     p = m.join("x", "a", "c", Dummy())
     m.rename(m.rooms["x"], "自习室")
     m.leave("x", p.id)
-    assert m.restoring["x"].host is None
+    assert "x" not in m.restoring
     back = m.join("x", "b", "c", Dummy(), token="pb")
-    assert m.rooms["x"].info() == {"host": back.id, "public": False, "name": "自习室"}
+    assert m.rooms["x"].info() == {"host": back.id, "public": False, "name": ""}
 
 
 def test_a_kept_room_runs_out():
@@ -247,6 +247,7 @@ def test_a_database_from_before_kept_rooms_gets_the_column(tmp_path):
 
 # ------------------------------------------------------------------ server
 def test_members_coming_back_to_an_empty_room_find_its_name_and_host():
+    game.status(token("a"))
     c = TestClient(app).__enter__()
     with c.websocket_connect("/ws") as a:
         join(a, room="r1", nick="a", tok=token("a"))

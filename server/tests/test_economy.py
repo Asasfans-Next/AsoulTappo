@@ -42,21 +42,13 @@ def test_the_client_gets_prices_odds_and_its_input_guard():
                                         "cooldownSec": cfg.tap_cooldown_sec}}
 
 
-def test_an_older_client_sees_the_limited_odds_in_common_as_its_draws_have_them():
-    data, _ = economy.load(economy.EXAMPLE)
-    rates = data["resonance"]["rates"]
+def test_versions_see_the_same_standing_odds():
     client = TestClient(main.app)
+    current = client.get("/api/economy", headers={"X-Client-Version": "2.0.0"}).json()["resonance"]
     for version in ("1.2.3", "1.2.2", ""):
-        headers = {"X-Client-Version": version} if version else {}
-        got = client.get("/api/economy", headers=headers).json()["resonance"]
-        assert "limited" not in got["rates"]
-        assert got["rates"]["common"] == pytest.approx(rates["common"] + rates["limited"])
-        assert {k: v for k, v in got["rates"].items() if k != "common"} == \
-            {k: v for k, v in rates.items() if k not in ("common", "limited")}
-        # and no holo chance: those clients get no holo versions
-        assert "holoChance" not in got
-        assert {k: v for k, v in got.items() if k != "rates"} == \
-            {k: v for k, v in data["resonance"].items() if k not in ("rates", "holoChance", "banners")}
+        got = client.get("/api/economy", headers={"X-Client-Version": version}).json()["resonance"]
+        assert got["rates"] == current["rates"]
+        assert got["holoChance"] == current["holoChance"]
 
 
 def test_anti_cheat_settings_override_the_defaults(tmp_path):

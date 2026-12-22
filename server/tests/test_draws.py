@@ -175,7 +175,7 @@ def test_live_room_emotes_stay_out_of_clients_older_than_1_3_0():
         assert uncommon(version) == every - live and live <= M.held_for(version)
 
 
-def test_an_older_client_never_draws_a_live_room_emote():
+def test_the_same_live_room_emotes_are_available_to_all_versions():
     def draw(version):
         # The uncommon range, with every uncommon emote a 1.2.6 client can show owned.
         g, _ = game(SeqRng(.137, .5))
@@ -184,8 +184,7 @@ def test_an_older_client_never_draws_a_live_room_emote():
             g.store.add_item(pid, item["id"], 0)
         return g.resonate(TOKEN, 1, version)["drops"][0]
 
-    # Nothing is left to find there for 1.2.6: the range lands on common.
-    assert draw("1.2.6")["rarity"] == "common"
+    assert draw("1.2.6") == draw("1.3.0")
     drop = draw("1.3.0")
     assert drop["rarity"] == "uncommon" and drop["new"]
     assert drop["item"].split(":")[1].split(".")[0] in ("jiaran-live", "nailin-live", "beila-live")
@@ -202,9 +201,9 @@ def test_the_limited_tier_sits_just_above_common():
     assert g.resonate(TOKEN, 1, "1.2.4")["drops"][0]["rarity"] == "common"
 
 
-def test_an_older_client_rolling_the_limited_range_gets_common():
+def test_an_older_client_rolling_the_limited_range_gets_limited():
     g, _ = game(SeqRng(.139, .5))
-    assert g.resonate(TOKEN, 1, "1.2.3")["drops"][0]["rarity"] == "common"
+    assert g.resonate(TOKEN, 1, "1.2.3")["drops"][0]["rarity"] == "limited"
 
 
 def test_the_limited_tier_gives_missing_cards_and_closes_once_all_are_owned():
@@ -242,20 +241,14 @@ def test_a_tier_the_economy_has_no_rate_for_stays_out_of_the_pool(tmp_path):
     assert g.resonate(TOKEN, 1, "1.2.4")["drops"][0]["rarity"] == "common"
 
 
-def test_an_older_client_on_skin_pity_gets_a_skin_it_can_show():
+def test_skin_pity_stays_open_until_all_active_skins_are_owned():
     g, _ = game(SeqRng(.5, .99))
     pid = player_id_for(TOKEN)
-    g.store.update_player(pid, skin_pity=199)
-    drop = g.resonate(TOKEN, 1, "1.1.4")["drops"][0]
-    assert drop["rarity"] == "skin" and drop["item"] not in g.manifest.skin_since
-    # Once the older skins are all owned the skin tier is closed to that client and its odds go to common.
     for item in g.manifest.resonance_pool["skin"]:
         if item["id"] not in g.manifest.skin_since:
             g.store.add_item(pid, item["id"], 0)
     g.store.update_player(pid, skin_pity=199)
-    assert g.resonate(TOKEN, 1, "1.1.4")["drops"][0]["rarity"] == "common"
-    g.store.update_player(pid, skin_pity=199)
-    assert g.resonate(TOKEN, 1, "1.2.0-rc.3")["drops"][0]["item"] in g.manifest.skin_since
+    assert g.resonate(TOKEN, 1, "1.1.4")["drops"][0]["item"] in g.manifest.skin_since
 
 
 @pytest.mark.parametrize("rarity,roll", [("legendary", 0), ("skin", .002), ("rare", .055), ("uncommon", .085)])

@@ -125,12 +125,11 @@ def test_the_second_holo_version_in_one_batch_is_a_repeat():
     assert g.store.owned(pid)[HOLO] == 1
 
 
-@pytest.mark.parametrize("version,holo", [("1.2.3", False), ("1.2.2", False), ("", False), ("1.2.4-rc.1", True),
-                                          (NEW, True), ("1.3.0", True)])
-def test_clients_older_than_the_holo_versions_never_get_one(version, holo):
+@pytest.mark.parametrize("version", ["1.2.3", "", NEW, "1.3.0"])
+def test_all_versions_draw_from_the_same_holo_pool(version):
     g, pid = game(100, COMMON, 0, 0)
     drop = g.resonate(TOKEN, 1, version)["drops"][0]
-    assert drop["item"] == CARD and drop.get("holo", False) is holo and (HOLO in g.store.owned(pid)) is holo
+    assert drop["item"] == CARD and drop["holo"] and HOLO in g.store.owned(pid)
 
 
 def test_a_holo_version_is_never_crafted():
@@ -166,7 +165,7 @@ def test_progress_and_totals_count_the_holo_versions():
     assert g.collection_progress(g.store.owned(pid))["cards"] == [1, len(M.cards) + 21]
 
 
-def test_older_clients_are_sent_no_holo_versions_nor_their_chance():
+def test_older_clients_get_the_same_odds_but_hide_unsupported_holos():
     g = Game(Store(":memory:"), M, now=Clock())
     g.status(TOKEN)
     g.store.add_item(player_id_for(TOKEN), HOLO, 0)
@@ -180,7 +179,7 @@ def test_older_clients_are_sent_no_holo_versions_nor_their_chance():
     assert got["holoChance"] == data["resonance"]["holoChance"]
     for version in ("1.2.3", ""):
         headers = {"X-Client-Version": version} if version else {}
-        assert "holoChance" not in client.get("/api/economy", headers=headers).json()["resonance"]
+        assert client.get("/api/economy", headers=headers).json()["resonance"]["holoChance"] == got["holoChance"]
 
 
 @pytest.mark.parametrize("chance", [-1, 101, "10", True])
@@ -221,7 +220,7 @@ def whole_save(*rolls, lacking=(HOLO,), chance=25, banner=None, featured=True, h
     g.status(TOKEN)
     pid = player_id_for(TOKEN)
     running = m.banner("forms", version, clock.t) if banner is not None else None
-    pool = m.resonance_pool_for(version, clock.t, tiers=running.tier_rates(m.resonance["rates"]) if running else ())
+    pool = m.resonance_pool_for(None, clock.t, tiers=running.tier_rates(m.resonance["rates"]) if running else ())
     held = list(running.items) if running and featured else []
     for iid in [i["id"] for items in pool.values() for i in items] + held:
         g.store.add_item(pid, iid, 0)
@@ -308,10 +307,10 @@ def test_without_a_holo_chance_a_missing_holo_version_changes_nothing(chance):
     assert HOLO not in g.store.owned(pid)
 
 
-def test_a_client_that_cannot_show_the_holo_version_draws_as_before():
+def test_an_older_version_uses_the_same_pool_for_repeats():
     g, _, _, _ = whole_save(COMMON, PICK, .99)
     drop = g.resonate(TOKEN, 1, "1.2.3")["drops"][0]
-    assert drop["item"] == picked_from_all(g.manifest.resonance_pool_for("1.2.3", g.now())) and "holo" not in drop
+    assert drop["item"] == picked_from_all(g.manifest.resonance_pool_for(None, g.now())) and "holo" not in drop
 
 
 def test_a_tier_with_a_missing_holo_version_stays_in_the_roll():

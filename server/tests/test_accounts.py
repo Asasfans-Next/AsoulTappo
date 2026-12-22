@@ -337,8 +337,23 @@ def test_lookups_carry_the_shared_key(monkeypatch):
         seen.update(req.header_items())
         return Answer()
 
-    monkeypatch.setattr(accounts_module.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(accounts_module.urllib.request, "getproxies", lambda: {"https": "proxy"})
+    monkeypatch.setattr(accounts_module.urllib.request, "proxy_bypass", lambda host: False)
+    monkeypatch.setattr(accounts_module.urllib.request, "build_opener",
+                        lambda handler: type("Opener", (), {"open": staticmethod(urlopen)})())
     assert http_me("https://main.test/api/auth/me", "t", key="k") == (200, {"user": {"id": "u"}})
     assert seen["X-game-key"] == "k" and seen["Authorization"] == "Bearer t"
     http_me("https://main.test/api/auth/me", "t")
     assert "X-game-key" not in seen
+
+
+@pytest.mark.parametrize("value", ["", "a b", "a\nb", "中文", "\x7f", "\ud800", "x" * 513])
+def test_invalid_credentials_do_not_affect_other_accounts(value):
+    fake = FakeMain()
+    accounts, _ = accounts_with(fake)
+    assert accounts.cached_user(value) is None
+    with pytest.raises(GameError) as exc:
+        accounts.user_for(value)
+    assert exc.value.code == "account_expired"
+    assert fake.calls == 0
+    assert accounts.user_for("tok-alice") == USERS["tok-alice"]

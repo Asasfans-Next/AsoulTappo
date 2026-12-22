@@ -99,8 +99,7 @@ def test_the_name_outlasts_a_restart_and_is_masked_when_it_comes_back():
     m = RoomManager()
     m.join("x", "a", "c", Dummy(), token="pa")
     m.rename(m.rooms["x"], "自习室")
-    # A room with nothing else to keep keeps its name.
-    m.join("y", "b", "c", Dummy())
+    m.join("y", "b", "c", Dummy(), token="pb")
     m.rename(m.rooms["y"], "夜猫")
     saved = m.snapshot()
     assert {e["room"]: e["name"] for e in saved} == {"x": "自习室", "y": "夜猫"}

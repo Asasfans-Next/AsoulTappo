@@ -776,6 +776,9 @@ def test_table_emotes_over_the_socket_are_owned_and_rate_limited(api):
         a.send_json({"type": "ddz_emote", "table": tid, "emote": "not-an-emote"})
         assert receive(a, "error")["code"] == "locked"
         a.send_json({"type": "ddz_emote", "table": tid, "emote": free})
+        assert receive(a, "error")["code"] == "rate_limited"
+        time.sleep(main.EMOTE_INTERVAL)
+        a.send_json({"type": "ddz_emote", "table": tid, "emote": free})
         assert receive(b, "ddz_emote") == {"type": "ddz_emote", "table": tid, "seat": 0, "emote": free}
         a.send_json({"type": "ddz_emote", "table": tid, "emote": free})
         assert receive(a, "error")["code"] == "rate_limited"

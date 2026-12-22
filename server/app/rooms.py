@@ -347,6 +347,7 @@ class Room:
     # The save that made the room (None when it had no save, or for a room from before creators were kept). The host
     # role goes back to it when it comes back, other hosts cannot remove it, and only it bars saves.
     owner: str | None = None
+    recoverable: bool = False
     public: bool = False
     # The name the host gave the room as typed (kept for masking again when the blocked words change), and as shown.
     raw_name: str = ""
@@ -423,6 +424,8 @@ class RoomManager:
         now = self.clock()
         out = []
         for room_id, room in list(self.rooms.items()):
+            if not room.recoverable:
+                continue
             host = room.peers.get(room.host) if room.host else None
             entry = {"room": room_id, "public": room.public, "host": host.token if host else None,
                      "owner": room.owner, "name": room.raw_name}
@@ -464,6 +467,8 @@ class RoomManager:
         EMPTY_SECONDS, as for a room of the last run. Its host there is [last] when it held the role, and a listing
         still waiting for the last run's host goes with it. A room with no name, listing, creator or removed saves is
         not kept, and nor is anything the last run left of it."""
+        if not room.recoverable:
+            return
         now = self.clock()
         pending = self.restoring.pop(room_id, None)
         public = room.public or (pending is not None and pending.host is not None and pending.until > now
@@ -487,7 +492,7 @@ class RoomManager:
 
     def join(self, room_id: str, nick: str, character: str, ws: Sender,
              token: str | None = None, may_list: bool = True, seq: int | None = None, only_open: bool = False,
-             **profile: str | None) -> Peer:
+             can_restore: bool | None = None, **profile: str | None) -> Peer:
         """[token]: the joining save's player id, None without a save. [may_list]: whether this joiner may host a
         listed room, for a room of the last run whose host comes back and for the room's creator coming back. [seq]:
         the joiner's Peer.join_seq, taken when its join came (next_seq); a new one when None. [only_open]: join only a
@@ -512,6 +517,8 @@ class RoomManager:
             if pending is not None and token and pending.banned.get(token, 0.0) > now:
                 raise Banned(room_id)
             room = self.rooms[room_id] = Room(room_id)
+            # Only a known creator or a previously saved room can occupy a recovery slot.
+            room.recoverable = pending is not None or (bool(token) if can_restore is None else can_restore)
             if pending is not None:
                 room.banned = {t: until for t, until in pending.banned.items() if until > now}
                 room.owner = pending.owner

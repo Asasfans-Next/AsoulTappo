@@ -12,6 +12,7 @@ import secrets
 import signal
 import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager, suppress
 from datetime import date
 from pathlib import Path
@@ -81,6 +82,7 @@ _account_slots = asyncio.Semaphore(8)
 _lottery_slots = asyncio.Semaphore(2)
 _ticket_slots = asyncio.Semaphore(2)
 _history_slots = asyncio.Semaphore(4)
+_presence_slots = asyncio.Semaphore(8)
 _Result = TypeVar("_Result")
 
 
@@ -349,7 +351,7 @@ manager.mask = lambda text: blocklist.mask(text)
 # MAIN_API_URL: the main site's API (official server: https://len5010.top/dynamics/api). Unset on
 # self-hosted servers, which then offer guest saves only.
 MAIN_API_URL = os.environ.get("MAIN_API_URL", "").strip().rstrip("/")
-accounts = (MainAccounts(MAIN_API_URL, functools.partial(http_me, key=os.environ.get("ASOULTAPPO_ADMIN_KEY", "")))
+accounts = (MainAccounts(MAIN_API_URL, functools.partial(http_me, key=os.environ.get("GAME_LOOKUP_KEY", "")))
             if MAIN_API_URL else None)
 # The panel's update check reads the official release list even on self-hosted servers.
 OFFICIAL_MAIN_API = "https://len5010.top/dynamics/api"
@@ -747,8 +749,8 @@ def api_economy(x_client_version: str = Header(default="")) -> dict:
     that client's draws have them."""
     now = game.now()
     return economy_file.client_view(
-        manifest.economy, game.cfg, manifest.resonance_pool_for(x_client_version, now),
-        holo=bool(manifest.holos_for(x_client_version)),
+        manifest.economy, game.cfg, manifest.resonance_pool_for(None, now),
+        holo=bool(manifest.holos),
         banners=[b.view() for b in manifest.banners_for(x_client_version, now)],
         held=sorted(banner_file.held(manifest.banners, now)))
 
@@ -806,7 +808,13 @@ async def api_activity(body: ActivityBody, request: Request, who: PlayerId = Dep
     return out
 
 
-@app.post("/api/presence")
+async def _presence_slot():
+    # Queue heartbeats before the synchronous player dependency as well as the store work.
+    async with _presence_slots:
+        yield
+
+
+@app.post("/api/presence", dependencies=[Depends(_presence_slot)])
 def api_presence(body: PresenceBody, who: PlayerId = Depends(player)) -> dict:
     return _guard(game.presence, who, body.session, tickets, body.tickets)
 
@@ -929,9 +937,8 @@ def api_park_scratch_state(who: PlayerId = Depends(player)) -> dict:
 
 
 @app.post("/api/park/scratch")
-def api_park_scratch_buy(body: ParkScratchBody, who: PlayerId = Depends(player),
-                         x_client_version: str = Header(default="")) -> dict:
-    return _guard(park_scratch.buy, who, body.kind, x_client_version)
+def api_park_scratch_buy(body: ParkScratchBody, who: PlayerId = Depends(player)) -> dict:
+    return _guard(park_scratch.buy, who, body.kind)
 
 
 @app.get("/api/park/scratch/history")
@@ -1909,9 +1916,38 @@ async def _resolve_room_identity(token: str | None, account_token: str | None) -
     return await run_in_threadpool(_room_identity, token, account_token)
 
 
+MAX_CONNECTIONS = 4096
+MAX_ROOMS = 2048
+_ws_count = 0
+
+
+def _allow_message(times: deque[float], limit: int, seconds: float) -> bool:
+    now = time.monotonic()
+    while times and times[0] <= now - seconds:
+        times.popleft()
+    if len(times) >= limit:
+        return False
+    times.append(now)
+    return True
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
+    global _ws_count
+    if _ws_count >= MAX_CONNECTIONS:
+        await ws.close(code=1013)
+        return
+    _ws_count += 1
+    try:
+        await _serve_socket(ws)
+    finally:
+        _ws_count -= 1
+
+
+async def _serve_socket(ws: WebSocket) -> None:
     await ws.accept()
+    changes: deque[float] = deque()
+    joins: deque[float] = deque()
     room_id: str | None = None
     peer: Peer | None = None
     # Clients from 1.1.3 on name their version in the address (`/ws?v=1.1.3`).
@@ -1959,6 +1995,15 @@ async def ws_endpoint(ws: WebSocket) -> None:
             except ValidationError:
                 await err("bad_message", "invalid message")
                 continue
+
+            if isinstance(msg, (JoinMsg, DdzHelloMsg, LeaveMsg)):
+                if not _allow_message(joins, 10, 5):
+                    await ws.close(code=1013)
+                    break
+            elif isinstance(msg, (StateMsg, SetNameMsg, SetPublicMsg)):
+                if not _allow_message(changes, 10, 1):
+                    await err("rate_limited")
+                    continue
 
             if isinstance(msg, PingMsg):  # keepalive, allowed before join
                 await send(PongMsg(serverMs=server_ms()).model_dump())
@@ -2034,11 +2079,12 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 if peer is not None:
                     await err("already_joined")
                     continue
-                who, signed_in = await _resolve_room_identity(msg.token, msg.accountToken)
-                profile = await run_in_threadpool(game.profile_for, who, msg.room)
                 if notice.outdated(client_version):
                     await send(_final("client_outdated", OUTDATED_MESSAGE))
                     continue
+                who, signed_in = await _resolve_room_identity(msg.token, msg.accountToken)
+                profile = await run_in_threadpool(game.profile_for, who, msg.room)
+                can_restore = signed_in or bool(who and await run_in_threadpool(game.store.has_player, who))
                 plate = await run_in_threadpool(game.room_plate, who, msg.plate)
                 character = msg.character
                 # A skin the save does not own shows its member instead; the join itself goes through.
@@ -2046,11 +2092,14 @@ async def ws_endpoint(ws: WebSocket) -> None:
                         and not await run_in_threadpool(game.owns_character, who, character)):
                     character = game.base_character(character)
                 prior = manager.rooms.get(msg.room)
+                if prior is None and len(manager.rooms) >= MAX_ROOMS:
+                    await err("room_full")
+                    continue
                 prior_info = prior.info() if prior is not None else None
                 try:
                     peer = manager.join(msg.room, blocklist.mask(msg.nick), character, ws, token=who, plate=plate,
-                                        may_list=not accounts or signed_in, seq=seq, only_open=msg.onlyOpen,
-                                        **profile)
+                                        may_list=not accounts or signed_in, can_restore=can_restore, seq=seq,
+                                        only_open=msg.onlyOpen, **profile)
                     raw_nicks[peer.id] = peer.raw_nick = msg.nick
                 except RoomFull:
                     await err("room_full", "room is full (max 20)")
@@ -2175,12 +2224,12 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 if now - peer.last_emote < EMOTE_INTERVAL:
                     await err("rate_limited", "too many emotes")
                     continue
+                peer.last_emote = now
                 if msg.emote not in peer.emotes:
                     if not await run_in_threadpool(game.owns_emote, peer.token, msg.emote):
                         await err("locked", "emote not owned")
                         continue
                     peer.emotes.add(msg.emote)
-                peer.last_emote = now
                 game.tracker.count("emote")
                 await manager.broadcast(room_id, EmoteBroadcast(
                     id=peer.id, emote=msg.emote).model_dump())
@@ -2253,6 +2302,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 if now - peer.last_emote < EMOTE_INTERVAL:
                     await err("rate_limited", "too many emotes")
                     continue
+                peer.last_emote = now
                 if msg.emote not in peer.emotes:
                     if not await run_in_threadpool(game.owns_emote, peer.token, msg.emote):
                         await err("locked", "emote not owned")
@@ -2263,7 +2313,6 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 except GameError as e:
                     await err(e.code, "")
                     continue
-                peer.last_emote = now
                 game.tracker.count("emote")
             elif isinstance(msg, DdzCounterMsg):
                 try:
@@ -2337,7 +2386,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     peer.character = msg.character
                 if msg.status is not None:
                     peer.status = room_status(msg.status)
-                if msg.nick is not None:
+                if msg.nick is not None and msg.nick != peer.raw_nick:
                     raw_nicks[peer.id] = peer.raw_nick = msg.nick
                     peer.nick = blocklist.mask(msg.nick)
                     await run_in_threadpool(game.note_room_nick, peer.token, msg.nick)

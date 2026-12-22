@@ -31,62 +31,42 @@ IDLE_LIMIT = 8
 
 Fetch = Callable[[str, str], tuple[int, dict[str, Any] | None]]
 
-_DEFAULT_URLOPEN = urllib.request.urlopen
 _idle: deque[tuple[tuple[str, str], http.client.HTTPConnection]] = deque()
 _pool_lock = threading.Lock()
 
 
+def _valid_token(token: str) -> bool:
+    return 0 < len(token) <= 512 and token.isascii() and token.isprintable() and " " not in token
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _urllib_me(url: str, headers: dict[str, str]) -> tuple[int, dict[str, Any] | None]:
+    # Keep system proxy handling, but never send credentials to a redirect target.
+    opener = urllib.request.build_opener(_NoRedirect)
     req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as res:
+        with opener.open(req, timeout=HTTP_TIMEOUT) as res:
             return res.status, json.loads(res.read())
     except urllib.error.HTTPError as e:
-        return e.code, None
-
-
-# The handlers of the opener urlopen builds for itself (and keeps in urllib.request._opener after its first call).
-_PLAIN_HANDLERS = tuple(type(h) for h in urllib.request.build_opener().handlers)
-
-
-def _proxied(req: urllib.request.Request, proxies: dict[str, str]) -> bool:
-    """Whether urllib sends [req] through one of [proxies]: there is one for its scheme and its host is not left out
-    (NO_PROXY, or the system's exceptions), as urllib.request.ProxyHandler decides."""
-    return bool(proxies.get(req.type)) and not urllib.request.proxy_bypass(req.host)
-
-
-def _opener_does_more(req: urllib.request.Request) -> bool:
-    """Whether the opener urlopen uses does more for [req] than connect to its host: one installed with install_opener
-    that has a handler of its own, or one whose proxies take [req] (urlopen's own has the proxies of its first
-    call)."""
-    opener = getattr(urllib.request, "_opener", None)
-    if opener is None:
-        return False
-    return any(type(h) not in _PLAIN_HANDLERS
-               or (isinstance(h, urllib.request.ProxyHandler) and _proxied(req, h.proxies)) for h in opener.handlers)
-
-
-def _needs_urllib(url: str) -> bool:
-    """Whether a request to [url] has to go through urllib.request.urlopen rather than a kept connection to its host:
-    urlopen was replaced, its opener does more (_opener_does_more), or a proxy takes the request (HTTPS_PROXY and the
-    like, or the system's), so the host may not be reachable but through the proxy."""
-    req = urllib.request.Request(url)
-    if urllib.request.urlopen is not _DEFAULT_URLOPEN or _opener_does_more(req):
-        return True
-    return _proxied(req, urllib.request.getproxies())
+        with e:
+            return e.code, None
 
 
 def http_me(url: str, token: str, key: str = "") -> tuple[int, dict[str, Any] | None]:
-    """GET <main>/auth/me with the token; returns (status, json). [key]: the admin key this server shares with the
+    """GET <main>/auth/me with the token; returns (status, json). [key]: the lookup key this server shares with the
     main site, sent as X-Game-Key so the main site does not count these lookups against one address's rate limit.
     A direct request reuses a connection kept from the last one to the same host (up to IDLE_LIMIT are kept)."""
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": "AsoulTappoServer"}
     if key:
         headers["X-Game-Key"] = key
-    if _needs_urllib(url):
+    parts = urlsplit(url)
+    if urllib.request.getproxies().get(parts.scheme) and not urllib.request.proxy_bypass(parts.netloc):
         return _urllib_me(url, headers)
 
-    parts = urlsplit(url)
     origin = (parts.scheme, parts.netloc)
     path = urlunsplit(("", "", parts.path or "/", parts.query, ""))
     connect = {"http": http.client.HTTPConnection, "https": http.client.HTTPSConnection}[parts.scheme]
@@ -100,7 +80,6 @@ def http_me(url: str, token: str, key: str = "") -> tuple[int, dict[str, Any] | 
             conn.request("GET", path, headers=headers)
             with conn.getresponse() as res:
                 status = res.status
-                redirect = status in (301, 302, 303, 307, 308) and res.getheader("Location")
                 body = res.read()
         except (OSError, http.client.HTTPException) as exc:
             conn.close()
@@ -109,6 +88,9 @@ def http_me(url: str, token: str, key: str = "") -> tuple[int, dict[str, Any] | 
             # The upstream can close an idle socket before its next request.
             entry = None
             conn = connect(parts.netloc, timeout=HTTP_TIMEOUT)
+        except Exception:
+            conn.close()
+            raise
         else:
             break
     if conn.sock is not None:
@@ -116,8 +98,6 @@ def http_me(url: str, token: str, key: str = "") -> tuple[int, dict[str, Any] | 
             if len(_idle) >= IDLE_LIMIT:
                 _idle.popleft()[1].close()
             _idle.append((origin, conn))
-    if redirect:
-        return _urllib_me(url, headers)
     return status, json.loads(body) if 200 <= status < 300 else None
 
 
@@ -141,7 +121,7 @@ class MainAccounts:
 
     def cached_user(self, token: str) -> dict[str, Any] | None:
         """A fresh answer can be used without waiting for an upstream lookup slot."""
-        if not token or len(token) > 512:
+        if not _valid_token(token):
             return None
         key = hashlib.sha256(token.encode()).hexdigest()
         with self._lock:
@@ -149,7 +129,7 @@ class MainAccounts:
             return hit[1] if hit and self.now() < hit[2] else None
 
     def user_for(self, token: str) -> dict[str, Any]:
-        if not token or len(token) > 512:
+        if not _valid_token(token):
             raise GameError("account_expired", "请重新登录主站账号")
         key = hashlib.sha256(token.encode()).hexdigest()
         with self._lock:

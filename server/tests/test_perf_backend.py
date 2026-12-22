@@ -380,7 +380,7 @@ def test_same_token_accounts_share_the_first_success_or_failure(monkeypatch, ava
 class Upstream:
     """A local HTTP server answering every GET with a user; [close_after] answers close their connection."""
 
-    def __init__(self, close_after=(), user="local"):
+    def __init__(self, close_after=(), user="local", redirect=False):
         self.sockets = []
         self.requests = []
         upstream = self
@@ -392,7 +392,9 @@ class Upstream:
                 upstream.sockets.append(self.connection)
                 upstream.requests.append((self.path, self.headers["Authorization"], self.headers["X-Game-Key"]))
                 body = json.dumps({"user": {"id": user}}).encode()
-                self.send_response(200)
+                self.send_response(302 if redirect else 200)
+                if redirect:
+                    self.send_header("Location", "/elsewhere")
                 self.send_header("Content-Length", str(len(body)))
                 if len(upstream.requests) in close_after:
                     self.send_header("Connection", "close")
@@ -460,7 +462,7 @@ def test_account_http_keeps_its_connections_after_urlopen_made_its_own_opener(mo
         assert up.sockets[0] is up.sockets[1]
 
 
-def test_account_http_uses_an_installed_opener(monkeypatch):
+def test_account_http_ignores_global_redirect_policy(monkeypatch):
     without_proxies(monkeypatch)
     seen = []
 
@@ -473,7 +475,21 @@ def test_account_http_uses_an_installed_opener(monkeypatch):
     with Upstream() as up:
         url = f"http://127.0.0.1:{up.port}/api/auth/me"
         assert http_me(url, "token") == (200, {"user": {"id": "local"}})
-    assert seen == [url]
+    assert seen == []
+
+
+@pytest.mark.parametrize("proxy", [False, True])
+def test_lookup_does_not_follow_redirects(monkeypatch, proxy):
+    clear_proxy_env(monkeypatch)
+    with Upstream(redirect=True) as up:
+        url = f"http://127.0.0.1:{up.port}/auth/me"
+        if proxy:
+            monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{up.port}")
+            url = "http://main.invalid/auth/me"
+        else:
+            without_proxies(monkeypatch)
+        assert http_me(url, "token", "key") == (302, None)
+        assert len(up.requests) == 1
 
 
 # ------------------------------------------------------------------ requests waiting on the event loop
