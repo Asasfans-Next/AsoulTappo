@@ -155,6 +155,8 @@ server.env
 # server runtime data (sqlite)
 /server/data/
 *.db
+*.db-shm
+*.db-wal
 
 # Live economy (prices, odds, anti-cheat thresholds): private, see server/app/economy.py
 server/config/
