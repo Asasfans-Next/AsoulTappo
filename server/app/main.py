@@ -49,7 +49,7 @@ from .models import (
     DdzAgainMsg, DdzAnswerMsg, DdzAutoMsg, DdzBidMsg, DdzCallMsg, DdzInviteMsg, DdzLeaveMsg, DdzOpenMsg, DdzPlayMsg,
     DdzCounterMsg, DdzEmoteMsg, DdzHelloMsg, DdzQueueMsg, DdzSitMsg, DdzWatchMsg,
     DndMsg, DuelAnswerMsg, DuelInviteMsg, DuelThrowMsg, EmoteBroadcast, EmoteMsg, ErrorMsg, JoinedMsg, JoinMsg,
-    KickMsg, LeaveMsg, Member, MemberJoinedMsg, MotionMsg, PoseMsg, MotionSubscribeMsg, PingMsg, PokeMsg, DrinkMsg, PongMsg, ProfileMsg,
+    KickMsg, LeaveMsg, Member, MemberJoinedMsg, MotionMsg, MovesMsg, PoseMsg, MotionSubscribeMsg, PingMsg, PokeMsg, DrinkMsg, PongMsg, ProfileMsg,
     ListenJoinMsg, ListenLeaveMsg, ListenRequestMsg, ListenWithdrawMsg,
     ProfileReply, RoomInfo, RoomInfoMsg, ScratchBroadcast, SetPublicMsg, SetNameMsg, StateBroadcast, StateMsg, TapMsg, parse_client_text,
 )
@@ -1931,6 +1931,19 @@ def _allow_message(times: deque[float], limit: int, seconds: float) -> bool:
     return True
 
 
+def _spend_taps(peer: Peer, asked: int) -> int:
+    """How many of [asked] taps the room hears of, counted onto the member's total. Token bucket: an auto-clicker or
+    forged client can't inflate room totals or flood the room faster than a human tapping rate."""
+    now = time.monotonic()
+    elapsed = now - peer.tap_at if peer.tap_at else TAP_BURST / TAP_RATE
+    peer.tap_budget = min(peer.tap_budget + elapsed * TAP_RATE, TAP_BURST)
+    peer.tap_at = now
+    count = min(asked, int(peer.tap_budget))
+    peer.tap_budget -= count
+    peer.taps += count
+    return count
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
     global _ws_count
@@ -2165,7 +2178,7 @@ async def _serve_socket(ws: WebSocket) -> None:
                 await err("not_joined", "join a room first")
                 continue
 
-            if isinstance(msg, (TapMsg, MotionMsg, PoseMsg)):
+            if isinstance(msg, (TapMsg, MotionMsg, PoseMsg, MovesMsg)):
                 # A save whose input counts as automatic keeps its seat, but the room sees none of its input.
                 await manager.hide(room_id, peer, game.auto_input(peer.token))
 
@@ -2173,21 +2186,11 @@ async def _serve_socket(ws: WebSocket) -> None:
                 await _leave(room_id, peer)
                 room_id, peer = None, None
             elif isinstance(msg, TapMsg):
-                if peer.hidden:
-                    continue
-                # Token bucket: an auto-clicker or forged client can't inflate room totals
-                # or flood the room faster than a human tapping rate.
-                now = time.monotonic()
-                elapsed = now - peer.tap_at if peer.tap_at else TAP_BURST / TAP_RATE
-                peer.tap_budget = min(peer.tap_budget + elapsed * TAP_RATE, TAP_BURST)
-                peer.tap_at = now
-                count = min(msg.count, int(peer.tap_budget))
-                if count <= 0:
-                    continue
-                peer.tap_budget -= count
-                peer.taps += count
-                # Goes out with the room's next tick, added up with the member's other taps in it.
-                manager.tap(room_id, peer, count)
+                if not peer.hidden:
+                    # Goes out with the room's next tick, added up with the member's other taps in it.
+                    manager.tap(room_id, peer, _spend_taps(peer, msg.count))
+            elif isinstance(msg, MovesMsg):
+                manager.moves(room_id, peer, msg.poses, 0 if peer.hidden else _spend_taps(peer, msg.taps))
             elif isinstance(msg, MotionMsg):
                 await manager.motion(room_id, peer, msg.model_dump(exclude={"type"}))
             elif isinstance(msg, PoseMsg):

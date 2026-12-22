@@ -1,5 +1,5 @@
-"""In-memory rooms with ordered writers, motion subscriptions and one 100ms tick per room for edges, positions and
-taps."""
+"""In-memory rooms with ordered writers, motion subscriptions, one 250ms tick per room for timed moves and one 100ms
+tick for the edges, positions and taps that older versions read."""
 from __future__ import annotations
 
 import asyncio
@@ -22,10 +22,16 @@ _POSITION_BATCHES = ("motion_batch", "motion_delta")
 _ORDERED_BATCHES = {"motion_edges": "edges", "room_tick": "motions"}
 # Motion formats: 1 full poses; 2 packed deltas for subscribed members, one message per button edge;
 # 3 as 2 with the edges and positions of a room tick gathered into one ordered message per receiver (`motion_edges`);
-# 4 as 3 with the tick's taps in that message too (`room_tick`), instead of one `tap` message per member.
-MOTION_VERSION = 4
+# 4 as 3 with the tick's taps in that message too (`room_tick`), instead of one `tap` message per member;
+# 5 timed moves both ways: a client sends the poses and taps of 250ms in one `moves`, each pose with its time, and the
+# room sends what its members did within 250ms in one `room_moves`, which the client plays at those times.
+MOTION_VERSION = 5
+# How long a room gathers moves for version 5; clients gather theirs as long (MOVES_MS in client/src/net/protocol.ts).
+MOVES_INTERVAL = 0.25
 # Edges kept per member within one tick; earlier ones are dropped, the latest pose always goes out.
 MAX_EDGES_PER_BATCH = 6
+# Poses in one `moves` message at most, and kept per member within one version 5 tick.
+MAX_MOVES = 24
 # Room messages beyond the 1.1 set, listed in `joined` for clients that announce a motion version.
 # "drink": members tell the room they drank water; "name": the host names the room.
 FEATURES = ("poke", "profile", "cheer", "status", "drink", "name")
@@ -92,6 +98,10 @@ RESTING = {"dx": 0.0, "dy": 0.0, "keyDown": False, "left": False, "right": False
 def pack_motion(pose: dict) -> dict[str, int]:
     return {"x": math.floor(pose["dx"] * 4 + .5), "y": math.floor(pose["dy"] * 4 + .5),
             "b": int(pose["keyDown"]) | int(pose["left"]) << 1 | int(pose["right"]) << 2}
+
+
+def unpack_pose(x: int, y: int, b: int) -> dict:
+    return {"dx": x / 4, "dy": y / 4, "keyDown": bool(b & 1), "left": bool(b & 2), "right": bool(b & 4)}
 
 
 class _Broadcast(dict):
@@ -209,6 +219,11 @@ class Peer:
     join_seq: int = 0
     motion_ids: set[str] = field(default_factory=set)
     sent_motion: dict[str, dict[str, int]] = field(default_factory=dict)
+    # The last pose relayed to the members below version 5, and timed poses still to be relayed to them: (loop time,
+    # pose), oldest first (RoomManager._relay_due).
+    relayed: dict | None = None
+    relay: deque = field(default_factory=deque)
+    relay_timer: asyncio.TimerHandle | None = None
     active: bool = True
     outbox: deque = field(default_factory=deque)
     ready: asyncio.Event = field(default_factory=asyncio.Event)
@@ -312,6 +327,11 @@ class _Motion:
     pose: dict
     packed: dict[str, int] | None = None
 
+    def pack(self) -> dict[str, int]:
+        if self.packed is None:
+            self.packed = pack_motion(self.pose)
+        return self.packed
+
     def for_peer(self, receiver: Peer) -> dict | None:
         """What [receiver] gets of it: the full pose (motion version 1), or the packed fields that changed since it
         last got this member's, for a member it subscribed to; None for nothing."""
@@ -322,12 +342,19 @@ class _Motion:
             return {"id": sender, **self.pose}
         if sender not in receiver.motion_ids:
             return None
-        if self.packed is None:
-            self.packed = pack_motion(self.pose)
+        packed = self.pack()
         previous = receiver.sent_motion.get(sender, {})
-        delta = {key: value for key, value in self.packed.items() if previous.get(key) != value}
-        receiver.sent_motion[sender] = self.packed
+        delta = {key: value for key, value in packed.items() if previous.get(key) != value}
+        receiver.sent_motion[sender] = packed
         return {"id": sender, **delta} if delta else None
+
+
+@dataclass(slots=True)
+class _Moves:
+    """What a member did within a room tick of version 5: poses as [ms since the tick began, x, y, b], and taps."""
+    poses: list[list[int]] = field(default_factory=list)
+    taps: int = 0
+    total: int = 0
 
 
 @dataclass
@@ -343,6 +370,10 @@ class Room:
     edges: list[_Motion] = field(default_factory=list)
     # Taps not sent yet, by member id in the order they first came: [taps since the last tick, member's total].
     taps: dict[str, list[int]] = field(default_factory=dict)
+    # The version 5 tick under way: moves by member id, the loop time it began, and its timer (RoomManager._flush_moves).
+    moves: dict[str, _Moves] = field(default_factory=dict)
+    moves_since: float = 0.0
+    moves_timer: asyncio.TimerHandle | None = None
     host: str | None = None
     # The save that made the room (None when it had no save, or for a room from before creators were kept). The host
     # role goes back to it when it comes back, other hosts cannot remove it, and only it bars saves.
@@ -389,13 +420,20 @@ class Restore:
     owner: str | None = None
 
 
+def _has_older(room: Room) -> bool:
+    """Whether anyone in [room] reads a motion format below 5."""
+    return any(p.motion_version < 5 for p in room.peers.values())
+
+
 class RoomManager:
     def __init__(self, max_size: int = MAX_ROOM_SIZE, send_timeout: float = 2.0, motion_interval: float = 0.1,
-                 cheer_interval: float = CHEER_SEND_INTERVAL, clock: Callable[[], float] = time.monotonic) -> None:
+                 moves_interval: float = MOVES_INTERVAL, cheer_interval: float = CHEER_SEND_INTERVAL,
+                 clock: Callable[[], float] = time.monotonic) -> None:
         self.max_size = max_size
         self.send_timeout = send_timeout
-        # The room tick: how long edges, positions and taps wait to go out together.
+        # The room tick: how long edges, positions and taps wait to go out together, below version 5 and from it.
         self.motion_interval = motion_interval
+        self.moves_interval = moves_interval
         self.cheer_interval = cheer_interval
         self.clock = clock
         self._joins = 0
@@ -615,11 +653,14 @@ class RoomManager:
         room.motions.pop(peer_id, None)
         room.edges = [edge for edge in room.edges if edge.sender != peer_id]
         room.taps.pop(peer_id, None)
+        room.moves.pop(peer_id, None)
+        if peer.relay_timer:
+            peer.relay_timer.cancel()
         for other in room.peers.values():
             other.motion_ids.discard(peer_id)
             other.sent_motion.pop(peer_id, None)
         if not room.peers:
-            for timer in (room.motion_timer, room.cheer_timer):
+            for timer in (room.motion_timer, room.moves_timer, room.cheer_timer):
                 if timer:
                     timer.cancel()
             del self.rooms[room_id]
@@ -674,6 +715,7 @@ class RoomManager:
         if hidden == peer.hidden:
             return
         if hidden:
+            peer.relay.clear()
             held = peer.motion
             if held is not None and held != RESTING:
                 await self.motion(room_id, peer, dict(RESTING))
@@ -688,9 +730,49 @@ class RoomManager:
             peer.unseen = pose
             return
         room = self.rooms[room_id]
-        previous = peer.motion
         peer.motion = pose
         motion = _Motion(peer.id, pose)
+        packed = motion.pack()
+        self._hold_moves(room, peer, [(0, packed["x"], packed["y"], packed["b"])])
+        self._relay(room, peer, motion)
+
+    def moves(self, room_id: str, peer: Peer, poses: list[tuple[int, int, int, int]], taps: int) -> None:
+        """What a version 5 member did since its last message: [poses] as (ms since the first of it, x, y, b) and
+        [taps] (its Peer.taps already counts them)."""
+        room = self.rooms[room_id]
+        if poses:
+            pose = unpack_pose(*poses[-1][1:])
+            if peer.hidden:
+                peer.unseen = pose
+                return
+            peer.motion = pose
+        self._hold_moves(room, peer, poses, taps)
+        if not _has_older(room):
+            peer.relayed = peer.motion
+            return
+        self._hold_taps(room, peer, taps)
+        now = asyncio.get_running_loop().time()
+        for ms, *packed in poses:
+            # Never before the pose ahead of it: a message that came late leaves its last ones waiting here.
+            at = max(now + ms / 1000, peer.relay[-1][0] if peer.relay else 0.0)
+            peer.relay.append((at, unpack_pose(*packed)))
+        if peer.relay_timer is None:
+            self._relay_due(room, peer)
+
+    def _relay_due(self, room: Room, peer: Peer) -> None:
+        """Relays the timed poses that are due, and comes back for the next: versions below 5 know no times, so they
+        hear each pose when it happened, as from a member of their own version."""
+        loop = asyncio.get_running_loop()
+        while peer.relay and peer.relay[0][0] <= loop.time():
+            self._relay(room, peer, _Motion(peer.id, peer.relay.popleft()[1]))
+        peer.relay_timer = loop.call_at(peer.relay[0][0], self._relay_due, room, peer) if peer.relay else None
+
+    def _relay(self, room: Room, peer: Peer, motion: _Motion) -> None:
+        """A pose for the members below version 5: edges at once or with the tick, positions with the tick."""
+        pose = motion.pose
+        previous, peer.relayed = peer.relayed, pose
+        if not _has_older(room):
+            return
         edge = previous is None or any(previous[k] != pose[k] for k in ("keyDown", "left", "right"))
         if edge:
             room.motions.pop(peer.id, None)
@@ -705,10 +787,52 @@ class RoomManager:
             room.motions[peer.id] = motion
             self._tick_soon(room)
 
+    def _hold_moves(self, room: Room, peer: Peer, poses: list[tuple[int, int, int, int]], taps: int = 0) -> None:
+        """Holds what [peer] did for the version 5 members until the room's next tick for them, timed from its start."""
+        if not (poses or taps) or not any(p.motion_version >= 5 for p in room.peers.values()):
+            return
+        loop = asyncio.get_running_loop()
+        if room.moves_timer is None:
+            room.moves_since = loop.time()
+            room.moves_timer = loop.call_later(self.moves_interval, self._flush_moves, room)
+        held = room.moves.setdefault(peer.id, _Moves())
+        since = round((loop.time() - room.moves_since) * 1000)
+        held.poses.extend([since + ms, x, y, b] for ms, x, y, b in poses)
+        # Faster than anyone can watch: the oldest give way.
+        del held.poses[:-MAX_MOVES]
+        if taps:
+            held.taps += taps
+            held.total = peer.taps
+
+    def _flush_moves(self, room: Room) -> None:
+        """Sends each version 5 member one `room_moves`: the poses of the members it subscribed to, everyone's taps."""
+        room.moves_timer = None
+        moves, room.moves = room.moves, {}
+        for receiver in list(room.peers.values()):
+            if receiver.motion_version < 5:
+                continue
+            out = []
+            for sender, held in moves.items():
+                entry: dict[str, Any] = {"id": sender}
+                if held.poses and sender in receiver.motion_ids:
+                    entry["poses"] = held.poses
+                if held.taps:
+                    entry.update(taps=held.taps, total=held.total)
+                if len(entry) > 1:
+                    out.append(entry)
+            if out:
+                receiver.enqueue({"type": "room_moves", "moves": out})
+
     def tap(self, room_id: str, peer: Peer, count: int) -> None:
-        """Holds [count] taps of [peer] (its Peer.taps already counts them) for the room's next tick."""
+        """Holds [count] taps of [peer] (its Peer.taps already counts them) for the room's next ticks."""
         room = self.rooms.get(room_id)
         if room is None or count <= 0:
+            return
+        self._hold_moves(room, peer, [], count)
+        self._hold_taps(room, peer, count)
+
+    def _hold_taps(self, room: Room, peer: Peer, count: int) -> None:
+        if count <= 0 or not _has_older(room):
             return
         held = room.taps.get(peer.id)
         room.taps[peer.id] = [count + (held[0] if held else 0), peer.taps]
@@ -719,8 +843,8 @@ class RoomManager:
             room.motion_timer = asyncio.get_running_loop().call_later(self.motion_interval, self._flush_tick, room)
 
     def _queue_edge(self, room: Room, motion: _Motion) -> None:
-        """Holds an edge for the version 3 and later receivers until the room's next tick."""
-        if not any(p.motion_version >= 3 and p.id != motion.sender for p in room.peers.values()):
+        """Holds an edge for the version 3 and 4 receivers until the room's next tick."""
+        if not any(3 <= p.motion_version < 5 and p.id != motion.sender for p in room.peers.values()):
             return
         mine = [i for i, edge in enumerate(room.edges) if edge.sender == motion.sender]
         if len(mine) >= MAX_EDGES_PER_BATCH:
@@ -730,9 +854,9 @@ class RoomManager:
         self._tick_soon(room)
 
     def _flush_tick(self, room: Room) -> None:
-        """Sends each member what the room's tick gathered, as changes against what it already has. Version 3 gets
-        the edges in order, then the positions (which must not overtake an edge), in one `motion_edges`; version 4
-        gets those and the taps in one `room_tick`. Older versions get the positions in one message (they had the
+        """Sends each member below version 5 what the room's tick gathered, as changes against what it already has.
+        Version 3 gets the edges in order, then the positions (which must not overtake an edge), in one
+        `motion_edges`; version 4 gets those and the taps in one `room_tick`. Older versions get the positions in one message (they had the
         edges as they came). Up to version 3 every member's taps follow as one `tap` message each; the writes of one
         tick leave together (app/ws_writes.py)."""
         if room.motion_timer is not None:
@@ -746,6 +870,8 @@ class RoomManager:
         taps = [{"id": pid, "count": count, "total": total} for pid, (count, total) in room.taps.items()]
         room.taps = {}
         for receiver in list(room.peers.values()):
+            if receiver.motion_version >= 5:
+                continue
             if receiver.motion_version >= 3:
                 motions = [delta for edge in edges if (delta := edge.for_peer(receiver))]
                 motions.extend(delta for update in updates if (delta := update.for_peer(receiver)))

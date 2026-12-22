@@ -101,6 +101,18 @@ class PoseMsg(_Msg):
     b: int | None = Field(default=None, ge=0, le=7, strict=True)
 
 
+_Quarter = Annotated[int, Field(ge=-80, le=80, strict=True)]
+
+
+class MovesMsg(_Msg):
+    """Motion version 5: the member's poses since its last message, each [ms since the first, x, y, b] in the units of
+    PoseMsg, and the taps counted meanwhile."""
+    type: Literal["moves"] = "moves"
+    poses: list[tuple[Annotated[int, Field(ge=0, le=1000, strict=True)], _Quarter, _Quarter,
+                      Annotated[int, Field(ge=0, le=7, strict=True)]]] = Field(max_length=24)
+    taps: int = Field(default=0, ge=0, le=MAX_TAP_BATCH)
+
+
 class MotionSubscribeMsg(_Msg):
     type: Literal["motion_subscribe"] = "motion_subscribe"
     ids: list[Annotated[str, Field(min_length=1, max_length=32)]] = Field(max_length=20)
@@ -326,7 +338,7 @@ class DdzWatchMsg(_Msg):
 
 
 ClientMessage = Annotated[
-    Union[JoinMsg, LeaveMsg, TapMsg, MotionMsg, PoseMsg, MotionSubscribeMsg, PokeMsg, DrinkMsg, ProfileMsg, EmoteMsg, StateMsg, PingMsg,
+    Union[JoinMsg, LeaveMsg, TapMsg, MotionMsg, PoseMsg, MovesMsg, MotionSubscribeMsg, PokeMsg, DrinkMsg, ProfileMsg, EmoteMsg, StateMsg, PingMsg,
           ListenJoinMsg, ListenLeaveMsg, ListenRequestMsg, ListenWithdrawMsg,
           SetPublicMsg, SetNameMsg, KickMsg, DndMsg, DuelInviteMsg, DuelAnswerMsg, DuelThrowMsg,
           DdzInviteMsg, DdzAnswerMsg, DdzBidMsg, DdzPlayMsg, DdzAutoMsg, DdzAgainMsg, DdzLeaveMsg, DdzQueueMsg,

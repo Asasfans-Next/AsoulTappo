@@ -1,8 +1,9 @@
 import type {
   CheerState, ClientMessage, DdzClientMessage, DdzMessage, DuelMessage, Hand, ListenClientMessage, ListenErrorCode, ListenState, Member,
-  MemberProfile, MotionDelta, PackedMotion, PetMotion, ProfilePatch, RoomInfo, ServerMessage, StateUpdate,
+  MemberProfile, MotionDelta, PackedMotion, PetMotion, ProfilePatch, RoomInfo, ServerMessage, StateUpdate, TimedPose,
 } from "./protocol";
-import { MAX_SHOWCASE, MOTION_VERSION, packMotion, unpackMotion, toWsUrl } from "./protocol";
+import { MovePlayer } from "./MovePlayer";
+import { MAX_MOVES, MAX_SHOWCASE, MOTION_VERSION, MOVES_MS, packMotion, unpackMotion, toWsUrl } from "./protocol";
 import { APP_VERSION } from "../version";
 import { refuseServer } from "../edition";
 
@@ -125,6 +126,12 @@ export class RoomClient {
   private sentInterest = "[]";
   private sentPose: PackedMotion | null = null;
   private poses = new Map<string, PackedMotion>();
+  /** The server takes and sends timed moves (motion version 5). */
+  timedMoves = false;
+  /** What this member did since [since], sent as one `moves` when the timer runs out. */
+  private moves: { since: number; poses: TimedPose[]; taps: number } | null = null;
+  private movesTimer: ReturnType<typeof setTimeout> | undefined;
+  private player = new MovePlayer();
   private readonly opts: Required<RoomClientOptions>;
 
   constructor(
@@ -160,10 +167,19 @@ export class RoomClient {
   }
 
   sendTap(count: number): void {
+    if (this.timedMoves) { this.gather().taps += count; return; }
     this.send({ type: "tap", count });
   }
   /** Packed motion names the fields that changed since the last pose sent; a pose that packs the same is not sent. */
   sendMotion(pose: PetMotion): void {
+    if (this.timedMoves) {
+      const { x, y, b } = packMotion(pose);
+      const { since, poses } = this.gather();
+      // Faster than anyone can watch: the newest pose takes the place of the one before.
+      if (poses.length === MAX_MOVES) poses.pop();
+      poses.push([Math.min(1000, Math.round(now() - since)), x, y, b]);
+      return;
+    }
     if (!this.motionV2) { this.send({ type: "motion", ...pose }); return; }
     const packed = packMotion(pose);
     const patch: Partial<PackedMotion> = {};
@@ -171,6 +187,23 @@ export class RoomClient {
     if (!Object.keys(patch).length) return;
     this.sentPose = packed;
     this.send({ type: "pose", ...patch });
+  }
+  private gather() {
+    if (!this.moves) {
+      this.moves = { since: now(), poses: [], taps: 0 };
+      this.movesTimer = setTimeout(() => {
+        const { poses, taps } = this.moves!;
+        this.moves = null;
+        this.send({ type: "moves", poses, ...(taps ? { taps: Math.min(500, taps) } : {}) });
+      }, MOVES_MS);
+    }
+    return this.moves;
+  }
+  /** Forgets the moves not sent yet and those not played yet. */
+  private dropMoves(): void {
+    clearTimeout(this.movesTimer);
+    this.moves = null;
+    this.player.clear();
   }
   /** The members whose movement this client shows. Kept across reconnects; without packed motion the server sends everyone's. */
   subscribeMotion(ids: string[]): void {
@@ -247,6 +280,8 @@ export class RoomClient {
   }
 
   private open(): void {
+    this.dropMoves();
+    this.timedMoves = false;
     this.motionV2 = false;
     this.sentPose = null;
     this.sentInterest = "[]";
@@ -294,6 +329,7 @@ export class RoomClient {
       if (this.ws !== ws) return;
       this.ws = null;
       this.joinPending = false;
+      this.dropMoves();
       this.stopPing();
       if (this.wantOpen) this.scheduleReconnect();
       else this.setState("idle");
@@ -311,6 +347,8 @@ export class RoomClient {
         // A server that knows packed motion says which version it speaks; every other one keeps hearing and
         // sending full poses. Versions 3 and 4 only add `motion_edges` and `room_tick`, read below whatever was agreed.
         this.motionV2 = (msg.motionVersion ?? 1) >= 2;
+        this.timedMoves = (msg.motionVersion ?? 1) >= 5;
+        this.dropMoves();
         // A room joined again on the same connection starts from nothing, like the server's side of it.
         this.sentPose = null;
         this.sentInterest = "[]";
@@ -331,6 +369,7 @@ export class RoomClient {
         break;
       case "member_left":
         this.poses.delete(msg.id);
+        this.player.drop(msg.id);
         this.events.onMemberLeft(msg.id);
         break;
       case "tap":
@@ -359,6 +398,15 @@ export class RoomClient {
         for (const delta of msg.motions) this.motionDelta(delta);
         for (const tap of msg.taps) this.events.onTap(tap.id, tap.count, tap.total);
         break;
+      case "room_moves": {
+        const heard = now();
+        for (const { id, poses = [], taps, total } of msg.moves) {
+          // The taps have no times of their own: they show with the first pose.
+          if (taps) this.player.add(id, heard + (poses[0]?.[0] ?? 0), () => this.events.onTap(id, taps, total!));
+          for (const [ms, x, y, b] of poses) this.player.add(id, heard + ms, () => this.events.onMotion(id, unpackMotion({ x, y, b })));
+        }
+        break;
+      }
       case "emote":
         this.events.onEmote(msg.id, msg.emote);
         break;
@@ -513,6 +561,7 @@ export class RoomClient {
     this.joinInfo = emit ? null : this.joinInfo;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    this.dropMoves();
     this.stopPing();
     const ws = this.ws;
     this.ws = null;

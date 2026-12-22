@@ -113,7 +113,7 @@ describe("RoomClient", () => {
     const ws = FakeWs.all[0];
     expect(ws.url).toBe(`ws://h:1/ws?v=${APP_VERSION}`);
     ws.open();
-    expect(ws.sent[0]).toEqual({ type: "join", ...INFO, motionVersion: 4 });
+    expect(ws.sent[0]).toEqual({ type: "join", ...INFO, motionVersion: 5 });
     ws.recv({ type: "joined", room: "r", you: "me", members: [] });
     // A server without the list offers nothing beyond the 1.1 messages.
     expect(ev.onJoined).toHaveBeenCalledWith("r", "me", [], []);
@@ -202,12 +202,75 @@ describe("RoomClient", () => {
     expect(next.sent.at(-1)).toEqual({ type: "motion_subscribe", ids: ["x"] });
   });
 
+  it("gathers 250ms of poses and taps into one timed message, and plays the room's at their times", () => {
+    const { c, ev } = setup();
+    const still = { dx: 0, dy: 0, keyDown: false, left: false, right: false };
+    c.join("http://h:1", INFO);
+    const ws = FakeWs.all[0];
+    ws.open();
+    ws.recv({ type: "joined", room: "r", you: "me", motionVersion: 5, members: [] });
+    c.sendMotion({ ...still, keyDown: true });
+    c.sendTap(1);
+    vi.advanceTimersByTime(80);
+    c.sendMotion(still);
+    c.sendTap(1);
+    vi.advanceTimersByTime(169);
+    expect(ws.sent).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(ws.sent.slice(1)).toEqual([{ type: "moves", poses: [[0, 0, 0, 1], [80, 0, 0, 0]], taps: 2 }]);
+    // The next message is timed from its own first pose; one without taps does not name them.
+    vi.advanceTimersByTime(500);
+    c.sendMotion({ ...still, dx: 1.25, dy: -3 });
+    vi.advanceTimersByTime(250);
+    expect(ws.sent.at(-1)).toEqual({ type: "moves", poses: [[0, 5, -12, 0]] });
+    // More poses than fit: the newest stays.
+    for (let i = 0; i < 30; i++) c.sendMotion({ ...still, dx: i / 4 });
+    vi.advanceTimersByTime(250);
+    const poses = ws.sent.at(-1)!.poses as number[][];
+    expect(poses).toHaveLength(24);
+    expect(poses.at(-1)).toEqual([0, 29, 0, 0]);
+
+    const heard = performance.now();
+    const played: [number, string, unknown][] = [];
+    ev.onMotion.mockImplementation((id, pose) => { played.push([performance.now() - heard, id, pose]); });
+    ev.onTap.mockImplementation((id, count, total) => { played.push([performance.now() - heard, id, [count, total]]); });
+    ws.recv({ type: "room_moves", moves: [
+      { id: "x", poses: [[100, 0, 0, 1], [300, 4, 0, 0]], taps: 2, total: 9 }, { id: "me", taps: 1, total: 4 },
+    ] });
+    vi.advanceTimersByTime(600);
+    // On the 50ms steps, so up to one step after their time.
+    const step = (ms: number) => Math.ceil((heard + ms) / 50) * 50 - heard;
+    expect(played).toEqual([
+      [step(0), "me", [1, 4]], [step(100), "x", [2, 9]], [step(100), "x", { ...still, keyDown: true }],
+      [step(300), "x", { ...still, dx: 1 }],
+    ]);
+
+    ws.recv({ type: "pong" });
+    // A message that came late: the member's moves stay in order. One who left is not moved any more.
+    played.length = 0;
+    ws.recv({ type: "room_moves", moves: [{ id: "x", poses: [[400, 0, 0, 1]] }, { id: "y", poses: [[400, 0, 0, 1]] }] });
+    ws.recv({ type: "room_moves", moves: [{ id: "x", poses: [[0, 0, 0, 0]] }] });
+    ws.recv({ type: "member_left", id: "y" });
+    vi.advanceTimersByTime(600);
+    expect(played.map(([, id, pose]) => [id, pose])).toEqual([["x", { ...still, keyDown: true }], ["x", still]]);
+
+    // Nothing gathered or waiting outlives the connection.
+    played.length = 0;
+    ws.recv({ type: "room_moves", moves: [{ id: "x", poses: [[200, 0, 0, 1]] }] });
+    c.sendTap(1);
+    const sent = ws.sent.length;
+    ws.close();
+    vi.advanceTimersByTime(1000);
+    expect(played).toEqual([]);
+    expect(ws.sent).toHaveLength(sent);
+  });
+
   it("asks the 1.1.4 server, which refuses motion versions above 2, for version 2 instead", () => {
     const { c, ev } = setup();
     c.join("http://h:1", INFO);
     const ws = FakeWs.all[0];
     ws.open();
-    expect(ws.sent[0]).toEqual({ type: "join", ...INFO, motionVersion: 4 });
+    expect(ws.sent[0]).toEqual({ type: "join", ...INFO, motionVersion: 5 });
     ws.recv({ type: "error", code: "bad_message", message: "invalid message" });
     expect(ws.sent[1]).toEqual({ type: "join", ...INFO, motionVersion: 2 });
     expect(ev.onError).not.toHaveBeenCalled();
@@ -234,7 +297,7 @@ describe("RoomClient", () => {
     vi.advanceTimersByTime(400);
     expect(FakeWs.all).toHaveLength(2);
     FakeWs.all[1].open();
-    expect(FakeWs.all[1].sent[0]).toEqual({ type: "join", ...INFO, motionVersion: 4 });
+    expect(FakeWs.all[1].sent[0]).toEqual({ type: "join", ...INFO, motionVersion: 5 });
   });
 
   it("leave() stops reconnecting", () => {

@@ -14,9 +14,15 @@ export const restingMotion = (): PetMotion => ({ dx: 0, dy: 0, keyDown: false, l
 /**
  * The newest room motion format this client reads: 2 packed deltas for subscribed members, 3 the same with each
  * room tick's button edges and positions gathered into one ordered `motion_edges` message, 4 the same with the
- * tick's taps in that message too (`room_tick`).
+ * tick's taps in that message too (`room_tick`), 5 timed moves both ways (`moves`, `room_moves`).
  */
-export const MOTION_VERSION = 4;
+export const MOTION_VERSION = 5;
+/** Motion version 5: how long this client gathers its poses and taps into one `moves` (MOVES_INTERVAL in server/app/rooms.py). */
+export const MOVES_MS = 250;
+/** Poses one `moves` holds at most. */
+export const MAX_MOVES = 24;
+/** A pose and when it was held: [ms since the first of its message, x, y, b], in the units of PackedMotion. */
+export type TimedPose = [ms: number, x: number, y: number, b: number];
 
 /** Quarter-pixel coordinates and keyboard/left/right bits. Absent fields retain their last value. */
 export interface PackedMotion { x: number; y: number; b: number }
@@ -382,6 +388,8 @@ export type ClientMessage =
   | { type: "tap"; count: number }
   | ({ type: "motion" } & PetMotion)
   | ({ type: "pose" } & Partial<PackedMotion>)
+  /** Motion version 5: what this member did in the last MOVES_MS. */
+  | { type: "moves"; poses: TimedPose[]; taps?: number }
   | { type: "motion_subscribe"; ids: string[] }
   /** Only to servers that list "poke" in `joined.features`. */
   | { type: "poke"; id: string }
@@ -426,6 +434,8 @@ export type ServerMessage =
   | { type: "motion_edges"; edges: MotionDelta[] }
   /** Motion version 4: the room's last tick, motions as in `motion_edges`, then each member's taps added up. */
   | { type: "room_tick"; motions: MotionDelta[]; taps: { id: string; count: number; total: number }[] }
+  /** Motion version 5: what each member did in the room's last tick, poses timed from the start of the tick. */
+  | { type: "room_moves"; moves: { id: string; poses?: TimedPose[]; taps?: number; total?: number }[] }
   | { type: "emote"; id: string; emote: string }
   /** [from] poked [to]; `quiet` on the copy for a member poked while turning invites down. */
   | { type: "poke"; from: string; to: string; quiet?: boolean }

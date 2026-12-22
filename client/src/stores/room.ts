@@ -787,7 +787,10 @@ export function showWin(id: string, shards: number): void {
 
 /** Count a tap (key press or click). Only the number is ever sent. */
 export function registerTap(): void {
-  if (inRoom.value) batcher.add(1);
+  if (!inRoom.value) return;
+  // Timed moves gather taps along with the poses (RoomClient).
+  if (client.timedMoves) client.sendTap(1);
+  else batcher.add(1);
 }
 
 export function syncMotion(pose: PetMotion): void {
