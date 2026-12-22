@@ -127,6 +127,7 @@ interface Form {
   topics: { id: string }[];
   topic: Ref<string>;
   issue: Ref<TrackIssue | null>;
+  trackHint: Ref<string>;
   video: Ref<string>;
   detail: { track: string; missing: string; general: string };
   draft: Ref<RadioFeedbackDraft | null>;
@@ -152,7 +153,9 @@ it("asks for one problem, and for words with 其他", () => {
   expect(f.draft.value).toBeNull();
   f.issue.value = "audio";
   expect(f.draft.value).toMatchObject({ topic: "track", kind: "audio" });
+  expect(f.trackHint.value).toBe("补充说明（选填）");
   f.issue.value = "other";
+  expect(f.trackHint.value).toBe("遇到的问题或建议");
   expect(f.draft.value).toBeNull();
   f.detail.track = "声音忽大忽小";
   expect(f.draft.value).toMatchObject({ kind: "other", detail: "声音忽大忽小" });

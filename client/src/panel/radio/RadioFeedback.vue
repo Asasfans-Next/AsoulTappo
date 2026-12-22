@@ -26,6 +26,8 @@ const topics = [
   { id: "general" as const, label: "其他问题" },
 ];
 const issue = ref<TrackIssue | null>(entry.topic === "track" ? entry.kind ?? null : null);
+// 其他 says nothing by itself, so it needs words.
+const trackHint = computed(() => issue.value === "other" ? "遇到的问题或建议" : "补充说明（选填）");
 const video = ref("");
 const detail = reactive({ track: "", missing: entry.topic === "missing" ? entry.detail ?? "" : "", general: "" });
 
@@ -105,8 +107,8 @@ function openSession(id: string) {
           >{{ item.label }}</button>
         </div>
         <textarea
-          v-model="detail.track" class="ui-input text" :maxlength="FEEDBACK_DETAIL_MAX" rows="3" placeholder="补充说明（选填）"
-          aria-label="补充说明" :disabled="busy"
+          v-model="detail.track" class="ui-input text" :maxlength="FEEDBACK_DETAIL_MAX" rows="3" :placeholder="trackHint"
+          :aria-label="trackHint" :disabled="busy"
         ></textarea>
       </template>
 
