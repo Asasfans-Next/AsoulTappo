@@ -668,11 +668,12 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   box-shadow: var(--face-inset);
 }
 .pack.primary:not(:disabled) {
-  --face: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --face: linear-gradient(180deg, var(--pick-top), var(--pick-bottom));
   --paper: 0;
-  --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.44);
-  --lip: var(--c-600);
+  --face-inset: var(--pick-rim);
+  --lip: var(--pick-lip);
   --lip-shadow: var(--shadow-backlight), 0 5px 10px -4px rgba(var(--c-900-rgb), 0.26);
+  color: var(--pick-ink);
 }
 /* Breathing halo on the primary 1-coin key while it can be pressed. */
 .pack.pulse:not(:disabled) .pile::before {
@@ -699,9 +700,9 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   --coin-glint-pos: -65%;
 }
 .pack.primary:hover:not(:disabled) {
-  --face: linear-gradient(180deg, color-mix(in oklab, var(--c-400) 72%, #fff), var(--c-400));
+  --face: linear-gradient(180deg, var(--pick-lit-top), var(--pick-lit-bottom));
   --paper: 0;
-  --lip: var(--c-600);
+  --lip: var(--pick-lip);
 }
 .pack:active:not(:disabled) {
   --key-y: 4px;
@@ -842,20 +843,9 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
   font: 800 11px/1 var(--font-latin);
   color: #fff;
 }
-:root[data-theme="circus"] .pack:hover:not(:disabled) {
+:root[data-theme="circus"] .pack:not(.primary):hover:not(:disabled) {
   --face: var(--surface);
   --lip: var(--rose-gold-edge);
-}
-:root[data-theme="circus"] .pack.primary:not(:disabled) {
-  --face: linear-gradient(180deg, var(--c-700), var(--velvet));
-  --face-inset: inset 0 1px 0 color-mix(in srgb, var(--rose-gold-ink) 45%, transparent);
-  --lip: var(--c-900);
-  --lip-shadow: 0 5px 12px -4px rgba(var(--c-900-rgb), 0.5);
-  color: var(--surface);
-}
-:root[data-theme="circus"] .pack.primary:hover:not(:disabled) {
-  --face: linear-gradient(180deg, color-mix(in oklab, var(--c-700) 82%, var(--surface)), var(--c-700));
-  --lip: var(--c-900);
 }
 :root[data-theme="circus"] .pack.primary:not(:disabled) .pack-cost {
   background: color-mix(in srgb, var(--rose-gold-ink) 20%, transparent);

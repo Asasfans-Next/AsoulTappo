@@ -168,7 +168,7 @@ const setKeys = (el: unknown) => { pullKeys.value = (el as HTMLElement | null) ?
   transition: background var(--dur-base), transform var(--dur-base) var(--ease-pop);
 }
 .cells i.on {
-  background: var(--c-500);
+  background: var(--pick);
   --paper: 0;
   transform: scaleY(1.15);
 }
@@ -273,9 +273,6 @@ const setKeys = (el: unknown) => { pullKeys.value = (el as HTMLElement | null) ?
 .act.primary:not(:disabled) .act-cost svg {
   color: var(--c-800);
   fill: rgba(255, 255, 255, 0.42);
-}
-:root[data-theme="circus"] .cells i.on {
-  background: var(--velvet);
 }
 :root[data-theme="circus"] .once:not(.primary):not(:disabled) .act-cost svg {
   color: var(--c-700);

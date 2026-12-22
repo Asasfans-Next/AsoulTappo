@@ -135,11 +135,8 @@ function step(e: KeyboardEvent, i: number) {
   bottom: 10px;
   width: 3px;
   border-radius: 2px;
-  background: var(--c-500);
+  background: var(--pick-ring);
   --paper: 0;
-}
-:root[data-theme="circus"] .tab.on::before {
-  background: var(--c-700);
 }
 .tab b {
   display: -webkit-box;

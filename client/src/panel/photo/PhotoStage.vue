@@ -881,7 +881,7 @@ h3 {
   color: var(--ground-ink, currentColor);
 }
 .pips i.on {
-  background: var(--c-500);
+  background: var(--pick-ring);
   --paper: 0;
 }
 .k-sign .pips i.on {
@@ -961,9 +961,6 @@ h3 {
 }
 :root[data-theme="circus"] .bar i {
   background: linear-gradient(90deg, var(--velvet), var(--c-700));
-}
-:root[data-theme="circus"] .pips i.on {
-  background: var(--c-700);
 }
 :root[data-theme="circus"] .kind:focus-visible,
 :root[data-theme="circus"] .pass:focus-visible {

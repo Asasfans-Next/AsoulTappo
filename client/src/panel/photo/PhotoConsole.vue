@@ -216,7 +216,7 @@ const swap = computed(() => {
   color: var(--ground-ink, currentColor);
 }
 .cells i.on {
-  background: var(--c-500);
+  background: var(--pick);
   --paper: 0;
 }
 .whole {
@@ -325,9 +325,6 @@ const swap = computed(() => {
 .main:not(:disabled) .act-cost svg {
   color: var(--c-800);
   fill: rgba(255, 255, 255, 0.42);
-}
-:root[data-theme="circus"] .cells i.on {
-  background: var(--velvet);
 }
 :root[data-theme="circus"] .main:not(:disabled) .act-cost svg {
   color: var(--rose-gold-ink);

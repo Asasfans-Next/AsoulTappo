@@ -781,16 +781,16 @@ function fireEmote(key: string) {
   opacity: 1;
 }
 .rand-mini.on:not(:disabled) {
-  --key-top: var(--c-400);
+  --key-top: var(--pick-top);
   --paper: 0;
-  --key-bottom: var(--c-500);
-  --key-lip: var(--c-600);
-  color: var(--ink);
+  --key-bottom: var(--pick-bottom);
+  --key-lip: var(--pick-lip);
+  color: var(--pick-ink);
 }
 .rand-mini.on:hover:not(:disabled) {
-  --key-top: color-mix(in oklab, var(--c-400) 70%, #fff);
+  --key-top: var(--pick-lit-top);
   --paper: 0;
-  --key-bottom: var(--c-400);
+  --key-bottom: var(--pick-lit-bottom);
 }
 .pet-card {
   --radius: var(--radius-m);
@@ -821,16 +821,6 @@ function fireEmote(key: string) {
 }
 :root[data-theme="circus"] .dropping .sq-slot:not(.filled) .slot-no {
   color: var(--c-700);
-}
-:root[data-theme="circus"] .rand-mini.on:not(:disabled) {
-  --key-top: var(--c-700);
-  --key-bottom: var(--velvet);
-  --key-lip: var(--c-900);
-  color: var(--surface);
-}
-:root[data-theme="circus"] .rand-mini.on:hover:not(:disabled) {
-  --key-top: color-mix(in oklab, var(--c-700) 82%, var(--surface));
-  --key-bottom: var(--c-700);
 }
 :root[data-theme="circus"] .pet-well::after {
   background: color-mix(in srgb, var(--surface) 88%, transparent);

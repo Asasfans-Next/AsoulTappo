@@ -808,11 +808,8 @@ async function exportLogFile() {
   filter: brightness(1.06);
 }
 .theme.picked .look {
-  outline: 2px solid var(--c-500);
+  outline: 2px solid var(--pick-ring);
   outline-offset: 3px;
-}
-:root[data-theme="circus"] .theme.picked .look {
-  outline-color: var(--c-700);
 }
 .theme:focus-visible {
   outline: none;

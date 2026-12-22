@@ -111,8 +111,8 @@ function onEnter(e: KeyboardEvent) {
   color: var(--c-300);
 }
 .tick[aria-pressed="true"] {
-  border-color: var(--c-500);
-  background: var(--c-500);
+  border-color: var(--pick);
+  background: var(--pick);
   --paper: 0;
   color: var(--surface);
 }
@@ -228,7 +228,6 @@ function onEnter(e: KeyboardEvent) {
 
 :root[data-theme="circus"] .tick { border-color: var(--rose-gold-edge); }
 :root[data-theme="circus"] .tick:hover { border-color: var(--c-400); color: var(--c-400); }
-:root[data-theme="circus"] .tick[aria-pressed="true"] { border-color: var(--velvet); background: var(--velvet); color: var(--surface); }
 :root[data-theme="circus"] .when { font-family: var(--font-latin); color: var(--ink-2); }
 :root[data-theme="circus"] .when.late { color: var(--coral-ink); }
 </style>

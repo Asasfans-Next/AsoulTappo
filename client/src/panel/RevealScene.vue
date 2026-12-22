@@ -779,6 +779,7 @@ onDeactivated(() => {
   --c-300: #ff9646;
   --c-500: #ff9646;
   --c-700: #ffb27a;
+  --pick-bottom: #ff9646;
 }
 .night .head {
   --surface: rgb(22 22 25 / 0.8);

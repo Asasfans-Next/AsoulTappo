@@ -505,7 +505,7 @@ onBeforeUnmount(() => {
   transform: translateY(-2px);
 }
 .lineup .mini.on {
-  box-shadow: 0 0 0 2px var(--c-500);
+  box-shadow: 0 0 0 2px var(--pick-ring);
 }
 /* The rotation's clock: reaching the end deals the next card. */
 .tick {
@@ -515,17 +515,11 @@ onBeforeUnmount(() => {
   bottom: -8px;
   height: 3px;
   border-radius: 2px;
-  background: var(--c-500);
+  background: var(--pick-ring);
   --paper: 0;
   color: var(--ground-ink, currentColor);
   transform-origin: 0 50%;
   animation: tick 6s steps(120) both;
-}
-:root[data-theme="circus"] .lineup .mini.on {
-  box-shadow: 0 0 0 2px var(--c-700);
-}
-:root[data-theme="circus"] .tick {
-  background: var(--c-700);
 }
 /* Without a lineup the clock runs unseen. */
 .tick.clock {

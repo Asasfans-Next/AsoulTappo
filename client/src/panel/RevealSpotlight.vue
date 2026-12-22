@@ -1397,6 +1397,7 @@ h3 {
   --c-300: #ff9646;
   --c-500: #ff9646;
   --c-700: #ffb27a;
+  --pick-bottom: #ff9646;
 }
 .spot.night .go {
   color: #3a222b;

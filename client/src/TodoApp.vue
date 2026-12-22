@@ -656,7 +656,7 @@ html.browser-preview.framed body { background: transparent; }
   transition: background var(--dur-fast), transform var(--dur-release) var(--ease-spring);
 }
 .send.on {
-  background: var(--c-500);
+  background: var(--pick);
   --paper: 0;
   cursor: pointer;
 }
@@ -786,7 +786,6 @@ html.browser-preview.framed body { background: transparent; }
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
 }
 :root[data-theme="circus"] .composer { background: var(--c-100); }
-:root[data-theme="circus"] .send.on { background: var(--velvet); }
 :root[data-theme="circus"] .send.on:hover { background: var(--coral-ink); }
 :root[data-theme="circus"] .opt { color: var(--ink-2); }
 :root[data-theme="circus"] .opt-pair:first-child .opt span { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }

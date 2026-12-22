@@ -33,24 +33,13 @@ const TIERS = ["low", "mid", "high"];
 .key .icon { color: var(--c-600); }
 /* The keycap's own colours, one step deeper per bet. */
 .stake .ui-btn.mid:not(:disabled) { --key-top: var(--c-100); --paper: 1; --key-bottom: var(--c-200); --key-lip: var(--c-300); }
-.stake .ui-btn.high:not(:disabled) { --key-top: var(--c-400); --paper: 0; --key-bottom: var(--c-500); --key-lip: var(--c-600); }
+.stake .ui-btn.high:not(:disabled) { --key-top: var(--pick-top); --paper: 0; --key-bottom: var(--pick-bottom); --key-lip: var(--pick-lip); color: var(--pick-ink); }
 .stake .ui-btn.mid:hover:not(:disabled) { --key-top: var(--c-50); --paper: 1; --key-bottom: var(--c-100); }
-.stake .ui-btn.high:hover:not(:disabled) { --key-top: var(--c-300); --paper: 1; --key-bottom: var(--c-400); }
-.high:not(:disabled) .icon { color: var(--c-800); }
+.stake .ui-btn.high:hover:not(:disabled) { --key-top: var(--pick-lit-top); --paper: 0; --key-bottom: var(--pick-lit-bottom); }
+.high:not(:disabled) .icon { color: var(--pick-detail, var(--c-800)); }
 small { font: 700 var(--fs-caption)/1 var(--font); color: var(--ink-2); white-space: nowrap; }
 .key:disabled { color: var(--ink-3); }
 .key:disabled .icon, .key:disabled + small { color: var(--ink-3); }
 
 :root[data-theme="circus"] .stake :is(.key, small) { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
-:root[data-theme="circus"] .stake .ui-btn.high:not(:disabled) {
-  --key-top: var(--c-700);
-  --key-bottom: var(--velvet);
-  --key-lip: var(--c-900);
-  color: var(--surface);
-}
-:root[data-theme="circus"] .stake .ui-btn.high:hover:not(:disabled) {
-  --key-top: color-mix(in srgb, var(--c-700) 90%, var(--surface));
-  --key-bottom: var(--c-700);
-}
-:root[data-theme="circus"] .high:not(:disabled) .icon { color: var(--rose-gold-ink); }
 </style>

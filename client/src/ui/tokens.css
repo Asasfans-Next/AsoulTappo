@@ -82,6 +82,28 @@
   /* The coral backlight under a primary key. */
   --shadow-backlight: 0 7px 16px -5px rgba(var(--c-500-rgb), 0.85);
 
+  /*
+   * What is picked, and the primary key. A look that picks in another material sets these alone; a component paints its
+   * picked state with them and needs no rule for the look.
+   * - --pick fills a small flat thing (a tick, a lit cell), --pick-face a small key (a chip, the thumb of a segmented
+   *   row); --pick-ring draws the ring around a picked thing, the bar beside it or a pip.
+   * - --pick-top, --pick-bottom and --pick-lip are a key's face and lip, --pick-lit-* the face under the pointer,
+   *   --pick-rim the light along its top edge, --pick-glow what a primary key casts.
+   * - --pick-ink letters any of them. --pick-content and --pick-detail are set only where that ink is light: a key hands
+   *   them on as --key-content and --key-detail, for the parts of its label with a colour of their own.
+   */
+  --pick: var(--c-500);
+  --pick-face: var(--c-500);
+  --pick-ring: var(--c-500);
+  --pick-top: var(--c-400);
+  --pick-bottom: var(--c-500);
+  --pick-lip: var(--c-600);
+  --pick-lit-top: color-mix(in oklab, var(--c-400) 70%, #fff);
+  --pick-lit-bottom: var(--c-400);
+  --pick-rim: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  --pick-glow: var(--shadow-backlight);
+  --pick-ink: #3A222B;
+
   /* Large coral blocks: flat, with a little light across the top. */
   --grad-sky: linear-gradient(180deg, var(--c-400), var(--c-500) 30%);
   --grad-deep: linear-gradient(180deg, var(--c-700), var(--c-800) 40%);
@@ -270,6 +292,20 @@
   --shadow-paper: 0 2px 5px rgb(69 38 14 / 0.045);
   --shadow-backlight: 0 4px 9px -5px rgb(79 16 36 / 0.4);
   --glow-l: 0 0 16px 1px rgb(134 52 73 / 0.25);
+  /* Picked in velvet, lettered in ivory and rose gold. */
+  --pick: var(--velvet);
+  --pick-face: linear-gradient(180deg, var(--c-700), var(--c-800));
+  --pick-ring: var(--c-700);
+  --pick-top: var(--c-700);
+  --pick-bottom: var(--c-800);
+  --pick-lip: var(--c-900);
+  --pick-lit-top: #984158;
+  --pick-lit-bottom: #7B2A42;
+  --pick-rim: inset 0 1px 0 rgb(255 227 180 / 0.24);
+  --pick-glow: var(--pick-rim);
+  --pick-ink: var(--surface);
+  --pick-content: var(--surface);
+  --pick-detail: var(--rose-gold-ink);
 }
 :root {
   /* Also used by the theme picker when another look is active. */
@@ -374,26 +410,28 @@
   transition-timing-function: ease-out;
 }
 .ui-btn.primary {
-  --key-top: var(--c-400);
-  --key-bottom: var(--c-500);
-  --key-lip: var(--c-600);
-  --key-glow: var(--shadow-backlight);
+  --key-top: var(--pick-top);
+  --key-bottom: var(--pick-bottom);
+  --key-lip: var(--pick-lip);
+  --key-glow: var(--pick-glow);
+  --key-content: var(--pick-content);
+  --key-detail: var(--pick-detail);
   --paper: 0;
-  color: var(--ink);
+  color: var(--pick-ink);
 }
 .ui-btn.primary:hover:not(:disabled) {
-  --key-top: color-mix(in oklab, var(--c-400) 70%, #fff);
-  --key-bottom: var(--c-400);
+  --key-top: var(--pick-lit-top);
+  --key-bottom: var(--pick-lit-bottom);
 }
 .ui-btn.primary.on:not(:disabled),
 .ui-btn.primary[aria-pressed="true"]:not(:disabled),
 .ui-btn.primary[aria-expanded="true"]:not(:disabled) {
-  --key-top: var(--c-500);
-  --key-bottom: var(--c-500);
+  --key-top: var(--pick-bottom);
+  --key-bottom: var(--pick-bottom);
 }
 .ui-btn.primary:active:not(:disabled) {
-  --key-top: var(--c-500);
-  --key-bottom: var(--c-600);
+  --key-top: var(--pick-bottom);
+  --key-bottom: var(--pick-lip);
 }
 /* Breathes while the action is available, so a glow always means there is something to press. */
 .ui-btn.pulse:not(:disabled)::after {
@@ -456,6 +494,8 @@
   --key-lip-h: 0px;
   --key-y: 0px;
   --key-glow: 0 0 0 transparent;
+  --key-content: initial;
+  --key-detail: initial;
   color: var(--ink-3);
   cursor: default;
 }
@@ -479,14 +519,15 @@
   color: var(--ink);
 }
 .ui-chip.on {
-  --key-top: var(--c-500);
-  --key-bottom: var(--c-500);
-  --key-lip: var(--c-600);
+  --key-lip: var(--pick-lip);
+  --key-content: var(--pick-content);
+  --key-detail: var(--pick-detail);
   --paper: 0;
   --key-y: 1px;
   --key-lip-h: 1px;
   --key-lift: 0px;
-  color: var(--ink);
+  background: var(--pick-face);
+  color: var(--pick-ink);
 }
 .ui-chip.on:active {
   --key-y: 2px;
@@ -580,14 +621,14 @@
 }
 /* Picked: latched in coral, part way down on a sliver of lip. */
 .ui-tab.on {
-  --face: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --face: linear-gradient(180deg, var(--pick-top), var(--pick-bottom));
   --paper: 0;
-  --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  --lip: var(--c-600);
+  --face-inset: var(--pick-rim);
+  --lip: var(--pick-lip);
   --lip-shadow: 0 2px 5px -2px rgba(var(--c-900-rgb), 0.22);
   --key-y: 2px;
   --key-lip-h: 1px;
-  color: var(--ink);
+  color: var(--pick-ink);
   cursor: default;
 }
 .ui-tab:disabled:not(.on) {
@@ -702,32 +743,29 @@
   --c-500-rgb: 252, 150, 110;
   --coral-ink: #C34637;
   --shadow-backlight: 0 7px 16px -5px rgba(252, 150, 110, 0.85);
+  --pick: var(--c-500);
+  --pick-face: var(--c-500);
+  --pick-ring: var(--c-500);
+  --pick-top: var(--c-400);
+  --pick-bottom: var(--c-500);
+  --pick-lip: var(--c-600);
+  --pick-lit-top: color-mix(in oklab, var(--c-400) 70%, #fff);
+  --pick-lit-bottom: var(--c-400);
+  --pick-rim: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  --pick-glow: var(--shadow-backlight);
+  --pick-ink: #3A222B;
+  --pick-content: initial;
+  --pick-detail: initial;
 }
-:root[data-theme="circus"] .ui-btn.primary:not(:disabled):not(.night *),
-:root[data-theme="circus"] .ui-btn:not(.ghost):is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled):not(.night *),
-:root[data-theme="circus"] .ui-chip.on {
-  --key-top: var(--c-700);
-  --key-bottom: var(--c-800);
-  --key-lip: var(--c-900);
-  --key-glow: inset 0 1px 0 rgb(255 227 180 / 0.24);
+:root[data-theme="circus"] .ui-btn:not(.ghost):not(.primary):is(.on, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled):not(.night *) {
+  --key-top: var(--pick-top);
+  --key-bottom: var(--pick-bottom);
+  --key-lip: var(--pick-lip);
+  --key-glow: var(--pick-rim);
   /* Only the key face changes ground. Coin badges inside it still use paper ink. */
-  --key-content: var(--surface);
-  --key-detail: var(--rose-gold-ink);
-  color: var(--surface);
-}
-:root[data-theme="circus"] .ui-btn.primary:hover:not(:disabled):not(.night *) {
-  --key-top: #984158;
-  --key-bottom: #7B2A42;
-}
-:root[data-theme="circus"] .ui-btn.primary:active:not(:disabled):not(.night *) {
-  --key-top: var(--c-800);
-  --key-bottom: var(--c-800);
-}
-:root[data-theme="circus"] .ui-tab.on:not(.on-coral):not(.on-poster) {
-  --face: linear-gradient(180deg, var(--c-700), var(--c-800));
-  --face-inset: inset 0 1px 0 rgb(255 227 180 / 0.24);
-  --lip: var(--c-900);
-  color: var(--surface);
+  --key-content: var(--pick-content);
+  --key-detail: var(--pick-detail);
+  color: var(--pick-ink);
 }
 /* On a key visual: a faint light over a plate of the picture's own dark, so the lip below shows darker, lettered in
  * white; picked, white and lettered in that dark on a lip of its mist. No coral touches the picture. The page sets
@@ -899,11 +937,8 @@
   transform: translateY(-3px) scale(1.05);
 }
 .ui-tile.picked .ui-well {
-  outline: 2px solid var(--c-500);
+  outline: 2px solid var(--pick-ring);
   outline-offset: -2px;
-}
-:root[data-theme="circus"] .ui-tile.picked .ui-well {
-  outline-color: var(--c-700);
 }
 .ui-tile.common .ui-well {
   background: var(--rar-common-bg);
@@ -1175,7 +1210,7 @@
   transition: transform var(--dur-release) var(--ease-spring), box-shadow var(--dur-fast);
 }
 .ui-switch:checked {
-  background: var(--c-500);
+  background: var(--pick);
 }
 .ui-switch:checked::after {
   transform: translateX(18px);
@@ -1186,9 +1221,6 @@
 }
 .ui-switch:checked:active::after {
   transform: translate(18px, 1px);
-}
-:root[data-theme="circus"] .ui-switch:checked {
-  background: var(--c-800);
 }
 :root[data-theme="circus"] .ui-switch:checked::after {
   box-shadow: 0 1px 3px rgb(41 9 20 / 0.35);

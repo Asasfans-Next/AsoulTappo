@@ -358,12 +358,6 @@ watch(() => props.flip, flipIn, { flush: "post" });
     0 1px 2px rgba(var(--c-900-rgb), 0.14),
     0 4px 9px -5px rgba(var(--c-900-rgb), 0.34);
 }
-:root[data-theme="circus"] .tile.on {
-  box-shadow:
-    0 0 0 3px var(--c-700),
-    0 0 0 5px color-mix(in srgb, var(--c-700) 24%, transparent),
-    0 8px 14px -5px rgba(var(--c-900-rgb), 0.38);
-}
 :root[data-theme="circus"] .tile.hint:not(.on) {
   box-shadow:
     0 0 0 2px var(--rose-gold-edge),
@@ -398,8 +392,8 @@ watch(() => props.flip, flipIn, { flush: "post" });
   --grow: calc(var(--tile) * 0.03);
   inset: calc(-3px - var(--grow)) calc(-1 * var(--grow)) calc(3px - var(--grow));
   box-shadow:
-    0 0 0 3px var(--c-500),
-    0 0 0 5px rgba(var(--c-500-rgb), 0.24),
+    0 0 0 3px var(--pick-ring),
+    0 0 0 5px color-mix(in srgb, var(--pick-ring) 24%, transparent),
     0 8px 14px -5px rgba(var(--c-900-rgb), 0.38);
 }
 .tile.hint:not(.on) {

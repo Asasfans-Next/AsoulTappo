@@ -71,13 +71,13 @@ const pick = (name: string) => emit("update:modelValue", name);
   --key-y: -1px;
 }
 .member.on {
-  --key-top: var(--c-500);
+  --key-top: var(--pick-bottom);
   --paper: 0;
-  --key-bottom: var(--c-500);
-  --key-lip: var(--c-600);
+  --key-bottom: var(--pick-bottom);
+  --key-lip: var(--pick-lip);
   --key-lip-h: 1px;
   --key-y: 2px;
-  color: var(--ink);
+  color: var(--pick-ink);
 }
 .member:active {
   --key-lip-h: 0px;
@@ -100,7 +100,7 @@ const pick = (name: string) => emit("update:modelValue", name);
   color: var(--coral-ink);
 }
 .on .everyone {
-  color: var(--ink);
+  color: var(--pick-ink);
 }
 b {
   display: none;
@@ -111,6 +111,7 @@ b {
 }
 .on b {
   display: block;
+  color: var(--pick-ink);
   animation: name-in var(--dur-slow) var(--ease-out);
 }
 @keyframes name-in {

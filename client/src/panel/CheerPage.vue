@@ -434,7 +434,7 @@ button.stand:hover .figure {
 .at2 .block { min-height: 146px; }
 .at3 .block { min-height: 132px; }
 .stand.mine .block {
-  box-shadow: inset 0 0 0 2px var(--c-500), var(--shadow-paper);
+  box-shadow: inset 0 0 0 2px var(--pick-ring), var(--shadow-paper);
 }
 /* The lid: the podium's metal, gold for first and coral for second and third. */
 .lid {
@@ -639,7 +639,7 @@ button.row:hover {
   color: var(--ground-ink, currentColor);
 }
 .plate-card.picked .plate-well {
-  outline: 2px solid var(--c-500);
+  outline: 2px solid var(--pick-ring);
   outline-offset: -2px;
 }
 .plate-well > :first-child {
@@ -668,9 +668,9 @@ button.row:hover {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--c-500);
+  background: var(--pick);
   --paper: 0;
-  color: var(--ink);
+  color: var(--pick-ink);
 }
 .pick-kind {
   align-self: flex-start;
@@ -680,17 +680,7 @@ button.row:hover {
   display: flex;
   flex-direction: column;
 }
-:root[data-theme="circus"] .stand.mine .block {
-  box-shadow: inset 0 0 0 2px var(--c-700), var(--shadow-paper);
-}
 :root[data-theme="circus"] .own {
   box-shadow: var(--shadow-paper), inset 0 0 0 1.5px var(--rose-gold-edge);
-}
-:root[data-theme="circus"] .plate-card.picked .plate-well {
-  outline-color: var(--c-700);
-}
-:root[data-theme="circus"] .badge {
-  background: var(--velvet);
-  color: var(--surface);
 }
 </style>

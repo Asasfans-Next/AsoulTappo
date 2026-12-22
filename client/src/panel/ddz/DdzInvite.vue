@@ -271,7 +271,6 @@ function send() {
 :root[data-theme="circus"] .stake.primary:not(:disabled) .icon,
 :root[data-theme="circus"] .stake.primary:not(:disabled) .waiting { color: var(--rose-gold-ink); }
 :root[data-theme="circus"] .member .face { box-shadow: 0 0 0 2px var(--surface); }
-:root[data-theme="circus"] .member .tick { background: var(--velvet); color: var(--surface); }
 :root[data-theme="circus"] .fixed .icon { color: var(--coral-ink); }
 :root[data-theme="aulos"] .strip h3 { text-shadow: 0 2px 0 #000; }
 /* The full Aulos look: scan lines instead of the dots. */
@@ -327,7 +326,7 @@ function send() {
 .member { height: 44px; min-width: 0; padding: 0 12px 0 6px; justify-content: flex-start; gap: 8px; font-size: 13px; }
 .member .face { border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
 .member span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.member .tick { margin-left: auto; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c-500); --paper: 0; display: grid; place-items: center; color: #fff; }
+.member .tick { margin-left: auto; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--pick); --paper: 0; display: grid; place-items: center; color: #fff; }
 .member:disabled .face { filter: grayscale(1); opacity: 0.7; }
 
 /* The stake of the table called to: as a stake key, but fixed. */

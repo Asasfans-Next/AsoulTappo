@@ -1393,10 +1393,10 @@ onBeforeUnmount(() => {
   color: var(--coral-ink);
 }
 .day-cell.selected {
-  background: var(--c-500);
+  background: var(--pick);
   --paper: 0;
-  box-shadow: 0 2px 0 var(--c-600);
-  color: var(--ink);
+  box-shadow: 0 2px 0 var(--pick-lip);
+  color: var(--pick-ink);
   opacity: 1;
 }
 .day-num {

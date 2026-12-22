@@ -112,9 +112,9 @@ onBeforeUnmount(() => observer.disconnect());
   position: absolute;
   inset: 2px 0;
   border-radius: var(--radius-key-s);
-  background: var(--c-500);
+  background: var(--pick-face);
   --paper: 0;
-  box-shadow: 0 1px 0 var(--c-600);
+  box-shadow: 0 1px 0 var(--pick-lip);
 }
 .seg button {
   position: relative;
@@ -159,10 +159,10 @@ onBeforeUnmount(() => observer.disconnect());
 .seg button:active:not(:disabled):not(.on) {
   transform: translateY(1px);
 }
-/* The picked label sits on the thumb's coral, not on the row's face. */
+/* The picked label sits on the thumb, not on the row's face. */
 .seg button.on {
   --paper: 0;
-  color: var(--ink);
+  color: var(--pick-ink);
 }
 .seg button:disabled {
   opacity: 0.6;
@@ -183,12 +183,13 @@ onBeforeUnmount(() => observer.disconnect());
 }
 .plain button.on {
   --paper: inherit;
+  color: var(--ink);
 }
 .plain .thumb::before {
   inset: auto 0 0;
   height: 3px;
   border-radius: 0;
-  background: var(--c-500);
+  background: var(--pick-ring);
   --paper: 0;
   box-shadow: none;
 }
@@ -199,16 +200,6 @@ onBeforeUnmount(() => observer.disconnect());
   font: 500 var(--fs-label) var(--font);
   color: var(--ink-3);
   opacity: 1;
-}
-:root[data-theme="circus"] .seg:not(.plain) .thumb::before {
-  background: linear-gradient(180deg, var(--c-700), var(--c-800));
-  box-shadow: 0 1px 0 var(--c-900);
-}
-:root[data-theme="circus"] .seg:not(.plain) button.on {
-  color: var(--velvet-ink);
-}
-:root[data-theme="circus"] .seg.plain .thumb::before {
-  background: var(--c-700);
 }
 :root[data-theme="circus"] .seg.plain button.on {
   color: var(--coral-ink);

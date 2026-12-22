@@ -158,10 +158,7 @@ h4 i {
 }
 .card.on {
   transform: translateY(-4px);
-  box-shadow: 0 0 0 3px var(--c-500), 0 12px 20px -10px rgba(var(--shadow-rgb), 0.5);
-}
-:root[data-theme="circus"] .card.on {
-  box-shadow: 0 0 0 3px var(--c-700), 0 12px 20px -10px rgba(var(--c-900-rgb), 0.5);
+  box-shadow: 0 0 0 3px var(--pick-ring), 0 12px 20px -10px rgba(var(--shadow-rgb), 0.5);
 }
 .card.held {
   background: var(--c-100);
