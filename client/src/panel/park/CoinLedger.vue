@@ -37,7 +37,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
     <div ref="tabs" class="park-sheet-tabs" role="tablist" aria-label="明细分类" @keydown="arrowSelect($event, tabs)">
       <button
         v-for="t in TABS" :id="`ledger-tab-${t.id}`" :key="t.id" type="button" role="tab"
-        class="ui-btn" :class="{ on: tab === t.id }" :aria-selected="tab === t.id"
+        class="ui-tab" :class="{ on: tab === t.id }" :aria-selected="tab === t.id"
         :aria-controls="`ledger-panel-${t.id}`" :tabindex="tab === t.id ? 0 : -1"
         @click="tab = t.id"
       >{{ t.label }}</button>

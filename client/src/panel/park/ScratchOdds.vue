@@ -65,7 +65,7 @@ const barOf = (row: OddsRow) => `${Math.min(100, row.rate)}%`;
   <ParkSheet title="刮刮乐概率" @close="$emit('close')">
     <div v-if="ON_SALE.length > 1" ref="tabs" class="park-sheet-tabs" role="tablist" @keydown="arrowSelect($event, tabs)">
       <button
-        v-for="l in lists" :key="l.kind" type="button" role="tab" class="ui-btn tab-key" :class="{ on: shown === l.kind }"
+        v-for="l in lists" :key="l.kind" type="button" role="tab" class="ui-tab tab-key" :class="{ on: shown === l.kind }"
         :aria-selected="shown === l.kind" :tabindex="shown === l.kind ? 0 : -1" @click="shown = l.kind"
       >
         <span>{{ NAMES[l.kind] }}</span>

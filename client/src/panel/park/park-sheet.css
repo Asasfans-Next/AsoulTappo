@@ -10,34 +10,16 @@
   gap: 14px;
 }
 
-/* Keycap tabs on the paper, as PoolTabs: white keys over a rounded lip, the one shown latched in coral. */
 .park-sheet-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding-bottom: 3px;
 }
-.park-sheet-tabs .ui-btn {
+.park-sheet-tabs .ui-tab {
   min-width: 88px;
-  height: 34px;
-  padding: 0 16px;
-  font-size: var(--fs-strong);
-  color: var(--ink-2);
 }
-.park-sheet-tabs .ui-btn:hover:not(:disabled):not(.on) {
-  color: var(--ink);
-}
-.park-sheet-tabs .ui-btn.on:not(:disabled) {
-  --key-top: var(--c-400);
-  --paper: 0;
-  --key-bottom: var(--c-500);
-  --key-lip: var(--c-600);
-  --key-y: 2px;
-  --key-lip-h: 1px;
-  color: var(--ink);
-  cursor: default;
-}
-.park-sheet.calm .park-sheet-tabs .ui-btn {
+.park-sheet.calm .park-sheet-tabs .ui-tab {
   transition: none;
 }
 
@@ -185,9 +167,6 @@
 @container panel (max-height: 560px) {
   .park-sheet {
     gap: 10px;
-  }
-  .park-sheet-tabs .ui-btn {
-    height: 32px;
   }
   .park-sheet-row {
     --lead: 40px;

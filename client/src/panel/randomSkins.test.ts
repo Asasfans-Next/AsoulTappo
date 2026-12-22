@@ -187,13 +187,11 @@ describe("SkinDetail random pool toggle", () => {
     const offBtn = offHtml.match(/<button[^>]*\brandom-btn\b[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
     expect(offBtn).toContain("开机随机");
     expect(offBtn).not.toContain("已在随机池");
-    expect(offBtn).not.toMatch(/\bactive\b/);
     expect(offBtn).toContain('aria-pressed="false"');
 
     expect(toggleRandomSkin(SKIN_A!)).toBe(true);
     const onHtml = await renderDetail(SKIN_A!);
     const onBtn = onHtml.match(/<button[^>]*\brandom-btn\b[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
-    expect(onBtn).toMatch(/\bactive\b/);
     expect(onBtn).toContain("已在随机池");
     expect(onBtn).toContain('aria-pressed="true"');
 

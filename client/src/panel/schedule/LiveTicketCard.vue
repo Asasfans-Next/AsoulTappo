@@ -843,11 +843,7 @@ onBeforeUnmount(() => {
   transition: none;
 }
 .follow-key.on :deep(path) {
-  fill: var(--c-600);
-  stroke: var(--c-700);
-}
-.follow-key.on {
-  color: var(--coral-ink);
+  fill: currentColor;
 }
 
 @container panel (max-width: 760px) {
@@ -904,9 +900,5 @@ onBeforeUnmount(() => {
 :root[data-theme="circus"] .owed:hover,
 :root[data-theme="circus"] .owed:focus-visible {
   border-color: var(--c-700);
-}
-:root[data-theme="circus"] .follow-key.on :deep(path) {
-  fill: var(--c-700);
-  stroke: var(--c-800);
 }
 </style>

@@ -1633,7 +1633,7 @@ onBeforeUnmount(() => {
   border-radius: 2px;
 }
 .follow-chip.on :deep(path) {
-  fill: var(--ink);
+  fill: currentColor;
 }
 .clear-filter {
   margin-left: auto;
@@ -2047,8 +2047,5 @@ onBeforeUnmount(() => {
 :root[data-theme="circus"] .tool-badge {
   background: var(--c-700);
   color: var(--surface);
-}
-:root[data-theme="circus"] .follow-chip.on :deep(path) {
-  fill: currentColor;
 }
 </style>

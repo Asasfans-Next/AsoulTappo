@@ -224,8 +224,8 @@ onDeactivated(() => {
         </Transition>
         <div class="acts">
           <span v-if="pair" class="faces" role="group" aria-label="卡面">
-            <button type="button" class="ui-btn small" :aria-pressed="!signed" @click="signed && swapFace()">普通</button>
-            <button type="button" class="ui-btn small" :aria-pressed="signed" @click="!signed && swapFace()">签名</button>
+            <button type="button" class="ui-tab small" :class="{ on: !signed }" :aria-pressed="!signed" @click="signed && swapFace()">普通</button>
+            <button type="button" class="ui-tab small" :class="{ on: signed }" :aria-pressed="signed" @click="!signed && swapFace()">签名</button>
           </span>
           <span v-if="!flat || faceArt" class="keys">
             <button type="button" class="ui-btn small" @click="turnOver"><Icon name="swap" :size="14" />翻面</button>
@@ -314,7 +314,7 @@ onDeactivated(() => {
   animation: facts-in 420ms var(--ease-out) 80ms both;
   transition: opacity 180ms;
 }
-.facts :deep(.ui-btn) {
+.facts :deep(:is(.ui-btn, .ui-tab)) {
   pointer-events: auto;
 }
 .closing .facts {

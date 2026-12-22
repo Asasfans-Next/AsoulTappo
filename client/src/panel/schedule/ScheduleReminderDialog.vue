@@ -200,9 +200,6 @@ section {
 .follow-btn {
   min-width: 64px;
 }
-.follow-btn.on {
-  color: var(--coral-ink);
-}
 .star-label {
   display: inline-flex;
   align-items: baseline;

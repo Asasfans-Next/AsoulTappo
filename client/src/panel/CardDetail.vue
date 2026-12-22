@@ -157,8 +157,8 @@ function togglePlay() {
         <StepKeys v-if="cards" :prev="!!prevCard" :next="!!nextCard" :keyboard="!viewing" @step="step" />
         <div v-if="hasHolo" class="controls">
           <span class="faces" role="group" aria-label="卡面">
-            <button type="button" class="ui-btn small ghost" :aria-pressed="!holoOn" @click="holoOn = false">普通</button>
-            <button type="button" class="ui-btn small ghost" :aria-pressed="holoOn" @click="holoOn = true">镭射</button>
+            <button type="button" class="ui-tab small" :class="{ on: !holoOn }" :aria-pressed="!holoOn" @click="holoOn = false">普通</button>
+            <button type="button" class="ui-tab small" :class="{ on: holoOn }" :aria-pressed="holoOn" @click="holoOn = true">镭射</button>
           </span>
         </div>
         <div v-else-if="animated" class="controls">
@@ -212,8 +212,8 @@ function togglePlay() {
         <img v-else :key="card.id" :src="assetUrl(animated ? card.thumb : card.full)" :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }" :alt="card.name" draggable="false" />
         <template v-if="hasHolo" #controls>
           <span class="faces" role="group" aria-label="卡面">
-            <button type="button" class="ui-btn small ghost" :aria-pressed="!holoOn" @click="holoOn = false">普通</button>
-            <button type="button" class="ui-btn small ghost" :aria-pressed="holoOn" @click="holoOn = true">镭射</button>
+            <button type="button" class="ui-tab small" :class="{ on: !holoOn }" :aria-pressed="!holoOn" @click="holoOn = false">普通</button>
+            <button type="button" class="ui-tab small" :class="{ on: holoOn }" :aria-pressed="holoOn" @click="holoOn = true">镭射</button>
           </span>
         </template>
         <template v-else-if="animated" #controls>
@@ -316,34 +316,10 @@ function togglePlay() {
   --paper: 1;
   --key-bottom: var(--c-100);
 }
-/* Plain or holo face: one frosted pill, the face on show in coral. Used over the art here and in the viewer. */
+/* Plain or holo face. Used over the art here and in the viewer. */
 .faces {
   display: flex;
-  padding: 2px;
-  border-radius: var(--radius-key-s);
-  background: rgba(255, 255, 255, 0.86);
-  --paper: 0;
-  backdrop-filter: blur(6px);
-}
-.controls .faces .ui-btn,
-.faces .ui-btn[aria-pressed]:not(:disabled) {
-  --key-top: transparent;
-  --paper: inherit;
-  --key-bottom: transparent;
-  --key-y: 0px;
-  --key-lip-h: 0px;
-  width: auto;
-  height: 28px;
-  padding: 0 10px;
-  color: var(--ink-2);
-  backdrop-filter: none;
-  box-shadow: none;
-}
-.faces .ui-btn[aria-pressed="true"]:not(:disabled) {
-  --key-top: var(--c-500);
-  --paper: 0;
-  --key-bottom: var(--c-500);
-  color: #fff;
+  gap: 6px;
 }
 :root[data-theme="circus"] .controls .ui-btn,
 :root[data-theme="circus"] .controls .ui-btn[aria-pressed]:not(:disabled) {
@@ -354,21 +330,6 @@ function togglePlay() {
 :root[data-theme="circus"] .controls .ui-btn:hover:not(:disabled) {
   --key-top: var(--surface);
   --key-bottom: var(--surface);
-}
-:root[data-theme="circus"] .faces {
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose-gold-edge) 60%, transparent);
-}
-:root[data-theme="circus"] .controls .faces .ui-btn,
-:root[data-theme="circus"] .faces .ui-btn[aria-pressed]:not(:disabled) {
-  --key-top: transparent;
-  --key-bottom: transparent;
-  box-shadow: none;
-}
-:root[data-theme="circus"] .faces .ui-btn[aria-pressed="true"]:not(:disabled) {
-  --key-top: var(--velvet);
-  --key-bottom: var(--velvet);
-  color: var(--surface);
 }
 /* The leaning holo card: its lean is written inline, the shadow lifts it off the sheet. */
 .art.leaning {

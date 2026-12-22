@@ -235,7 +235,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
       <div class="sources" role="group" aria-label="播放音源">
         <span>音频来源</span>
         <button
-          v-for="source in sourceKeys" :key="source.id" type="button" class="ui-btn small source-key"
+          v-for="source in sourceKeys" :key="source.id" type="button" class="ui-tab small source-key"
           :class="{ on: sourceNow === source.id }" :aria-pressed="sourceNow === source.id"
           :disabled="following || !source.target" @click="pickSource(source.target)"
         >{{ source.label }}</button>
@@ -332,8 +332,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
 .members { margin: 4px 0 0; font-size: var(--fs-body); color: var(--ink-2); }
 .original { margin: 2px 0 0; font-size: var(--fs-label); color: var(--ink-3); }
 .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--ink-3); white-space: nowrap; }
-.sources .source-key { padding: 0 6px; }
-.source-key.on:not(:disabled) { color: var(--coral-ink); }
+.sources .source-key { padding: 0 9px; }
 .videos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
 .next-row {
   width: 100%; box-sizing: border-box;

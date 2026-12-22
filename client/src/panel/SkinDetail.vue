@@ -92,14 +92,14 @@ watch(() => props.name, () => (formPin.value = null));
         <div class="live-preview">
           <PetView :character="name" :scale="0.82" :pose="pet" :form="formPin" />
           <div v-if="twoForm" class="form-keys" role="group" aria-label="形态">
-            <button type="button" class="ui-btn small" :class="{ primary: formPin === false }" :aria-pressed="formPin === false" @click="pinForm(false)">一形态</button>
-            <button type="button" class="ui-btn small" :class="{ primary: formPin === true }" :aria-pressed="formPin === true" @click="pinForm(true)">二形态</button>
+            <button type="button" class="ui-tab small" :class="{ on: formPin === false }" :aria-pressed="formPin === false" @click="pinForm(false)">一形态</button>
+            <button type="button" class="ui-tab small" :class="{ on: formPin === true }" :aria-pressed="formPin === true" @click="pinForm(true)">二形态</button>
           </div>
           <small v-else>桌宠预览</small>
         </div>
         <div v-if="owned" class="equip-row">
           <button
-            type="button" class="ui-btn random-btn" :class="{ active: isRandomSkin(name) }"
+            type="button" class="ui-btn random-btn"
             :aria-pressed="isRandomSkin(name)" @click="toggleRandomSkin(name)"
           ><Icon name="dice" :size="15" />{{ isRandomSkin(name) ? '已在随机池' : '开机随机' }}</button>
           <button type="button" class="ui-btn primary equip" :disabled="equipped" @click="settings.character = name"><Icon name="shirt" :size="15" />{{ equipped ? '已装备' : '装备皮肤' }}</button>
@@ -141,12 +141,11 @@ dt { color: var(--ink-3); } dd { margin: 0; font-weight: 700; }
 .live-preview { display: flex; flex: 1; width: 100%; align-items: center; justify-content: flex-end; flex-direction: column; padding: 12px 0; }
 .live-preview small { font-size: var(--fs-caption); color: var(--ink-3); }
 .form-keys { display: flex; gap: 8px; margin-top: 6px; }
+/* The key held can be let go. */
+.form-keys .on { cursor: pointer; }
 .equip-row { display: flex; gap: 8px; width: 100%; margin-top: auto; }
 .equip-row .equip { flex: 1; margin-top: 0; min-width: 0; }
-.random-btn { flex: none; padding: 0 12px; border: 1.5px solid transparent; }
-.random-btn.active:not(:disabled) { --key-top: var(--c-100); --paper: 1; --key-bottom: var(--c-200); --key-lip: var(--c-500); border-color: var(--c-500); color: var(--coral-ink); }
-.random-btn.active:hover:not(:disabled) { --key-top: var(--c-50); --paper: 1; --key-bottom: var(--c-100); }
-:root[data-theme="circus"] .random-btn.active:not(:disabled) { --key-lip: var(--c-700); border-color: var(--rose-gold-edge); }
+.random-btn { flex: none; padding: 0 12px; }
 .equip { align-self: stretch; margin-top: auto; }
 @container panel (max-width: 660px) { .skin-detail { grid-template-columns: minmax(0, 1fr); gap: 20px; } .portrait { width: min(100%, 260px); justify-self: center; } }
 </style>

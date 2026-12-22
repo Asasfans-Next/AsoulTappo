@@ -178,7 +178,7 @@ function send() {
         <p class="label">底分</p>
         <div class="stakes">
           <button
-            v-for="s in stakes" :key="s" type="button" class="ui-btn stake" :class="{ primary: base === s }"
+            v-for="s in stakes" :key="s" type="button" class="ui-tab stake" :class="{ on: base === s }"
             :aria-pressed="base === s" :disabled="!affords(s)"
             :title="affords(s) ? undefined : `碎片不够押金 ${ddzDeposit(s).toLocaleString('en-US')}`" @click="pickStake(s)"
           >
@@ -265,11 +265,7 @@ function send() {
 :root[data-theme="circus"] .strip::after { background: var(--rose-gold-ink); opacity: 0.2; }
 :root[data-theme="circus"] .strip::before { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rose-gold-edge) 55%, transparent); }
 :root[data-theme="circus"] .strip h3 { text-shadow: 0 2px 0 var(--c-900); }
-:root[data-theme="circus"] .stake .icon,
-:root[data-theme="circus"] .stake .waiting { color: var(--coral-ink); }
-:root[data-theme="circus"] .stake.primary:not(:disabled) { color: var(--surface); text-shadow: 0 1px 0 var(--c-900); }
-:root[data-theme="circus"] .stake.primary:not(:disabled) .icon,
-:root[data-theme="circus"] .stake.primary:not(:disabled) .waiting { color: var(--rose-gold-ink); }
+:root[data-theme="circus"] .stake:not(.on) :is(.icon, .waiting) { color: var(--coral-ink); }
 :root[data-theme="circus"] .member .face { box-shadow: 0 0 0 2px var(--surface); }
 :root[data-theme="circus"] .fixed .icon { color: var(--coral-ink); }
 :root[data-theme="aulos"] .strip h3 { text-shadow: 0 2px 0 #000; }
@@ -300,12 +296,11 @@ function send() {
   color: var(--ground-ink, currentColor);
 }
 .stake { height: 44px; min-width: 0; padding: 0; gap: 3px; font: 800 18px/1 var(--font-latin); }
+.stake:not(.on, :disabled) { color: var(--ink); }
 .stake .icon { color: var(--c-600); }
-.stake.primary:not(:disabled) { color: #fff; text-shadow: 0 1px 0 var(--c-600); }
-.stake.primary:not(:disabled) .icon { color: #fff; }
+.stake.on .icon, .stake.on .waiting { color: var(--pick-detail, var(--c-800)); }
 .stake:disabled, .stake:disabled .icon { color: var(--ink-3); }
 /* Others waiting at a stake: a small count in the key's corner. */
-.stake { position: relative; }
 .stake .waiting {
   position: absolute;
   top: 4px;
@@ -318,7 +313,6 @@ function send() {
   color: var(--c-600);
 }
 .stake .waiting .icon { color: inherit; }
-.stake.primary:not(:disabled) .waiting { color: #fff; }
 .stake:disabled .waiting { color: var(--ink-3); }
 
 /* The room's members: a key each, with a face. A picked one stays down with a tick. */

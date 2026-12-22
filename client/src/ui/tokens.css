@@ -103,6 +103,11 @@
   --pick-rim: inset 0 1px 0 rgba(255, 255, 255, 0.36);
   --pick-glow: var(--shadow-backlight);
   --pick-ink: #3A222B;
+  /* A toggle that is on, or a key whose menu is open: pressed into a deeper paper, lettered in coral. Which of several is
+   * picked is a tab key's or a chip's to say, not this. */
+  --latch-face: var(--c-200);
+  --latch-lip: var(--c-300);
+  --latch-ink: var(--c-800);
 
   /* Large coral blocks: flat, with a little light across the top. */
   --grad-sky: linear-gradient(180deg, var(--c-400), var(--c-500) 30%);
@@ -199,6 +204,9 @@
   --shadow-paper: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px -14px rgba(var(--shadow-rgb), 0.7);
   --night-paper: var(--holo-lilac);
   --pearl-paper: var(--pearl);
+  --latch-face: var(--c-300);
+  --latch-lip: var(--key-white-lip);
+  --latch-ink: var(--coral-paper);
 }
 /* A band the default look paints coral for the paper (a page's header, the 斗地主 banner, a bare name plate) is a night
  * band here: graphite lit faintly coral from its top edge and its far corner, its dots printed in coral, not white. A
@@ -254,6 +262,9 @@
   --bad-paper: var(--bad);
   --night-paper: var(--night);
   --pearl-paper: var(--pearl-deep);
+  --latch-face: var(--c-200);
+  --latch-lip: var(--c-300);
+  --latch-ink: var(--c-800);
   --bad-soft: #FDECEA;
   --rar-common-bg: var(--surface);
   --rar-uncommon-bg: var(--c-100);
@@ -391,15 +402,21 @@
   --key-bottom: var(--key-white-lit);
   --key-lift: 1px;
 }
-/* Latched: selected or expanded. Sits part way down with a sliver of lip left. */
+/* Latched: on or expanded. Sits part way down with a sliver of lip left. */
 .ui-btn.on:not(:disabled),
 .ui-btn[aria-pressed="true"]:not(:disabled),
 .ui-btn[aria-expanded="true"]:not(:disabled) {
-  --key-top: var(--c-100);
-  --key-bottom: var(--c-100);
   --key-y: 2px;
   --key-lip-h: 1px;
   --key-lift: 0px;
+}
+.ui-btn.on:not(:disabled):where(:not(.primary, .ghost)),
+.ui-btn[aria-pressed="true"]:not(:disabled):where(:not(.primary, .ghost)),
+.ui-btn[aria-expanded="true"]:not(:disabled):where(:not(.primary, .ghost)) {
+  --key-top: var(--latch-face);
+  --key-bottom: var(--latch-face);
+  --key-lip: var(--latch-lip);
+  color: var(--latch-ink);
 }
 .ui-btn:active:not(:disabled),
 .ui-chip:active {
@@ -461,6 +478,7 @@
 }
 .ui-btn.ghost:hover:not(:disabled),
 .ui-btn.ghost.on:not(:disabled),
+.ui-btn.ghost[aria-pressed="true"]:not(:disabled),
 .ui-btn.ghost[aria-expanded="true"]:not(:disabled) {
   --key-top: var(--c-100);
   --key-bottom: var(--c-100);
