@@ -17,6 +17,7 @@ import { characterColor } from "../manifest";
 import { EASE_IN_OUT, EASE_OUT } from "../ui/motion";
 import Icon from "../ui/Icon.vue";
 import { vReleaseVideo } from "../ui/releaseVideo";
+import { useVideoSource } from "../videoSource";
 import type { BoardEntry } from "./reveal-board";
 import FormOverlay from "./FormOverlay.vue";
 import { stagePoster } from "./stage-posters";
@@ -92,6 +93,7 @@ const word = computed(() => {
 });
 /** A card whose sound fades out as it leaves plays on through its way out. */
 const playing = computed(() => !!card.value?.video && landed.value && (!leaving.value || props.sound === "fade") && pageActive.value);
+const videoSrc = useVideoSource(() => playing.value && !foil.value ? assetUrl(card.value?.video) : "");
 const cardSound = computed(() => (props.sound === "fade"
   ? { gain: DRAWN_GAIN, fadeIn: SOUND_IN_MS, out: leaving.value ? OUT_MS : 0 }
   : DRAWN_GAIN));
@@ -494,8 +496,8 @@ defineExpose({ close, requestClose, stepForm });
                 <HoloArt :art="assetUrl(card.full)" :mask="assetUrl(foil.mask)" :shine="foil.shine" :tilt="foilTilt" :alt="entry.title" lit />
               </span>
               <img v-else-if="!card.video" class="art full" :class="{ ready: fullReady }" :src="assetUrl(card.full)" alt="" draggable="false" @load="fullReady = true" />
-              <video v-if="playing && sound === 'off'" v-release-video class="art" :src="assetUrl(card.video)" :poster="entry.art" autoplay muted loop playsinline></video>
-              <video v-else-if="playing" v-card-sound="cardSound" v-release-video class="art" :src="assetUrl(card.video)" :poster="entry.art" loop playsinline></video>
+              <video v-if="videoSrc && sound === 'off'" v-release-video class="art" :src="videoSrc" :poster="entry.art" autoplay muted loop playsinline></video>
+              <video v-else-if="videoSrc" v-card-sound="cardSound" v-release-video class="art" :src="videoSrc" :poster="entry.art" loop playsinline></video>
               <i v-if="hidden" ref="holo" class="holo" aria-hidden="true"></i>
               <i ref="glare" class="glare" aria-hidden="true"></i>
               <i class="sheen" aria-hidden="true"></i>

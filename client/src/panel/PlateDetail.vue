@@ -3,6 +3,9 @@
 // as partners see it. A card plate shows the card and its cards; a sweep plate its picture and its emotes; a series
 // plate its video and its series.
 import { computed } from "vue";
+import { usePageActive } from "../composables/usePageActive";
+import { useVideoSource } from "../videoSource";
+import { vReleaseVideo } from "../ui/releaseVideo";
 import { assetUrl } from "../asset";
 import { cardFrame, poolName } from "../cards";
 import { characterColor, emoteCover, manifest, type ManifestCard, type ManifestEmote } from "../manifest";
@@ -31,6 +34,8 @@ const has = (c: ManifestCard) => owns(`card:${c.id}`);
 const hasEmote = (e: ManifestEmote) => owns(`emote:${e.key}`);
 const card = computed(() => (props.plate.kind === "card" ? props.plate.card : null));
 const series = computed(() => (props.plate.kind === "series" ? props.plate : null));
+const active = usePageActive();
+const videoSrc = useVideoSource(() => active.value && !reducedMotion.value ? assetUrl(series.value?.video) : "");
 const owned = computed(() => !card.value || has(card.value));
 /** The cards to collect, a big hidden card first. */
 const set = computed(() => plateCards(props.plate));
@@ -61,8 +66,8 @@ function go(page: "resonance" | "park") { ui.page = page; emit("close"); }
         <img :src="plate.sweep.src" :alt="plate.name" />
       </div>
       <div v-else-if="series" class="art ui-frame frame-gold motion" :style="{ aspectRatio: `1 / ${series.aspect}` }">
-        <img v-if="reducedMotion" :src="assetUrl(series.poster)" :alt="plate.name" />
-        <video v-else :src="assetUrl(series.video)" :poster="assetUrl(series.poster)" autoplay loop muted playsinline></video>
+        <img v-if="!videoSrc" :src="assetUrl(series.poster)" :alt="plate.name" />
+        <video v-else v-release-video :src="videoSrc" :poster="assetUrl(series.poster)" autoplay loop muted playsinline></video>
       </div>
       <div class="info">
         <span class="ui-tag gold">铭牌</span>

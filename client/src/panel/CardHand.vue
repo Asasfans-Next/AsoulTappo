@@ -12,6 +12,7 @@ import { reducedMotion } from "../stores/theme";
 import { arrowSelect } from "../ui/focus";
 import Icon from "../ui/Icon.vue";
 import { vReleaseVideo } from "../ui/releaseVideo";
+import { useVideoSource } from "../videoSource";
 
 /**
  * [hold] stops the rotation's clock, as [busy] and [paused] do. [crest] is the word on the cards' top edge. [bare]
@@ -146,6 +147,7 @@ function leanEnd() {
 
 const pageActive = usePageActive();
 const playing = computed(() => pageActive.value && !reducedMotion.value && !props.busy && !props.paused);
+const videoSrc = useVideoSource(() => playing.value ? assetUrl(fan.value[0]?.card?.video) : "");
 watch(playing, (on) => { if (!on) leanEnd(); });
 onBeforeUnmount(() => {
   cancelAnimationFrame(leanFrame);
@@ -169,8 +171,8 @@ onBeforeUnmount(() => {
           <span class="face">
             <span class="art ui-frame">
               <video
-                v-if="!f.step && f.card?.video && playing" :key="f.card.id" v-release-video
-                :src="assetUrl(f.card.video)" :poster="assetUrl(f.card.thumb)" autoplay loop muted playsinline
+                v-if="!f.step && f.card && videoSrc" :key="f.card.id" v-release-video
+                :src="videoSrc" :poster="assetUrl(f.card.thumb)" autoplay loop muted playsinline
               ></video>
               <img
                 v-else-if="f.card" :src="assetUrl(f.step || f.card.video ? f.card.thumb : f.card.full)" alt=""

@@ -8,7 +8,7 @@
 // moves it after the members. It lies on the page's ground with the poster spread (BannerStage.vue); `art` is the
 // stage's box and `ground` the whole panel's, both from the spread's top left. On the stage a new box is eased into (a
 // draw's reveal spreads it over the panel), and under a reveal's spotlight (stageHush) it plays on, silent at once or
-// faded out under a legend's own sound. The player gets the clip from stageSource.ts: where the clip is read whole
+// faded out under a legend's own sound. The player gets the clip from videoSource.ts: where the clip is read whole
 // first, the film holds its black (or the warning) until it is there.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { playCardVideo } from "../audio/cardSound";
@@ -20,7 +20,7 @@ import { stageHush } from "../stores/ui";
 import aulosMark from "../assets/brand/aulos-logo.svg?url";
 import { cropPlace, easeInOut, fitPlace, mixPlace, mixRect, type Place, type Rect, type StageCamera } from "./stageCamera";
 import { burstAt, CLIP_BURSTS, ENTRY_BURSTS, FilmGlitch, PUSH_BURST } from "./filmGlitch";
-import { dropStageSource, holdStageSource } from "./stageSource";
+import { holdStageSource } from "../videoSource";
 
 const props = defineProps<{
   src: string;
@@ -64,7 +64,7 @@ const ALERTS = [
 const PUSH_MS = 1100;
 /** A film that has not started after this long is given up. */
 const STALL_MS = 4000;
-/** A clip read whole (stageSource.ts) that has not come after this long is given up. */
+/** A clip read whole (videoSource.ts) that has not come after this long is given up. */
 const SOURCE_MS = 10000;
 /** On the stage the clip fades out across its box's right: from this part of its width to its edge. */
 const FADE_FROM = 0.72;
@@ -81,9 +81,8 @@ const clip = ref<HTMLElement>();
 const fade = ref<HTMLElement>();
 const dark = ref<HTMLElement>();
 const canvas = ref<HTMLCanvasElement>();
-/** The clip this player holds (stageSource.ts), and the URL it plays it from: at once, or once it is read whole. */
-const heldSrc = props.src;
-const holding = holdStageSource(heldSrc);
+/** The clip is ready at once or once the file has been read whole. */
+const { url: holding, release } = holdStageSource(props.src);
 const source = ref(typeof holding === "string" ? holding : undefined);
 let sourcing: Promise<unknown> = Promise.resolve();
 /** The film waits for the clip to roll. */
@@ -481,7 +480,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(fadeFrame);
   frame = 0;
   if (video.value) releaseVideoElement(video.value);
-  dropStageSource(heldSrc);
+  release();
 });
 
 defineExpose({ phase, skippable, land });

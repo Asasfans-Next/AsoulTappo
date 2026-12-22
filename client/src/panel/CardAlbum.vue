@@ -3,7 +3,9 @@
 // (镭射款) is marked in the corner; under the pointer that one card leans and its foil moves.
 import { computed, onBeforeUnmount, ref, watch, type ObjectDirective } from "vue";
 import { usePageActive } from "../composables/usePageActive";
-import { assetUrl, warmVideo } from "../asset";
+import { assetUrl } from "../asset";
+import { loadVideoSource, warmVideo } from "../videoSource";
+import { releaseVideoElement } from "../ui/releaseVideo";
 import { albumCards, cardFrame, cardLabel, ownsHolo, playsCardVideo, TIER_LABEL, type AlbumFilter } from "../cards";
 import HoloArt from "../holo/HoloArt.vue";
 import HoloBadge from "../holo/HoloBadge.vue";
@@ -47,19 +49,27 @@ function stopTilt() {
 const active = usePageActive();
 const inView = new Set<HTMLVideoElement>();
 const videos = new Set<HTMLVideoElement>();
+const playing = new Map<HTMLVideoElement, () => void>();
 const MAX_PLAYING = 3;
+function stopVideo(video: HTMLVideoElement) {
+  const release = playing.get(video);
+  if (!release) return;
+  playing.delete(video);
+  releaseVideoElement(video);
+  release();
+}
 function scheduleVideos() {
-  let playing = 0;
+  let count = 0;
   for (const video of videos) {
-    const play = active.value && inView.has(video) && playing < MAX_PLAYING;
-    if (play) {
-      playing++;
-      if (!video.hasAttribute("src")) video.src = video.dataset.src!;
-      void video.play().catch(() => {});
-    } else if (video.hasAttribute("src")) {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
+    if (active.value && inView.has(video) && count < MAX_PLAYING) {
+      count++;
+      if (playing.has(video)) continue;
+      playing.set(video, loadVideoSource(video.dataset.src!, (url) => {
+        video.src = url;
+        void video.play().catch(() => {});
+      }));
+    } else {
+      stopVideo(video);
     }
   }
 }
@@ -74,12 +84,15 @@ const vVisibleVideo: ObjectDirective<HTMLVideoElement> = {
   mounted(video) { videos.add(video); visibility.observe(video); },
   beforeUnmount(video) {
     visibility.unobserve(video); inView.delete(video); videos.delete(video);
-    video.pause(); video.removeAttribute("src"); video.load();
+    stopVideo(video);
     scheduleVideos();
   },
 };
 watch(active, scheduleVideos);
-onBeforeUnmount(() => visibility.disconnect());
+onBeforeUnmount(() => {
+  visibility.disconnect();
+  videos.clear();
+});
 const visible = computed(() => albumCards(props.cards, props.filter, collection.owned));
 </script>
 

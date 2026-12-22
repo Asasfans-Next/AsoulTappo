@@ -4,7 +4,7 @@
 // An owned holo version (镭射款) shows first and leans toward the pointer; a key turns back to the plain card.
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
-import { assetUrl, warmVideo } from "../asset";
+import { assetUrl } from "../asset";
 import { cardFrame, cardLabel, ownsHolo, playsCardVideo, poolName, TIER_LABEL } from "../cards";
 import HoloArt from "../holo/HoloArt.vue";
 import { tiltTransform } from "../holo/shader";
@@ -22,6 +22,7 @@ import Icon from "../ui/Icon.vue";
 import Modal from "../ui/Modal.vue";
 import { flyFrom } from "../ui/motion";
 import { vReleaseVideo } from "../ui/releaseVideo";
+import { useVideoSource, warmVideo } from "../videoSource";
 import { stepIndex } from "./album";
 import ArtViewer from "./ArtViewer.vue";
 import StepKeys from "./StepKeys.vue";
@@ -98,6 +99,7 @@ watch(viewable, (v) => !v && (viewing.value = false));
 
 // One video at a time: the detail's or the viewer's. Moving between them keeps its place and pause.
 const video = ref<HTMLVideoElement>();
+const videoSrc = useVideoSource(() => animated.value && pageActive.value && !holo.value ? assetUrl(props.card.video) : "");
 const paused = ref(false);
 const muted = ref(!settings.cardAudio);
 let resume = { at: 0, paused: false };
@@ -116,8 +118,8 @@ function start(v: HTMLVideoElement) {
   else if (at) v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
   paused.value = resume.paused;
   if (resume.paused) return;
-  v.play().catch(() => {
-    if (v.muted) return;
+  v.play().catch((error) => {
+    if (v.muted || error?.name !== "NotAllowedError") return;
     v.muted = muted.value = true;
     void v.play().catch(() => {});
   });
@@ -144,12 +146,12 @@ function togglePlay() {
             :art="assetUrl(card.full)" :mask="assetUrl(holo.mask)" :shine="holo.shine" :tilt="tilt" :lit="lit" :alt="card.name"
           />
           <video
-            v-else-if="animated && pageActive && !viewing" :key="card.id" ref="video" v-release-video :src="assetUrl(card.video)" :poster="assetUrl(card.thumb)"
+            v-else-if="videoSrc && !viewing" :key="card.id" ref="video" v-release-video :src="videoSrc" :poster="assetUrl(card.thumb)"
             :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }"
             :muted="muted" loop playsinline
             @play="paused = false" @pause="paused = true"
           ></video>
-          <img v-else :key="card.id" :src="assetUrl(viewable && !(animated && viewing) ? card.full : card.thumb)" :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }" :alt="card.name" />
+          <img v-else :key="card.id" :src="assetUrl(viewable && !animated ? card.full : card.thumb)" :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }" :alt="card.name" />
 
         <button v-if="viewable" type="button" class="zoom" aria-label="放大" @click="setViewing(true)"></button>
         <StepKeys v-if="cards" :prev="!!prevCard" :next="!!nextCard" :keyboard="!viewing" @step="step" />
@@ -202,12 +204,12 @@ function togglePlay() {
           @pointermove="follow($event, $event.currentTarget as Element)" @pointerleave="leave()"
         />
         <video
-          v-else-if="animated && pageActive" :key="card.id" ref="video" v-release-video :src="assetUrl(card.video)" :poster="assetUrl(card.thumb)"
+          v-else-if="videoSrc" :key="card.id" ref="video" v-release-video :src="videoSrc" :poster="assetUrl(card.thumb)"
           :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }"
           :muted="muted" loop playsinline
           @play="paused = false" @pause="paused = true"
         ></video>
-        <img v-else :key="card.id" :src="assetUrl(card.full)" :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }" :alt="card.name" draggable="false" />
+        <img v-else :key="card.id" :src="assetUrl(animated ? card.thumb : card.full)" :style="{ backgroundImage: `url(${assetUrl(card.thumb)})` }" :alt="card.name" draggable="false" />
         <template v-if="hasHolo" #controls>
           <span class="faces" role="group" aria-label="卡面">
             <button type="button" class="ui-btn small ghost" :aria-pressed="!holoOn" @click="holoOn = false">普通</button>

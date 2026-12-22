@@ -39,7 +39,7 @@ impl AssetBytes {
     fn into_vec(self) -> Vec<u8> {
         match self {
             Self::Owned(v) => v,
-            Self::Shared(v) => v.as_ref().clone(),
+            Self::Shared(v) => Arc::unwrap_or_clone(v),
         }
     }
 }
@@ -66,7 +66,8 @@ fn respond<R: Runtime>(app: &AppHandle<R>, request: &Request<Vec<u8>>) -> Respon
     let path = uri.split(['?', '#']).next().unwrap_or_default();
     // Decoded as Tauri's own handler does: a file name with spaces or non-ASCII letters arrives escaped.
     let path = request_path(path);
-    let Some((bytes, mime, csp)) = load(app, &path) else {
+    let range = request.headers().get(header::RANGE).and_then(|v| v.to_str().ok());
+    let Some((bytes, mime, csp)) = load(app, &path, range.is_some()) else {
         return plain(StatusCode::NOT_FOUND);
     };
 
@@ -78,7 +79,6 @@ fn respond<R: Runtime>(app: &AppHandle<R>, request: &Request<Vec<u8>>) -> Respon
         builder = builder.header(header::CONTENT_SECURITY_POLICY, csp);
     }
     let total = bytes.len();
-    let range = request.headers().get(header::RANGE).and_then(|v| v.to_str().ok());
     let response = match range.map(|r| parse_range(r, total as u64)) {
         None => builder.status(StatusCode::OK).body(bytes.into_vec()),
         Some(Some((start, end))) => builder
@@ -99,17 +99,19 @@ fn plain(status: StatusCode) -> Response<Vec<u8>> {
     response
 }
 
-/// The asset's bytes, mime type and CSP header. Non-mp4 assets bypass the video cache with zero copy;
-/// videos are unpacked once and deduplicated in `VIDEOS`.
-fn load<R: Runtime>(app: &AppHandle<R>, path: &str) -> Option<(AssetBytes, String, Option<String>)> {
+/// Range requests share unpacked bytes. A whole-file read hands the buffer to WebKit,
+/// consuming any copy already unpacked by warmVideo.
+fn load<R: Runtime>(app: &AppHandle<R>, path: &str, ranged: bool) -> Option<(AssetBytes, String, Option<String>)> {
     if path.ends_with(".mp4") {
         let gen = VIDEO_CACHE_GEN.load(Ordering::Acquire);
-        if let Some(bytes) = kept(path) {
+        if let Some(bytes) = kept(path, ranged) {
             return Some((AssetBytes::Shared(bytes), "video/mp4".into(), None));
         }
-        let asset = app.asset_resolver().get(path.to_string())?;
-        let bytes = cache_video(path, asset.bytes, gen);
-        return Some((AssetBytes::Shared(bytes), asset.mime_type, asset.csp_header));
+        if ranged {
+            let asset = app.asset_resolver().get(path.to_string())?;
+            let bytes = cache_video(path, asset.bytes, gen);
+            return Some((AssetBytes::Shared(bytes), asset.mime_type, asset.csp_header));
+        }
     }
     let asset = app.asset_resolver().get(path.to_string())?;
     Some((AssetBytes::Owned(asset.bytes), asset.mime_type, asset.csp_header))
@@ -139,11 +141,14 @@ fn cache_video(path: &str, data: Vec<u8>, gen: u64) -> Arc<Vec<u8>> {
     Arc::new(data)
 }
 
-fn kept(path: &str) -> Option<Arc<Vec<u8>>> {
+fn kept(path: &str, ranged: bool) -> Option<Arc<Vec<u8>>> {
     let mut videos = VIDEOS.lock().ok()?;
     let at = videos.iter().position(|(p, _)| p == path)?;
     // Most recently used last, so the oldest is dropped first.
     let entry = videos.remove(at);
+    if !ranged {
+        return Some(entry.1);
+    }
     let bytes = entry.1.clone();
     videos.push(entry);
     Some(bytes)
@@ -176,6 +181,18 @@ fn parse_range(value: &str, len: u64) -> Option<(u64, u64)> {
 #[cfg(test)]
 mod tests {
     use super::{parse_range, request_path};
+
+    #[test]
+    fn whole_read_takes_the_warmed_buffer() {
+        let path = "/assets/warmed.mp4";
+        let data = vec![1, 2, 3];
+        let address = data.as_ptr();
+        super::insert_video(&mut super::VIDEOS.lock().unwrap(), path, data);
+        assert_eq!(super::kept(path, true).unwrap().as_ptr(), address);
+        let bytes = super::AssetBytes::Shared(super::kept(path, false).unwrap()).into_vec();
+        assert_eq!(bytes.as_ptr(), address);
+        assert!(super::kept(path, true).is_none());
+    }
 
     #[test]
     fn decodes_escaped_paths() {

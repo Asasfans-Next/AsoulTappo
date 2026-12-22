@@ -1,5 +1,6 @@
 // One <video> per card feeds every name plate wearing it: each plate copies the frames into its
 // own canvas, so a room where several partners wear the same card decodes it once.
+import { loadVideoSource } from "../videoSource";
 
 type Paint = (video: HTMLVideoElement) => void;
 interface Feed {
@@ -41,10 +42,13 @@ function open(src: string): Feed {
   video.loop = true;
   video.playsInline = true;
   video.preload = "auto";
-  video.src = src;
   shelfEl().append(video);
   const paints = new Set<Paint>();
   let live = false;
+  const release = loadVideoSource(src, (url) => {
+    video.src = url;
+    if (live) void video.play().catch(() => {});
+  });
   let vfcId: number | null = null;
   let rafId: number | null = null;
   const cancelLoop = () => {
@@ -78,7 +82,7 @@ function open(src: string): Feed {
       if (live) return;
       live = true;
       next();
-      void video.play().catch(() => {});
+      if (video.src) void video.play().catch(() => {});
     },
     pause() {
       live = false;
@@ -98,6 +102,7 @@ function open(src: string): Feed {
       video.removeAttribute("src");
       video.load();
       video.remove();
+      release();
     },
   };
   return feed;

@@ -56,7 +56,8 @@ import CollectionRows from "./CollectionRows.vue";
 import Standee from "./Standee.vue";
 import StageFilm from "./StageFilm.vue";
 import CircusLayers from "./CircusLayers.vue";
-import { dropStageSource, holdStageSource } from "./stageSource";
+import { holdStageSource, useVideoSource } from "../videoSource";
+import { vReleaseVideo } from "../ui/releaseVideo";
 import { playCardVideo, vCardSound } from "../audio/cardSound";
 import type { Plate } from "../pet/plates";
 import { JITTER_MS, JITTER_SLICES, jitterKeyframes } from "./titleJitter";
@@ -344,6 +345,7 @@ const stagePlaying = computed(() => pageActive.value && !reducedMotion.value && 
 // sound as the cards' videos do (audio/cardSound.ts): the page or window going away silences it.
 const PV_STALL_MS = 4000;
 const pvOn = ref(false);
+const pvSrc = useVideoSource(() => pvOn.value ? pvArt.value : "");
 /** Each start mounts a fresh player, so the clip plays from its first frame. */
 const pvRun = ref(0);
 let pvStall = 0;
@@ -827,11 +829,11 @@ const CURTAIN = { up: 420 };
 const curtain = ref<"" | "shut" | "open">("");
 /** The PV has been let start. */
 const filmRolling = ref(false);
-/** The PV is up, and where it plays from (read whole first where the shell serves no byte ranges: stageSource.ts). */
+/** The PV is up, and where it plays from (videoSource.ts). */
 const wideFilming = ref(false);
 const wideFilmSrc = ref("");
 const filmEl = ref<HTMLVideoElement>();
-let filmHeld = "";
+let releaseFilm: (() => void) | undefined;
 let filmStall = 0;
 /** The PV's picture is over and its sound plays out, the player hidden (`.tail`). */
 const filmTail = ref(false);
@@ -884,8 +886,8 @@ function filmStart(): boolean {
   filmSkip = settings.openingsSeen.includes(skin);
   if (wideLayout.value?.look === "circus") curtain.value = "shut";
   filmRolling.value = true;
-  filmHeld = src;
-  const from = holdStageSource(src);
+  const { url: from, release } = holdStageSource(src);
+  releaseFilm = release;
   if (typeof from === "string") wideFilmSrc.value = from;
   else void from.then((url) => { if (run === filmRun) wideFilmSrc.value = url; }, () => { if (run === filmRun) filmDone(); });
   filmStall = window.setTimeout(filmDone, FILM_STALL_MS);
@@ -984,8 +986,8 @@ function filmOff() {
   filmFade = 0;
   flashStop();
   filmTail.value = false;
-  if (filmHeld) dropStageSource(filmHeld);
-  filmHeld = "";
+  releaseFilm?.();
+  releaseFilm = undefined;
   wideFilming.value = filmRolling.value = false;
   wideFilmSrc.value = "";
   curtain.value = "";
@@ -1221,7 +1223,7 @@ onBeforeUnmount(() => {
               </Transition>
               <Transition name="pv">
                 <video
-                  v-if="pvOn" :key="pvRun" v-card-sound :src="pvArt" playsinline disablepictureinpicture
+                  v-if="pvSrc" :key="pvRun" v-card-sound v-release-video :src="pvSrc" playsinline disablepictureinpicture
                   @playing="pvPlaying" @ended="pvEnd" @error="pvEnd" @pause="playOn($event, pvOn && playing)"
                 ></video>
               </Transition>
@@ -1269,7 +1271,7 @@ onBeforeUnmount(() => {
                   <div v-if="wholeArt" class="whole-art" :style="wholeBox">
                     <img :src="wholeArt" alt="" draggable="false" />
                     <video
-                      v-if="wideFilmSrc && filmRolling" :key="filmKey" ref="filmEl" v-card-sound class="whole-film" :class="{ tail: filmTail }" :src="wideFilmSrc" playsinline
+                      v-if="wideFilmSrc && filmRolling" :key="filmKey" ref="filmEl" v-card-sound v-release-video class="whole-film" :class="{ tail: filmTail }" :src="wideFilmSrc" playsinline
                       disablepictureinpicture @playing="filmPlaying" @timeupdate="filmTime" @ended="filmEnded" @error="filmFailed"
                     ></video>
                     <i class="leak violet"></i>
