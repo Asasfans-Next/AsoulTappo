@@ -1418,11 +1418,14 @@ def test_a_refund_on_abort_that_fails_or_is_cancelled_lets_the_saves_go(monkeypa
         tid = sa.of("ddz_invite")[0]["table"]
         gate = gate_start(monkeypatch)
         refund_gate = threading.Event()
+        refund_started = asyncio.Event()
+        loop = asyncio.get_running_loop()
         real_refund = Bank.refund
 
         def refund(self, row):
             if how == "fails":
                 raise RuntimeError("database down")
+            loop.call_soon_threadsafe(refund_started.set)
             refund_gate.wait(5)
             return real_refund(self, row)
 
@@ -1439,14 +1442,11 @@ def test_a_refund_on_abort_that_fails_or_is_cancelled_lets_the_saves_go(monkeypa
             await handler
             await w.t.idle()
         else:
-            for _ in range(200):
-                await asyncio.sleep(0.005)
-                if t.phase == "settling":
-                    break
+            await asyncio.wait_for(refund_started.wait(), 5)
             assert t.phase == "settling"
             for task in list(w.t._tasks):
                 task.cancel()
-            await asyncio.sleep(0.01)
+            await w.t.idle()
         # The saves are free either way.
         assert w.t.by_id == {} and w.t.by_save == {}
         if how == "fails":

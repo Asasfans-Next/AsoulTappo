@@ -1,5 +1,6 @@
 import json
 import random
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -348,6 +349,7 @@ def test_a_scratch_emote_can_be_sent_once_it_is_won(api):
         card = c.post("/api/scratch", headers=H).json()["card"]
         prize = c.post("/api/scratch/reveal", json={"card": card["id"]}, headers=H).json()["prize"]
         assert prize == {"shards": 0, "item": "emote:achao.01"}
+        time.sleep(main.EMOTE_INTERVAL)
         a.send_json({"type": "emote", "emote": "achao.01"})
         assert a.receive_json() == {"type": "emote", "id": you, "emote": "achao.01"}
 
