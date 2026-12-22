@@ -235,3 +235,50 @@ test("曲库顺序和随机都覆盖全部编号，跨批次按需补歌，切�
     lookup.mockRestore();
   }
 });
+
+test("曲库换轮：歌都还在队列里就不再查询，等下一批时暂停就停在下一首，取走再放回接着补", async () => {
+  const player = await import("./player-store");
+  const api = await import("./api");
+  const song = (id: string) => ({ id, title: id, neteaseSongId: id } as PerformanceDTO);
+  let ids = ["a", "b", "c"];
+  const list = vi.spyOn(api, "fetchSongQueue").mockImplementation(async () => ({ ids }));
+  const lookup = vi.spyOn(api, "lookupSongs").mockImplementation(async (batch) => ({
+    performances: Object.fromEntries(batch.map((id) => [id, song(id)])), removed: {},
+  }));
+  const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const queued = () => player.playerState.queue.map((item) => item.id);
+  try {
+    await player.playCatalog({}, "list");
+    player.playIndex(2);
+    lookup.mockClear();
+    player.nextTrack();
+    expect(player.getCurrentTrack()?.id).toBe("a");
+    expect(queued()).toEqual(["c", "a", "b"]);
+    expect(lookup).not.toHaveBeenCalled();
+
+    ids = Array.from({ length: 120 }, (_, i) => String(i + 1));
+    await player.playCatalog({}, "list");
+    player.playIndex(49);
+    player.nextTrack();
+    player.pause();
+    await tick();
+    expect(player.getCurrentTrack()?.id).toBe("51");
+    expect(player.playerState.isPlaying).toBe(false);
+
+    const own = [...player.playerState.queue];
+    const rest = player.takeCatalog();
+    player.playQueue([song("room")]);
+    expect(player.catalogHasMore()).toBe(false);
+    player.playQueue(own, own.length - 1);
+    player.putCatalogBack(rest);
+    player.nextTrack();
+    await tick();
+    expect(player.getCurrentTrack()?.id).toBe("101");
+    expect(queued().at(-1)).toBe("120");
+  } finally {
+    player.clearQueue();
+    player.setPlayMode("list");
+    list.mockRestore();
+    lookup.mockRestore();
+  }
+});

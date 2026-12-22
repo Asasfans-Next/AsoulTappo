@@ -36,6 +36,7 @@ import {
   getCurrentTrack,
   markAudioTargetFailed,
   catalogHasMore,
+  moveOn,
   nextTrack,
   pause,
   persistPlayerState,
@@ -1228,7 +1229,18 @@ function installEngine(audioEl: HTMLAudioElement): void {
       startPlayback(gen);
       return;
     }
-    nextTrack();
+    const waiting = moveOn();
+    if (!waiting) return;
+    // The catalog's next songs are still on their way. This one is over: it does not play on past its end meanwhile.
+    stopDirectTimer();
+    if (!audioEl.paused) {
+      suppressNextPause = true;
+      audioEl.pause();
+    }
+    setPlayerState({ isLoading: true });
+    void waiting.then((moved) => {
+      if (!moved && gen === loadGeneration) setPlayerState({ isPlaying: false, isLoading: false });
+    });
   }
 
   function handleAudioError(): void {

@@ -204,3 +204,44 @@ it("uses the measured AS CDN duration for room requests", async () => {
   } as never);
   expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: id, durationMs: 157269 });
 });
+
+it("stays paused through a reconnect, and lets the next song wait paused", async () => {
+  vi.useFakeTimers({ now: 3_000_000 });
+  const { room, player, listen, state } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  state({ current: { entry: entry("e1", "other", "song1"), startedAt: 3_000_000 } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("song1"));
+  player.pause();
+
+  room.conn.value = "reconnecting";
+  room.listenHooks.onClosed!();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(player.playerState.queue[0]?.id).toBe("song1");
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  state({ current: { entry: entry("e2", "other", "song2"), startedAt: 3_008_000 } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("song2"));
+  expect(player.playerState.isPlaying).toBe(false);
+});
+
+it("brings the rest of a catalog selection back with the own queue", async () => {
+  const { room, player, listen, lookupSongs } = await desk();
+  const api = await import("../fm/api");
+  const ids = Array.from({ length: 80 }, (_, i) => `s${i + 1}`);
+  const list = vi.spyOn(api, "fetchSongQueue").mockResolvedValue({ ids });
+  lookupSongs.mockImplementation(async (batch: string[]) => ({
+    performances: Object.fromEntries(batch.map((id) => [id, { ...(track(id) as object), neteaseSongId: id } as never])), removed: {},
+  }));
+  await player.playCatalog({}, "list");
+  list.mockRestore();
+  expect(player.playerState.queue).toHaveLength(50);
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  expect(player.catalogHasMore()).toBe(false);
+  listen.leaveTogether();
+  expect(player.playerState.queue).toHaveLength(50);
+  player.playIndex(49);
+  player.nextTrack();
+  await vi.waitFor(() => expect(player.getCurrentTrack()?.id).toBe("s51"));
+  expect(player.playerState.queue.at(-1)?.id).toBe("s80");
+});

@@ -637,6 +637,8 @@ export interface QueueAside {
   preferredAudioSource: PlayerState["preferredAudioSource"];
   preferredAudioTargetKey: string | null;
   targetKey: string | null;
+  /** What is left of the catalog selection it plays (takeCatalog). */
+  catalog: CatalogRest | null;
 }
 /** Set while it is aside: that queue is what is saved, not the room's. */
 export const queueAside: { saved: QueueAside | null } = { saved: null };
@@ -1120,13 +1122,30 @@ function nextShuffleIndex(): number {
 
 // Keep the full order as IDs. Only the current window crosses the player/UI boundary.
 const CATALOG_BATCH = 50;
-interface CatalogQueue {
+interface CatalogRest {
   ids: string[];
   pending: string[];
-  loading?: Promise<void>;
+  /** `pending` is a new round: the songs of the one before leave the queue once its first ones are in. */
+  wrapped?: boolean;
+}
+interface CatalogQueue extends CatalogRest {
+  /** The next batch on its way; settles to whether it came. */
+  loading?: Promise<boolean>;
 }
 let catalog: CatalogQueue | undefined;
 let catalogRequest = 0;
+
+/** Takes the rest of the selection out of the player, to be put aside with its queue (QueueAside). */
+export function takeCatalog(): CatalogRest | null {
+  catalogRequest++;
+  const rest = catalog ? { ids: catalog.ids, pending: [...catalog.pending], wrapped: catalog.wrapped } : null;
+  catalog = undefined;
+  return rest;
+}
+/** Goes on with a selection once its queue is back. */
+export function putCatalogBack(rest: CatalogRest | null): void {
+  if (rest && playerState.queue.length) catalog = { ...rest };
+}
 
 function catalogOrder(ids: string[], mode: PlayMode, start?: string): string[] {
   if (mode === "shuffle") {
@@ -1166,23 +1185,40 @@ export function catalogHasMore(includeLoop = false): boolean {
   return !!catalog && (catalog.pending.length > 0 || (includeLoop && catalog.ids.length > 1));
 }
 
-function refillCatalog(state: CatalogQueue): Promise<void> {
+/** Puts the first batch of `pending` into the queue. */
+function appendCatalog(state: CatalogQueue, items: PerformanceDTO[]): void {
+  state.pending.splice(0, CATALOG_BATCH);
+  const offset = state.wrapped ? playerState.currentIndex : Math.max(0, playerState.currentIndex - CATALOG_BATCH);
+  state.wrapped = false;
+  const queue = playerState.queue.slice(offset);
+  const present = new Set(queue.map((item) => item.id));
+  setPlayerState({
+    queue: [...queue, ...items.filter((item) => !present.has(item.id))],
+    currentIndex: playerState.currentIndex - offset,
+  });
+  persistPlayerState();
+}
+
+function refillCatalog(state: CatalogQueue): Promise<boolean> {
   if (state.loading) return state.loading;
   state.loading = catalogBatch(state.pending).then((items) => {
-    if (state !== catalog) return;
-    state.pending.splice(0, CATALOG_BATCH);
-    const offset = Math.max(0, playerState.currentIndex - CATALOG_BATCH);
-    const queue = playerState.queue.slice(offset);
-    const present = new Set(queue.map((item) => item.id));
-    setPlayerState({
-      queue: [...queue, ...items.filter((item) => !present.has(item.id))],
-      currentIndex: playerState.currentIndex - offset,
-    });
-    persistPlayerState();
+    if (state === catalog) appendCatalog(state, items);
+    return true;
   }).catch(() => {
     if (state === catalog) reportCatalogError("后续曲目加载失败，请重试");
+    return false;
   }).finally(() => { state.loading = undefined; });
   return state.loading;
+}
+
+/** Starts the selection's next round. Songs still in the queue are used as they are, with nothing to look up. */
+function wrapCatalog(state: CatalogQueue): void {
+  state.pending = catalogOrder(state.ids, playerState.playMode);
+  if (state.pending[0] === getCurrentTrack()?.id) state.pending.push(state.pending.shift()!);
+  state.wrapped = true;
+  const held = new Map(playerState.queue.map((item) => [item.id, item]));
+  const batch = state.pending.slice(0, CATALOG_BATCH);
+  if (batch.every((id) => held.has(id))) appendCatalog(state, batch.map((id) => held.get(id)!));
 }
 
 function prefetchCatalog(): void {
@@ -1202,22 +1238,42 @@ function reorderCatalog(mode: PlayMode): void {
   prefetchCatalog();
 }
 
-export function nextTrack(): void {
-  const len = playerState.queue.length;
-  if (len === 0) return;
-  if (catalog && playerState.currentIndex === len - 1 && catalog.ids.length > 1) {
-    const state = catalog;
-    if (!state.pending.length) {
-      state.pending = catalogOrder(state.ids, playerState.playMode);
-      if (state.pending[0] === getCurrentTrack()?.id) state.pending.push(state.pending.shift()!);
-      setPlayerState({ queue: [playerState.queue[len - 1]!], currentIndex: 0 });
-    }
-    const current = getCurrentTrack();
-    void refillCatalog(state).then(() => {
-      if (catalog === state && getCurrentTrack()?.id === current?.id && playerState.currentIndex + 1 < playerState.queue.length) nextTrack();
-    });
-    return;
+const atQueueEnd = () => playerState.currentIndex >= playerState.queue.length - 1;
+
+/** Waits for the selection's next songs, then moves on to them; whether it did. */
+async function moveOnOnceLoaded(state: CatalogQueue): Promise<boolean> {
+  const current = getCurrentTrack();
+  const wasPlaying = playerState.isPlaying;
+  let came: boolean;
+  // A batch with nothing playable in it is passed over.
+  do came = await refillCatalog(state);
+  while (came && catalog === state && atQueueEnd() && state.pending.length);
+  // Something else was picked meanwhile, or the selection put into another order.
+  if (getCurrentTrack() !== current || !catalog) return true;
+  if (catalog !== state) return (await moveOn()) ?? true;
+  if (atQueueEnd()) return false;
+  // Paused while waiting, the next song waits paused.
+  stepForward(playerState.isPlaying || !wasPlaying);
+  return true;
+}
+
+/** Moves on to the next song: at once, or, answering with a promise, when the catalog's next songs are looked up. */
+export function moveOn(): Promise<boolean> | undefined {
+  if (!playerState.queue.length) return undefined;
+  if (catalog && atQueueEnd() && catalog.ids.length > 1) {
+    if (!catalog.pending.length) wrapCatalog(catalog);
+    if (atQueueEnd()) return moveOnOnceLoaded(catalog);
   }
+  stepForward(true);
+  return undefined;
+}
+
+export function nextTrack(): void {
+  void moveOn();
+}
+
+function stepForward(play: boolean): void {
+  const len = playerState.queue.length;
   let nextIndex = (playerState.currentIndex + 1) % len;
   if (!catalog && playerState.playMode === "shuffle" && len > 1) {
     nextIndex = nextShuffleIndex();
@@ -1226,7 +1282,7 @@ export function nextTrack(): void {
   const target = playerState.queue[nextIndex];
   setPlayerState({
     currentIndex: nextIndex,
-    isPlaying: true,
+    isPlaying: play,
     currentTimeSec: 0,
     durationSec: estimateTrackDurationSec(target),
     activeAudioSource: target

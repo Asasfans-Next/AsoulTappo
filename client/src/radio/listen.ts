@@ -10,7 +10,7 @@ import { fmNotify } from "../fm/notify";
 import { fmEndHold } from "../fm/output-level";
 import {
   clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, queueAside, resolveAudioTarget,
-  resolveCurrentAudioTarget, seekTo, setPlayerState, type QueueAside,
+  putCatalogBack, resolveCurrentAudioTarget, seekTo, setPlayerState, takeCatalog, type QueueAside,
 } from "../fm/player-store";
 import type { ListenErrorCode, ListenState } from "../net/protocol";
 import { conn, lastListenState, listenHooks, listenOn, readRoomClock, roomId, sendListen, youId } from "../stores/room";
@@ -116,7 +116,8 @@ function showNothing() {
 
 /** Plays what the room plays, where it is now. */
 function sync() {
-  if (!together.joined || joining) return;
+  // Reconnecting, what the room plays is not known: the song here goes on, or stays paused, until the room is back.
+  if (!together.joined || joining || !together.available) return;
   const current = together.current;
   if (!current) {
     showNothing();
@@ -215,6 +216,7 @@ export function joinTogether(): void {
     durationSec: playerState.durationSec, playFrom: playerState.playFrom, played: [...playerState.playedTrackIds],
     preferredAudioSource: playerState.preferredAudioSource, preferredAudioTargetKey: playerState.preferredAudioTargetKey,
     targetKey: (track && resolveCurrentAudioTarget(track)?.targetKey) ?? null,
+    catalog: takeCatalog(),
   };
   // Saved meanwhile in place of the room's songs (fm/player-store.ts).
   queueAside.saved = saved;
@@ -261,6 +263,7 @@ function leaveLocal() {
     // The room's song is the own one: the same source stays loaded, and only a seek moves it back.
     const again = playerState.queue[playerState.currentIndex]?.id === back.queue[back.index]?.id;
     playQueue(back.queue, back.index, { from: back.playFrom });
+    putCatalogBack(back.catalog);
     setPlayerState({
       isPlaying: false, currentTimeSec: back.timeSec, playedTrackIds: back.played,
       durationSec: back.durationSec || estimateTrackDurationSec(back.queue[back.index]),

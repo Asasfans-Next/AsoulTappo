@@ -7,7 +7,7 @@ import { fmEndHold } from "./output-level";
 import { startFmEngine } from "./engine";
 import { activeSegmentIndex, commitSeek, previewSeek, retryPlayback } from "./playback";
 import {
-  choosePlaybackSource, getPlaybackSourceTargets, clearQueue, fmClock, nextTrack, pause, playQueue, playerState, seekTo, setPlayMode,
+  choosePlaybackSource, getPlaybackSourceTargets, clearQueue, fmClock, nextTrack, pause, playCatalog, playIndex, playQueue, playerState, seekTo, setPlayMode,
   setVolume, toggleLoudnessEnabled, toggleMute, togglePlay,
 } from "./player-store";
 import { recentPlays } from "./recent-store";
@@ -472,4 +472,52 @@ test("AS CDN 切片从零起播，回源恢复录播时间且能手选切回", a
   choosePlaybackSource(sources.find(t => t.targetKey === "cdn")!);
   await flush();
   expect(audio.src).toBe("https://dl.len5010.top/fm/audio/cut.m4a");
+});
+
+test("曲库播完一轮要等下一批时停在歌尾，补到后接着放，补不到就停下并能重试", async () => {
+  const songs = Object.fromEntries(["a", "b", "c"].map((id) => [id, track(id)]));
+  // 录播里的一段：媒体本身比这首歌长得多。
+  const cut = track("cut", { neteaseSongId: null, biliBvid: "BV1", biliStartSec: 1000, biliEndSec: 1200, durationMs: 200000, audioHealthMask: 4 });
+  let lookup = Promise.resolve({ ...songs, cut } as Record<string, PerformanceDTO>);
+  const radio = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (input.includes("/songs/queue")) return Response.json({ ids: ["a", "b", "gone", "cut"] });
+    if (input.includes("/songs/lookup")) return Response.json({ performances: await lookup, removed: {} });
+    if (input.includes("/stream/bilibili/")) return Response.json({ durationSec: 7200, bandwidth: 128000 });
+    return radio(input, init);
+  });
+  try {
+    audio.duration = 7200;
+    await playCatalog({}, "list");
+    playIndex(2);
+    await flush();
+    audio.emit("loadedmetadata");
+    expect(playerState.queue[2]?.id).toBe("cut");
+
+    lookup = Promise.reject(new TypeError("offline"));
+    lookup.catch(() => {});
+    audio.tick(1199.9);
+    expect(audio.paused).toBe(true);
+    expect(playerState.isPlaying).toBe(true);
+    expect(playerState.isLoading).toBe(true);
+    await flush();
+    await flush();
+    expect(audio.paused).toBe(true);
+    expect(playerState.isPlaying).toBe(false);
+    expect(playerState.isLoading).toBe(false);
+    expect(playerState.queue.map((item) => item.id)).toEqual(["a", "b", "cut"]);
+
+    const later = deferred<Record<string, PerformanceDTO>>();
+    lookup = later.promise;
+    nextTrack();
+    later.resolve({ ...songs, cut });
+    await flush();
+    await flush();
+    expect(playerState.queue.map((item) => item.id)).toEqual(["cut", "a", "b"]);
+    expect(playerState.queue[playerState.currentIndex]?.id).toBe("a");
+    expect(playerState.isPlaying).toBe(true);
+    expect(audio.paused).toBe(false);
+  } finally {
+    fetchMock.mockImplementation(radio);
+  }
 });
