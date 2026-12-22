@@ -38,6 +38,10 @@ function set(patch: Partial<AppSettings>) {
           <input id="fm-loudness" class="ui-switch" type="checkbox" :checked="playerState.loudnessEnabled" @change="fm('toggleLoudnessEnabled')" />
         </div>
         <div class="ui-row">
+          <label for="fm-hide">隐藏热键同时暂停电台</label>
+          <input id="fm-hide" v-model="settings.hidePausesRadio" class="ui-switch" type="checkbox" />
+        </div>
+        <div class="ui-row">
           <span>列表播完以后</span>
           <SegTabs :tabs="[...QUEUE_END]" :model-value="fmSettings.queueEnd" label="列表播完以后" @update:model-value="set({ queueEnd: $event })" />
         </div>

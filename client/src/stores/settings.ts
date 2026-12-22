@@ -173,6 +173,8 @@ export interface Settings {
   petDocked: boolean;
   /** Global shortcut that hides the pet and the panel and brings them back ("" = none), e.g. "Control+Alt+KeyH". */
   bossKey: string;
+  /** Whether hiding with bossKey also pauses the radio. */
+  hidePausesRadio: boolean;
   /** Global shortcut that flips click-through ("" = none), in the same form as bossKey. */
   clickThroughKey: string;
   /** Global shortcut that moves the pet to the next monitor as the tray does ("" = none), in the same form as bossKey. */
@@ -341,6 +343,7 @@ export const DEFAULT_SETTINGS: Settings = {
   barPlate: false,
   petDocked: false,
   bossKey: "",
+  hidePausesRadio: true,
   clickThroughKey: "",
   monitorKey: "",
   emoteKey: "",

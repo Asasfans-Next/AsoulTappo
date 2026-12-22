@@ -134,7 +134,7 @@ export async function startRadioDesk(): Promise<() => void> {
       else if (lyricsShown) settings.fmDeskLyrics = false;
       lyricsShown = false;
     }, { target: "main" }));
-    unlisten.push(await listen<boolean>("boss-key", ({ payload }) => { if (payload) radioBossHidden(); }, { target: "main" }));
+    unlisten.push(await listen<boolean>("boss-key", ({ payload }) => { if (payload && settings.hidePausesRadio) radioBossHidden(); }, { target: "main" }));
   }
 
   return () => {
