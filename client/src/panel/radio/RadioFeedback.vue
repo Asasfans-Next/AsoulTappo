@@ -34,7 +34,7 @@ const detail = reactive({ track: "", missing: entry.topic === "missing" ? entry.
 const draft = computed<RadioFeedbackDraft | null>(() => {
   if (topic.value === "track") {
     if (!track || !issue.value || (issue.value === "other" && !detail.track.trim())) return null;
-    return { topic: "track", track, kind: issue.value, detail: detail.track };
+    return { topic: "track", track, kind: issue.value, detail: detail.track, playback: entry.playback };
   }
   if (topic.value === "missing") {
     if (!video.value.trim() && !detail.missing.trim()) return null;

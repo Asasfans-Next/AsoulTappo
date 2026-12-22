@@ -1,5 +1,6 @@
 // The radio's feedback (panel/radio/RadioFeedback.vue): which form is open and what it starts from, and the send. The
-// desk window sends it (radio/remote.ts), since only the desk knows what is playing and how far.
+// window the form opens in takes the song's playback from the player state it mirrors (radio/mirror.ts); the desk window
+// sends the feedback (radio/remote.ts).
 import { shallowRef } from "vue";
 import { libraryBase } from "../fm/account";
 import { jsonRequest } from "../fm/api-core";
@@ -24,9 +25,12 @@ export type RadioFeedbackEntry =
   | { topic: "track"; track: PerformanceDTO; kind?: TrackIssue }
   | { topic: "missing"; from?: MissingFrom; detail?: string };
 
+/** How the reported song played when its form opened. */
+export interface TrackPlayback { source?: string; positionSec?: number; durationSec?: number }
+
 /** What the player filled in. Plain data: the panel sends it to the desk over IPC. */
 export type RadioFeedbackDraft =
-  | { topic: "track"; track: PerformanceDTO; kind: TrackIssue; detail: string }
+  | { topic: "track"; track: PerformanceDTO; kind: TrackIssue; detail: string; playback?: TrackPlayback }
   | { topic: "missing"; video: string; detail: string; from?: MissingFrom }
   | { topic: "general"; detail: string };
 
@@ -39,9 +43,10 @@ const PLATFORM_MAX = 120;
 const SEND_TIMEOUT_MS = 20000;
 
 /** The open feedback form, in the window it was opened in; null when closed. */
-export const feedbackDialog = shallowRef<RadioFeedbackEntry | null>(null);
+export const feedbackDialog = shallowRef<RadioFeedbackEntry & { playback?: TrackPlayback } | null>(null);
+/** Takes the playback now: the song may go on, change its source or end while the form is filled in. */
 export function openFeedback(entry: RadioFeedbackEntry): void {
-  feedbackDialog.value = entry;
+  feedbackDialog.value = entry.topic === "track" ? { ...entry, playback: playbackOf(entry.track) } : entry;
 }
 
 /** The first BV id in pasted text (a whole share message too), else its b23.tv short link. */
@@ -56,10 +61,12 @@ function seconds(value: number): number | undefined {
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : undefined;
 }
 
-function playbackOf(track: PerformanceDTO) {
-  if (getCurrentTrack()?.id !== track.id) return {};
+/** Undefined for a song other than the one playing. */
+function playbackOf(track: PerformanceDTO): TrackPlayback | undefined {
+  if (getCurrentTrack()?.id !== track.id) return undefined;
   return {
-    source: resolveCurrentAudioTarget(track)?.targetKey,
+    // Once every source failed there is none to resolve: the last one that failed.
+    source: resolveCurrentAudioTarget(track)?.targetKey ?? playerState.failedAudioTargets.at(-1),
     positionSec: seconds(fmClock.currentTimeSec),
     durationSec: seconds(playerState.durationSec),
   };
@@ -74,7 +81,7 @@ function feedbackBody(draft: RadioFeedbackDraft) {
       targetType: "fm", targetId: track.id, reason: "content_issue", kind: draft.kind, detail,
       context: {
         ...client, title: track.title, date: track.date, members: track.members.join("、"),
-        catalogSec: seconds(track.durationMs / 1000), ...playbackOf(track),
+        catalogSec: seconds(track.durationMs / 1000), ...draft.playback,
       },
     };
   }
