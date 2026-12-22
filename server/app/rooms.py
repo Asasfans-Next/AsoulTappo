@@ -530,9 +530,9 @@ class RoomManager:
         if room.host is None:
             room.host = peer.id
         if pending is not None and token and token == pending.host:
-            # The host of the last run is back: the role returns to it, and the listing with it, unless the room's
-            # creator holds the role.
-            if not self._creator_hosts(room):
+            # The host of the last run is back: the role returns to it, and the listing with it, unless another save
+            # made the room and holds the role.
+            if token == room.owner or not self._creator_hosts(room):
                 room.host = peer.id
                 if pending.public and may_list:
                     room.public = True
