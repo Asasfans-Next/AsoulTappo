@@ -55,6 +55,8 @@ import {
 } from "./player-store";
 import { atSegmentEnd, ListenTally, segmentPlayedSec } from "./listen-tally";
 
+const DIRECT_STALL_MS = 6000;
+const DIRECT_LIMIT_MS = 18_000;
 const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 const SPACE_INTERACTIVE_TAGS = new Set(["BUTTON", "A", "SUMMARY"]);
 
@@ -334,18 +336,25 @@ function installEngine(audioEl: HTMLAudioElement): void {
 
   let proxyRetry: string | null = null;
   let directTimer: ReturnType<typeof setTimeout> | undefined;
+  let directReceiving = false;
 
   function stopDirectTimer(): void {
     clearTimeout(directTimer);
     directTimer = undefined;
   }
 
-  function watchDirectLoad(): void {
+  /** The main site's proxy is paced and starts the file over, so a direct load that still receives data keeps going,
+   *  up to DIRECT_LIMIT_MS. */
+  function watchDirectLoad(waitedMs = 0): void {
     if (!proxyRetry || directTimer !== undefined || !playerState.isPlaying) return;
+    directReceiving = false;
     directTimer = setTimeout(() => {
       directTimer = undefined;
-      if (playerState.isPlaying && audioEl.readyState < 3) retryViaProxy();
-    }, 6000);
+      if (!playerState.isPlaying || audioEl.readyState >= 3) return;
+      const waited = waitedMs + DIRECT_STALL_MS;
+      if (directReceiving && waited < DIRECT_LIMIT_MS) watchDirectLoad(waited);
+      else retryViaProxy();
+    }, DIRECT_STALL_MS);
   }
 
   function retryViaProxy(): boolean {
@@ -1249,6 +1258,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
   // Expose the end of the buffered range containing the playhead in track seconds.
   function handleProgress(): void {
     if (!isCurrentLoadedMedia()) return;
+    directReceiving = true;
     const ranges = audioEl.buffered;
     const seg = getTargetSegment(activeLoadedTarget, activeLoadedSegmentIndex);
     const start = seg?.startSec ?? 0;

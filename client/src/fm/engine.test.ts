@@ -420,6 +420,35 @@ test("直连持续缓冲时回退，暂停会取消计时，换曲后重新尝�
   }
 });
 
+test("直连还在收数据时继续等，断流 6 秒或等满 18 秒才回退", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ url: cdn }));
+  playQueue([track("slow"), track("stuck")]);
+  await flush();
+  vi.useFakeTimers();
+  try {
+    audio.emit("waiting");
+    await vi.advanceTimersByTimeAsync(5000);
+    audio.emit("progress");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(audio.src).toBe(cdn);
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(audio.src).toBe(base + "/stream/netease/slow/audio");
+    fetchMock.mockResolvedValueOnce(Response.json({ url: cdn }));
+    nextTrack();
+    await vi.advanceTimersByTimeAsync(10);
+    audio.emit("waiting");
+    for (let second = 0; second < 17; second++) {
+      audio.emit("progress");
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(audio.src).toBe(cdn);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(audio.src).toBe(base + "/stream/netease/stuck/audio");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("AS CDN 切片从零起播，回源恢复录播时间且能手选切回", async () => {
   const song = track("clip", {
     biliBvid: "BVclip", biliPage: 2, biliStartSec: 120, biliEndSec: 180,
