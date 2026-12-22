@@ -91,6 +91,20 @@ run_server() { # name port data-dir app-dir config-dir image
     "asoultappo-server:$6" uvicorn app.main:app --host 127.0.0.1 --port "$2" --ws websockets-sansio >/dev/null
 }
 
+# Startup prunes old records before the port opens, which takes longer the longer the last run was.
+wait_up() { # port container
+  local start=$SECONDS
+  while [ $((SECONDS - start)) -lt 90 ]; do
+    if [ "$(code "127.0.0.1:$1/api/manifest" || true)" = 200 ]; then
+      echo "up after $((SECONDS - start)) s"
+      return 0
+    fi
+    [ "$(docker inspect -f '{{.State.Running}}' "$2")" = true ] || break
+    sleep 1
+  done
+  echo "not up after $((SECONDS - start)) s"
+}
+
 check() { # port container
   local economy manifest release
   economy=$(code "127.0.0.1:$1/api/economy") || economy=000
@@ -117,7 +131,7 @@ trial)
   backup_db $DB $T/data/asoultappo.db
   chown -R www:www $T
   run_server asoultappo-trial 8011 $T/data $D/server/app $CFG "$SHA"
-  sleep 6
+  wait_up 8011 asoultappo-trial
   trial_status=0
   check 8011 asoultappo-trial || trial_status=$?
   docker logs asoultappo-trial 2>&1 | tail -5
@@ -145,7 +159,7 @@ switch)
   echo "rollback: docker stop -t 30 asoultappo && docker rename asoultappo asoultappo-$SHA &&"
   echo "  rsync -rc --delete $APPBAK/ $BASE/app/ && install -o www -g www -m 644 $ECOBAK $CFG/economy.json &&"
   echo "  docker rename asoultappo-$LIVE asoultappo && docker start asoultappo"
-  sleep 6
+  wait_up 8000 asoultappo
   docker ps --format '{{.Names}} {{.Image}} {{.Status}}' | grep '^asoultappo '
   check 8000 asoultappo
   echo "rooms left unread $(sq $DB 'select count(*) from room_restore')"
@@ -173,7 +187,7 @@ EOF
   echo "before a rollback of the code: put back the economy file its switch backed up (rollback line of switch);"
   echo "  older code may refuse keys of this file at start"
   docker restart -t 30 asoultappo >/dev/null
-  sleep 6
+  wait_up 8000 asoultappo
   check 8000 asoultappo
   ;;
 prune)
