@@ -3,7 +3,7 @@
 // keycaps, video links, performance ticket with stacked other versions and a single up-next row on the left; lyrics on
 // the right, the line being sung kept a little above the middle. A click on a line plays from it; its ⋯ (or a right
 // click) finds the other versions that sing it. Volume, queue, settings and collapse sit in the top-right corner.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers, type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
@@ -105,7 +105,13 @@ watch([() => fmClock.currentTimeSec, () => playerState.isPlaying, () => playerSt
     cleanup(() => cancelAnimationFrame(frame));
   }, { immediate: true });
 const active = computed(() => hasWords.value ? lyrics.lineAt(clock.value) : lyrics.activeLineIndex.value);
-const wordMs = computed(() => (clock.value - (lyrics.timeline.value[active.value] ?? 0)) * 1000);
+// Only the current line follows the frame clock. The rest of the page updates on line changes.
+function ActiveWords() {
+  const i = active.value;
+  const ms = (clock.value - (lyrics.timeline.value[i] ?? 0)) * 1000;
+  return lines.value[i]?.words?.map(([part, start, duration]) =>
+    h("span", { class: ms < start ? "upcoming" : ms < start + duration ? "singing" : "" }, part));
+}
 const syncSource = computed(() => lyrics.syncSource.value);
 const showStatic = ref(false);
 const canSeek = (i: number) => mode.value === "synced" && lyrics.timeline.value[i] != null && !following.value;
@@ -290,10 +296,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
             <button
               v-if="canSeek(i)" type="button" class="text" :aria-current="i === active ? 'true' : undefined"
               @click="seekLine(i)" @contextmenu.prevent="openVersions(i, $event.currentTarget as HTMLElement)"
-            ><template v-if="i === active && line.words"><span
-              v-for="([part, start, duration], j) in line.words" :key="j"
-              :class="{ upcoming: wordMs < start, singing: wordMs >= start && wordMs < start + duration }"
-            >{{ part }}</span></template><template v-else>{{ line.text }}</template></button>
+            ><ActiveWords v-if="i === active && line.words" /><template v-else>{{ line.text }}</template></button>
             <span v-else class="text">{{ line.text }}</span>
             <button
               v-if="canSeek(i)" type="button" class="more ui-btn small ghost" title="按这句换版本" :aria-label="`按这句换版本：${line.text}`"
@@ -361,8 +364,8 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
   opacity: calc(1 - var(--far, 0) * 0.12);
 }
 span.text { cursor: default; }
-.line.on .upcoming { opacity: .55; }
-.line.on .singing { text-decoration: underline; text-underline-offset: .18em; }
+.line.on :deep(.upcoming) { opacity: .55; }
+.line.on :deep(.singing) { text-decoration: underline; text-underline-offset: .18em; }
 .line.on .text { color: var(--coral-ink); opacity: 1; }
 button.text:hover { color: var(--ink); }
 .line .more { width: 28px; padding: 0; opacity: 0; }

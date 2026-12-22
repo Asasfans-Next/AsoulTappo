@@ -796,12 +796,11 @@ function installEngine(audioEl: HTMLAudioElement): void {
     }
   }, { immediate: true });
 
-  watch([currentTrack, () => playerState.isPlaying, resolveFmApiBase], () => {
+  watch([currentTrack, resolveFmApiBase], () => {
     if (!session) return;
     const track = currentTrack.value;
     if (!track || !resolveFmApiBase()) {
       session.metadata = null;
-      session.playbackState = "none";
       return;
     }
     if (typeof MediaMetadata !== "undefined") {
@@ -813,7 +812,10 @@ function installEngine(audioEl: HTMLAudioElement): void {
         artwork: cover ? [{ src: cover, sizes: "400x400" }] : [],
       });
     }
-    session.playbackState = playerState.isPlaying ? "playing" : "paused";
+  }, { immediate: true });
+
+  watch(() => !currentTrack.value || !resolveFmApiBase() ? "none" : playerState.isPlaying ? "playing" : "paused", (state) => {
+    if (session) session.playbackState = state;
   }, { immediate: true });
 
   watch(resolveFmApiBase, (base) => {
@@ -1141,7 +1143,6 @@ function installEngine(audioEl: HTMLAudioElement): void {
     }
     trackListen(relTime);
     fmClock.currentTimeSec = relTime;
-    updateMediaPositionState();
   }
 
   function handleEnded(): void {
@@ -1298,6 +1299,8 @@ function installEngine(audioEl: HTMLAudioElement): void {
       const track = currentTrack.value;
       if (track) rememberPlayedTrack(track.id);
       trackListen(listenPosition());
+      // The OS advances its own clock between playback events, including after a stall.
+      updateMediaPositionState();
       setPlayerState({ isLoading: false, isPlaying: true, error: null });
     },
     play() {
@@ -1321,6 +1324,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
         suppressNextPause = false;
         return;
       }
+      updateMediaPositionState();
       if (!audioEl.ended && playerState.isPlaying) {
         setPlayerState({ isPlaying: false });
       }

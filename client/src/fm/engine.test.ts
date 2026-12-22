@@ -315,6 +315,13 @@ test("MediaSession 同步媒体信息和位置，停止引擎撤销系统操作"
   await flush();
   expect(session.metadata).toMatchObject({ title: "song", artist: "嘉然" });
   expect(session.playbackState).toBe("playing");
+  const metadata = session.metadata;
+  session.setPositionState.mockClear();
+  for (let i = 1; i <= 40; i++) audio.tick(i / 4);
+  expect(fmClock.currentTimeSec).toBe(10);
+  expect(session.setPositionState).not.toHaveBeenCalled();
+  audio.emit("playing");
+  expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 240, playbackRate: 1, position: 10 });
   handlers.get("seekto")!({ action: "seekto", seekTime: 18 });
   expect(audio.currentTime).toBe(18);
   expect(session.setPositionState).toHaveBeenCalledWith({ duration: 240, playbackRate: 1, position: 18 });
@@ -327,6 +334,7 @@ test("MediaSession 同步媒体信息和位置，停止引擎撤销系统操作"
   handlers.get("pause")!({ action: "pause" });
   await nextTick();
   expect(session.playbackState).toBe("paused");
+  expect(session.metadata).toBe(metadata);
   stop();
   expect(session.metadata).toBeNull();
   expect(session.playbackState).toBe("none");

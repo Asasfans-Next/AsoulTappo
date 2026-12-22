@@ -2,7 +2,8 @@
 // The radio's page (design: section 2): a coral band with the five tabs and the search key, the content below (a tab,
 // or the detail pages stacked over it, each keeping its scroll), and the player bar at the bottom once something is
 // queued. Now playing and the queue lie over the content; the player bar stays.
-import { computed, defineAsyncComponent, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { usePageActive } from "../../composables/usePageActive";
 import { fmNotices } from "../../fm/notify";
 import { playerState } from "../../fm/player-store";
 import { openRadioTab, radioBack, radioLayers, radioNav, radioViewKey, TABS, type RadioTab } from "../../radio/nav";
@@ -83,9 +84,7 @@ function onTabKey(e: KeyboardEvent) {
 }
 
 // ---- keys, only while this page is up and no field has the focus
-const active = ref(true);
-onActivated(() => { active.value = true; });
-onDeactivated(() => { active.value = false; });
+const active = usePageActive();
 function typing(e: KeyboardEvent) {
   return !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable='true']");
 }
@@ -160,7 +159,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
           </KeepAlive>
         </div>
         <Transition name="radio-cover">
-          <NowPlaying v-if="radioLayers.nowPlaying && hasQueue" class="cover-layer" />
+          <NowPlaying v-if="active && radioLayers.nowPlaying && hasQueue" class="cover-layer" />
         </Transition>
         <Transition name="radio-side">
           <QueuePanel v-if="radioLayers.queue && hasQueue" class="side-layer" />
