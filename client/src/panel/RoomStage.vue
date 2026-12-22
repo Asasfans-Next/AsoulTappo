@@ -2,6 +2,7 @@
 // The room as one table: the own pet and the members' live pets, empty seats outlined. A full row opens the next.
 // A press on a seat opens that member's profile: the own seat the 排行 page, a partner's on a server that answers.
 import { computed } from "vue";
+import { usePageActive } from "../composables/usePageActive";
 import { PET_BASE } from "../characters";
 import { characterColor } from "../manifest";
 import { MAX_ROOM_SIZE } from "../net/protocol";
@@ -18,6 +19,7 @@ const emit = defineEmits<{ profile: [id: string | null] }>();
 const ROW = 6;
 const SCALE = 0.46;
 const PILL_WIDTH = PET_BASE.width * SCALE;
+const active = usePageActive();
 
 const vacant = computed(() => {
   const seated = others.value.length + 1;
@@ -27,11 +29,11 @@ const vacant = computed(() => {
 
 <template>
   <section class="table ui-frame" data-rise>
-    <div class="seats">
+    <div v-if="active" class="seats">
       <button type="button" class="seat" title="我的主页" aria-label="我的主页" @click="emit('profile', null)">
         <PetView
           :character="settings.character" :scale="SCALE" :min-emote="34"
-          :pose="pet" :form="skinFormPin(settings.character)" :emote="localPet.emote" :win="localPet.win"
+          :pose="pet" preview :form="skinFormPin(settings.character)" :emote="localPet.emote" :win="localPet.win"
         />
         <NamePill :nick="settings.nick.trim() || '我'" :color="characterColor(settings.character)" :width="PILL_WIDTH" />
       </button>
@@ -80,9 +82,14 @@ button.seat {
   color: inherit;
   cursor: pointer;
 }
-.seat :deep(.still) {
-  filter: var(--contour);
+/* Keep the bodies in the table's paint layer. A filtered 3D layer per seat can leave
+   only the separately animated paws visible in WebKit after a page turn. */
+.seat :deep(.still), .seat :deep(.bg) {
+  transform: none;
+  backface-visibility: visible;
+  will-change: auto;
 }
+.seat :deep(.still) { z-index: 0; }
 .vacant i {
   width: 72px;
   height: 58px;

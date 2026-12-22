@@ -67,14 +67,18 @@ export function flyFrom(from: DOMRect, target: HTMLElement, src: string): void {
 export function rise(scope: Element | null | undefined, view: Element | null | undefined = scope, delay = 0): void {
   if (!scope || !view || reducedMotion.value) return;
   const box = view.getBoundingClientRect();
-  let i = 0;
+  const visible: HTMLElement[] = [];
   for (const el of scope.querySelectorAll<HTMLElement>("[data-rise]")) {
     const r = el.getBoundingClientRect();
     if (r.top > box.bottom) break;
     if (r.bottom < box.top) continue;
+    visible.push(el);
+  }
+  // Finish measuring the grid before any transform invalidates its compositing layers.
+  for (const [i, el] of visible.entries()) {
     el.animate(
       [{ opacity: 0, transform: "translate(-12px, 18px)" }, { opacity: 1, transform: "none" }],
-      { duration: RISE_MS, delay: delay + Math.min(i++, RISE_MAX_STEPS) * RISE_STEP_MS, easing: EASE_OUT, fill: "backwards" },
+      { duration: RISE_MS, delay: delay + Math.min(i, RISE_MAX_STEPS) * RISE_STEP_MS, easing: EASE_OUT, fill: "backwards" },
     );
   }
 }
