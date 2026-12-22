@@ -20,7 +20,7 @@ import Cover from "./Cover.vue";
 import CoverCard from "./CoverCard.vue";
 import HomeChips from "./HomeChips.vue";
 import RadioPicker from "./RadioPicker.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import RadioTicket from "./RadioTicket.vue";
 import Shelf from "./Shelf.vue";
 import TrackList from "./TrackList.vue";
@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <RadioState v-if="failed" class="failed" error text="电台加载失败" action="重试" @action="loadHome" />
+  <LoadState v-if="failed" class="failed" error text="电台加载失败" action="重试" @action="loadHome" />
   <div v-else class="home">
     <section aria-label="选歌">
       <header class="picks-head">
@@ -148,8 +148,8 @@ onBeforeUnmount(() => {
         </div>
       </header>
       <TrackSkeleton v-if="status === 'loading'" compact />
-      <RadioState v-else-if="status === 'failed'" error text="这组歌没加载出来" action="重试" @action="retry" />
-      <RadioState v-else-if="!items.length" text="这一类暂时没有能播放的歌" />
+      <LoadState v-else-if="status === 'failed'" error text="这组歌没加载出来" action="重试" @action="retry" />
+      <LoadState v-else-if="!items.length" text="这一类暂时没有能播放的歌" />
       <TrackList
         v-else class="picks" :style="{ '--rows': Math.ceil(items.length / 2) }"
         :items="items" :label="title" compact @play="cancelSession"

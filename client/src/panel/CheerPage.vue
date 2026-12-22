@@ -21,6 +21,7 @@ import NamePlate from "../pet/NamePlate.vue";
 import { allPlates, getPlate, plateSize, plateUnlocked } from "../pet/plates";
 import CharacterAvatar from "../ui/CharacterAvatar.vue";
 import Icon from "../ui/Icon.vue";
+import LoadState from "../ui/LoadState.vue";
 import Modal from "../ui/Modal.vue";
 import SegTabs from "../ui/SegTabs.vue";
 import CardAlbum from "./CardAlbum.vue";
@@ -152,6 +153,7 @@ const ranked = computed<RankBoard | null>(() => {
 });
 /** The other board on show did not load: the server did not answer. */
 const shownFailed = computed(() => shownKind.value !== "cards" && others[shownKind.value] === null);
+const failedText = computed(() => `${LABELS[shownKind.value]}榜加载失败`);
 const hall = computed<HallBoard | null>(() => {
   const b = others.posters;
   return shownKind.value === "posters" && b?.kind === "posters" ? b : null;
@@ -232,7 +234,7 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
 
       <template v-if="shownKind === 'posters'">
         <HallOfFame v-if="hall" :hall="hall" :off-text="hallOffText" @open="openRow" />
-        <p v-else-if="shownFailed" class="ui-empty">暂无</p>
+        <LoadState v-else-if="shownFailed" error :text="failedText" action="重试" @action="refreshShown(true)" />
       </template>
       <template v-else-if="shownKind === 'cards' || ranked">
         <ol v-if="podium.length" class="podium">
@@ -314,7 +316,7 @@ const scoreText = (score: number) => score.toLocaleString("en-US");
           </li>
         </ol>
       </template>
-      <p v-else-if="shownFailed" class="ui-empty">暂无</p>
+      <LoadState v-else-if="shownFailed" error :text="failedText" action="重试" @action="refreshShown(true)" />
     </section>
 
     <CardDetail v-if="viewing" :card="viewing" @close="viewing = null" />

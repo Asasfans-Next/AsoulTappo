@@ -122,6 +122,20 @@ async function renderPage(prepare?: (b: OnlineBindings) => void) {
   return { html, modal: ssrCtx.teleports?.[".panel-overlay"] ?? "", bindings };
 }
 
+describe("OnlinePage public rooms", () => {
+  it("offers a retry when the list did not load, and 暂无 only for a list with no rooms", async () => {
+    publicRooms.value = "failed";
+    const failed = (await renderPage()).html;
+    expect(failed).toContain("公开房间加载失败");
+    expect(failed).toContain("重试");
+    expect(failed).not.toContain("暂无");
+    publicRooms.value = [];
+    const empty = (await renderPage()).html;
+    expect(empty).toContain("暂无");
+    expect(empty).not.toContain("公开房间加载失败");
+  });
+});
+
 describe("OnlinePage ticket public badge and switcher button", () => {
   it("shows read-only 已公开 badge for non-host in a public room and labels switcher button 切换房间", async () => {
     enterRoom({ info: { host: "p1", public: true } });

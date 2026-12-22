@@ -16,7 +16,7 @@ import DetailHeader from "./DetailHeader.vue";
 import DetailActions from "./DetailActions.vue";
 import RadioConfirm from "./RadioConfirm.vue";
 import RadioPicker from "./RadioPicker.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import TrackList from "./TrackList.vue";
 import Cover from "./Cover.vue";
 
@@ -165,12 +165,12 @@ const actions = computed(() => props.shared ? [
       </div>
       <TrackList :items="shown" label="歌单曲目" />
     </template>
-    <RadioState v-else text="歌单还没有曲目" :action="shared ? undefined : '去曲库选歌'" @action="openRadioTab('songs')" />
+    <LoadState v-else text="歌单还没有曲目" :action="shared ? undefined : '去曲库选歌'" @action="openRadioTab('songs')" />
     <RadioConfirm v-if="question" :title="prompts[question][0]" :confirm="prompts[question][1]"
       @confirm="perform(question!)" @close="question=undefined" />
   </template>
-  <RadioState v-else-if="error" error :text="error" action="重试" @action="reload++" />
-  <RadioState v-else text="正在加载歌单" />
+  <LoadState v-else-if="error" error :text="error" action="重试" @action="reload++" />
+  <LoadState v-else text="正在加载歌单" />
 </template>
 
 <style scoped>

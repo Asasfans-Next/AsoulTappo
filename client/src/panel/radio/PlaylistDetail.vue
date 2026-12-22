@@ -8,7 +8,7 @@ import { fmPlaylistPath } from "../../radio/trackText";
 import { useRadioData } from "../../radio/useRadioData";
 import DetailActions from "./DetailActions.vue";
 import DetailHeader from "./DetailHeader.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import TrackList from "./TrackList.vue";
 
 const props = defineProps<{ id: string }>();
@@ -29,11 +29,11 @@ const actions = computed(() => {
       <DetailActions allow-add :items="playlist.items" :actions="actions" />
     </DetailHeader>
     <TrackList v-if="playlist.items.length" :items="playlist.items" :queue-items="playlist.items" label="歌单曲目" />
-    <RadioState v-else text="歌单还没有曲目" />
+    <LoadState v-else text="歌单还没有曲目" />
   </template>
-  <RadioState v-else-if="status === 'missing'" text="没有找到这张歌单" hint="在歌单栏目里浏览其他歌单。" />
-  <RadioState v-else-if="status === 'failed'" text="歌单加载失败" error action="重试" @action="retry" />
-  <RadioState v-else text="正在加载歌单" />
+  <LoadState v-else-if="status === 'missing'" text="没有找到这张歌单" hint="在歌单栏目里浏览其他歌单。" />
+  <LoadState v-else-if="status === 'failed'" text="歌单加载失败" error action="重试" @action="retry" />
+  <LoadState v-else text="正在加载歌单" />
 </template>
 
 <style scoped>

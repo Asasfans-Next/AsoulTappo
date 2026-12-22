@@ -26,7 +26,7 @@ import AccountDialog from "../AccountDialog.vue";
 import Cover from "./Cover.vue";
 import type { RadioMenuItem } from "./RadioMenu.vue";
 import RadioPicker from "./RadioPicker.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import TrackList from "./TrackList.vue";
 import TrackSkeleton from "./TrackSkeleton.vue";
 
@@ -218,21 +218,21 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
       <div v-if="favoriteError" class="failure" role="alert">
         {{ favoriteError }}<button type="button" class="ui-btn small" @click="fm('retryFavorites')">重试</button>
       </div>
-      <RadioState v-if="!favoritesStatus.loaded && !favoriteError" text="正在读取收藏" />
+      <LoadState v-if="!favoritesStatus.loaded && !favoriteError" text="正在读取收藏" />
       <TrackList
         v-else-if="favoritesStatus.loaded && favorites.length" :items="favorites" label="收藏曲目"
         :queue-items="favoriteQueue" :removed-menu="removedMenu"
       />
-      <RadioState
+      <LoadState
         v-else-if="favoritesStatus.loaded" text="还没有收藏" hint="点击曲目旁的星标，收藏你喜欢的演唱。"
         action="浏览曲库" @action="openRadioTab('songs')"
       />
     </template>
     <template v-else>
       <p v-if="data && !data.historyEnabled" class="paused">已暂停记录</p>
-      <RadioState v-if="recentError" error text="最近播放加载失败" action="重试" @action="retryRecent" />
+      <LoadState v-if="recentError" error text="最近播放加载失败" action="重试" @action="retryRecent" />
       <TrackSkeleton v-else-if="loadingRecent" />
-      <RadioState v-else-if="!groups.length" text="还没有播放记录" />
+      <LoadState v-else-if="!groups.length" text="还没有播放记录" />
       <template v-if="!loadingRecent">
         <section v-for="group in groups" :key="group.day">
           <h3 class="ui-label numbers">{{ group.label }}<small class="numbers">{{ group.items.length }} 首</small></h3>

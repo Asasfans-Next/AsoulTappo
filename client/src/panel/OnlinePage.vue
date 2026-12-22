@@ -178,6 +178,7 @@ const LAYOUTS = [
 const NAMES: { id: PartnerNames; label: string }[] = [{ id: "nick", label: "昵称" }, { id: "member", label: "成员名" }, { id: "off", label: "不显示" }];
 const names = computed({ get: () => partnerNames(settings), set: (v: PartnerNames) => setPartnerNames(settings, v) });
 const listed = computed(() => (Array.isArray(publicRooms.value) ? publicRooms.value : null));
+const listFailed = computed(() => publicRooms.value === "failed");
 
 function joinListed(id: string) {
   input.value = id;
@@ -387,14 +388,14 @@ async function copy() {
         <Icon name="lock" :size="14" />登录
       </button>
     </section>
-    <section v-else-if="conn === 'idle' && listed" data-rise>
+    <section v-else-if="conn === 'idle' && (listed || listFailed)" data-rise>
       <header class="cap">
         <h4 class="ui-label"><span>公开房间</span></h4>
-        <button type="button" class="ui-btn small" :disabled="listing" @click="refreshList">
+        <button v-if="!listFailed" type="button" class="ui-btn small" :disabled="listing" @click="refreshList">
           <Icon name="refresh" :size="13" />刷新
         </button>
       </header>
-      <PublicRoomList :rooms="listed" @join="(r) => joinListed(r.room)" />
+      <PublicRoomList :rooms="listed ?? []" :failed="listFailed" @join="(r) => joinListed(r.room)" @retry="refreshList" />
     </section>
 
     <section data-rise>
@@ -548,7 +549,7 @@ async function copy() {
         <section class="room-group">
           <header class="cap">
             <h4 class="ui-label"><span>公开房间</span></h4>
-            <button v-if="publicRooms !== 'signin'" type="button" class="ui-btn small" :disabled="listing" @click="refreshList">
+            <button v-if="publicRooms !== 'signin' && !listFailed" type="button" class="ui-btn small" :disabled="listing" @click="refreshList">
               <Icon name="refresh" :size="13" />刷新
             </button>
           </header>
@@ -558,7 +559,10 @@ async function copy() {
             </button>
             <p v-else class="ui-empty">暂无</p>
           </template>
-          <PublicRoomList v-else :rooms="listed ?? []" :current="roomId" @join="(r) => (switchTo = r)" />
+          <p v-else-if="publicRooms === null && listing" class="ui-empty">加载中…</p>
+          <PublicRoomList
+            v-else :rooms="listed ?? []" :failed="listFailed" :current="roomId" @join="(r) => (switchTo = r)" @retry="refreshList"
+          />
         </section>
       </div>
     </Modal>

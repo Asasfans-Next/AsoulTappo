@@ -20,7 +20,7 @@ import SegTabs from "../../ui/SegTabs.vue";
 import BrowseHeader from "./BrowseHeader.vue";
 import BrowsePicker from "./BrowsePicker.vue";
 import CoverCard from "./CoverCard.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import TrackList from "./TrackList.vue";
 import TrackSkeleton from "./TrackSkeleton.vue";
 
@@ -167,13 +167,13 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
     </Modal>
 
     <TrackSkeleton v-if="phase === 'loading'" />
-    <RadioState v-else-if="phase === 'failed'" error text="曲库加载失败" action="重新加载" @action="reload" />
-    <RadioState
+    <LoadState v-else-if="phase === 'failed'" error text="曲库加载失败" action="重新加载" @action="reload" />
+    <LoadState
       v-else-if="!page?.items.length" text="没有找到符合条件的演唱" hint="换个关键词，或减少筛选条件。"
       :action="hasFilters ? '清除全部' : undefined" @action="reset(null)"
     >
       <button type="button" class="ui-btn small" @click="openFeedback({ topic: 'missing', detail: filters.q })">补充缺少的版本</button>
-    </RadioState>
+    </LoadState>
     <template v-else>
       <template v-if="shownView === 'session'">
         <article v-for="group in sessions" :key="group.key" class="group">

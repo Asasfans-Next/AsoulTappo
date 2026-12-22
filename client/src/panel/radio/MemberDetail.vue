@@ -13,7 +13,7 @@ import CoverCard from "./CoverCard.vue";
 import DetailActions from "./DetailActions.vue";
 import DetailHeader from "./DetailHeader.vue";
 import DetailShelf from "./DetailShelf.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import SessionPlayKey from "./SessionPlayKey.vue";
 import TrackList from "./TrackList.vue";
 
@@ -66,9 +66,9 @@ const sessions = computed(() => member.value?.recentSessions.map(session => ({
           :aria-expanded="expanded" @click="expanded = !expanded"
         >{{ expanded ? "收起曲目" : `展开 ${tracks.length} 首` }}<Icon name="down" :size="14" /></button>
       </template>
-      <RadioState v-else-if="tracksStatus === 'loading'" text="正在加载热门曲目" />
-      <RadioState v-else-if="!tracks" text="热门曲目加载失败" error action="重试" @action="reloadTracks" />
-      <RadioState v-else text="暂无热门曲目" />
+      <LoadState v-else-if="tracksStatus === 'loading'" text="正在加载热门曲目" />
+      <LoadState v-else-if="!tracks" text="热门曲目加载失败" error action="重试" @action="reloadTracks" />
+      <LoadState v-else text="暂无热门曲目" />
     </section>
     <DetailShelf v-if="sessions?.length" v-slot="{ items }" title="最近的场次" :items="sessions" :min-width="172">
       <article v-for="{ session, name, canPlay } in items" :key="session.id" class="session">
@@ -105,10 +105,10 @@ const sessions = computed(() => member.value?.recentSessions.map(session => ({
       </button>
     </DetailShelf>
   </template>
-  <RadioState v-else-if="status === 'missing'" text="没有找到这位成员" hint="返回电台首页查看成员。" action="返回电台首页"
+  <LoadState v-else-if="status === 'missing'" text="没有找到这位成员" hint="返回电台首页查看成员。" action="返回电台首页"
     @action="openRadioTab('home')" />
-  <RadioState v-else-if="status === 'failed'" text="成员加载失败" error action="重试" @action="retry" />
-  <RadioState v-else text="正在加载成员" />
+  <LoadState v-else-if="status === 'failed'" text="成员加载失败" error action="重试" @action="retry" />
+  <LoadState v-else text="正在加载成员" />
 </template>
 
 <style scoped>

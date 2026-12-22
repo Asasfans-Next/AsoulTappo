@@ -15,7 +15,7 @@ import DetailActions from "./DetailActions.vue";
 import DetailHeader from "./DetailHeader.vue";
 import DetailMembers from "./DetailMembers.vue";
 import RadioPicker from "./RadioPicker.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import TrackList from "./TrackList.vue";
 
 const props = defineProps<{ id: string }>();
@@ -61,16 +61,16 @@ const sortMenu = computed(() => [
         primary="members" hide-work-link
       />
     </template>
-    <RadioState v-else text="还没有收录演唱版本" />
+    <LoadState v-else text="还没有收录演唱版本" />
     <button
       type="button" class="ui-btn small supplement"
       @click="openFeedback({ topic: 'missing', from: { workId: work.id, title: work.canonicalTitle } })"
     >补充缺少的版本</button>
   </template>
-  <RadioState v-else-if="status === 'missing'" text="没有找到这首作品" hint="可在曲库搜索歌名或原唱。" action="去曲库"
+  <LoadState v-else-if="status === 'missing'" text="没有找到这首作品" hint="可在曲库搜索歌名或原唱。" action="去曲库"
     @action="openRadioTab('songs')" />
-  <RadioState v-else-if="status === 'failed'" text="作品详情加载失败" error action="重试" @action="retry" />
-  <RadioState v-else text="正在加载作品" />
+  <LoadState v-else-if="status === 'failed'" text="作品详情加载失败" error action="重试" @action="retry" />
+  <LoadState v-else text="正在加载作品" />
 </template>
 
 <style scoped>

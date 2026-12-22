@@ -162,8 +162,17 @@ it("loads the public room list and hides it on servers without one", async () =>
   fetchMock.mockImplementation(async () => ({ ok: false, status: 404, json: async () => ({}) }));
   await r.loadPublicRooms();
   expect(r.publicRooms.value).toBeNull();
-  // a server that answers neither starts from an empty list
+  // with nothing shown before, a failure is told apart from an empty list, until a retry answers
   r.publicRooms.value = null;
+  fetchMock.mockImplementation(async () => { throw new TypeError("offline"); });
+  await r.loadPublicRooms();
+  expect(r.publicRooms.value).toBe("failed");
+  fetchMock.mockImplementation(async () => ({ ok: false, status: 502, json: async () => ({}) }));
+  await r.loadPublicRooms();
+  expect(r.publicRooms.value).toBe("failed");
+  fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ rooms: [] }) }));
+  await r.loadPublicRooms();
+  expect(r.publicRooms.value).toEqual([]);
   fetchMock.mockImplementation(async () => { throw new TypeError("offline"); });
   await r.loadPublicRooms();
   expect(r.publicRooms.value).toEqual([]);

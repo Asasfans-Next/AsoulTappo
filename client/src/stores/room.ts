@@ -86,9 +86,11 @@ export const roomInfo = ref<RoomInfo | null>(null);
 export const isHost = computed(() => inRoom.value && !!roomInfo.value?.host && roomInfo.value.host === youId.value);
 /**
  * Public rooms of the current server; null until loaded, and when the server has no list. "signin" when the server
- * shows the list only to a signed-in main-site account and none is signed in.
+ * shows the list only to a signed-in main-site account and none is signed in; "failed" when it did not answer and nothing
+ * was shown before.
  */
-export const publicRooms = ref<PublicRoom[] | "signin" | null>(null);
+export type PublicRooms = PublicRoom[] | "signin" | "failed" | null;
+export const publicRooms = ref<PublicRooms>(null);
 
 /** A partner's name as shown: their pet's member name while nicknames are hidden. */
 export const shownNick = (m: Pick<Member, "nick" | "character">) => (settings.hideNicks ? memberOf(m.character) : m.nick);
@@ -924,7 +926,7 @@ function isPublicRoom(r: unknown): r is PublicRoom {
 
 /**
  * Fetch the public room list. A server without one (404/405) sets it to null, which hides the list;
- * any other failure keeps what was shown (an empty list the first time), so it can be retried.
+ * any other failure keeps what was shown ("failed" the first time), so it can be retried.
  * A server with account login lists rooms only for a signed-in account: without one nothing is requested, and the
  * account token goes only to the server it was signed in on. A 401 counts as signed out.
  */
@@ -935,8 +937,8 @@ export async function loadPublicRooms(): Promise<void> {
   const http = toHttpBase(base);
   const session = activeAccount();
   // A failed request keeps what was shown: the rooms, or the sign-in key while signed out.
-  let list: PublicRoom[] | "signin" | null = Array.isArray(publicRooms.value) ? publicRooms.value
-    : publicRooms.value === "signin" && !session ? "signin" : [];
+  let list: PublicRooms = Array.isArray(publicRooms.value) ? publicRooms.value
+    : publicRooms.value === "signin" && !session ? "signin" : "failed";
   let signedOut = false;
   try {
     if (!session && (await new Api(() => http, () => token).info().catch(() => null))?.accountLogin) list = "signin";

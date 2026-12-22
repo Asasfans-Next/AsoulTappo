@@ -18,7 +18,7 @@ import Icon from "../../ui/Icon.vue";
 import BrowseHeader from "./BrowseHeader.vue";
 import BrowsePicker from "./BrowsePicker.vue";
 import CoverCard from "./CoverCard.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import SessionPlayKey from "./SessionPlayKey.vue";
 
 const { filters, page, loading, failed, load, loadMore } = useSessionList(saved);
@@ -90,9 +90,9 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <RadioState v-if="!page && failed" text="场次加载失败" error action="重试" @action="load()" />
-    <RadioState v-else-if="!page" text="正在加载场次" />
-    <RadioState v-else-if="!page.items.length" text="没有找到场次" hint="试试换个关键词或调整筛选" action="重置筛选" @action="reset" />
+    <LoadState v-if="!page && failed" text="场次加载失败" error action="重试" @action="load()" />
+    <LoadState v-else-if="!page" text="正在加载场次" />
+    <LoadState v-else-if="!page.items.length" text="没有找到场次" hint="试试换个关键词或调整筛选" action="重置筛选" @action="reset" />
     <template v-else>
       <section v-for="group in groups" :key="group.month" :aria-label="group.label || '场次'">
         <h3 v-if="group.label" class="ui-label num">{{ group.label }}</h3>
@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
           />
         </article>
       </section>
-      <RadioState v-if="failed" text="场次加载失败" error action="重试" @action="loadMore" />
+      <LoadState v-if="failed" text="场次加载失败" error action="重试" @action="loadMore" />
       <button v-else-if="page.nextCursor" ref="more" type="button" class="ui-btn more" :disabled="loading" @click="loadMore">
         {{ loading ? "正在加载场次" : "加载更多场次" }}
       </button>

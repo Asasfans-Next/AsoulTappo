@@ -1,19 +1,22 @@
 <script setup lang="ts">
 // Public rooms of the server, one card each. The room this desk is in, when listed, is tagged and has no join key.
+// `failed`: the server did not answer, and nothing it said before is left to show.
 import type { PublicRoom } from "../net/protocol";
 import { settings } from "../stores/settings";
 import { shownNick } from "../stores/room";
 import CharacterAvatar from "../ui/CharacterAvatar.vue";
+import LoadState from "../ui/LoadState.vue";
 
-defineProps<{ rooms: PublicRoom[]; current?: string }>();
-defineEmits<{ join: [room: PublicRoom] }>();
+defineProps<{ rooms: PublicRoom[]; current?: string; failed?: boolean }>();
+defineEmits<{ join: [room: PublicRoom]; retry: [] }>();
 
 // Hidden nicknames hide room names too: both are what players typed.
 const listedName = (r: PublicRoom) => (settings.hideNicks ? "" : r.name ?? "");
 </script>
 
 <template>
-  <ul v-if="rooms.length" class="rooms">
+  <LoadState v-if="failed" error text="公开房间加载失败" action="重试" @action="$emit('retry')" />
+  <ul v-else-if="rooms.length" class="rooms">
     <li v-for="r in rooms" :key="r.room" class="room">
       <CharacterAvatar :character="r.host.character" :size="32" />
       <span class="who">

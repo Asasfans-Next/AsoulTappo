@@ -15,7 +15,7 @@ import DetailActions from "./DetailActions.vue";
 import DetailHeader from "./DetailHeader.vue";
 import DetailMembers from "./DetailMembers.vue";
 import type { RadioMenuItem } from "./RadioMenu.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 import TrackList from "./TrackList.vue";
 
 const props = defineProps<{ id: string }>();
@@ -53,18 +53,18 @@ const sessionActions = computed<RadioMenuItem[]>(() => {
       v-if="session.performances.length" :items="session.performances" :queue-items="session.performances"
       :play-options="REPLAY" label="本场曲目" lead="index" replay-start hide-session-link :show-date="false"
     />
-    <RadioState v-else text="本场还没有收录曲目" />
+    <LoadState v-else text="本场还没有收录曲目" />
     <button
       type="button" class="ui-btn small supplement"
       @click="openFeedback({ topic: 'missing', from: { sessionId: session.id, date: session.date } })"
     >补充缺少的版本</button>
   </template>
-  <RadioState
+  <LoadState
     v-else-if="status === 'missing'" text="没有找到这一场" hint="可以在场次列表里按日期或标题查找"
     action="返回场次列表" @action="openRadioTab('sessions')"
   />
-  <RadioState v-else-if="status === 'failed'" text="场次加载失败" error action="重试" @action="retry" />
-  <RadioState v-else text="正在加载场次" />
+  <LoadState v-else-if="status === 'failed'" text="场次加载失败" error action="重试" @action="retry" />
+  <LoadState v-else text="正在加载场次" />
 </template>
 
 <style scoped>

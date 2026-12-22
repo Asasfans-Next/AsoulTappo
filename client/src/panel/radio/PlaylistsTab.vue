@@ -17,7 +17,7 @@ import BrowseHeader from "./BrowseHeader.vue";
 import BrowsePicker from "./BrowsePicker.vue";
 import CoverCard from "./CoverCard.vue";
 import PersonalShelf from "./PersonalShelf.vue";
-import RadioState from "./RadioState.vue";
+import LoadState from "../../ui/LoadState.vue";
 
 const { data: items, status, retry } = useRadioData(fetchPlaylists, saved?.items);
 const search = ref(saved?.search ?? "");
@@ -61,13 +61,13 @@ const favoriteCount = computed(() => favoritesStatus.value.loaded
     <div v-if="status === 'loading'" class="grid" role="status" aria-label="正在加载歌单">
       <div v-for="n in 10" :key="n" class="placeholder" aria-hidden="true"></div>
     </div>
-    <RadioState v-else-if="!items" text="歌单加载失败" error action="重试" @action="retry" />
+    <LoadState v-else-if="!items" text="歌单加载失败" error action="重试" @action="retry" />
     <template v-else>
       <div v-if="groups.length" class="categories">
         <SegTabs :key="strip.map(t => t.id).join(',')" v-model="category" :tabs="strip" label="歌单类别" />
         <BrowsePicker v-if="overflow.length" label="更多" :options="overflow" :active="false" @pick="category = $event" />
       </div>
-      <RadioState v-if="!visible.length" text="没有找到歌单" hint="试试其他歌单名称。" />
+      <LoadState v-if="!visible.length" text="没有找到歌单" hint="试试其他歌单名称。" />
       <section v-for="group in visible" :key="group.category" :aria-label="group.category">
         <h3 class="ui-label">{{ group.category }}</h3>
         <div class="grid">
