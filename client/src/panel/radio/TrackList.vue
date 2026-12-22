@@ -9,6 +9,7 @@ import { fmCoverUrl } from "../../fm/api";
 import { isFavorite } from "../../fm/favorites-store";
 import { hasPerformanceVideo } from "../../fm/playback";
 import { getCurrentTrack, playerState, selectPrimaryReplayAnchor, type PlayOptions } from "../../fm/player-store";
+import { openFeedback } from "../../radio/feedback";
 import { openRadioDetail } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
@@ -127,7 +128,7 @@ const menuItems = computed<RadioMenuItem[]>(() => {
   const faved = isFavorite(item.id);
   out.push({ label: faved ? "取消收藏" : "收藏", icon: "star5", run: () => void toggleFavorite(item) });
   out.push({ label: "加入歌单", icon: "plus", run: () => addTracks([item]) });
-  out.push({ label: "反馈播放异常", run: () => void fm("reportTrack", item) });
+  out.push({ label: "反馈问题", icon: "info", run: () => openFeedback({ topic: "track", track: item }) });
   out.push({ label: "复制链接", icon: "copy", run: () => void copyLink(item) });
   out.push(...(props.extraMenu?.(item) ?? []));
   return out;

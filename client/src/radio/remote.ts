@@ -4,9 +4,6 @@
 // plain data only.
 import { isMirrorWindow } from "../composables/tauri";
 import { requestDesktop } from "../desktop/transport";
-import { libraryBase } from "../fm/account";
-import { jsonRequest } from "../fm/api-core";
-import type { PerformanceDTO } from "../fm/asfm";
 import { playlistOps } from "../fm/library-api";
 import * as favorites from "../fm/favorites-store";
 import { dismissFmNotice, fmNotify } from "../fm/notify";
@@ -16,6 +13,7 @@ import * as recent from "../fm/recent-store";
 import { retryLyrics } from "../fm/lyrics-state";
 import { updateSettings } from "../fm/settings-store";
 import type { DeskLyricsOp } from "./deskLyrics";
+import { sendRadioFeedback } from "./feedback";
 import { setPanelLyrics, setRadioDuck, setRadioHush } from "./focus";
 import { joinTogether, leaveTogether, requestTogether, withdrawTogether } from "./listen";
 import { together } from "./together";
@@ -28,21 +26,7 @@ export function setLyricsOpHandler(run: (op: DeskLyricsOp) => void): void {
 
 const OPS = {
   ...playlistOps,
-  async reportTrack(track: PerformanceDTO) {
-    const base = libraryBase();
-    if (!base) return fmNotify("电台反馈暂不可用");
-    const active = player.getCurrentTrack()?.id === track.id;
-    const position = active ? ` · ${player.resolveCurrentAudioTarget(track)?.targetKey ?? ""} · 播放到 ${player.formatPlayerTime(player.fmClock.currentTimeSec)} / ${player.formatPlayerTime(player.playerState.durationSec)}` : "";
-    const detail = `播放异常 · Tappo${together.joined ? " 一起听" : ""} · ${track.title} · ${track.date} · ${track.members.join("、")} · 曲库 ${player.formatPlayerTime(track.durationMs / 1000)}${position}`;
-    try {
-      const response = await fetch(base + "/feedback", jsonRequest("POST", {
-        targetType: "fm", targetId: track.id, reason: "content_issue", detail,
-      }, { credentials: "omit" }));
-      fmNotify(response.ok ? `已反馈《${track.title}》的播放问题` : "反馈失败，请稍后重试");
-    } catch {
-      fmNotify("反馈失败，请检查网络");
-    }
-  },
+  sendFeedback: sendRadioFeedback,
   playCatalog: player.playCatalog,
   playQueue: player.playQueue,
   playIndex: player.playIndex,

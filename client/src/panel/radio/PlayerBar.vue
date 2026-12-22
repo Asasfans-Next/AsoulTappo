@@ -9,6 +9,7 @@ import { isFavorite } from "../../fm/favorites-store";
 import { audioOutputSuspended, audioResumeFailed, currentTrack, effectiveDuration, hasPlayableSource } from "../../fm/playback";
 import { fmClock, formatPlayerTime, playerState } from "../../fm/player-store";
 import LyricsSwitches from "../../radio/LyricsSwitches.vue";
+import { openFeedback } from "../../radio/feedback";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
@@ -35,13 +36,13 @@ function commitScrub(e: Event) {
   if (Number.isFinite(at)) void fm("seekTo", at);
 }
 
-// ---- errors in place of the progress
-const notice = computed<{ text: string; key?: string; run?: () => void } | null>(() => {
-  if (playerState.error) return { text: playerState.error, key: "重试", run: () => void fm("retryPlayback") };
+// ---- errors in place of the progress. `failed`: the song itself does not play, which its feedback key reports.
+const notice = computed<{ text: string; key?: string; run?: () => void; failed?: boolean } | null>(() => {
+  if (playerState.error) return { text: playerState.error, key: "重试", run: () => void fm("retryPlayback"), failed: true };
   if (audioOutputSuspended.value && playerState.isPlaying) {
     return { text: audioResumeFailed.value ? "音频输出恢复失败" : "音频输出已暂停", key: "恢复音频", run: () => void fm("resumeAudioOutput") };
   }
-  if (track.value && !hasPlayableSource.value) return { text: "这首歌暂无可播音源" };
+  if (track.value && !hasPlayableSource.value) return { text: "这首歌暂无可播音源", failed: true };
   return null;
 });
 
@@ -136,6 +137,9 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
       <div v-if="notice" class="notice" role="status">
         <span>{{ notice.text }}</span>
         <button v-if="notice.key" type="button" class="ui-btn small" @click="notice.run?.()">{{ notice.key }}</button>
+        <button
+          v-if="notice.failed" type="button" class="ui-btn small" @click="openFeedback({ topic: 'track', track, kind: 'playback' })"
+        >反馈</button>
       </div>
       <div v-else class="progress">
         <time>{{ formatPlayerTime(position) }}</time>
@@ -217,6 +221,7 @@ button.date:hover { color: var(--coral-ink); }
 .progress time:last-child { text-align: right; }
 .progress .ui-range { flex: 1; height: 16px; }
 .notice { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 28px; font-size: var(--fs-label); color: var(--bad-ink); }
+.notice .ui-btn { flex: none; }
 .notice span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .word { font-size: var(--fs-body); font-weight: 800; }

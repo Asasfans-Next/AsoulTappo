@@ -20,6 +20,7 @@ import type {
   SongMood,
   SongPicksQueryParams,
   SongPicksResponse,
+  SongsByBvidResponse,
   SongsFacetsQueryParams,
   SongsFacetsResponse,
   SongsLookupResponse,
@@ -170,6 +171,10 @@ export function lookupSongs(ids: readonly string[], opts: FmRequestOptions = {})
   const query = new URLSearchParams();
   for (const id of ids) query.append("ids", id);
   return requestJson(withQuery("/songs/lookup", query), opts.signal);
+}
+
+export function fetchSongsByBvid(bvid: string, opts: FmRequestOptions = {}): Promise<SongsByBvidResponse> {
+  return requestJson(`/songs/by-bvid/${encodeURIComponent(bvid)}`, opts.signal);
 }
 
 export function fetchOnThisDay(params: { monthDay?: string; limit?: number } = {}, opts: FmRequestOptions = {}): Promise<OnThisDayResponse> {

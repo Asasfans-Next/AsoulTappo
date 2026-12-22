@@ -15,6 +15,7 @@ import {
 } from "../../fm/player-store";
 import { settings as fmSettings } from "../../fm/settings-store";
 import { findLyricVersions, workPerformances, type LyricVersion } from "../../fm/versions";
+import { openFeedback } from "../../radio/feedback";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
 import { addTracks } from "../../radio/personal";
 import { fm } from "../../radio/remote";
@@ -244,7 +245,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
         <button type="button" class="ui-btn small ghost" @click="addTracks([track], '当前演唱')">
           <Icon name="plus" :size="14" />加入歌单
         </button>
-        <button type="button" class="ui-btn small ghost" @click="fm('reportTrack', track)">反馈播放异常</button>
+        <button type="button" class="ui-btn small ghost" @click="openFeedback({ topic: 'track', track })">反馈问题</button>
         <button
           v-if="performanceVideoBvid(track) || (hasPerformanceVideo(track) && !selectPrimaryReplayAnchor(track))" type="button" class="ui-btn small ghost"
           @click="openTrackVideo(track)"

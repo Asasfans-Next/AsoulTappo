@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import { fetchWorkDetail, fmCoverUrl } from "../../fm/api";
 import type { SongSort, VersionType } from "../../fm/asfm";
 import { copyRadioLink } from "../../radio/detail-actions";
+import { openFeedback } from "../../radio/feedback";
 import { openRadioTab } from "../../radio/nav";
 import { fmWorkPath } from "../../radio/trackText";
 import { useRadioData } from "../../radio/useRadioData";
@@ -61,6 +62,10 @@ const sortMenu = computed(() => [
       />
     </template>
     <RadioState v-else text="还没有收录演唱版本" />
+    <button
+      type="button" class="ui-btn small supplement"
+      @click="openFeedback({ topic: 'missing', from: { workId: work.id, title: work.canonicalTitle } })"
+    >补充缺少的版本</button>
   </template>
   <RadioState v-else-if="status === 'missing'" text="没有找到这首作品" hint="可在曲库搜索歌名或原唱。" action="去曲库"
     @action="openRadioTab('songs')" />
@@ -70,6 +75,7 @@ const sortMenu = computed(() => [
 
 <style scoped>
 .filters { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.supplement { align-self: center; }
 .copy { justify-content: flex-start; padding: 0 10px; }
 .sort-label { margin: 4px 10px; font-size: var(--fs-label); font-weight: 700; color: var(--ink-3); }
 </style>

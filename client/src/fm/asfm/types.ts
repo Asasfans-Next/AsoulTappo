@@ -241,6 +241,12 @@ export interface SongsLookupResponse {
   removed: Record<string, PerformanceRemovalDTO>;
 }
 
+/** What a video is in the catalog: performances cut from it, or sessions it is the recording of. */
+export interface SongsByBvidResponse {
+  performances: PerformanceDTO[];
+  sessions: Pick<LiveSessionSummaryDTO, "id" | "date" | "title" | "songCount">[];
+}
+
 export interface SongsQueryParams {
   q?: string;
   scope?: SongSearchScope;

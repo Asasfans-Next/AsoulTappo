@@ -10,6 +10,7 @@ import {
   countPanelFilters, genreOptions, moodOptions, PANEL_FILTER_DEFAULTS, panelChoices, presetFilters, toggleMember,
 } from "../../radio/catalog-filters";
 import { catalogDays, catalogSessions, useCatalog } from "../../radio/catalog-page";
+import { openFeedback } from "../../radio/feedback";
 import { openRadioDetail, radioNav, type SongsPreset } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { beijingYear } from "../../radio/track-days";
@@ -170,7 +171,9 @@ watch([sentinel, active, phase], ([target, visible, state], _, cleanup) => {
     <RadioState
       v-else-if="!page?.items.length" text="没有找到符合条件的演唱" hint="换个关键词，或减少筛选条件。"
       :action="hasFilters ? '清除全部' : undefined" @action="reset(null)"
-    />
+    >
+      <button type="button" class="ui-btn small" @click="openFeedback({ topic: 'missing', detail: filters.q })">补充缺少的版本</button>
+    </RadioState>
     <template v-else>
       <template v-if="shownView === 'session'">
         <article v-for="group in sessions" :key="group.key" class="group">

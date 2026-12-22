@@ -1,17 +1,19 @@
 <script setup lang="ts">
-// The radio's page (design: section 2): a coral band with the five tabs and the search key, the content below (a tab,
+// The radio's page (design: section 2): a coral band with the five tabs, the search key and the feedback key, the content below (a tab,
 // or the detail pages stacked over it, each keeping its scroll), and the player bar at the bottom once something is
 // queued. Now playing and the queue lie over the content; the player bar stays.
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../../composables/usePageActive";
 import { fmNotices } from "../../fm/notify";
-import { playerState } from "../../fm/player-store";
+import { getCurrentTrack, playerState } from "../../fm/player-store";
+import { feedbackDialog, openFeedback } from "../../radio/feedback";
 import { openRadioTab, radioBack, radioLayers, radioNav, radioViewKey, TABS, type RadioTab } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { arrowSelect } from "../../ui/focus";
 import Icon from "../../ui/Icon.vue";
 import { playlistDialog } from "../../radio/personal";
 import PlaylistDialog from "./PlaylistDialog.vue";
+import RadioFeedback from "./RadioFeedback.vue";
 import RadioToast from "./RadioToast.vue";
 
 const TAB_PAGES = {
@@ -60,6 +62,11 @@ function submitSearch() {
 function closeSearch() {
   searching.value = false;
   query.value = "";
+}
+
+function giveFeedback() {
+  const track = getCurrentTrack();
+  openFeedback(track ? { topic: "track", track } : { topic: "missing" });
 }
 
 // ---- each view keeps its scroll position
@@ -143,6 +150,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
             <Icon name="search" :size="18" />
           </button>
         </template>
+        <button type="button" class="feedback-key ui-tab on-coral" @click="giveFeedback"><span>反馈</span></button>
       </header>
 
       <div class="stage">
@@ -168,6 +176,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
       </div>
 
       <PlaylistDialog v-if="playlistDialog" />
+      <RadioFeedback v-if="feedbackDialog" />
       <PlayerBar v-if="hasQueue" />
       <PlayerSettings v-if="radioLayers.settings" @close="radioLayers.settings = false" />
     </section>
@@ -195,6 +204,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 .tabs { display: flex; gap: 6px; }
 .search-key { margin-left: auto; width: 36px; padding: 0; justify-content: center; }
 .search { margin-left: auto; width: 280px; }
+.tabs + .feedback-key { margin-left: auto; }
 .search .ui-input { width: 100%; height: 36px; box-sizing: border-box; }
 .stage { position: relative; flex: 1; min-height: 0; }
 .body { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 18px 20px 24px; box-sizing: border-box; }

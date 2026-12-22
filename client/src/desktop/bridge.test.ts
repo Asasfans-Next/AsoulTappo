@@ -129,6 +129,29 @@ it("mirrors desk state and exchanges setting edits without starting panel reques
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("sends the panel's radio feedback from the desk, with the desk's playback, and answers how it went", async () => {
+  await context(false);
+  const { setFmLibraryAccess } = await import("../fm/account");
+  const player = await import("../fm/player-store");
+  setFmLibraryAccess({ base: () => "https://main.example/api", token: () => null });
+  const track = { id: "song", workId: "w", title: "歌", date: "2026-03-04", members: ["思诺"], durationMs: 200_000, neteaseSongId: "42" } as never;
+  player.playQueue([track]);
+  player.setPlayerState({ currentTimeSec: 12.5, durationSec: 200 });
+  const request = vi.fn().mockResolvedValueOnce(new Response("", { status: 429 })).mockResolvedValueOnce(Response.json({ id: "1" }));
+  vi.stubGlobal("fetch", request);
+  await context(true);
+  const { fm } = await import("../radio/remote");
+  const send = () => fm("sendFeedback", { topic: "track", track, kind: "playback", detail: "没有声音" });
+  expect(await send()).toEqual({ ok: false, message: "反馈太频繁，请稍后再试" });
+  expect(await send()).toEqual({ ok: true });
+  expect(request).toHaveBeenCalledTimes(2);
+  const [url, init] = request.mock.calls[0]!;
+  expect(url).toBe("https://main.example/api/feedback");
+  expect(JSON.parse(init.body)).toMatchObject({
+    targetId: "song", kind: "playback", detail: "没有声音", context: { client: "tappo", positionSec: 12.5, durationSec: 200 },
+  });
+});
+
 it("applies action results to both windows before resolving an awaited draw", async () => {
   const desk = await context(false);
   const panel = await context(true);
