@@ -37,12 +37,17 @@ const capToken = ref("");
 const cooldown = ref(0);
 const resetSent = ref(false);
 const bindSentTo = ref("");
+/** Closed (or gone) with a sign-in still on its way: what comes back is signed out again. */
+let closed = false;
+/** The save is being bound or the account made the active one: too late to call off, and soon over. The server may have
+ *  bound the guest save already, which then opens with the account alone. */
+const settling = ref(false);
 /** Signed in on the main site, not yet active on this device. */
 const pending = ref<MainSession | null>(null);
 const saves = ref<{ account: SaveSummary; guest: SaveSummary } | null>(null);
 
 let timer: ReturnType<typeof setInterval> | undefined;
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => { closed = true; clearInterval(timer); });
 function startCooldown() {
   cooldown.value = 60;
   clearInterval(timer);
@@ -75,24 +80,28 @@ function switchTo(next: Step) {
 
 /** A signed-in account needs a verified email, then gets this device's save or a choice between two. */
 async function proceed(session: MainSession) {
+  if (closed) { signOut(session); return; }
   pending.value = session;
   password.value = "";
   confirm.value = "";
   code.value = "";
   if (!session.user.email) { step.value = "bind"; return; }
   const server = trustedServer();
+  settling.value = true;
   try {
     const result = await new Api(() => server, () => saveCode.value).link(session.token, saveCode.value);
     await setAccount({ server, token: session.token, user: result.user }, result.linkedGuest);
     emit("done", result.linkedGuest ? `已登录 ${result.user.username}，当前存档已绑定到账号` : `已登录 ${result.user.username}`);
   } catch (e) {
+    // Gone meanwhile (the panel closed): there is nobody left to choose or try again.
+    if (closed) { signOut(session); return; }
     if (e instanceof ApiError && e.code === "account_has_save") {
       saves.value = { account: e.detail.account as SaveSummary, guest: e.detail.guest as SaveSummary };
       step.value = "choose";
       return;
     }
     throw e;
-  }
+  } finally { settling.value = false; }
 }
 
 const login = () => run(async () => proceed(await main.login(account.value.trim(), password.value)));
@@ -132,7 +141,9 @@ const verifyBind = () => run(async () => {
 });
 const useAccountSave = () => run(async () => {
   const session = pending.value!;
-  await setAccount({ server: trustedServer(), token: session.token, user: session.user });
+  settling.value = true;
+  try { await setAccount({ server: trustedServer(), token: session.token, user: session.user }); }
+  finally { settling.value = false; }
   emit("done", `已登录 ${session.user.username}，正在使用账号存档`);
 });
 const keepGuest = () => run(async () => {
@@ -140,16 +151,21 @@ const keepGuest = () => run(async () => {
   emit("done", "继续使用当前游客存档");
 });
 
+/** A main-site token that never became active on this device is signed out again. */
+function signOut(session: MainSession) {
+  if (trustedOrigin(props.mainApi)) void main.revoke(session.token).catch(() => {});
+}
 function cancel() {
-  // A main-site token that never became active on this device is signed out again.
-  if (pending.value && trustedOrigin(props.mainApi)) void main.revoke(pending.value.token).catch(() => {});
+  if (settling.value) return;
+  closed = true;
+  if (pending.value) signOut(pending.value);
   emit("close");
 }
 const ago = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("zh-CN");
 </script>
 
 <template>
-  <Modal :title="title" heading @close="cancel">
+  <Modal :title="title" heading :locked="settling" @close="cancel">
     <div class="account">
       <SegTabs v-if="step === 'login' || step === 'register'" :tabs="tabs" :model-value="step" label="登录或注册" @update:model-value="switchTo" />
       <p v-if="step === 'login'" class="scope">Asasfans 账号通用于 Asasfans Web、Asasfans Next 与本桌宠。</p>
