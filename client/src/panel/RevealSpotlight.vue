@@ -711,7 +711,7 @@ defineExpose({ close, requestClose, stepForm });
  * gold and warm ivory. Holo cards use the paper treatment above. Big hidden cards keep their gold.
  */
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .veil {
-  background: color-mix(in srgb, var(--velvet) 20%, color-mix(in srgb, var(--c-50) 92%, transparent));
+  background: color-mix(in srgb, var(--tent) 20%, color-mix(in srgb, var(--c-50) 92%, transparent));
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .band {
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
@@ -730,7 +730,7 @@ defineExpose({ close, requestClose, stepForm });
   z-index: 1;
   background:
     linear-gradient(var(--rose-gold-edge), var(--rose-gold-edge)) 0 0 / 100% 2px no-repeat,
-    radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
+    radial-gradient(circle at 50% 0, var(--tent-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
     radial-gradient(circle at 50% 0, var(--circus-pink) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 24px 0 / 48px 100% repeat-x;
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .band::after {
@@ -766,11 +766,11 @@ defineExpose({ close, requestClose, stepForm });
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.big):not(.tone-limited):not(.tone-holo) .kind {
   --tag-bg: var(--rose-gold);
-  --tag-fg: var(--velvet);
+  --tag-fg: var(--tent);
   --paper: 0;
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .form-pill {
-  --key-top: var(--velvet-lit);
+  --key-top: var(--tent-lit);
   --key-bottom: #8a1a26;
   --key-lip: #4e0d16;
   box-shadow: 0 var(--key-lip-h) 0 var(--key-lip), inset 0 1px 0 rgb(255 214 170 / 0.45), 0 4px 10px -4px rgb(40 4 10 / 0.7);
@@ -781,7 +781,7 @@ defineExpose({ close, requestClose, stepForm });
   --key-bottom: #fbf0e3;
   --key-lip: #e8c6ac;
   box-shadow: 0 0 0 1.5px var(--rose-gold-edge), 0 var(--key-lip-h) 0 var(--key-lip), 0 4px 10px -4px rgb(40 4 10 / 0.7);
-  color: var(--velvet);
+  color: var(--tent);
 }
 :root[data-brand="circus"] .spot:not(.night):not(.tone-legendary):not(.tone-holo) .form-mini {
   background: rgb(255 243 230 / 0.88);

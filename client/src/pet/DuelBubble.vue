@@ -142,5 +142,6 @@ const left = computed(() => {
   color: var(--surface);
 }
 :root[data-theme="circus"] .bet { color: var(--rose-gold-ink); }
-:root[data-theme="circus"] :is(.bet, .gain) { font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .bet,
+:root[data-theme="circus"] .gain { font-variant-numeric: tabular-nums; }
 </style>

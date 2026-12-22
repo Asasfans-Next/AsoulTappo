@@ -1258,7 +1258,7 @@ onDeactivated(() => {
 }
 
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-holo):not(.tone-legendary) {
-  background: var(--velvet-band);
+  background: var(--tent-band);
   box-shadow: 0 0 0 4px var(--rose-gold-edge), 0 22px 44px -18px rgb(60 6 14 / 0.7);
 }
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary):not(.tone-holo)::before,
@@ -1275,7 +1275,7 @@ onDeactivated(() => {
   z-index: 1;
   background:
     linear-gradient(var(--rose-gold-edge), var(--rose-gold-edge)) 0 0 / 100% 2px no-repeat,
-    radial-gradient(circle at 50% 0, var(--velvet-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
+    radial-gradient(circle at 50% 0, var(--tent-lit) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 0 0 / 48px 100% repeat-x,
     radial-gradient(circle at 50% 0, var(--circus-pink) 0 14.5px, var(--rose-gold-edge) 15px 16.5px, transparent 17px) 24px 0 / 48px 100% repeat-x;
 }
 :root[data-brand="circus"] .reveal:not(.night) .solo-band:not(.tone-legendary):not(.tone-holo)::after {
@@ -1294,7 +1294,7 @@ onDeactivated(() => {
 }
 :root[data-brand="circus"] .reveal:not(.night) .solo-facts:not(.tone-legendary):not(.tone-limited):not(.tone-holo) .solo-kind {
   --tag-bg: var(--rose-gold);
-  --tag-fg: var(--velvet);
+  --tag-fg: var(--tent);
   --paper: 0;
 }
 

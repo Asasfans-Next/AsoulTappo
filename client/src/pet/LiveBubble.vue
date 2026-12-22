@@ -342,7 +342,7 @@ onBeforeUnmount(() => {
 
 :root[data-theme="circus"] .top {
   box-sizing: content-box;
-  margin: -3px -5px;
+  margin: -3px -5px 0;
   padding: 3px 7px;
   border-radius: var(--radius-m);
   background: var(--velvet-band);
@@ -350,8 +350,9 @@ onBeforeUnmount(() => {
   color: var(--surface);
 }
 :root[data-theme="circus"] .member-name { color: var(--surface); }
-:root[data-theme="circus"] :is(.group-pill, .time-pill) { background: transparent; color: var(--rose-gold-ink); }
-:root[data-theme="circus"] .time-pill { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
-:root[data-theme="circus"] .time-pill.live { color: var(--surface); }
-:root[data-theme="circus"] .dot { box-shadow: 0 0 0 1px var(--rose-gold-edge); }
+:root[data-theme="circus"] .group-pill { padding: 0; background: transparent; color: var(--surface); font-size: var(--fs-label); }
+:root[data-theme="circus"] .time-pill:not(.live) { padding: 0; background: transparent; color: var(--rose-gold-ink); font-variant-numeric: tabular-nums; }
+:root[data-theme="circus"] .time-pill.live { background: var(--surface); color: var(--c-700); }
+:root[data-theme="circus"] .dot { background: var(--rose-gold-ink); box-shadow: none; }
+:root[data-theme="circus"] .acts { padding-top: 0; }
 </style>

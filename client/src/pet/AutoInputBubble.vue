@@ -63,7 +63,7 @@ const shift = useCentredShift(paper, () => props.middle);
 :root[data-theme="circus"] .auto::after {
   width: 10px; height: 10px; border: 0;
   translate: -50% -50%; rotate: 45deg;
-  background: var(--velvet);
+  background: #5E1D31;
   box-shadow: 1px 1px 0 var(--rose-gold-edge);
 }
 :root[data-theme="aulos"] .mark { background: var(--c-500); --paper: 0; color: #fff; }

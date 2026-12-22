@@ -281,18 +281,22 @@
 /* The circus materials are defined everywhere, though only the circus look and the 好戏开场 pool draw with them: a page
  * turn that started under the pool keeps its velvet when the look changes under it. */
 :root {
-  --velvet: #7C1722;
-  --velvet-lit: #A8303A;
+  --velvet: #692338;
+  --velvet-lit: #863449;
   --velvet-ink: #FFF3E6;
-  --velvet-band:
-    linear-gradient(180deg, rgb(255 196 150 / 0.14), transparent 32%, transparent 68%, rgb(20 3 6 / 0.32)),
-    linear-gradient(180deg, #8F1D27, #741520 52%, #5E0F19);
+  --velvet-band: linear-gradient(180deg, rgb(255 210 170 / 0.12), transparent 40%), linear-gradient(180deg, #7C2D42, #5E1D31);
   --velvet-band-rim: inset 0 1px 0 rgb(255 214 170 / 0.38), inset 0 -1px 0 rgb(0 0 0 / 0.22);
   --rose-gold: linear-gradient(180deg, #FFF3EA 0%, #F8D3BD 36%, #E0A387 58%, #F5C8AD 78%, #FFF0E4 100%);
   --rose-gold-ink: #F6C9AE;
   --rose-gold-edge: #E2A98C;
   --circus-pink: #EC9C91;
   --circus-butter: #EFBF62;
+  /* The tent's own red, for the draw's results: they stand on the key visual's scenery (StageScene.vue). */
+  --tent: #7C1722;
+  --tent-lit: #A8303A;
+  --tent-band:
+    linear-gradient(180deg, rgb(255 196 150 / 0.14), transparent 32%, transparent 68%, rgb(20 3 6 / 0.32)),
+    linear-gradient(180deg, #8F1D27, #741520 52%, #5E0F19);
   --bulbs: radial-gradient(circle, #FFF8E8 0 2px, rgb(255 214 150 / 0.55) 2.6px, transparent 4.6px) 0 50% / 16px 10px repeat-x;
 }
 
@@ -667,7 +671,7 @@
   --face: linear-gradient(180deg, rgb(255 220 200 / 0.16), rgb(255 220 200 / 0.07));
   --face-inset: inset 0 1px 0 rgb(255 214 170 / 0.22);
   --veil: rgb(255 220 200 / 0.1);
-  --lip: #3E0810;
+  --lip: #3A1020;
   --lip-shadow: 0 4px 8px -3px rgb(30 2 8 / 0.55);
   color: var(--rose-gold-ink);
   text-shadow: none;

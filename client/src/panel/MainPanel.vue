@@ -1249,11 +1249,11 @@ nav button.on .pip {
 :root .face.circus .nav-face,
 :root[data-brand="circus"] .face:not(.aulos) .nav-face {
   background: linear-gradient(180deg, rgb(255 220 200 / 0.16), rgb(255 220 200 / 0.07));
-  box-shadow: inset 0 1px 0 rgb(255 214 170 / 0.22), 0 3px 0 #3e0810, 0 4px 8px -3px rgb(30 2 8 / 0.55);
+  box-shadow: inset 0 1px 0 rgb(255 214 170 / 0.22), 0 3px 0 #3A1020, 0 4px 8px -3px rgb(30 2 8 / 0.55);
 }
 :root .face.circus nav button:not(.on):active .nav-face,
 :root[data-brand="circus"] .face:not(.aulos) nav button:not(.on):active .nav-face {
-  box-shadow: inset 0 1px 0 rgb(255 214 170 / 0.14), 0 0 0 #3e0810, 0 1px 2px -1px rgb(30 2 8 / 0.45);
+  box-shadow: inset 0 1px 0 rgb(255 214 170 / 0.14), 0 0 0 #3A1020, 0 1px 2px -1px rgb(30 2 8 / 0.45);
 }
 /* 阿草 as the black alpaca of its stickers (docs/assets/aulos-logo/black-alpaca/), cut out in black: on the pool and
  * under the Aulos look, not the dark look. */
