@@ -21,7 +21,9 @@ beforeEach(() => {
   events = new EventTarget();
   vi.stubGlobal("window", {
     setTimeout, clearTimeout, setInterval, clearInterval,
-    addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events),
+    addEventListener: events.addEventListener.bind(events),
+    // Node 22 does not read a boolean third argument here, so a capturing listener would stay.
+    removeEventListener: (type: string, fn: EventListener, capture = false) => events.removeEventListener(type, fn, { capture }),
   });
   vi.stubGlobal("document", { querySelector: () => null, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
