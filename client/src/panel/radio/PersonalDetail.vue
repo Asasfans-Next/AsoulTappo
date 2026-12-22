@@ -6,13 +6,16 @@ import type { SharedList } from "../../fm/library-api";
 import { copyRadioLink } from "../../radio/detail-actions";
 import { openRadioDetail, openRadioTab, radioBack } from "../../radio/nav";
 import { changedList, libraryRevision, listChanged, listError, resolveSongs, validListName } from "../../radio/personal";
+import { byPerformanceDate, type PlaylistOrder } from "../../radio/playlist-order";
 import { playlistDuration } from "../../radio/playlist-groups";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
 import { isLiveTrack, type TrackListItem } from "../../radio/trackText";
+import Icon from "../../ui/Icon.vue";
 import DetailHeader from "./DetailHeader.vue";
 import DetailActions from "./DetailActions.vue";
 import RadioConfirm from "./RadioConfirm.vue";
+import RadioPicker from "./RadioPicker.vue";
 import RadioState from "./RadioState.vue";
 import TrackList from "./TrackList.vue";
 import Cover from "./Cover.vue";
@@ -23,6 +26,12 @@ const rows = shallowRef<TrackListItem[]>([]);
 const tracks = computed(() => rows.value.filter(isLiveTrack));
 const cover = computed(() => tracks.value[0] && fmCoverUrl(tracks.value[0]));
 const duration = computed(() => playlistDuration(tracks.value.reduce((n, t) => n + t.durationMs, 0)));
+const orderOptions = [{ value: "list", label: "歌单顺序" }, { value: "date", label: "演唱日期" }] as const;
+const order = ref<PlaylistOrder>("list");
+const newestFirst = ref(false);
+const direction = computed(() => newestFirst.value ? "由早到晚" : "由晚到早");
+// What the page lists and plays. The saved order stays in `rows`, which editing and the cover go by.
+const shown = computed(() => order.value === "date" ? byPerformanceDate(rows.value, newestFirst.value) : rows.value);
 const sharing = ref(false);
 const editing = ref(false);
 const name = ref("");
@@ -128,7 +137,7 @@ const actions = computed(() => props.shared ? [
       </form>
     </template>
     <DetailHeader v-else kind="歌单" :title="list.name" :cover="cover" :facts="[`${rows.length} 首`, duration, shared ? '分享歌单' : sharing ? '已分享' : '私有']">
-      <DetailActions :items="together.joined ? [] : tracks" :actions="actions"
+      <DetailActions :items="together.joined ? [] : shown.filter(isLiveTrack)" :actions="actions"
         :menu-label="!shared && sharing ? '管理分享' : undefined"
         :menu-items="[{label:'更换链接',disabled:busy,run:()=>question='reset'},{label:'关闭分享',disabled:busy,run:()=>perform('disable')}]" />
     </DetailHeader>
@@ -146,7 +155,16 @@ const actions = computed(() => props.shared ? [
         <button class="ui-btn small ghost" :disabled="busy" @click="draft=draft.filter(r=>r!==row)">移除</button>
       </li>
     </ol>
-    <TrackList v-else-if="rows.length" :items="rows" label="歌单曲目" />
+    <template v-else-if="rows.length">
+      <div v-if="rows.length > 1" class="order">
+        <RadioPicker label="歌单排序依据" :options="orderOptions" :value="order" @pick="order = $event" />
+        <button v-if="order === 'date'" type="button" class="ui-btn ghost small icon" :title="direction"
+          :aria-label="'切换为' + direction" @click="newestFirst = !newestFirst">
+          <Icon name="send" :size="16" :class="{ down: newestFirst }" />
+        </button>
+      </div>
+      <TrackList :items="shown" label="歌单曲目" />
+    </template>
     <RadioState v-else text="歌单还没有曲目" :action="shared ? undefined : '去曲库选歌'" @action="openRadioTab('songs')" />
     <RadioConfirm v-if="question" :title="prompts[question][0]" :confirm="prompts[question][1]"
       @confirm="perform(question!)" @close="question=undefined" />
@@ -158,6 +176,9 @@ const actions = computed(() => props.shared ? [
 <style scoped>
 form, li, [role=alert] { display: flex; gap: 10px; align-items: center; }
 form { padding: 4px; }
+.order { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.icon { flex: none; width: 28px; padding: 0; }
+.down { transform: rotate(180deg); }
 input, li div { flex: 1; min-width: 0; }
 ol { padding: 0; margin: 0; list-style: none; }
 li { padding: 8px; cursor: grab; border-radius: var(--radius-m); }
