@@ -967,16 +967,16 @@ export function syncProfile(patch: ProfilePatch): void {
   client.sendState({ ...patch, ...(patch.nick !== undefined ? { nick: patch.nick.trim() || "匿名小面包" } : {}) });
 }
 
-watch(() => settings.serverUrl, () => {
-  if (isMirrorWindow) return;
-  leaveRoom();
-  lastError.value = "";
-  publicRooms.value = null;
-}, { flush: "sync" });
 // Rooms listed for one account are not shown after it signs out; the page asks again.
 watch(() => account.value?.token, () => { if (!isMirrorWindow) publicRooms.value = null; }, { flush: "sync" });
-watch(() => [saveCode.value, account.value?.token], () => {
+watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const, ([url], [previousUrl]) => {
   if (isMirrorWindow) return;
+  if (url !== previousUrl) {
+    leaveRoom();
+    lastError.value = "";
+    publicRooms.value = null;
+    return;
+  }
   const previous = roomId.value;
   // A join going back to the last room that has not been answered yet stays one.
   const rejoin = rejoining;

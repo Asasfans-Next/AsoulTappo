@@ -26,12 +26,25 @@ import { isPhotoEntry } from "../showcase";
 
 const TOKEN_KEY = "asoultappo.token.v1";
 
+// The existing key belongs to the official service. A custom origin gets its own guest save.
+function guestKey(): string {
+  const base = toHttpBase(settings.serverUrl);
+  if (STANDALONE) return TOKEN_KEY;
+  try {
+    const url = new URL(base);
+    if (url.protocol === "https:" && url.origin === "https://len5010.top") return TOKEN_KEY;
+    return TOKEN_KEY + ":" + url.origin;
+  } catch {
+    return TOKEN_KEY + ":invalid";
+  }
+}
+
 function loadToken(): string {
   try {
-    const t = localStorage.getItem(TOKEN_KEY);
+    const t = localStorage.getItem(guestKey());
     if (t && t.length >= 16) return t;
     const n = newToken();
-    localStorage.setItem(TOKEN_KEY, n);
+    localStorage.setItem(guestKey(), n);
     return n;
   } catch {
     return newToken();
@@ -40,6 +53,11 @@ function loadToken(): string {
 
 export let token = loadToken();
 export const saveCode = ref(token);
+watch(guestKey, () => {
+  token = loadToken();
+  saveCode.value = token;
+}, { flush: "sync" });
+watch(saveCode, (code) => { token = code; }, { flush: "sync" });
 
 // ---------------------------------------------------------------- account
 // A main-site account signed in on one server. While it is active the save linked to it replaces the guest save.
@@ -77,7 +95,7 @@ export async function setAccount(session: AccountSession | null, retireGuest = f
   account.value = session;
   if (retireGuest) {
     const fresh = newToken();
-    localStorage.setItem(TOKEN_KEY, fresh);
+    localStorage.setItem(guestKey(), fresh);
     saveCode.value = fresh;
   }
   return session;
@@ -87,7 +105,7 @@ export async function setAccount(session: AccountSession | null, retireGuest = f
 if (isMirrorWindow) {
   window.addEventListener?.("storage", (e) => {
     if (e.key === ACCOUNT_KEY) account.value = loadAccount();
-    if (e.key === TOKEN_KEY) saveCode.value = loadToken();
+    if (e.key === guestKey()) saveCode.value = loadToken();
   });
 }
 
@@ -463,10 +481,9 @@ async function flush(session: Session): Promise<boolean> {
   return ok;
 }
 
-watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const, ([url, code]) => {
+watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const, ([url]) => {
   if (isMirrorWindow || STANDALONE) return;
   const previous = current;
-  token = code;
   const nextBase = toHttpBase(url);
   if (nextBase !== currentBase) {
     currentBase = nextBase;

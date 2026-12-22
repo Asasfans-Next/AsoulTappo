@@ -371,7 +371,13 @@ describe("minimum version, dual-track updates, and announcements", () => {
 
     answer = { version: APP_VERSION, notes: "", otaRevoke: [APP_VERSION] };
     const u = await import("./update");
-    await u.lookForUpdate();
+    const { settings } = await import("./settings");
+    const official = settings.serverUrl;
+    settings.serverUrl = "https://custom.test";
+    await u.lookForUpdate(false, true);
+    expect(revokeOtaVersions).not.toHaveBeenCalled();
+    settings.serverUrl = official;
+    await u.lookForUpdate(false, true);
     expect(revokeOtaVersions).toHaveBeenCalledWith([APP_VERSION]);
     expect(u.otaRevoked.value).toBe(true);
     expect(u.updateKind.value).toBe("ota");

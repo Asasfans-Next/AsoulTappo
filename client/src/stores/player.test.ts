@@ -801,3 +801,21 @@ it("takes the month's check-in flag into the status, which may still count days 
   await p.loadCheckins(540);
   expect(p.status.value).toBe(kept);
 });
+
+it("keeps the legacy guest save on the official origin and isolates custom servers", async () => {
+  const saved = new Map([["asoultappo.token.v1", "official-guest-save"]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+  });
+  const { settings, p } = await setup("https://custom.test/game", false);
+  const guest = p.token;
+  expect(guest).not.toBe("official-guest-save");
+  settings.serverUrl = "https://len5010.top/tappo";
+  expect(p.token).toBe("official-guest-save");
+  settings.serverUrl = "https://custom.test:9000";
+  expect(p.token).not.toBe(guest);
+  expect(p.token).not.toBe("official-guest-save");
+  settings.serverUrl = "https://custom.test/game";
+  expect(p.saveCode.value).toBe(guest);
+});

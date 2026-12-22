@@ -19,6 +19,7 @@ import { linkPlaying } from "./parkLink";
 import { clientOutdated } from "./outdated";
 import { duelBusy } from "./room";
 import { settings } from "./settings";
+import { trustedOrigin } from "../net/trust";
 import { APP_VERSION } from "../version";
 import { STANDALONE } from "../edition";
 
@@ -345,7 +346,10 @@ function askGithub(again = false): Promise<GithubAnswer> {
 
 async function askServer(): Promise<ReleaseInfo | null> {
   try {
-    const found = await new Api(() => toHttpBase(settings.serverUrl), () => "").latestRelease();
+    const base = toHttpBase(settings.serverUrl);
+    const found = await new Api(() => base, () => "").latestRelease();
+    if (base !== toHttpBase(settings.serverUrl)) return null;
+    const trusted = trustedOrigin(base);
     if (typeof found?.version !== "string") return null;
     return {
       version: found.version,
@@ -355,10 +359,10 @@ async function askServer(): Promise<ReleaseInfo | null> {
       announcements: Array.isArray(found.announcements)
         ? found.announcements.filter(isNotice).map((a) => ({ ...a, body: a.body ?? "", ...noticeExtras(a) }))
         : [],
-      otaBundles: Array.isArray(found.otaBundles)
+      otaBundles: trusted && Array.isArray(found.otaBundles)
         ? found.otaBundles.filter(isOtaOffer).map((b) => ({ ...b, notes: b.notes?.trim() ?? "" }))
         : [],
-      otaRevoke: Array.isArray(found.otaRevoke)
+      otaRevoke: trusted && Array.isArray(found.otaRevoke)
         ? found.otaRevoke.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
         : [],
     };

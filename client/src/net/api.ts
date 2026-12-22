@@ -348,6 +348,7 @@ export class Api {
     try {
       const res = await this.f(`${this.base().replace(/\/+$/, "")}${path}`, {
         method,
+        redirect: "error",
         headers: {
           ...(headers ?? authHeaders(this.credential())),
           "X-Client-Version": APP_VERSION,
