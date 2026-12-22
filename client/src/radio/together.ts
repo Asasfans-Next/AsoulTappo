@@ -1,7 +1,7 @@
 // Listening together in a room (design section 9, as LEN ruled it: songs are requested, and play in the order they
-// were requested, at most two of anyone's waiting at a time; nobody steers). The server keeps the room's list and its
-// clock (server/app/listen.py); every listener plays the song at the server's position. This is the state the desk
-// keeps of it (radio/listen.ts fills it) and the panel mirrors.
+// were requested, a few of anyone's at a time; nobody steers, only whoever asked for a song can cut it short). The
+// server keeps the room's list and its clock (server/app/listen.py); every listener plays the song at the server's
+// position. This is the state the desk keeps of it (radio/listen.ts fills it) and the panel mirrors.
 import { reactive } from "vue";
 import type { PerformanceDTO } from "../fm/asfm";
 
@@ -26,6 +26,8 @@ export const together = reactive({
   queue: [] as TogetherEntry[],
   /** The room's songs as the catalog has them; one it does not have is missing. */
   tracks: {} as Record<string, PerformanceDTO>,
+  /** Songs one member may have in the list, as the server says. */
+  perMember: 2,
   /** The server's clock minus this machine's, in ms. */
   offsetMs: 0,
 });
@@ -44,4 +46,7 @@ export function myRequests(me: string | null): number {
   return mine + (together.current?.entry.by === me ? 1 : 0);
 }
 
-export const TOGETHER_PER_MEMBER = 2;
+/** The room is playing this member's request, which only they can cut short. */
+export function myTurn(me: string | null): boolean {
+  return !!me && together.current?.entry.by === me;
+}

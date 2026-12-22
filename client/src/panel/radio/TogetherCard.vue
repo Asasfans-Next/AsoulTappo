@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Listening together on the room page (design section 9, as LEN ruled it): what the room plays, who asked for it and
 // how far it is, the songs asked for after it and who is listening; a key to join or leave, and one to the radio to
-// ask for songs. Nobody steers: the progress is shown, not dragged.
+// ask for songs. Nobody steers: the progress is shown, not dragged, and only whoever asked for the song cuts it short.
 import { computed, onBeforeUnmount, ref } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
 import { openRadioTab } from "../../radio/nav";
 import { fm } from "../../radio/remote";
-import { myRequests, together, TOGETHER_PER_MEMBER, togetherPositionSec } from "../../radio/together";
+import { myRequests, myTurn, together, togetherPositionSec } from "../../radio/together";
 import { formatClock } from "../../radio/trackText";
 import { members, youId } from "../../stores/room";
 import { ui } from "../../stores/ui";
@@ -60,6 +60,9 @@ function pickSongs() {
           <CharacterAvatar v-if="character(current.entry.by)" :character="character(current.entry.by)" :size="26" />
           <small>{{ nick(current.entry.by) }}</small>
         </span>
+        <button
+          v-if="together.joined && myTurn(youId)" type="button" class="ui-btn small ghost" @click="fm('listenWithdraw', current.entry.id)"
+        >切歌</button>
       </div>
       <p v-else class="quiet">还没有人点歌，加入后去电台点一首</p>
 
@@ -75,7 +78,7 @@ function pickSongs() {
         <span class="faces">
           <CharacterAvatar v-for="m in listeners" :key="m.id" :character="m.character" :size="24" :title="m.id === youId ? '我' : m.nick" />
         </span>
-        <small v-if="together.joined" class="count">我点了 {{ mine }} / {{ TOGETHER_PER_MEMBER }} 首</small>
+        <small v-if="together.joined" class="count">我点了 {{ mine }} / {{ together.perMember }} 首</small>
         <template v-if="together.joined">
           <button type="button" class="ui-btn small" @click="pickSongs"><Icon name="music" :size="14" />去点歌</button>
           <button type="button" class="ui-btn small ghost" @click="fm('listenLeave')">退出</button>
@@ -89,6 +92,7 @@ function pickSongs() {
 <style scoped>
 .together { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
 .now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.now:has(> .ui-btn) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .now .radio-cover { width: 96px; height: 54px; }
 .what { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .what b, .what > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

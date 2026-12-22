@@ -7,8 +7,8 @@ import secrets
 import time
 from typing import Callable
 
-MAX_ENTRIES = 40
-PER_MEMBER = 2
+PER_MEMBER = 5
+MAX_ENTRIES = 100  # Everyone in a full room (MAX_ROOM_SIZE) can have PER_MEMBER songs in.
 REQUEST_INTERVAL_MS = 3_000
 
 
@@ -37,7 +37,7 @@ class Listen:
     def state(self) -> dict:
         current = {"entry": self._entries[0], "startedAt": self._started_at} if self._entries else None
         return {"type": "listen_state", "listeners": list(self.listeners), "current": current,
-                "queue": self._entries[1:], "serverMs": self.clock()}
+                "queue": self._entries[1:], "perMember": PER_MEMBER, "serverMs": self.clock()}
 
     def join(self, member: str) -> None:
         if member not in self.listeners:
@@ -78,6 +78,7 @@ class Listen:
         return None
 
     def withdraw(self, member: str, entry_id: object) -> str | None:
+        """Takes back the member's own request. The one playing gives way to the next song for the whole room."""
         for i, entry in enumerate(self._entries):
             if entry["id"] == entry_id and entry["by"] == member:
                 self._entries.pop(i)

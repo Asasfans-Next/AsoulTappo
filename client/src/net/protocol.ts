@@ -339,6 +339,8 @@ export interface ListenState {
   current: { entry: ListenEntry; startedAt: number } | null;
   /** Waiting requests in order, excluding the current song. */
   queue: ListenEntry[];
+  /** Songs one member may have in the list, the one playing included. Left out by servers that take 2. */
+  perMember?: number;
   serverMs: number;
 }
 
@@ -348,7 +350,7 @@ export type ListenClientMessage =
   | { type: "listen_leave" }
   /** Listener only. 1–128 ASCII letters, digits, "_", ":", "." or "-" (catalog ids such as `sweep:BV…:p1:1848000`). Duration is an integer from 1000 to 1200000 ms. */
   | { type: "listen_request"; performanceId: string; durationMs: number }
-  /** The requester's own ListenEntry.id, playing or waiting. */
+  /** The requester's own ListenEntry.id, playing or waiting. Withdrawing the one playing starts the next for everyone. */
   | { type: "listen_withdraw"; entryId: string };
 
 export type ListenErrorCode = "not_listener" | "full" | "too_fast" | "bad_request" | "not_yours";

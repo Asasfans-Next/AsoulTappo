@@ -109,7 +109,7 @@ it("uses the actual clip length for room time when the catalog duration includes
   }
 });
 
-it("asks for songs, at most two of one's own at a time, and tells when one got in", async () => {
+it("asks for songs, as many of one's own as the server takes, and tells when one got in", async () => {
   const { room, listen, together, fmNotices, state } = await desk();
   room.listenHooks.onJoined!("r1" as never, true as never);
   listen.joinTogether();
@@ -127,6 +127,41 @@ it("asks for songs, at most two of one's own at a time, and tells when one got i
   expect(room.sendListen).not.toHaveBeenCalled();
   expect(fmNotices.at(-1)?.text).toContain("每人最多排 2 首");
   expect(together.queue).toHaveLength(1);
+
+  // The same list on a server that says five.
+  const queue = ["b", "c", "d"].map((id, i) => entry(`q${i}`, "me", id));
+  state({ current: { entry: entry("e1", "me", "a"), startedAt: Date.now() }, queue, perMember: 5 });
+  listen.requestTogether(track("e", 60_000));
+  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: "e", durationMs: 60_000 });
+  state({ current: { entry: entry("e1", "me", "a"), startedAt: Date.now() }, queue: [...queue, entry("q3", "me", "e")], perMember: 5 });
+  room.sendListen.mockClear();
+  listen.requestTogether(track("f"));
+  expect(room.sendListen).not.toHaveBeenCalled();
+  expect(fmNotices.at(-1)?.text).toContain("每人最多排 5 首");
+});
+
+it("lets the next key cut short one's own song for the room, and nobody else's", async () => {
+  const { room, player, listen, fm, fmNotices, state } = await desk();
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  const waiting = entry("e2", "other", "song2");
+  state({ current: { entry: entry("e1", "me", "song1"), startedAt: Date.now() }, queue: [waiting] });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("song1"));
+  room.sendListen.mockClear();
+  await fm("nextTrack");
+  // A second press before the room answers does not ask again.
+  await fm("nextTrack");
+  expect(room.sendListen.mock.calls).toEqual([[{ type: "listen_withdraw", entryId: "e1" }]]);
+  // The room moves on when the server says so, not before.
+  expect(player.playerState.queue[0]?.id).toBe("song1");
+  state({ current: { entry: waiting, startedAt: Date.now() } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("song2"));
+  expect(player.playerState.isPlaying).toBe(true);
+
+  room.sendListen.mockClear();
+  await fm("nextTrack");
+  expect(room.sendListen).not.toHaveBeenCalled();
+  expect(fmNotices.at(-1)?.text).toBe("只能切掉自己点的歌");
 });
 
 it("leaves the queue to the room while listening together", async () => {

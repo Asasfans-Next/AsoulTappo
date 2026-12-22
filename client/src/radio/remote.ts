@@ -15,7 +15,7 @@ import { updateSettings } from "../fm/settings-store";
 import type { DeskLyricsOp } from "./deskLyrics";
 import { sendRadioFeedback } from "./feedback";
 import { setPanelLyrics, setRadioDuck, setRadioHush } from "./focus";
-import { joinTogether, leaveTogether, requestTogether, withdrawTogether } from "./listen";
+import { joinTogether, leaveTogether, requestTogether, skipTogether, withdrawTogether } from "./listen";
 import { together } from "./together";
 
 /** What the lyrics window's keys do, set by the desk (radio/desk.ts). */
@@ -75,13 +75,20 @@ const OPS = {
   listenWithdraw: withdrawTogether,
 };
 
-/** What changes the queue or the place in it: the room decides both while listening together. */
+/**
+ * What changes the queue or the place in it: the room decides both while listening together. The next-song keys cut
+ * short an own request (radio/listen.ts).
+ */
 const ROOM_DECIDES = new Set<string>([
   "playCatalog", "playQueue", "playIndex", "playPerformance", "addToQueue", "playNext", "removeFromQueue", "moveUpcomingTrack", "clearQueue",
   "nextTrack", "prevTrack", "seekTo", "setPlayMode", "playVersionAt",
 ]);
 
 function runLocal(op: string, args: unknown[]): unknown {
+  if (together.joined && op === "nextTrack") {
+    skipTogether();
+    return undefined;
+  }
   if (together.joined && ROOM_DECIDES.has(op)) {
     fmNotify("一起听时按点歌顺序播放，用点歌加歌");
     return undefined;

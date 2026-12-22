@@ -15,7 +15,7 @@ import {
 import type { ListenErrorCode, ListenState } from "../net/protocol";
 import { conn, lastListenState, listenHooks, listenOn, readRoomClock, roomId, sendListen, youId } from "../stores/room";
 import { radioFocus } from "./focus";
-import { myRequests, together, TOGETHER_PER_MEMBER, togetherPositionSec } from "./together";
+import { myRequests, myTurn, together, togetherPositionSec } from "./together";
 
 /** Seconds off the room's position before the player is moved to it. */
 const DRIFT_SEC = 1;
@@ -39,10 +39,19 @@ const ERRORS: Record<ListenErrorCode, string> = {
   full: "歌单已满，等前面的歌播完再点",
   too_fast: "点得太快了",
   not_listener: "加入一起听后就能点歌",
-  not_yours: "只能撤回自己点的歌",
+  not_yours: "只能撤回或切掉自己点的歌",
   bad_request: "这首歌暂时点不了",
 };
 const RECONNECTING = "正在重新连接，连上后再点";
+/** Per member in lists of servers that do not say (before 2.0.1). */
+const PER_MEMBER_BEFORE = 2;
+
+/** This member has as many songs in as one may, and is told so. */
+function atLimit(): boolean {
+  if (myRequests(youId.value) < together.perMember) return false;
+  fmNotify(`每人最多排 ${together.perMember} 首，等你的歌播完再点`);
+  return true;
+}
 
 let saved: QueueAside | null = null;
 let joinedRoom = "";
@@ -50,6 +59,8 @@ let joinedRoom = "";
 let joining = false;
 let lastEntry = "";
 let pending: { performanceId: string; known: Set<string> } | null = null;
+/** The entry a withdrawal was sent for, until the server answers: a second press does not ask again. */
+let withdrawing = "";
 let clock: { offsetMs: number; rttMs: number }[] = [];
 let lookups = new Set<string>();
 /** Songs whose lookup failed (not found is not a failure), by when: looked up again after LOOKUP_RETRY_MS. */
@@ -160,6 +171,8 @@ function onState(state: ListenState) {
   together.listeners = state.listeners;
   together.current = state.current;
   together.queue = state.queue;
+  together.perMember = state.perMember ?? PER_MEMBER_BEFORE;
+  if (!entryIds().has(withdrawing)) withdrawing = "";
   const me = youId.value;
   const listed = !!me && state.listeners.includes(me);
   if (listed) joining = false;
@@ -185,11 +198,12 @@ function onState(state: ListenState) {
 
 function onError(code: ListenErrorCode) {
   pending = null;
+  withdrawing = "";
   if (code === "not_listener" && together.joined) {
     joining = false;
     leaveLocal();
   }
-  fmNotify(code === "full" && myRequests(youId.value) >= TOGETHER_PER_MEMBER ? `每人最多排 ${TOGETHER_PER_MEMBER} 首，等你的歌播完再点` : ERRORS[code]);
+  if (code !== "full" || !atLimit()) fmNotify(ERRORS[code]);
 }
 
 /** Starts listening with the room: the own queue is put aside. */
@@ -236,6 +250,7 @@ function leaveLocal() {
   fmEndHold.ended = false;
   joining = false;
   pending = null;
+  withdrawing = "";
   lastEntry = "";
   const back = saved;
   saved = null;
@@ -264,10 +279,7 @@ export async function requestTogether(track: PerformanceDTO): Promise<void> {
     fmNotify(RECONNECTING);
     return;
   }
-  if (myRequests(youId.value) >= TOGETHER_PER_MEMBER) {
-    fmNotify(`每人最多排 ${TOGETHER_PER_MEMBER} 首，等你的歌播完再点`);
-    return;
-  }
+  if (atLimit()) return;
   // Room time follows the recording selected for everyone, including cuts of a longer replay.
   const target = resolveAudioTarget(track, roomSource(track), "auto");
   let seconds = estimateTrackDurationSec(track);
@@ -286,7 +298,7 @@ export async function requestTogether(track: PerformanceDTO): Promise<void> {
         // A cached recording can still play when Bilibili is unavailable.
       }
       if (!together.joined || joinedRoom !== room || !together.available || !listenOn.value) return;
-      if (myRequests(youId.value) >= TOGETHER_PER_MEMBER) return fmNotify(ERRORS.full);
+      if (atLimit()) return;
     }
   } else if (target?.endSec != null) {
     seconds = target.endSec - target.startSec;
@@ -301,11 +313,21 @@ export async function requestTogether(track: PerformanceDTO): Promise<void> {
   sendListen({ type: "listen_request", performanceId: track.id, durationMs });
 }
 
-/** Takes back an own request, waiting or playing. */
+/** Takes back an own request: one waiting leaves the list, the one playing gives way to the next for everyone. */
 export function withdrawTogether(entryId: string): void {
-  if (!together.joined) return;
-  if (!together.available || !listenOn.value) fmNotify(RECONNECTING);
-  else sendListen({ type: "listen_withdraw", entryId });
+  if (!together.joined || entryId === withdrawing) return;
+  if (!together.available || !listenOn.value) {
+    fmNotify(RECONNECTING);
+    return;
+  }
+  withdrawing = entryId;
+  sendListen({ type: "listen_withdraw", entryId });
+}
+
+/** The next-song keys while listening together: they cut short an own song, and nobody else's. */
+export function skipTogether(): void {
+  if (together.current && myTurn(youId.value)) withdrawTogether(together.current.entry.id);
+  else fmNotify("只能切掉自己点的歌");
 }
 
 /** On the desk while the radio is on (radio/desk.ts). */
@@ -328,6 +350,7 @@ export function startTogether(): () => void {
     together.listeners = [];
     together.current = null;
     together.queue = [];
+    withdrawing = "";
     clock = [];
     // Reconnecting keeps the listening for the same room; leaving the room ends it.
     if (conn.value === "idle") leaveLocal();

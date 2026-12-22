@@ -2,7 +2,7 @@
 import { addTracks } from "../../radio/personal";
 // The queue on a right-hand sheet highlights the current track above upcoming tracks and playback history.
 // Upcoming tracks can be reordered by dragging or with Alt and the arrow keys. The shared queue shows each
-// requester and a withdrawal key for the listener's own pending songs.
+// requester, a withdrawal key for the listener's own pending songs and one that cuts short their song playing.
 import { computed, ref } from "vue";
 import { formatDurationMs, formatPerformanceMembers, hasUncertainMembers, isPerformanceAudioPlayable, type PerformanceDTO } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
@@ -84,8 +84,8 @@ function requester(id: string) {
               <small>{{ requester(row.entry.by).nick }}</small>
             </span>
             <button
-              v-if="!row.playing && row.entry.by === youId" type="button" class="ui-btn small ghost" @click="fm('listenWithdraw', row.entry.id)"
-            >撤回</button>
+              v-if="row.entry.by === youId" type="button" class="ui-btn small ghost" @click="fm('listenWithdraw', row.entry.id)"
+            >{{ row.playing ? "切歌" : "撤回" }}</button>
           </li>
           <li v-if="!roomRows.length" class="empty">还没有人点歌</li>
         </ul>

@@ -10,7 +10,8 @@ import { deskLyricsNow, deskLyricsClockNow } from "../radio/desk";
 import KaraokeText from "../radio/KaraokeText.vue";
 import { useDeskLine } from "../radio/useDeskLine";
 import { fm } from "../radio/remote";
-import { together } from "../radio/together";
+import { myTurn, together } from "../radio/together";
+import { youId } from "../stores/room";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import { openPanel } from "../stores/ui";
@@ -85,10 +86,10 @@ function openRadio() {
               :aria-label="playerState.isPlaying ? '暂停' : '播放'" @click="fm('togglePlay')"
             ><Icon :name="playerState.isPlaying ? 'pause' : 'play'" :size="14" /></button>
             <button
-              v-if="!together.joined" type="button" class="ui-btn small ghost key" title="下一首" aria-label="下一首"
-              @click="fm('nextTrack')"
+              v-if="!together.joined || myTurn(youId)" type="button" class="ui-btn small ghost key"
+              :title="together.joined ? '切掉我点的这首' : '下一首'" aria-label="下一首" @click="fm('nextTrack')"
             ><Icon name="skip" :size="14" /></button>
-            <span v-else class="ui-tag">一起听</span>
+            <span v-if="together.joined" class="ui-tag">一起听</span>
             <span class="gap"></span>
             <button
               type="button" class="ui-btn small ghost key word" :class="{ on: settings.fmDeskLyrics }" title="桌面歌词"

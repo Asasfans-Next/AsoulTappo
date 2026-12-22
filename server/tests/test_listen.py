@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.listen import Listen
+from app.listen import MAX_ENTRIES, PER_MEMBER, Listen
+from app.rooms import MAX_ROOM_SIZE
 
 
 class Clock:
@@ -44,7 +45,7 @@ def playlist():
 def test_play_in_order_and_broadcast_each_change(playlist):
     songs, clock, states = playlist
     start = clock()
-    assert songs.state() == {"type": "listen_state", "listeners": [], "current": None, "queue": [], "serverMs": start}
+    assert songs.state() == {"type": "listen_state", "listeners": [], "current": None, "queue": [], "perMember": PER_MEMBER, "serverMs": start}
     songs.join("a")
     songs.join("b")
     songs.join("b")
@@ -65,7 +66,7 @@ def test_play_in_order_and_broadcast_each_change(playlist):
     assert len(states) == 5 and states[-1]["current"] == {"entry": first, "startedAt": start}
     clock.advance(1)
     assert states[-1] == {"type": "listen_state", "listeners": ["a", "b"], "queue": [third],
-                          "current": {"entry": second, "startedAt": clock()}, "serverMs": clock()}
+                          "current": {"entry": second, "startedAt": clock()}, "perMember": PER_MEMBER, "serverMs": clock()}
     clock.advance(1_005)  # A late callback starts the next song when it actually runs.
     assert states[-1]["current"] == {"entry": third, "startedAt": clock()}
     assert states[-1]["queue"] == []
@@ -79,29 +80,34 @@ def test_listener_limits_and_finished_song_frees_a_slot(playlist):
     assert songs.request("a", "x", 6_000) == "not_listener"
     assert not states
     songs.join("a")
-    assert songs.request("a", "x", 6_000) is None
+    assert songs.request("a", "0", 15_000) is None
     clock.advance(2_999)
-    assert songs.request("a", "y", 6_000) == "too_fast"
+    assert songs.request("a", "1", 15_000) == "too_fast"
     clock.advance(1)
-    assert songs.request("a", "y", 6_000) is None
-    assert songs.request("a", "z", 6_000) == "full"
-    assert len(states) == 3
+    assert songs.request("a", "1", 15_000) is None
+    for n in range(2, PER_MEMBER):
+        clock.advance(3_000)
+        assert songs.request("a", str(n), 15_000) is None
+    assert songs.request("a", "more", 15_000) == "full"
+    assert len(states) == 1 + PER_MEMBER == 6
     clock.advance(3_000)
-    assert songs.request("a", "z", 6_000) is None
-    assert states[-1]["current"]["entry"]["performanceId"] == "y"
-    assert [e["performanceId"] for e in states[-1]["queue"]] == ["z"]
+    assert songs.request("a", "more", 15_000) is None
+    assert states[-1]["current"]["entry"]["performanceId"] == "1"
+    assert [e["performanceId"] for e in states[-1]["queue"]] == ["2", "3", "4", "more"]
 
 
 def test_room_limit_counts_the_playing_song(playlist):
     songs, clock, states = playlist
-    for n in range(41):
+    assert MAX_ENTRIES == MAX_ROOM_SIZE * PER_MEMBER
+    for n in range(MAX_ENTRIES + 1):
         songs.join(str(n))
-    for n in range(40):
+    for n in range(MAX_ENTRIES):
         assert songs.request(str(n), "song", 6_000) is None
-    assert songs.request("40", "song", 6_000) == "full"
-    assert len(states[-1]["queue"]) == 39
+    last = str(MAX_ENTRIES)
+    assert songs.request(last, "song", 6_000) == "full"
+    assert len(states[-1]["queue"]) == MAX_ENTRIES - 1
     clock.advance(6_000)
-    assert songs.request("40", "song", 6_000) is None
+    assert songs.request(last, "song", 6_000) is None
 
 
 def test_withdraw_by_entry_and_replace_the_timer(playlist):
@@ -150,7 +156,7 @@ def test_last_listener_clears_playlist_and_rejoining_keeps_request_interval(play
     clock.advance(3_000)
     songs.request("a", "queued", 10_000)
     songs.leave("a")
-    assert states[-1] == {"type": "listen_state", "listeners": [], "current": None, "queue": [], "serverMs": clock()}
+    assert states[-1] == {"type": "listen_state", "listeners": [], "current": None, "queue": [], "perMember": PER_MEMBER, "serverMs": clock()}
     assert clock.pending is None
     songs.join("a")
     assert songs.request("a", "x", 1_000) == "too_fast"

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The player bar at the bottom of the radio page: the track with its favorite key on the left, the transport and the progress in the middle,
 // and controls on the right for now playing, lyrics, volume and the queue. While
-// listening together the song is the room's: the keys that would move it are off, and pausing only quiets this machine.
+// listening together the song is the room's: the keys that would move it are off, but for the next key under an own
+// request, and pausing only quiets this machine.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatPerformanceMembers, hasUncertainMembers } from "../../fm/asfm";
 import { fmCoverUrl } from "../../fm/api";
@@ -12,7 +13,8 @@ import LyricsSwitches from "../../radio/LyricsSwitches.vue";
 import { openFeedback } from "../../radio/feedback";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
 import { fm } from "../../radio/remote";
-import { together } from "../../radio/together";
+import { myTurn, together } from "../../radio/together";
+import { youId } from "../../stores/room";
 import { settings } from "../../stores/settings";
 import Icon from "../../ui/Icon.vue";
 import Cover from "./Cover.vue";
@@ -21,6 +23,8 @@ import NowVolume from "./NowVolume.vue";
 const track = computed(() => currentTrack.value);
 const following = computed(() => together.joined);
 const FOLLOWING_HINT = "一起听时按点歌顺序播放";
+const canSkip = computed(() => !following.value || myTurn(youId.value));
+const skipTitle = computed(() => (!following.value ? "下一首" : canSkip.value ? "切掉我点的这首" : "只能切掉自己点的歌"));
 
 // ---- progress: scrubbed here, sent to the desk on release
 const scrub = ref<number | null>(null);
@@ -125,8 +129,8 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
           :disabled="!hasPlayableSource" @click="fm('togglePlay')"
         ><Icon :name="playerState.isPlaying ? 'pause' : 'play'" :size="18" /></button>
         <button
-          type="button" class="ui-btn small ghost key" :title="following ? FOLLOWING_HINT : '下一首'" aria-label="下一首"
-          :disabled="following" @click="fm('nextTrack')"
+          type="button" class="ui-btn small ghost key" :title="skipTitle" aria-label="下一首"
+          :disabled="!canSkip" @click="fm('nextTrack')"
         ><Icon name="skip" :size="16" /></button>
         <button
           type="button" class="ui-btn small ghost key" :class="{ on: playerState.playMode === 'repeat-one' }"
@@ -212,6 +216,7 @@ button.date { cursor: pointer; }
 button.date:hover { color: var(--coral-ink); }
 .center { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
 .transport { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.transport .key:disabled { opacity: 0.5; }
 .key { width: 28px; padding: 0; }
 .key.on { color: var(--coral-ink); }
 .star.on :deep(path) { fill: currentColor; }
