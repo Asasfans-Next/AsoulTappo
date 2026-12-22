@@ -205,6 +205,28 @@ it("uses the measured AS CDN duration for room requests", async () => {
   expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: id, durationMs: 157269 });
 });
 
+it("plays the room's song from NetEase when the AS CDN copy was cut from it, for the copy's measured length", async () => {
+  vi.useFakeTimers({ now: 4_000_000 });
+  const { room, player, listen, state, lookupSongs } = await desk();
+  const copy = (id: string, sourceId: string) => ({ ...(track(id, 313000) as object), neteaseSongId: id, biliBvid: "BVclip", biliPage: 1,
+    audioCdn: { sourceId, file: "clip.m4a", durationMs: 157269, page: 1, startMs: 0, endMs: null } }) as never;
+  lookupSongs.mockImplementation(async (ids: string[]) => ({
+    performances: Object.fromEntries(ids.map((id) => [id, copy(id, id === "same" ? id : "BVclip")])), removed: {},
+  }));
+  room.listenHooks.onJoined!("r1" as never, true as never);
+  listen.joinTogether();
+  await listen.requestTogether(copy("same", "same"));
+  expect(room.sendListen).toHaveBeenLastCalledWith({ type: "listen_request", performanceId: "same", durationMs: 157269 });
+
+  state({ current: { entry: entry("e1", "other", "same"), startedAt: 4_000_000 } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("same"));
+  expect(player.playerState.preferredAudioSource).toBe("netease");
+  // Cut from another recording, the copy is what everyone plays.
+  state({ current: { entry: entry("e2", "other", "other"), startedAt: 4_000_000 } });
+  await vi.waitFor(() => expect(player.playerState.queue[0]?.id).toBe("other"));
+  expect(player.playerState.preferredAudioSource).toBe("cdn");
+});
+
 it("stays paused through a reconnect, and lets the next song wait paused", async () => {
   vi.useFakeTimers({ now: 3_000_000 });
   const { room, player, listen, state } = await desk();

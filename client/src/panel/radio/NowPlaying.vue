@@ -43,7 +43,6 @@ const sourceKeys = computed(() => {
   const studio = byId.get("netease_studio");
   const netease = byId.get("netease");
   const out: { id: PlaybackSource; label: string; target?: AudioPlaybackTarget }[] = [];
-  if (byId.has("cdn")) out.push({ id: "cdn", label: SOURCE_LABELS.cdn, target: byId.get("cdn") });
   if (studio && netease) {
     out.push({ id: "netease_studio", label: "网易云精修", target: studio });
     out.push({ id: "netease", label: SOURCE_LABELS.netease, target: netease });
@@ -52,6 +51,7 @@ const sourceKeys = computed(() => {
   } else {
     out.push({ id: "netease", label: SOURCE_LABELS.netease, target: netease });
   }
+  if (byId.has("cdn")) out.push({ id: "cdn", label: SOURCE_LABELS.cdn, target: byId.get("cdn") });
   out.push({ id: "bilibili", label: SOURCE_LABELS.bilibili, target: byId.get("bilibili") });
   out.push({ id: "replay", label: "录播", target: byId.get("replay") });
   return out;

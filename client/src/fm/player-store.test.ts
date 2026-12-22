@@ -282,3 +282,33 @@ test("曲库换轮：歌都还在队列里就不再查询，等下一批时暂�
     lookup.mockRestore();
   }
 });
+
+test("自动选源先网易云、再 AS CDN、最后 B 站，录音放不了时先接它自己的切片", async () => {
+  const { getAvailableAudioSources, playbackSource, resolveAudioTargetExcluding } = await import("./player-store");
+  const { updateSettings, resetSettings } = await import("./settings-store");
+  const song = {
+    id: "order", neteaseSongId: "live", studioNeteaseSongId: "studio", biliBvid: "BVclip", biliPage: 1, durationMs: 200_000,
+    audioCdn: { file: "a.m4a", bitrate: 128000, sourceId: "live", page: 1, startMs: 0, endMs: null },
+  } as unknown as PerformanceDTO;
+  const order = (perf: PerformanceDTO, preferred: "auto" | "netease" = "auto") => {
+    const failed: string[] = [];
+    const seen: string[] = [];
+    for (let target; (target = resolveAudioTargetExcluding(perf, failed, preferred, "auto")); failed.push(target.targetKey)) {
+      seen.push(playbackSource(target));
+    }
+    return seen;
+  };
+  try {
+    expect(getAvailableAudioSources(song)).toEqual(["netease_studio", "netease", "cdn", "bilibili"]);
+    updateSettings({ sourcePreference: "studio" });
+    expect(order(song)).toEqual(["netease_studio", "netease", "cdn", "bilibili"]);
+    expect(order(song, "netease")).toEqual(["netease", "cdn", "netease_studio", "bilibili"]);
+    const studioCopy = { ...song, audioCdn: { ...song.audioCdn!, sourceId: "studio" } };
+    expect(order(studioCopy)).toEqual(["netease_studio", "cdn", "netease", "bilibili"]);
+    updateSettings({ sourcePreference: "live" });
+    expect(order({ ...song, audioCdn: { ...song.audioCdn!, sourceId: "BVclip" } }))
+      .toEqual(["netease", "cdn", "bilibili", "netease_studio"]);
+  } finally {
+    resetSettings();
+  }
+});

@@ -398,7 +398,8 @@ export function cdnMediaTarget(target: AudioPlaybackTarget): AudioPlaybackTarget
   };
 }
 
-// Keep the recording and its lyric anchors, but give the CDN its own selection and retry key.
+// Keep the recording and its lyric anchors, but give the CDN its own selection and retry key. It outlives a failure of
+// the recording it was cut from.
 function cdnTarget(perf: PerformanceDTO, excluded: ReadonlySet<string>): AudioPlaybackTarget | null {
   const cdn = perf.audioCdn;
   if (!cdn || excluded.has("cdn")) return null;
@@ -406,8 +407,8 @@ function cdnTarget(perf: PerformanceDTO, excluded: ReadonlySet<string>): AudioPl
     return { kind: "cdn", targetKey: "cdn", songId: perf.id, file: cdn.file, startSec: 0, endSec: null };
   }
   const candidates = cdn.sourceId.startsWith("BV")
-    ? buildBilibiliTargets(perf, excluded)
-    : [buildAudioTargetForKind(perf, "netease", excluded), buildAudioTargetForKind(perf, "netease_studio", excluded)];
+    ? buildBilibiliTargets(perf, EMPTY_EXCLUDED_TARGETS)
+    : [buildAudioTargetForKind(perf, "netease"), buildAudioTargetForKind(perf, "netease_studio")];
   const origin = candidates.find((target) => target && audioCdnFor(perf, target));
   return origin ? { ...origin, targetKey: "cdn" } : null;
 }
@@ -422,9 +423,9 @@ export function playbackSource(target: AudioPlaybackTarget): PlaybackSource {
 export function getPlaybackSourceTargets(perf: PerformanceDTO): AudioPlaybackTarget[] {
   const bili = buildBilibiliTargets(perf, EMPTY_EXCLUDED_TARGETS);
   return [
-    cdnTarget(perf, EMPTY_EXCLUDED_TARGETS),
     buildAudioTargetForKind(perf, "netease_studio"),
     buildAudioTargetForKind(perf, "netease"),
+    cdnTarget(perf, EMPTY_EXCLUDED_TARGETS),
     bili.find((target) => playbackSource(target) === "bilibili"),
     bili.find((target) => playbackSource(target) === "replay"),
   ].filter((target): target is AudioPlaybackTarget => target != null);
@@ -464,9 +465,9 @@ export function resolveCurrentAudioTarget(
 
 export function getAvailableAudioSources(perf: PerformanceDTO): AudioSourceKind[] {
   const sources: AudioSourceKind[] = [];
-  if (cdnTarget(perf, EMPTY_EXCLUDED_TARGETS)) sources.push("cdn");
   if (buildAudioTargetForKind(perf, "netease_studio")) sources.push("netease_studio");
   if (buildAudioTargetForKind(perf, "netease")) sources.push("netease");
+  if (cdnTarget(perf, EMPTY_EXCLUDED_TARGETS)) sources.push("cdn");
   if (buildAudioTargetForKind(perf, "bilibili")) sources.push("bilibili");
   return sources;
 }
@@ -487,11 +488,15 @@ export function resolveAudioTargetExcluding(
     if (replay) return replay;
   }
 
-  const cached = cdnTarget(perf, excluded);
-  if (cached) return cached;
+  // The AS CDN copy stands in for the recording it was cut from when that one fails.
+  const copy = cdnTarget(perf, excluded);
+  if (copy?.kind === preferredSource) return copy;
   for (const kind of preferredSourceOrder(perf.id)) {
+    // NetEase streams come straight from its CDN; Bilibili ones pass through the main site, so the copy goes first.
+    if (kind === "bilibili" && copy) return copy;
     const target = buildAudioTargetForKind(perf, kind, excluded);
     if (target) return target;
+    if (copy?.kind === kind) return copy;
   }
   return null;
 }

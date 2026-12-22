@@ -41,12 +41,15 @@ export function lyricsSourceDecision(perfId: string): Decision | undefined {
   return sourceDecisions[perfId];
 }
 
+/** Picks between the studio and the live version on NetEase by their timed lyrics; the sources after those (AS CDN,
+ *  Bilibili) keep their place. */
 export function ensureLyricsSourceDecision(
   perf: PerformanceDTO,
-  available: readonly AudioSourceKind[],
+  sources: readonly AudioSourceKind[],
   signal?: AbortSignal,
 ): void {
-  if (settings.sourcePreference !== "lyrics" || available.includes("cdn")) return;
+  if (settings.sourcePreference !== "lyrics") return;
+  const available = sources.filter((kind) => kind === "netease_studio" || kind === "netease");
   if (sourceDecisions[perf.id] !== undefined) return;
   forgetOldDecisions();
   if (!perf.hasLyrics || available.length <= 1) {

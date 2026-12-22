@@ -9,7 +9,7 @@ import type { AudioSourceKind, PerformanceDTO } from "../fm/asfm";
 import { fmNotify } from "../fm/notify";
 import { fmEndHold } from "../fm/output-level";
 import {
-  clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, queueAside, resolveAudioTarget,
+  audioCdnFor, clearQueue, estimateTrackDurationSec, fmClock, persistPlayerState, playerState, playQueue, queueAside, resolveAudioTarget,
   putCatalogBack, resolveCurrentAudioTarget, seekTo, setPlayerState, takeCatalog, type QueueAside,
 } from "../fm/player-store";
 import type { ListenErrorCode, ListenState } from "../net/protocol";
@@ -31,7 +31,10 @@ const PERFORMANCE_ID = /^[A-Za-z0-9_:.-]{1,128}$/;
 const ROOM_SOURCES: readonly AudioSourceKind[] = ["netease", "bilibili", "netease_studio"];
 
 function roomSource(track: PerformanceDTO): AudioSourceKind | "auto" {
-  if (resolveAudioTarget(track, "auto", "auto")?.targetKey === "cdn") return "cdn";
+  // The AS CDN copy names the recording. One cut from NetEase plays from there, which lines up with members of older
+  // versions playing the copy.
+  const copy = resolveAudioTarget(track, "cdn", "auto");
+  if (copy?.targetKey === "cdn") return copy.kind === "bilibili" ? "cdn" : copy.kind;
   return ROOM_SOURCES.find((kind) => resolveAudioTarget(track, kind, "auto")?.kind === kind) ?? "auto";
 }
 
@@ -286,7 +289,7 @@ export async function requestTogether(track: PerformanceDTO): Promise<void> {
   // Room time follows the recording selected for everyone, including cuts of a longer replay.
   const target = resolveAudioTarget(track, roomSource(track), "auto");
   let seconds = estimateTrackDurationSec(track);
-  if (target?.targetKey === "cdn") {
+  if (target && (target.targetKey === "cdn" || audioCdnFor(track, target))) {
     seconds = (track.audioCdn?.durationMs ?? track.durationMs) / 1000;
   } else if (target?.kind === "bilibili") {
     if (target.segments.every(s => s.endSec !== null)) {

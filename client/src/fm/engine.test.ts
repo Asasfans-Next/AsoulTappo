@@ -455,6 +455,7 @@ test("AS CDN 切片从零起播，回源恢复录播时间且能手选切回", a
     audioCdn: { file: "cut.m4a", bitrate: 192000, sourceId: "BVclip", page: 2, startMs: 120000, endMs: 180000 },
   });
   playQueue([song]);
+  choosePlaybackSource(getPlaybackSourceTargets(song).find(t => t.targetKey === "cdn")!);
   await flush();
   expect(audio.src).toBe("https://dl.len5010.top/fm/audio/cut.m4a");
   audio.emit("loadedmetadata");
@@ -520,4 +521,49 @@ test("曲库播完一轮要等下一批时停在歌尾，补到后接着放，�
   } finally {
     fetchMock.mockImplementation(radio);
   }
+});
+
+const copied = (id: string) => track(id, {
+  neteaseStartSec: 15, neteaseEndSec: 55,
+  audioCdn: { file: id + ".m4a", bitrate: 128000, sourceId: id, page: 1, startMs: 15000, endMs: 55000 },
+});
+
+test("有 AS CDN 切片的歌先走网易云直连，放不了就从同一位置接切片，切片也不行才走主站", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ url: cdn, br: 320000 }));
+  playQueue([copied("both")]);
+  await flush();
+  expect(audio.src).toBe(cdn);
+  audio.emit("loadedmetadata");
+  audio.tick(24);
+  audio.emit("error");
+  await flush();
+  expect(audio.src).toBe("https://dl.len5010.top/fm/audio/both.m4a");
+  audio.emit("loadedmetadata");
+  expect(audio.currentTime).toBe(9);
+  expect(playerState.isPlaying).toBe(true);
+  expect(playerState.error).toBeNull();
+  audio.emit("error");
+  await flush();
+  expect(audio.src).toBe(base + "/stream/netease/both/audio?origin=1");
+});
+
+test("网易云没给直连地址或断流 6 秒时，直接换 AS CDN 切片", async () => {
+  playQueue([copied("nolink")]);
+  await flush();
+  expect(audio.sources).toEqual(["https://dl.len5010.top/fm/audio/nolink.m4a"]);
+
+  fetchMock.mockResolvedValueOnce(Response.json({ url: cdn }));
+  playQueue([copied("stall")]);
+  await flush();
+  expect(audio.src).toBe(cdn);
+  vi.useFakeTimers();
+  try {
+    audio.emit("waiting");
+    await vi.advanceTimersByTimeAsync(12_100);
+    await nextTick();
+  } finally {
+    vi.useRealTimers();
+  }
+  await flush();
+  expect(audio.src).toBe("https://dl.len5010.top/fm/audio/stall.m4a");
 });

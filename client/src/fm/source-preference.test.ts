@@ -21,21 +21,25 @@ afterEach(() => {
 });
 
 test("精修、直播偏好和歌词预选的优先级", async () => {
-  const available = baseSourceOrder("studio");
-  expect(available).toEqual(["netease_studio", "netease", "bilibili"]);
+  expect(baseSourceOrder("studio")).toEqual(["netease_studio", "netease", "bilibili"]);
   expect(baseSourceOrder("live")).toEqual(["netease", "bilibili", "netease_studio"]);
   const track = { id: "lyrics", hasLyrics: true } as PerformanceDTO;
   const fetch = vi.fn(async (url: string) => Response.json({
-    lrcText: "[00:01]第一句", hasLiveTimeline: url.endsWith("source=bilibili"), audioSourceKind: "bilibili",
+    lrcText: "[00:01]第一句", hasLiveTimeline: url.endsWith("source=netease"), audioSourceKind: "netease",
   }));
   vi.stubGlobal("fetch", fetch);
+  const available = ["netease_studio", "netease", "cdn", "bilibili"] as const;
   ensureLyricsSourceDecision(track, available);
   ensureLyricsSourceDecision(track, available);
   expect(isSourceDecisionPending(track.id)).toBe(true);
   await vi.advanceTimersByTimeAsync(1);
-  expect(fetch).toHaveBeenCalledTimes(3);
-  expect(preferredSourceOrder(track.id)).toEqual(["bilibili", "netease_studio", "netease"]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(preferredSourceOrder(track.id)).toEqual(["netease", "netease_studio", "bilibili"]);
   expect(vi.getTimerCount()).toBe(0);
+  const single = { id: "single", hasLyrics: true } as PerformanceDTO;
+  ensureLyricsSourceDecision(single, ["netease", "cdn", "bilibili"]);
+  expect(isSourceDecisionPending(single.id)).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test("超过 2500 毫秒后按精修优先，迟到的歌词不再换源", async () => {

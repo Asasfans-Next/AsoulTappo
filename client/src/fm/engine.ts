@@ -336,6 +336,8 @@ function installEngine(audioEl: HTMLAudioElement): void {
   }
 
   let proxyRetry: string | null = null;
+  /** The NetEase stream loading has an AS CDN copy: it moves on to that, not to the main site's proxy. */
+  let copyNext = false;
   let directTimer: ReturnType<typeof setTimeout> | undefined;
   let directReceiving = false;
 
@@ -347,13 +349,14 @@ function installEngine(audioEl: HTMLAudioElement): void {
   /** The main site's proxy is paced and starts the file over, so a direct load that still receives data keeps going,
    *  up to DIRECT_LIMIT_MS. */
   function watchDirectLoad(waitedMs = 0): void {
-    if (!proxyRetry || directTimer !== undefined || !playerState.isPlaying) return;
+    if (!(proxyRetry || copyNext) || directTimer !== undefined || !playerState.isPlaying) return;
     directReceiving = false;
     directTimer = setTimeout(() => {
       directTimer = undefined;
       if (!playerState.isPlaying || audioEl.readyState >= 3) return;
       const waited = waitedMs + DIRECT_STALL_MS;
       if (directReceiving && waited < DIRECT_LIMIT_MS) watchDirectLoad(waited);
+      else if (copyNext) handleAudioError();
       else retryViaProxy();
     }, DIRECT_STALL_MS);
   }
@@ -385,6 +388,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
   function resetAudioElement(): void {
     stopDirectTimer();
     proxyRetry = null;
+    copyNext = false;
     loadedGeneration = -1;
     loadedSourceKey = null;
     loadedMediaKey = null;
@@ -681,6 +685,7 @@ function installEngine(audioEl: HTMLAudioElement): void {
 
     stopDirectTimer();
     proxyRetry = null;
+    copyNext = false;
     // Ignore events from the old media until the new stream is ready.
     loadedGeneration = -1;
     loadedSourceKey = null;
@@ -785,8 +790,14 @@ function installEngine(audioEl: HTMLAudioElement): void {
           applyAudioVolume();
 
           const direct = neteaseCdnUrl(stream.url);
+          const hasCopy = !!audioCdnFor(track, target) && !playerState.failedAudioTargets.includes("cdn");
+          if (!direct && hasCopy) {
+            handleSourceFailure(track, target.targetKey, "音频加载失败，请重试或切换下一首");
+            return;
+          }
           const proxy = originUrl(neteaseAudioProxyUrl(target.songId));
-          proxyRetry = direct ? proxy : null;
+          copyNext = hasCopy;
+          proxyRetry = direct && !hasCopy ? proxy : null;
           loadMedia(direct ?? proxy, target);
         })
         .catch((err: unknown) => {
