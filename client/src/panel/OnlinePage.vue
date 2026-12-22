@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { MAX_ROOM_SIZE, ROOM_NAME_MAX, toHttpBase, type Member, type PublicRoom } from "../net/protocol";
 import { Api, type ServerInfo } from "../net/api";
 import { accountLoginTrusted } from "../net/trust";
@@ -46,19 +46,24 @@ function pickStatus(id: string) {
   statusOpen.value = false;
 }
 function closeStatus(e: Event) {
-  if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as HTMLElement | null)?.closest?.(".status-pick, .status-keys")) {
-    statusOpen.value = false;
-  }
+  if (!(e.target as HTMLElement | null)?.closest?.(".status-pick, .status-keys")) statusOpen.value = false;
+}
+/** Escape folds the keys and goes no further: the panel closes on it too (MainPanel.vue). */
+function escStatus(e: KeyboardEvent) {
+  if (e.key !== "Escape") return;
+  e.stopPropagation();
+  statusOpen.value = false;
 }
 watch(statusOpen, (open, _, onCleanup) => {
   if (!open) return;
   window.addEventListener("pointerdown", closeStatus, true);
-  window.addEventListener("keydown", closeStatus);
+  window.addEventListener("keydown", escStatus, true);
   onCleanup(() => {
     window.removeEventListener("pointerdown", closeStatus, true);
-    window.removeEventListener("keydown", closeStatus);
+    window.removeEventListener("keydown", escStatus, true);
   });
 });
+onDeactivated(() => { statusOpen.value = false; });
 onBeforeUnmount(() => clearTimeout(flashTimer));
 const busy = ref(false);
 const notice = ref("");
@@ -339,7 +344,7 @@ async function copy() {
         <div v-else class="ticket-body">
           <input
             v-if="naming" ref="nameBox" v-model="nameDraft" class="ui-input" :maxlength="ROOM_NAME_MAX" placeholder="房间名"
-            aria-label="房间名" spellcheck="false" @keydown.enter="saveName" @keydown.esc="naming = false" @blur="saveName"
+            aria-label="房间名" spellcheck="false" @keydown.enter="saveName" @keydown.esc.stop="naming = false" @blur="saveName"
           />
           <div v-else class="room-id">
             <b v-if="roomName" class="name" :title="roomName">{{ roomName }}</b>

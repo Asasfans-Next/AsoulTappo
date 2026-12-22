@@ -267,7 +267,12 @@ function clearTimers() {
   for (const t of timers) window.clearTimeout(t);
   timers = [];
 }
+/** Before the gate opens: Escape meant for the film does not close the panel under it. */
+function holdEscape(e: KeyboardEvent) {
+  if (e.key === "Escape" && props.on) e.stopImmediatePropagation();
+}
 function listen(on: boolean) {
+  window.removeEventListener("keydown", holdEscape, true);
   if (on) {
     window.addEventListener("pointerdown", land, true);
     window.addEventListener("keydown", onKey, true);
@@ -315,6 +320,7 @@ function startFilm() {
   started = false;
   skippable.value = false;
   if (props.skip) openGate();
+  else window.addEventListener("keydown", holdEscape, true);
   v.currentTime = 0;
   if (!props.warn) {
     rollFilm();

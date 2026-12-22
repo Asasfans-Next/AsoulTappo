@@ -75,7 +75,7 @@ function pick(id: string): void {
               <img v-if="t.title" class="logo" :src="t.title" :alt="t.name" draggable="false" />
               <b v-else class="logo-text">{{ t.name }}</b>
               <span v-if="t.id === current" class="now">正在看</span>
-              <span v-if="t.done" class="stamp ui-tag" aria-label="已集齐">集齐</span>
+              <span v-if="t.done" class="stamp ui-tag on-art" aria-label="已集齐">集齐</span>
             </span>
             <span class="stub">
               <span class="head"><b>{{ t.name }}</b><i v-if="t.event">{{ t.event }}</i></span>

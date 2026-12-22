@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { characterColor, emoteCover, manifest, memberOf } from "../manifest";
-import { shownSkinName } from "../stores/skinNotes";
+import { shownSkinName, skinMatches } from "../stores/skinNotes";
 import { setSkinForm, skinFormPin } from "../stores/skinForms";
 import { characters, getCharacter } from "../characters";
 import { assetUrl } from "../asset";
@@ -29,6 +29,9 @@ import { flyArc, rise, squash } from "../ui/motion";
 type MainKind = "all" | "emote" | "pet" | "plate";
 const mainTab = ref<MainKind>("all");
 const query = ref("");
+/** What the shelves are searched for: spaces around it and case make no difference. */
+const needle = computed(() => query.value.trim().toLowerCase());
+const named = (...names: string[]) => names.some((n) => n.toLowerCase().includes(needle.value));
 const actionNote = ref("");
 
 // A member key narrows the shelves to her and changes nothing else: the pet is only changed from the shelf of skins.
@@ -92,7 +95,7 @@ const capeOn = computed({
 
 const petSkins = computed(() =>
   Object.values(characters)
-    .filter((c) => inMember(c.name) && (!query.value || c.name.includes(query.value)))
+    .filter((c) => inMember(c.name) && skinMatches(c.name, needle.value))
     .sort((a, b) => lockedRank(a.name) - lockedRank(b.name) || skinRank(a.name) - skinRank(b.name)
       || a.name.localeCompare(b.name, "zh-CN")),
 );
@@ -110,7 +113,7 @@ const plateNick = computed(() => settings.nick.trim() || "匿名小面包");
 const plateShown = (p: Plate) => { const members = plateMembers(p); return !members.length || members.some(inMember); };
 const plates = computed(() =>
   allPlates()
-    .filter((p) => plateShown(p) && (!query.value || p.name.includes(query.value)))
+    .filter((p) => plateShown(p) && named(p.name))
     .sort((a, b) => Number(plateOpen(b.id)) - Number(plateOpen(a.id))),
 );
 
@@ -122,7 +125,7 @@ const ownedEmotes = computed(() => {
     if (!setShown(s)) continue;
     for (const e of s.emotes) {
       if (!ownsEmote(e.key, collection.owned)) continue;
-      if (query.value && !e.name.includes(query.value) && !s.name.includes(query.value)) continue;
+      if (!named(e.name, s.name)) continue;
       list.push({
         key: e.key,
         name: e.name,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { usePageActive } from "../composables/usePageActive";
 import { getCharacter } from "../characters";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
@@ -246,7 +246,13 @@ watch(recording, (slot) => {
 type Group = "pet" | "window" | "online" | "sound" | "about";
 // The standalone edition has no online group.
 const COLUMNS: Group[][] = STANDALONE ? [["pet", "sound"], ["window", "about"]] : [["pet", "online", "sound"], ["window", "about"]];
-onBeforeUnmount(() => window.removeEventListener("keydown", onRecordKey, true));
+/** Turned away from (KeepAlive keeps the page), it no longer waits for a key: the other pages get theirs back. */
+function stopRecording() {
+  recording.value = null;
+  window.removeEventListener("keydown", onRecordKey, true);
+}
+onDeactivated(stopRecording);
+onBeforeUnmount(stopRecording);
 
 // Start at login. The system holds the state; a failed change shows what the system says now.
 const autostart = ref<AutostartStatus | null>(null);

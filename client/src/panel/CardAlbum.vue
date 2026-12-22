@@ -121,7 +121,7 @@ const visible = computed(() => albumCards(props.cards, props.filter, collection.
             :aria-label="card.name" autoplay loop muted playsinline preload="none"
           ></video>
           <img v-else :src="assetUrl(card.thumb)" :alt="card.name" loading="lazy" decoding="async" draggable="false" />
-          <i v-if="card.tier !== 'normal'" class="tier ui-tag" :class="{ gold: card.tier === 'big' }">{{ TIER_LABEL[card.tier] }}</i>
+          <i v-if="card.tier !== 'normal'" class="tier ui-tag on-art" :class="{ gold: card.tier === 'big' }">{{ TIER_LABEL[card.tier] }}</i>
           <b v-if="owned(card) > 1" class="count ui-tag dark" :class="{ beside: holo(card) }">×{{ owned(card) }}</b>
           <HoloBadge v-if="holo(card)" class="holo-mark" />
           <span v-if="card.video && owned(card)" class="live" title="动态卡面"><Icon name="play" :size="9" /></span>

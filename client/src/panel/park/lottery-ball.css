@@ -27,6 +27,11 @@
   --ball-mid: var(--c-700);
   --ball-lo: var(--c-800);
 }
+/* An object, not paper: the night look leaves its lacquer lit and its label white. */
+:root[data-theme="aulos"] .lball {
+  --c-50: #FFF7F2;
+  --c-300: #FFC6AA;
+}
 .lball::after {
   content: "";
   position: absolute;
@@ -46,7 +51,7 @@
   height: 62%;
   border-radius: 50%;
   background: radial-gradient(circle at 38% 32%, #fff 48%, var(--c-50) 100%);
-  --paper: 1;
+  --paper: 0;
   box-shadow:
     inset 0 calc(var(--s) * -0.025) 0 rgba(var(--c-900-rgb), 0.14),
     0 0 0 calc(var(--s) * 0.02) rgba(var(--c-900-rgb), 0.12);

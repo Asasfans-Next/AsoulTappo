@@ -232,7 +232,7 @@ describe("SkinAlbum random pool filter, counter, and badges", () => {
     toggleRandomSkin(SKIN_B!);
     const pooledHtml = await renderToString(createSSRApp({ render: () => h(SkinAlbum) }));
     expect(pooledHtml).toMatch(/class="random-stat"[\s\S]*开机随机\s*<b[^>]*>2<\/b>/);
-    expect(pooledHtml.match(/class="rand-mark ui-tag"/g)).toHaveLength(1);
+    expect(pooledHtml.match(/class="rand-mark ui-tag on-art"/g)).toHaveLength(1);
     expect(pooledHtml).toContain('title="已在开机随机池"');
 
     // Verify random filter behavior via component setup bindings.
@@ -273,7 +273,7 @@ describe("SkinAlbum random pool filter, counter, and badges", () => {
     expect(html).toContain("开机随机");
     expect(html).not.toContain("未拥有");
     expect(html).toMatch(/class="random-stat"[\s\S]*开机随机\s*<b[^>]*>1<\/b>/);
-    expect(html.match(/class="rand-mark ui-tag"/g)).toHaveLength(1);
+    expect(html.match(/class="rand-mark ui-tag on-art"/g)).toHaveLength(1);
   });
 });
 

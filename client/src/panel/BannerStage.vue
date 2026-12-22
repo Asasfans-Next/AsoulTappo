@@ -793,7 +793,11 @@ function toPage(cut = false) {
 }
 function onOpeningKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift") return;
-  if (wideFilming.value && !filmUnlocked()) return;
+  if (wideFilming.value && !filmUnlocked()) {
+    // Not to be cut short yet: Escape meant for the film does not close the panel under it.
+    if (e.key === "Escape") e.stopImmediatePropagation();
+    return;
+  }
   e.preventDefault();
   e.stopImmediatePropagation();
   onOpeningPress();

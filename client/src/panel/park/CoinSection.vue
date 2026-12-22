@@ -756,6 +756,7 @@ const badgePart = (i: number) => Math.min(1, stampsTotal.value / CFG.badges[i]!)
 }
 .pack.primary:not(:disabled) .pack-cost {
   background: rgba(255, 255, 255, 0.45);
+  --paper: 0;
   color: var(--ink);
 }
 .pack.primary:not(:disabled) .pack-cost svg {

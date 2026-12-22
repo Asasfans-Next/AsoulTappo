@@ -56,7 +56,7 @@ const FILTERS: readonly { id: SkinFilter; label: string }[] = STANDALONE
           <SkinArt :name="skin.name" :owned="owned(skin.name)">
             <span v-if="!STANDALONE || settings.character === skin.name" class="state ui-tag" :class="{ dark: owned(skin.name) }"><Icon :name="settings.character === skin.name ? 'check' : owned(skin.name) ? 'shirt' : 'lock'" :size="11" />{{ settings.character === skin.name ? '已装备' : owned(skin.name) ? '已拥有' : '未解锁' }}</span>
           </SkinArt>
-          <span v-if="owned(skin.name) && isRandomSkin(skin.name)" class="rand-mark ui-tag" title="已在开机随机池"><Icon name="dice" :size="11" /></span>
+          <span v-if="owned(skin.name) && isRandomSkin(skin.name)" class="rand-mark ui-tag on-art" title="已在开机随机池"><Icon name="dice" :size="11" /></span>
         </span>
         <span class="meta"><b>{{ shownSkinName(skin.name) }}</b><small><i :style="{ background: characterColor(skin.member) }"></i>{{ skin.member }}<span>查看详情 <Icon name="back" :size="11" /></span></small></span>
       </button>

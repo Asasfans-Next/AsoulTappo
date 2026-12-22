@@ -984,6 +984,10 @@
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
   color: var(--tag-fg, var(--coral-ink));
 }
+/* On a picture (.on-art) the outline alone is lost: the tag brings its own paper. */
+:root[data-theme="circus"] .ui-tag.on-art:not(.night *) {
+  background: var(--tag-bg, var(--surface));
+}
 :root[data-theme="circus"] .ui-tag:is(.dark, .gold):not(.night *) {
   box-shadow: none;
 }

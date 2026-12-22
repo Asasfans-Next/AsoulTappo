@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadSettings, settings } from "./settings";
-import { setSkinNote, shownSkinName, skinNote } from "./skinNotes";
+import { setSkinNote, shownSkinName, skinMatches, skinNote } from "./skinNotes";
 
 const store = (v: unknown) => ({ getItem: () => JSON.stringify(v) });
 
@@ -35,5 +35,16 @@ describe("skin notes", () => {
     const s = loadSettings(store({ skinNotes: { 嘉然山海经: " 甲 ", 乃琳山海经: 3, 贝拉山海经: "", 心宜2025生日: "一二三四五六七八九十十一" } }));
     expect(s.skinNotes).toEqual({ 嘉然山海经: "甲", 心宜2025生日: "一二三四五六七八九十" });
     expect(loadSettings(store({ skinNotes: ["x"] })).skinNotes).toEqual({});
+  });
+
+  it("are searched along with the skin's title and its own name", () => {
+    const own = "贝拉2025生日";
+    expect(shownSkinName(own)).toBe("贝拉小滑板");
+    for (const q of ["小滑板", "2025", ""]) expect(skinMatches(own, q)).toBe(true);
+    expect(skinMatches(own, "板子")).toBe(false);
+    setSkinNote(own, "我的板子");
+    expect(skinMatches(own, "板子")).toBe(true);
+    expect(skinMatches(own, "小滑板")).toBe(true);
+    expect(skinMatches("嘉然Aulos", "aulos-嘉然")).toBe(true);
   });
 });
