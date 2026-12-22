@@ -1268,7 +1268,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}"
    ],
    "C": [
@@ -1307,7 +1307,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}"
    ],
    "D": [
@@ -1333,7 +1333,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}"
    ],
    "E": [
@@ -1347,7 +1347,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}"
    ],
    "F": [
@@ -1367,7 +1367,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1410,7 +1410,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1456,7 +1456,7 @@
     "{\"type\":\"mark\"}"
    ]
   },
-  "host": "B",
+  "host": "G",
   "rooms": {
    "r": [
     "B",
@@ -1551,7 +1551,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1598,7 +1598,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1632,7 +1632,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1656,7 +1656,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1677,7 +1677,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1720,7 +1720,7 @@
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000001\":70,\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
     "{\"type\":\"member_left\",\"id\":\"00000001\"}",
     "{\"type\":\"cheer\",\"target\":600,\"minShare\":50,\"total\":130,\"shares\":{\"00000002\":60,\"00000007\":70},\"count\":2,\"reward\":20,\"rounds\":0}",
-    "{\"type\":\"room_info\",\"host\":\"00000002\",\"public\":false,\"name\":\"\"}",
+    "{\"type\":\"room_info\",\"host\":\"00000007\",\"public\":false,\"name\":\"\"}",
     "{\"type\":\"mark\"}",
     "{\"type\":\"mark\"}"
    ],
@@ -1766,7 +1766,7 @@
     "{\"type\":\"mark\"}"
    ]
   },
-  "host": "B",
+  "host": "G",
   "rooms": {
    "r": [
     "B",

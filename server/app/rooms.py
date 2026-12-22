@@ -183,6 +183,8 @@ class Peer:
     raw_nick: str = ""
     # joined with a valid main-site account token: may make the room public on a server with accounts
     account: bool = False
+    # may host a listed room (join's [may_list])
+    may_list: bool = True
     # the client can play dou dizhu (it said so when joining)
     ddz: bool = False
     # the client also queues for dou dizhu tables across rooms (app/ddz.py, the queue)
@@ -565,7 +567,7 @@ class RoomManager:
                 # A new room: the joiner made it.
                 room.owner = token
         peer = Peer(id=secrets.token_hex(4), nick=nick, character=character, ws=ws,
-                    token=token, send_timeout=self.send_timeout, room=room_id, **profile)
+                    token=token, may_list=may_list, send_timeout=self.send_timeout, room=room_id, **profile)
         peer.on_failure = lambda: self._failed(room_id, peer)
         peer.join_seq = self.next_seq() if seq is None else seq
         if token:
@@ -592,6 +594,16 @@ class RoomManager:
     def _creator_hosts(room: Room) -> bool:
         host = room.peers.get(room.host) if room.host else None
         return room.owner is not None and host is not None and host.token == room.owner
+
+    @staticmethod
+    def _next_host(room: Room) -> str:
+        """Who hosts [room] after its host left: the creator where it is still in on another connection (it came back
+        before the old one timed out) and may host the room, as in join; else the earliest member."""
+        if room.owner is not None:
+            for peer in reversed(room.peers.values()):
+                if peer.token == room.owner and (peer.may_list or not room.public):
+                    return peer.id
+        return next(iter(room.peers))
 
     def bar(self, room: Room, token: str) -> None:
         """Keeps [token] out of [room] for BAN_SECONDS."""
@@ -666,7 +678,7 @@ class RoomManager:
             del self.rooms[room_id]
             self._keep_emptied(room_id, room, peer)
         elif room.host == peer_id:
-            room.host = next(iter(room.peers))
+            room.host = self._next_host(room)
         return True
 
     async def depart(self, room_id: str, peer_id: str) -> bool:

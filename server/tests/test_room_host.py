@@ -281,6 +281,27 @@ def test_a_host_that_took_the_role_over_only_removes_and_the_creator_takes_it_ba
             assert b.receive_json() == {"type": "room_info", "host": ja2["you"], "public": False, "name": ""}
 
 
+def test_the_creator_back_before_its_old_connection_ends_keeps_the_role():
+    m = RoomManager()
+    old = m.join("x", "a", "c", Dummy(), token="a")
+    guest = m.join("x", "b", "c", Dummy(), token="b")
+    back = m.join("x", "a", "c", Dummy(), token="a")
+    m.leave("x", old.id)
+    assert m.rooms["x"].host == back.id
+    m.leave("x", back.id)
+    assert m.rooms["x"].host == guest.id
+
+
+def test_a_creator_who_may_not_host_a_listed_room_is_passed_over():
+    m = RoomManager()
+    old = m.join("x", "a", "c", Dummy(), token="a")
+    guest = m.join("x", "b", "c", Dummy(), token="b")
+    m.rooms["x"].public = True
+    m.join("x", "a", "c", Dummy(), token="a", may_list=False)
+    m.leave("x", old.id)
+    assert m.rooms["x"].host == guest.id
+
+
 def test_nobody_else_removes_the_creator():
     c = TestClient(app).__enter__()
     with c.websocket_connect("/ws") as a, c.websocket_connect("/ws") as b:
