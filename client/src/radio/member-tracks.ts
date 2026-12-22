@@ -1,7 +1,7 @@
 import type { MemberWorkSummaryDTO, PerformanceDTO } from "../fm/asfm";
 
 export function memberTopTrackIds(works: readonly MemberWorkSummaryDTO[]) {
-  return works.slice(0, 20).map(work => work.memberLatestPerformanceId);
+  return works.slice(0, 20).map(work => work.memberPreferredPerformanceId ?? work.memberLatestPerformanceId);
 }
 
 /** Restore the work ranking after lookup. Several old IDs can resolve to the same performance. */
