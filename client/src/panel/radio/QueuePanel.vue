@@ -156,7 +156,7 @@ function requester(id: string) {
         </section>
       </template>
     </div>
-    <RadioConfirm v-if="confirming" title="清空播放队列？" confirm="清空" @close="confirming = false" @confirm="fm('clearQueue')" />
+    <RadioConfirm v-if="confirming" title="清空播放队列？" confirm="清空" danger @close="confirming = false" @confirm="fm('clearQueue')" />
   </aside>
 </template>
 

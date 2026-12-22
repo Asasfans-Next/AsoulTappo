@@ -569,7 +569,7 @@ async function copy() {
     <Modal v-if="kicking" :title="`把${shownNick(kicking)}移出房间？`" heading @close="kicking = null">
       <div class="confirm">
         <button type="button" class="ui-btn" @click="kicking = null">取消</button>
-        <button type="button" class="ui-btn primary" @click="kick">移出</button>
+        <button type="button" class="ui-btn danger" @click="kick">移出</button>
       </div>
     </Modal>
     <Modal v-if="picking && duelConfig" :title="`猜拳 ${shownNick(picking)}`" heading @close="picking = null">

@@ -245,14 +245,14 @@ const count = computed(() => recent.value ? tracks.value.length : favorites.valu
     <Modal v-if="confirmingFor !== null" heading title="清空最近播放？" @close="confirmingFor = null">
       <div class="confirm">
         <button type="button" class="ui-btn" @click="confirmingFor = null">取消</button>
-        <button type="button" class="ui-btn primary" :disabled="saving" @click="clearHistory">清空</button>
+        <button type="button" class="ui-btn danger" :disabled="saving" @click="clearHistory">清空</button>
       </div>
     </Modal>
     <Modal v-if="clearLocal" heading title="清空本机收藏？" @close="clearLocal = false">
       <p>将删除本机 <span class="numbers">{{ formatNumber(localFavoriteCount) }}</span> 首没登录时收藏的歌。</p>
       <div class="confirm">
         <button type="button" class="ui-btn" @click="clearLocal = false">取消</button>
-        <button type="button" class="ui-btn primary" @click="clearGuestFavorites">清空</button>
+        <button type="button" class="ui-btn danger" @click="clearGuestFavorites">清空</button>
       </div>
     </Modal>
   </section>

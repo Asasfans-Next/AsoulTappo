@@ -450,6 +450,26 @@
   --key-top: var(--pick-bottom);
   --key-bottom: var(--pick-lip);
 }
+/* The last step of what cannot be taken back (delete, clear, remove from the room), in the dialog that asks. The key
+ * that opens the dialog stays plain. One red in every look: apart from the coral, and from the velvet of the circus. */
+.ui-btn.danger {
+  --key-top: #D0453C;
+  --key-bottom: #C23A33;
+  --key-lip: #962A26;
+  --key-glow: 0 7px 16px -5px rgb(194 58 51 / 0.6);
+  --key-content: #fff;
+  --key-detail: #fff;
+  --paper: 0;
+  color: #fff;
+}
+.ui-btn.danger:hover:not(:disabled) {
+  --key-top: #D64B42;
+  --key-bottom: #CB4038;
+}
+.ui-btn.danger:active:not(:disabled) {
+  --key-top: #C23A33;
+  --key-bottom: #B5342E;
+}
 /* Breathes while the action is available, so a glow always means there is something to press. */
 .ui-btn.pulse:not(:disabled)::after {
   content: "";

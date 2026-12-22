@@ -166,7 +166,7 @@ const actions = computed(() => props.shared ? [
       <TrackList :items="shown" label="歌单曲目" />
     </template>
     <LoadState v-else text="歌单还没有曲目" :action="shared ? undefined : '去曲库选歌'" @action="openRadioTab('songs')" />
-    <RadioConfirm v-if="question" :title="prompts[question][0]" :confirm="prompts[question][1]"
+    <RadioConfirm v-if="question" :title="prompts[question][0]" :confirm="prompts[question][1]" :danger="question === 'delete'"
       @confirm="perform(question!)" @close="question=undefined" />
   </template>
   <LoadState v-else-if="error" error :text="error" action="重试" @action="reload++" />
