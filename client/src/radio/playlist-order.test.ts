@@ -25,6 +25,15 @@ test("同场没有顺序值的排在有值的后面，彼此保持歌单顺序",
   expect(ids(byPerformanceDate(items, true))).toBe("zero three x y");
 });
 
+test("同一天不知道场次的排在当天最后，彼此保持歌单顺序", () => {
+  const items = [
+    removed("gone", "2026-03-04"), track("solo", "2026-03-04"), track("a", "2026-03-04", "s", 1),
+    track("next", "2026-03-05", "t", 1),
+  ];
+  expect(ids(byPerformanceDate(items, false))).toBe("a gone solo next");
+  expect(ids(byPerformanceDate(items, true))).toBe("next a gone solo");
+});
+
 test("反转只改日期的先后，没有日期的两个方向都在最后，已下架的照常参与", () => {
   const items = [
     removed("gone", ""), track("new2", "2026-05-01", "s2", 2), track("undated", ""), track("old", "2025-01-01", "s1", 1),

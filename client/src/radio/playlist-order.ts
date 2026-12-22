@@ -8,15 +8,16 @@ const placeOf = (item: TrackListItem) => ("sessionTrackOrder" in item ? item.ses
 
 /**
  * [items] by performance date; undated ones go last either way. [newestFirst] turns only the dates around: a day's
- * sessions stay together, each in the order it was sung, with songs of no known place after the rest. Ties keep the
- * list's own order.
+ * sessions stay together, each in the order it was sung, with songs of no known place after the rest; songs of no known
+ * session close the day. Ties keep the list's own order.
  */
 export function byPerformanceDate(items: readonly TrackListItem[], newestFirst: boolean): TrackListItem[] {
   return [...items].sort((a, b) => {
     if (!a.date || !b.date) return Number(!a.date) - Number(!b.date);
     if (a.date !== b.date) return newestFirst ? text(b.date, a.date) : text(a.date, b.date);
-    const session = text(sessionOf(a), sessionOf(b));
-    if (session) return session;
+    const [s, t] = [sessionOf(a), sessionOf(b)];
+    if (!s || !t) return Number(!s) - Number(!t);
+    if (s !== t) return text(s, t);
     const [x, y] = [placeOf(a), placeOf(b)];
     return x === y ? 0 : x - y;
   });
