@@ -979,6 +979,8 @@ async function exportLogFile() {
 
 .profile {
   --radius: var(--radius-l);
+  --field: var(--c-100);
+  --field-shadow: none;
   display: flex;
   align-items: center;
   gap: 16px;

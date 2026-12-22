@@ -584,6 +584,8 @@ async function copy() {
 
 /* The room ticket: one sheet of paper, the connection on the left and the room on the right. */
 .ticket {
+  --field: var(--c-100);
+  --field-shadow: none;
   display: flex;
   align-items: stretch;
   min-height: 68px;
@@ -647,13 +649,6 @@ async function copy() {
 }
 .ticket-body .ui-input {
   flex: 1;
-  min-width: 0;
-  background: var(--c-100);
-  --paper: 1;
-  box-shadow: none;
-}
-.ticket-body .ui-input:focus {
-  box-shadow: 0 0 0 2px var(--ink);
 }
 .room-id {
   flex: 1;

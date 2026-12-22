@@ -838,19 +838,14 @@
   border-radius: var(--radius-key);
   min-width: 0;
   box-sizing: border-box;
-  background: var(--surface);
+  background: var(--field, var(--surface));
   --paper: 1;
-  box-shadow: var(--shadow-paper);
+  box-shadow: var(--field-shadow, var(--shadow-paper));
   color: var(--ink);
   outline: none;
   transition: box-shadow var(--dur-fast), background var(--dur-fast);
 }
 /* Already on paper: a tonal field instead of a second sheet. */
-.ui-group .ui-input {
-  background: var(--c-100);
-  --paper: 1;
-  box-shadow: none;
-}
 .ui-input::placeholder {
   color: var(--ink-3);
   font-weight: 500;
@@ -1142,6 +1137,8 @@
 /* Settings-style list: a sheet of paper whose rows are split by the only hairline allowed. */
 .ui-group {
   --radius: var(--radius-l);
+  --field: var(--c-100);
+  --field-shadow: none;
   margin: 0;
   padding: 0;
   list-style: none;

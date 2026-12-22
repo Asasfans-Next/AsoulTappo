@@ -28,6 +28,5 @@ const query = defineModel<string>({ required: true });
 .ui-label small { font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
 form { position: relative; margin-left: auto; gap: 10px; color: var(--ink-3); }
 form > :first-child { position: absolute; left: 12px; pointer-events: none; }
-.ui-input { width: 274px; padding-left: 36px; background: var(--c-100); --paper: 1; }
-.ui-input:not(:focus) { box-shadow: none; }
+.ui-input { width: 274px; padding-left: 36px; }
 </style>

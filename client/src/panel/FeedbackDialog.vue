@@ -66,12 +66,6 @@ async function send() {
 }
 .feedback .ui-input {
   height: 40px;
-  background: var(--c-100);
-  --paper: 1;
-  box-shadow: none;
-}
-.feedback .ui-input:focus {
-  box-shadow: 0 0 0 2px var(--ink);
 }
 .feedback .text {
   height: auto;

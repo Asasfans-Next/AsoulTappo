@@ -151,8 +151,6 @@ function openSession(id: string) {
 .song b { font-size: var(--fs-number); font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
 .issues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
 .issues .ui-tab { padding: 0; }
-.feedback .ui-input { background: var(--c-100); --paper: 1; box-shadow: none; }
-.feedback .ui-input:focus { box-shadow: 0 0 0 2px var(--focus, var(--ink)); }
 .feedback .text { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; }
 .found { display: flex; flex-direction: column; gap: 2px; max-height: 144px; overflow-y: auto; font-size: var(--fs-body); color: var(--ink); }
 .found b { flex: none; padding: 0 0 4px 2px; }

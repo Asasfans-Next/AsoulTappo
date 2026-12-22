@@ -114,6 +114,8 @@ onDeactivated(() => {
 }
 /* White paper with a quiet close key in its corner. */
 .sheet {
+  --field: var(--c-100);
+  --field-shadow: none;
   position: relative;
   outline: none;
   width: min(400px, 100%);
@@ -136,6 +138,8 @@ onDeactivated(() => {
 /* What it holds is paper of its own, so the sheet is not: a step of the ramp, as a slot is, and the Aulos sidebar's
    night in that look. The close key's wash goes a step further, to show on it. */
 .sheet.well {
+  --field: initial;
+  --field-shadow: initial;
   background: var(--c-100);
   --paper: 1;
 }

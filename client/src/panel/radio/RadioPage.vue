@@ -206,7 +206,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 .search { margin-left: auto; width: 280px; }
 .tabs + .feedback-key { margin-left: auto; }
 .search .ui-input { width: 100%; height: 36px; box-sizing: border-box; }
-.stage { position: relative; flex: 1; min-height: 0; }
+.stage { --field: var(--c-100); --field-shadow: none; position: relative; flex: 1; min-height: 0; }
 .body { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 18px 20px 24px; box-sizing: border-box; }
 .detail { position: relative; display: flex; flex-direction: column; gap: 16px; }
 .back { align-self: flex-start; width: 28px; padding: 0; justify-content: center; }
