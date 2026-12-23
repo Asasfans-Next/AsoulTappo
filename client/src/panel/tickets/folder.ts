@@ -109,12 +109,6 @@ export function makeupDaysLeft(end: number | null, days: number | undefined, now
   return Math.max(1, Math.ceil((end + days * 86400 - nowSec) / 86400));
 }
 
-/** Each ticket's number: the first the save got is 1. */
-export function ticketNumbers(tickets: readonly LiveTicket[], zone: ScheduleZone): Map<string, number> {
-  const earned = [...tickets].sort((a, b) => faceDate(a, zone).localeCompare(faceDate(b, zone)) || a.earnedAt - b.earnedAt);
-  return new Map(earned.map((t, i) => [t.eventId, i + 1]));
-}
-
 export interface WatchingEntry {
   id: string;
   /** Schedule date key of the start. */

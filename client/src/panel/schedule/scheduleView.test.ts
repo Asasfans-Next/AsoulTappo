@@ -11,12 +11,12 @@ import {
   buildWeekAgenda,
   buildWeekStrip,
   calendarRequestWindow,
+  dayRows,
   eventDateKeys,
   filterScheduleEvents,
   formatScheduleTime,
   formatEventSummary,
   formatEventTimeRange,
-  formatStubEndTime,
   formatTicketStatus,
   getTicketState,
   isGroupStream,
@@ -71,7 +71,6 @@ describe("Beijing time & eventDateKeys", () => {
       endAt: bjSec(2026, 11, 21, 0, 0),
     });
     expect(eventDateKeys(ev, "beijing")).toEqual(["2026-11-20"]);
-    expect(formatStubEndTime(ev, "beijing")).toBe("24:00");
     expect(formatEventTimeRange(ev, "beijing")).toBe("2026年11月20日（周五） 20:00 – 24:00");
   });
 
@@ -81,7 +80,6 @@ describe("Beijing time & eventDateKeys", () => {
       endAt: bjSec(2026, 11, 21, 1, 0),
     });
     expect(eventDateKeys(ev, "beijing")).toEqual(["2026-11-20", "2026-11-21"]);
-    expect(formatStubEndTime(ev, "beijing")).toBe("01:00");
   });
 
   it("handles single-day and multi-day all-day events with exclusive endDate", () => {
@@ -131,7 +129,6 @@ describe("local schedule time", () => {
     expect(eventDateKeys(event, "local")).toEqual([localToday]);
     expect(eventDateKeys(event, "beijing")).toEqual([beijingToday]);
     expect(formatScheduleTime(startAt, "local")).toBe("18:30");
-    expect(formatStubEndTime(event, "local")).toBe("19:40");
     expect(formatEventTimeRange(event, "local")).toBe("2026年11月22日（周日） 18:30 – 19:40");
     expect(formatEventSummary(event, "local")).toContain("18:30 – 19:40（本地时间）");
     expect(formatEventTimeRange(event, "beijing")).toBe("2026年11月23日（周一） 07:30 – 08:40");
@@ -140,7 +137,7 @@ describe("local schedule time", () => {
       ["local", localToday, beijingToday, "2026-11-16"],
       ["beijing", beijingToday, localToday, "2026-11-23"],
     ] as const) {
-      const opts = { zone, todayKey, selectedDate: todayKey, nowSec: startAt, isFollowed: () => false };
+      const opts = { zone, todayKey, selectedDate: todayKey, nowSec: startAt, isLit: () => false };
       const month = buildMonthGrid(2026, 11, events, opts);
       expect(month.find((cell) => cell.date === todayKey)).toMatchObject({ isToday: true, count: 1 });
       expect(month.find((cell) => cell.date === otherDate)).toMatchObject({ isToday: false, count: 0 });
@@ -188,8 +185,6 @@ describe("local schedule time", () => {
     expect(toScheduleDateKey(startAt, "local")).toBe(toScheduleDateKey(startAt, "beijing"));
     expect(formatScheduleTime(startAt, "local")).toBe(formatScheduleTime(startAt, "beijing"));
     expect(eventDateKeys(event, "local")).toEqual(eventDateKeys(event, "beijing"));
-    expect(formatStubEndTime(event, "local")).toBe("24:00");
-    expect(formatStubEndTime(event, "local")).toBe(formatStubEndTime(event, "beijing"));
     expect(formatEventTimeRange(event, "local")).toBe(formatEventTimeRange(event, "beijing"));
     expect(formatEventSummary(event, "local")).toBe(formatEventSummary(event, "beijing"));
     expect(calendarRequestWindow("2026-11-22", "2026-11-22", "local")).toEqual(
@@ -271,7 +266,6 @@ describe("getTicketState & formatTicketStatus", () => {
     expect(formatTicketStatus(short, start + 65 * 60, "beijing")).toBe("直播时段中");
     expect(getTicketState(short, start + 70 * 60, "beijing")).toBe("ended");
     expect(formatTicketStatus(short, start + 70 * 60, "beijing")).toBe("已结束");
-    expect(formatStubEndTime(short, "beijing")).toBe("21:10");
     expect(formatEventTimeRange(short, "beijing")).toBe("2026年11月20日（周五） 20:00 – 21:10");
   });
 
@@ -296,16 +290,16 @@ describe("getTicketState & formatTicketStatus", () => {
 });
 
 describe("buildMonthGrid & buildWeekStrip", () => {
-  it("builds a 42-cell Monday-Sunday grid with prev/next month padding and dot/followed stats", () => {
+  it("builds a 42-cell Monday-Sunday grid with prev/next month padding and who each day is about", () => {
     const nowSec = bjSec(2026, 11, 20, 18, 0);
     const events: CalendarEventItem[] = [
-      // 4 different members on 2026-11-20 -> dots capped at 3
+      // Three broadcasts to come on 2026-11-20, only 嘉然's followed -> her face
       makeEvent({ id: "e1", memberIds: ["diana"], startAt: bjSec(2026, 11, 20, 19, 0), endAt: bjSec(2026, 11, 20, 20, 0) }),
       makeEvent({ id: "e2", memberIds: ["eileen", "bella"], startAt: bjSec(2026, 11, 20, 20, 0), endAt: bjSec(2026, 11, 20, 21, 0) }),
       makeEvent({ id: "e3", memberIds: ["fiona"], startAt: bjSec(2026, 11, 20, 21, 0), endAt: bjSec(2026, 11, 20, 22, 0) }),
-      // Cancelled event on 2026-11-21 -> excluded from count, dots, and hasFollowedActive
+      // Cancelled event on 2026-11-21 -> excluded from count and face
       makeEvent({ id: "e4", memberIds: ["gladys"], status: "cancelled", startAt: bjSec(2026, 11, 21, 20, 0), endAt: bjSec(2026, 11, 21, 22, 0) }),
-      // Ended followed event on 2026-11-19 -> counted in dots/count, but hasFollowedActive must be false
+      // Ended followed event on 2026-11-19 -> over and by one member: nothing under its number
       makeEvent({ id: "e5", memberIds: ["diana"], startAt: bjSec(2026, 11, 19, 20, 0), endAt: bjSec(2026, 11, 19, 22, 0) }),
       // Group stream in December padding cell
       makeEvent({ id: "e6", memberIds: ["asoul"], startAt: bjSec(2026, 12, 1, 20, 0), endAt: bjSec(2026, 12, 1, 22, 0) }),
@@ -317,7 +311,7 @@ describe("buildMonthGrid & buildWeekStrip", () => {
       todayKey: "2026-11-20",
       selectedDate: "2026-11-20",
       nowSec,
-      isFollowed: (ev) => ev.memberIds.includes("diana") || ev.memberIds.includes("gladys"),
+      isLit: (ev) => ev.memberIds.includes("diana") || ev.memberIds.includes("gladys"),
     });
 
     expect(grid).toHaveLength(42);
@@ -329,21 +323,19 @@ describe("buildMonthGrid & buildWeekStrip", () => {
     expect(nov20.isToday).toBe(true);
     expect(nov20.isSelected).toBe(true);
     expect(nov20.count).toBe(3);
-    expect(nov20.dots).toEqual([MEMBER_COLORS["嘉然"], MEMBER_COLORS["乃琳"], MEMBER_COLORS["贝拉"]]);
-    expect(nov20.hasFollowedActive).toBe(true);
+    expect(nov20).toMatchObject({ festival: null, lit: true, who: ["diana", "eileen", "bella", "fiona"] });
 
     const nov21 = grid.find((c) => c.date === "2026-11-21")!;
     expect(nov21.count).toBe(0);
-    expect(nov21.dots).toEqual([]);
-    expect(nov21.hasFollowedActive).toBe(false);
+    expect(nov21).toMatchObject({ festival: null, who: [] });
 
     const nov19 = grid.find((c) => c.date === "2026-11-19")!;
     expect(nov19.count).toBe(1);
-    expect(nov19.hasFollowedActive).toBe(false);
+    expect(nov19).toMatchObject({ festival: null, lit: false });
 
     const dec01 = grid.find((c) => c.date === "2026-12-01")!;
     expect(dec01.inMonth).toBe(false);
-    expect(dec01.dots).toEqual([GROUP_DOT_BG]);
+    expect(dec01).toMatchObject({ festival: null, lit: false, who: ["asoul"] });
   });
 
   it("builds a 7-cell Monday-Sunday week strip around anchorDate", () => {
@@ -354,7 +346,7 @@ describe("buildMonthGrid & buildWeekStrip", () => {
       todayKey: "2026-11-20",
       selectedDate: "2026-11-22",
       nowSec,
-      isFollowed: () => false,
+      isLit: () => false,
     });
     expect(strip).toHaveLength(7);
     expect(strip[0]!.date).toBe("2026-11-16");
@@ -395,6 +387,22 @@ describe("filterScheduleEvents, buildDayAgenda & buildWeekAgenda", () => {
       ["2026-11-22", "o1"],
       ["2026-11-24", "f1"],
     ]);
+  });
+
+  it("lists what is still ahead first and the day's broadcasts that are over at the foot", () => {
+    const at = (hh: number) => bjSec(2026, 11, 20, hh);
+    const day = [
+      makeEvent({ id: "done", startAt: at(9), endAt: at(10) }),
+      makeEvent({ id: "on", startAt: at(14), endAt: at(16) }),
+      makeEvent({ id: "next", startAt: at(20), endAt: at(22) }),
+    ];
+    const keys = (date: string, nowSec: number, list = [...events.slice(1), ...day]) =>
+      dayRows(buildDayAgenda(list, date, nowSec, "beijing"), nowSec, "beijing").map((row) => row.key);
+    expect(keys("2026-11-20", at(15))).toEqual(["on", "next", "after", "g1", "o1", "f1", "over", "done"]);
+    // A day gone by, looked back at from the next morning.
+    expect(keys("2026-11-20", at(34))).toEqual(["after", "g1", "o1", "f1", "over", "done", "on", "next"]);
+    // Nothing ahead: the day alone, with no heading.
+    expect(keys("2026-11-20", at(34), day)).toEqual(["done", "on", "next"]);
   });
 
   it("groups week agenda Monday through Sunday for the selected date", () => {
@@ -460,18 +468,33 @@ describe("resolveMemberStripe & formatEventSummary", () => {
     expect(resolveMemberStripe(["diana", "eileen", "fiona", "gladys"], false)).toContain(MEMBER_COLORS["思诺"]);
   });
 
-  it("gives a group stream one group dot on its day, not dots of the five", () => {
-    const nowSec = bjSec(2026, 11, 22, 12, 0);
-    const grid = buildMonthGrid(2026, 11, [
-      makeEvent({
-        id: "g5", memberIds: ["fiona", "gladys", "diana", "eileen", "bella"],
-        startAt: bjSec(2026, 11, 18, 20, 0), endAt: bjSec(2026, 11, 18, 22, 0),
-      }),
-      makeEvent({ id: "f1", memberIds: ["fiona"], startAt: bjSec(2026, 11, 18, 23, 0), endAt: bjSec(2026, 11, 18, 23, 30) }),
-    ], {
-      zone: "beijing", todayKey: "2026-11-22", selectedDate: "2026-11-22", nowSec, isFollowed: () => false,
+  it("has a word for a celebration alone: a programme and a group stream are broadcasts like the others", () => {
+    const at = (h: number) => bjSec(2026, 11, 20, h, 0);
+    const events = [
+      makeEvent({ id: "a", label: "突击", memberIds: ["diana"], startAt: at(9), endAt: at(10) }),
+      makeEvent({ id: "b", label: "日常", memberIds: ["eileen"], startAt: at(19), endAt: at(20) }),
+    ];
+    const day = (list: CalendarEventItem[], opts: { isLit?: (ev: CalendarEventItem) => boolean; nowSec?: number; todayKey?: string } = {}) =>
+      buildMonthGrid(2026, 11, list, {
+        zone: "beijing", todayKey: "2026-11-20", selectedDate: "2026-11-20", nowSec: at(12), isLit: () => true, ...opts,
+      }).find((c) => c.date === "2026-11-20")!;
+    const tomorrow = { todayKey: "2026-11-21", nowSec: bjSec(2026, 11, 21, 9, 0) };
+
+    // One of the two is over at noon: the day still has two.
+    expect(day(events)).toMatchObject({ festival: null, count: 2, lit: true });
+    expect(day(events, { isLit: (ev) => ev.id === "a" })).toMatchObject({ festival: null, count: 2, lit: false });
+    expect(day(events, tomorrow)).toMatchObject({ festival: null, count: 2, lit: false });
+
+    const duo = makeEvent({ id: "c", label: "节目", memberIds: ["gladys", "fiona"], startAt: at(18), endAt: at(19) });
+    const group = makeEvent({ id: "d", label: "日常", memberIds: ["diana", "eileen", "bella"], startAt: at(20), endAt: at(22) });
+    expect(day([...events, duo, group])).toMatchObject({ festival: null, count: 4, lit: true });
+    const show = makeEvent({
+      id: "e", label: "节目", title: "【节目】六周年纪念直播: 好戏开场", memberIds: ["diana", "eileen", "bella"], startAt: at(20), endAt: at(22),
     });
-    expect(grid.find((c) => c.date === "2026-11-18")!.dots).toEqual([GROUP_DOT_BG, MEMBER_COLORS["心宜"]]);
+    expect(day([duo, group, show])).toMatchObject({ festival: "周年", lit: true });
+    expect(day([duo, group, show], tomorrow)).toMatchObject({ festival: "周年", lit: false });
+    const birthday = makeEvent({ id: "g", label: "生日会", title: "【生日会】贝拉生日会", memberIds: ["bella"], startAt: at(20), endAt: at(22) });
+    expect(day([birthday]).festival).toBe("生日");
   });
 
   it("formats a plain-text summary including Beijing time, members, location, and live link", () => {

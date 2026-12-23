@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The save's live tickets (票夹) for the month the calendar is on, as an album page: the tickets held, oldest first,
-// three to a row, each a little askew like a stub pressed into a book, and at the end the ticket of each broadcast on
+// three to a row (a wide one takes two, a gala ticket the row, and later ones fill the gaps they leave), each a little
+// askew like a stub pressed into a book, and at the end the ticket of each broadcast on
 // now coming out of its slot as it is earned (WatchingTicket.vue). Under the album one key says how many of the
 // month's broadcasts can still be made up for; it opens their list, each with its 补票 key. Those missed for good are
 // left out. The schedule's heading says how many the month holds, and 全勤 once that is all of them. Make-up happens
@@ -9,7 +10,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
 import { toScheduleDateKey } from "../../calendar/time";
 import type { CalendarEventItem } from "../../calendar/types";
-import type { TicketMakeupOffer } from "../../net/api";
+import type { LiveTicketType, TicketMakeupOffer } from "../../net/api";
 import { economy } from "../../stores/economy";
 import { settings } from "../../stores/settings";
 import {
@@ -19,8 +20,9 @@ import {
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
 import { isGroupStream, shownMemberIds, WEEKDAY_NAMES, weekdayOfDateKey } from "../schedule/scheduleView";
-import { makeupDaysLeft, ticketNumbers, watchingEntries, type FolderEntry } from "./folder";
+import { makeupDaysLeft, watchingEntries, type FolderEntry } from "./folder";
 import FolderTicket from "./FolderTicket.vue";
+import { ticketShape } from "./shape";
 import WatchingTicket from "./WatchingTicket.vue";
 
 const props = defineProps<{
@@ -42,10 +44,15 @@ const emit = defineEmits<{ makeup: [offer: TicketMakeupOffer] }>();
 
 const monthKey = computed(() => `${props.year}-${String(props.month).padStart(2, "0")}`);
 const tickets = computed(() => ticketFolder.value?.tickets ?? []);
-const numbers = computed(() => ticketNumbers(tickets.value, settings.scheduleZone));
 const held = computed(() => props.entries.filter((e) => e.state === "held"));
 const owed = computed(() => props.entries.filter((e) => e.state === "makeup"));
-const kindOf = (e: FolderEntry) => e.ticket ? ticketTypeLabels[e.ticket.type] : e.offer ? ticketTypeLabels[e.offer.type] : e.label;
+/** The schedule's own label; a broadcast it no longer has, by its type. */
+const kindOf = (e: FolderEntry) => e.label || ticketTypeLabels[(e.ticket ?? e.offer)?.type ?? "other"];
+/** A ticket has its type from the server; one still being earned, from the schedule's label. */
+const typeOf = (e: Pick<FolderEntry, "ticket" | "offer" | "label"> | { label: string }): LiveTicketType =>
+  ("ticket" in e && e.ticket?.type) || (/突击/.test(e.label) ? "surprise" : "regular");
+const shapeOf = (e: Pick<FolderEntry, "label" | "title" | "members" | "date"> & Partial<Pick<FolderEntry, "ticket" | "offer">>) =>
+  ticketShape({ type: typeOf(e), title: e.title, members: e.members, date: e.date });
 const names = (e: Pick<FolderEntry, "members">) => isGroupStream(e.members)
   ? "A-SOUL"
   : (shownMemberIds(e.members) as FolderEntry["members"]).map(ticketMemberName).join(" · ");
@@ -176,15 +183,15 @@ onBeforeUnmount(() => {
     <ol v-if="held.length || watching.length" class="album" :aria-label="`${month}月的票根`">
       <li
         v-for="e in held" :key="e.id" :ref="(el) => rowRef(e.id, el)" class="cell"
-        :class="{ lit: lit === e.id, landing: landing.has(e.id) }" :style="{ '--tilt': tilt(e.id) }"
+        :class="[shapeOf(e), { lit: lit === e.id, landing: landing.has(e.id) }]" :style="{ '--tilt': tilt(e.id) }"
       >
         <FolderTicket
-          :kind="kindOf(e)" :title="e.title" :members="e.members" :date="e.date" :watched="e.ticket?.watchedSeconds"
-          :no="numbers.get(e.id)" :made-up="!!e.ticket?.makeup"
+          :type="typeOf(e)" :kind="kindOf(e)" :title="e.title" :members="e.members" :date="e.date"
+          :watched="e.ticket?.watchedSeconds ?? 0" :made-up="!!e.ticket?.makeup"
         />
       </li>
-      <li v-for="w in watching" :key="`on-${w.entry.id}`" class="cell live">
-        <WatchingTicket :entry="w.entry" :kind="w.entry.label" :progress="w.progress" :active="pageActive" />
+      <li v-for="w in watching" :key="`on-${w.entry.id}`" class="cell live" :class="shapeOf(w.entry)">
+        <WatchingTicket :entry="w.entry" :type="typeOf(w.entry)" :kind="w.entry.label" :progress="w.progress" :active="pageActive" />
       </li>
     </ol>
 
@@ -235,7 +242,7 @@ ul {
 .album {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
+  grid-auto-flow: row dense;
   gap: 18px 14px;
   padding: 6px 4px 2px;
 }
@@ -245,6 +252,14 @@ ul {
   scroll-margin: 14px;
   transition: rotate var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out),
     filter var(--dur-fast) var(--ease-out);
+}
+.cell.crew {
+  grid-column: span 2;
+  rotate: calc(var(--tilt, 0deg) / 2);
+}
+.cell.gala {
+  grid-column: 1 / -1;
+  rotate: 0deg;
 }
 .cell:hover,
 .cell.lit {

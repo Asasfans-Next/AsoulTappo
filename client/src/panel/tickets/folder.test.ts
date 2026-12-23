@@ -3,7 +3,7 @@ import { liveTitle } from "../../calendar/title";
 import type { CalendarEventItem } from "../../calendar/types";
 import type { LiveTicket, TicketMakeupOffer } from "../../net/api";
 import {
-  folderEntries, folderSummary, MAKEUP_OPENS_SEC, makeupDaysLeft, ticketNumbers, watchingEntries, type FolderEntry, type FolderInput,
+  folderEntries, folderSummary, MAKEUP_OPENS_SEC, makeupDaysLeft, watchingEntries, type FolderEntry, type FolderInput,
 } from "./folder";
 
 /** 2026-12-01 00:00 China time. */
@@ -101,13 +101,6 @@ describe("folderEntries", () => {
     }));
     expect(brief(list)).toEqual(["duo:held", "group:missed"]);
     expect(list[0]!.members).toEqual(["diana", "bella"]);
-  });
-});
-
-describe("ticketNumbers", () => {
-  it("numbers the save's tickets from its first", () => {
-    const n = ticketNumbers([ticket("c", 9), ticket("a", 2), ticket("b", 5)], "beijing");
-    expect([n.get("a"), n.get("b"), n.get("c")]).toEqual([1, 2, 3]);
   });
 });
 

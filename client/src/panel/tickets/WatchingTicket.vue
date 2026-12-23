@@ -8,12 +8,14 @@ import { computed } from "vue";
 import { reducedMotion } from "../../stores/theme";
 import type { TicketProgress } from "../../stores/tickets";
 import Icon from "../../ui/Icon.vue";
+import type { LiveTicketType } from "../../net/api";
 import type { WatchingEntry } from "./folder";
 import FolderTicket from "./FolderTicket.vue";
 import { useWatchedSeconds } from "./useWatchedSeconds";
 
 const props = defineProps<{
   entry: WatchingEntry;
+  type: LiveTicketType;
   kind: string;
   progress: TicketProgress;
   active: boolean;
@@ -29,11 +31,11 @@ const out = computed(() => 0.14 + 0.86 * fill.value);
 <template>
   <div
     class="slot" :class="{ calm: reducedMotion, done: left === 0 }" role="progressbar"
-    :aria-label="`正在陪看：${entry.title}`" aria-valuemin="0" :aria-valuemax="Math.ceil(progress.required / 60)"
+    :aria-label="`正在观看：${entry.title}`" aria-valuemin="0" :aria-valuemax="Math.ceil(progress.required / 60)"
     :aria-valuenow="Math.floor(watched / 60)"
   >
     <div class="feed" :style="{ '--out': out }">
-      <FolderTicket :kind="kind" :title="entry.title" :members="entry.members" :date="entry.date" />
+      <FolderTicket :type="type" :kind="kind" :title="entry.title" :members="entry.members" :date="entry.date" />
       <i class="mouth" aria-hidden="true"></i>
     </div>
     <p class="note" :style="{ '--out': out }">

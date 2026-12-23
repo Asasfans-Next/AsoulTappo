@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The calendar (日历): this month at the left, the day, the week or the save's live tickets at the right. The check-in
 // is the calendar's too: while today's waits, each visit opens on it, the calendar card at full size over the page
-// (schedule/CheckinStage.vue), and once today's card has turned the stage folds down into the small calendar. In the
-// small calendar each day checked in has its corner folded in its prize's colour, and carries a ticket for each
-// broadcast the save stayed with (one to make up for, dashed).
+// (schedule/CheckinStage.vue), and once today's card has turned the stage folds down into the small calendar. The small
+// calendar carries one kind of mark at a time: a day's show or how many broadcasts are on, or the tickets held while the folder shows. What each
+// day's check-in paid is on the check-in card alone; under the small calendar is only how many days were checked in.
 import {
   computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch, type ComponentPublicInstance,
 } from "vue";
@@ -21,7 +21,6 @@ import { calendarReactions, reactionWeek, useCalendarReactions } from "../stores
 import { checkins, loadCheckinMonth, loadCheckins, online, status } from "../stores/player";
 import type { CheckinMonth } from "../net/api";
 import { liveTitle } from "../calendar/title";
-import { prizeTone } from "./checkin";
 import { settings } from "../stores/settings";
 import { reducedMotion } from "../stores/theme";
 import Icon from "../ui/Icon.vue";
@@ -30,6 +29,9 @@ import SegTabs from "../ui/SegTabs.vue";
 import CheckinStage from "./schedule/CheckinStage.vue";
 import { CLEAR_AT, FOLD_MS, UNFOLD_MS, type FoldTarget } from "./schedule/checkinFold";
 import LiveTicketCard from "./schedule/LiveTicketCard.vue";
+import { faceIds } from "./schedule/memberLook";
+import NextUp from "./schedule/NextUp.vue";
+import WeekAgenda from "./schedule/WeekAgenda.vue";
 import TicketFolder from "./tickets/TicketFolder.vue";
 import { folderEntries, folderSummary, MAKEUP_OPENS_SEC } from "./tickets/folder";
 import {
@@ -43,7 +45,7 @@ import { ui } from "../stores/ui";
 import ScheduleDetailModal from "./schedule/ScheduleDetailModal.vue";
 import ScheduleReminderDialog from "./schedule/ScheduleReminderDialog.vue";
 import {
-  GROUP_BAR_BG,
+  GROUP_DOT_BG,
   WEEKDAY_NAMES,
   WEEKDAY_SHORT,
   buildDayAgenda,
@@ -51,16 +53,19 @@ import {
   buildWeekAgenda,
   buildWeekStrip,
   calendarRequestWindow,
+  dayRows,
   filterScheduleEvents,
   formatShortDate,
   getTicketState,
   isPreLive,
   memberColorForId,
+  memberNameForId,
   parseDateKey,
   shiftDateKey,
   shiftMonth,
   toScheduleDateKey,
   weekdayOfDateKey,
+  type CalendarDayCell,
   type ScheduleCategoryFilter,
 } from "./schedule/scheduleView";
 
@@ -116,7 +121,7 @@ const onlyFollowed = ref(false);
 const MEMBER_CHIPS: { id: FollowableMemberId; label: string; color: string }[] = FOLLOWABLE_MEMBER_IDS.map((id) => ({
   id,
   label: id === "asoul" ? "团播" : DEFAULT_CALENDAR_MEMBERS[id]!.name,
-  color: id === "asoul" ? GROUP_BAR_BG : memberColorForId(id) ?? "var(--c-400)",
+  color: id === "asoul" ? GROUP_DOT_BG : memberColorForId(id) ?? "var(--c-400)",
 }));
 
 function toggleMemberChip(id: string) {
@@ -169,31 +174,48 @@ const filteredEvents = computed(() =>
   ),
 );
 
+/** With nothing followed or starred, every broadcast is one to look forward to. */
+const followsAny = computed(() => settings.liveFollowMembers.length + settings.liveStarred.length > 0);
+const isLit = (ev: CalendarEventItem) => !followsAny.value || isEventFollowed(ev);
+
 const monthCells = computed(() =>
   buildMonthGrid(viewYear.value, viewMonth.value, filteredEvents.value, {
     zone: settings.scheduleZone,
     todayKey: todayKey.value,
     selectedDate: selectedDate.value,
     nowSec: nowSec.value,
-    isFollowed: (ev) => isEventFollowed(ev),
-    members: membersMap.value,
+    isLit,
   }),
 );
 
+/** Without the last row when the month does not reach it: the days of other months only keep their places. */
+const monthWeeks = computed(() => monthCells.value.slice(0, monthCells.value[35]!.inMonth ? 42 : monthCells.value[28]!.inMonth ? 35 : 28));
+/** The broadcast to look forward to first, or the one on now, and which of its members to show: one of those looked for. */
+const nextUp = computed(() => {
+  const [event] = filteredEvents.value
+    .filter((ev): ev is CalendarEventItem & { startAt: number } => ev.startAt != null && ev.status !== "cancelled" && isLit(ev))
+    .filter((ev) => faceIds(ev.memberIds).length && getTicketState(ev, nowSec.value, settings.scheduleZone) !== "ended")
+    .sort((a, b) => a.startAt - b.startAt);
+  if (!event) return null;
+  const ids = faceIds(event.memberIds);
+  const wanted: readonly string[] = selectedMembers.value.length ? selectedMembers.value : settings.liveFollowMembers;
+  return { event, face: ids.find((id) => wanted.includes(id)) ?? ids[0]! };
+});
+const whoNames = (cell: CalendarDayCell) => cell.who.map((id) => (id === "asoul" ? "团播" : memberNameForId(id, membersMap.value))).join("、");
+const dotOf = (id: string) => (id === "asoul" ? GROUP_DOT_BG : memberColorForId(id, membersMap.value) ?? "var(--c-400)");
 const weekCells = computed(() =>
   buildWeekStrip(selectedDate.value, filteredEvents.value, {
     zone: settings.scheduleZone,
     todayKey: todayKey.value,
     selectedDate: selectedDate.value,
     nowSec: nowSec.value,
-    isFollowed: (ev) => isEventFollowed(ev),
-    members: membersMap.value,
+    isLit,
   }),
 );
 
 const dayAgenda = computed(() => buildDayAgenda(filteredEvents.value, selectedDate.value, nowSec.value, settings.scheduleZone));
+const dayList = computed(() => dayRows(dayAgenda.value, nowSec.value, settings.scheduleZone));
 const weekAgenda = computed(() => buildWeekAgenda(filteredEvents.value, selectedDate.value, todayKey.value, settings.scheduleZone));
-const weekNonEmptyDays = computed(() => weekAgenda.value.filter((d) => d.events.length > 0));
 const weekEventTotal = computed(() => weekAgenda.value.reduce((sum, d) => sum + d.events.length, 0));
 const upcomingAfterWeek = computed(() => {
   const sunday = weekAgenda.value[6]?.date ?? selectedDate.value;
@@ -204,7 +226,7 @@ const upcomingAfterWeek = computed(() => {
 const shownEvents = computed(() => {
   if (agendaMode.value === "tickets") return [];
   if (agendaMode.value === "day") return [...dayAgenda.value.dayEvents, ...dayAgenda.value.upcomingAfter.map((i) => i.event)];
-  return [...weekNonEmptyDays.value.flatMap((d) => d.events), ...upcomingAfterWeek.value.map((i) => i.event)];
+  return upcomingAfterWeek.value.map((i) => i.event);
 });
 const reactionWeeks = computed(() => [...new Set(shownEvents.value.map(reactionWeek).filter((w): w is string => !!w))].sort());
 useCalendarReactions(() => reactionWeeks.value, () => pageActive.value);
@@ -256,6 +278,11 @@ async function maybeLoadWindow(from: string, until: string, force = false) {
   if (seq === windowReqSeq && res) extraSnapshot.value = res;
 }
 
+/** A date of the week pressed: that day's tickets. */
+function openDay(date: string) {
+  selectDay(date);
+  agendaMode.value = "day";
+}
 function selectDay(date: string) {
   selectedDate.value = date;
   if (agendaMode.value === "tickets") agendaMode.value = "day";
@@ -533,9 +560,8 @@ async function readMonth(month: string): Promise<void> {
 watch([viewKey, checkinMonth], ([month]) => void readMonth(month), { immediate: true });
 // Another save, or another day's numbering (the check-in's time zone), reads the months again.
 watch(() => status.value?.player, () => (pastMonths.value = new Map()));
-/** Each day checked in, by date: the tone of its prize. */
-const checked = computed(() => new Map(
-  [...(checkins.value?.days ?? []), ...[...pastMonths.value.values()].flatMap((m) => m.days)].map((d) => [d.day, prizeTone(d.prize)])));
+/** Days checked in in the month shown; null while its record is not in, and for a month to come. */
+const checkedDays = computed(() => recordOf(viewKey.value)?.days.length ?? null);
 /** The month the check-in card looks back over while it does; none while it is today's check-in or put away. */
 const reviewing = ref<string | null>(null);
 /** The small calendar's month pressed: today's check-in while it waits, else the card opens to look back over the month
@@ -617,10 +643,6 @@ const dayStubs = computed(() => {
     if (!by.has(date)) by.set(date, { got: 0 });
   }
   return by;
-});
-const numbers = computed(() => {
-  const earned = [...(ticketFolder.value?.tickets ?? [])].sort((a, b) => ticketDate(a).localeCompare(ticketDate(b)) || a.earnedAt - b.earnedAt);
-  return new Map(earned.map((t, i) => [t.eventId, i + 1]));
 });
 /** A broadcast missed of late, picked to be made up for. */
 const makeupFor = ref<TicketMakeupOffer | null>(null);
@@ -788,34 +810,44 @@ onBeforeUnmount(() => {
           </ol>
           <div class="month-grid" role="grid" aria-label="月历">
             <button
-              v-for="cell in monthCells"
+              v-for="cell in monthWeeks"
               :key="cell.date"
               type="button"
               class="day-cell"
               :class="{
                 out: !cell.inMonth,
+                past: cell.date < todayKey,
+                on: agendaMode === 'tickets' ? !!dayStubs.get(cell.date)?.got : !!cell.count && cell.date >= todayKey,
+                lit: cell.lit,
                 today: cell.isToday,
                 selected: cell.isSelected,
                 weekend: cell.isWeekend,
                 'has-live': cell.hasLive,
-                [`checked ${checked.get(cell.date)}`]: checked.has(cell.date),
+                festival: agendaMode !== 'tickets' && !!cell.festival,
                 due: cell.date === dueDate && !staged,
               }"
               :data-date="cell.date"
+              :title="whoNames(cell) || undefined"
               :aria-pressed="cell.isSelected"
-              :aria-label="`${cell.date === dueDate ? '签到，' : ''}${cell.month}月${cell.day}日${cell.count ? `，${cell.count} 场日程` : ''}`"
+              :aria-label="`${cell.date === dueDate ? '签到，' : ''}${cell.month}月${cell.day}日${cell.count ? `，${cell.count} 场日程` : ''}${cell.who.length ? `，${whoNames(cell)}` : ''}${cell.festival ? `，${cell.festival}` : ''}`"
               @click="pressDay(cell.date)"
             >
               <span class="day-num">{{ cell.day }}</span>
-              <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
-              <span class="dots" aria-hidden="true">
-                <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
-                <i v-if="dayStubs.get(cell.date)?.got" class="day-ticket"></i>
+              <span class="marks" aria-hidden="true">
+                <b v-if="cell.date === dueDate && !staged" class="who">签到</b>
+                <template v-else-if="agendaMode === 'tickets'"><i v-if="dayStubs.get(cell.date)?.got" class="day-ticket"></i></template>
+                <b v-else-if="cell.festival" class="day-mark">{{ cell.festival }}</b>
+                <span v-else class="dots"><i v-for="id in cell.who" :key="id" :style="{ background: dotOf(id) }"></i></span>
               </span>
             </button>
           </div>
+          <NextUp
+            v-if="nextUp" v-bind="nextUp" class="next-up" :members="membersMap" :today-key="todayKey" :now-sec="nowSec"
+            @click="selectDay(toScheduleDateKey(nextUp.event.startAt, settings.scheduleZone))"
+          />
           <!-- The check-in card opened out of the small calendar: today's while it waits, else the month's record. -->
           <div class="cal-foot">
+            <span v-if="checkedDays !== null" class="checked-days">已签<b>{{ checkedDays }}</b>天</span>
             <button type="button" class="ui-btn small" :disabled="!online" @click="openCheckinCard">
               <Icon name="expand" :size="13" />{{ checkinWaits ? "签到" : "签到卡" }}
             </button>
@@ -848,8 +880,8 @@ onBeforeUnmount(() => {
             <Icon name="star5" :size="12" />
             <span>只看关注</span>
           </button>
-          <button v-if="hasActiveFilter" type="button" class="ui-btn small ghost clear-filter" @click="clearFilters">
-            重置
+          <button v-if="hasActiveFilter" type="button" class="ui-btn small ghost clear-filter" aria-label="重置" title="重置" @click="clearFilters">
+            <Icon name="close" :size="13" />
           </button>
         </div>
       </section>
@@ -877,19 +909,23 @@ onBeforeUnmount(() => {
             type="button"
             class="week-cell"
             :class="{
+              past: cell.date < todayKey,
+              lit: cell.lit,
               today: cell.isToday,
               selected: cell.isSelected,
               weekend: cell.isWeekend,
               'has-live': cell.hasLive,
+              festival: agendaMode !== 'tickets' && !!cell.festival,
             }"
             :aria-pressed="cell.isSelected"
             @click="selectDay(cell.date)"
           >
             <span class="week-wd">{{ cell.weekdayShort }}</span>
             <span class="week-num">{{ cell.day }}</span>
-            <i v-if="cell.hasFollowedActive" class="follow-pip" aria-hidden="true"></i>
-            <span class="dots" aria-hidden="true">
-              <i v-for="(dot, di) in cell.dots" :key="di" :style="{ background: dot }"></i>
+            <span class="marks" aria-hidden="true">
+              <template v-if="agendaMode === 'tickets'"><i v-if="dayStubs.get(cell.date)?.got" class="day-ticket"></i></template>
+              <b v-else-if="cell.festival" class="day-mark">{{ cell.festival }}</b>
+                <span v-else class="dots"><i v-for="id in cell.who" :key="id" :style="{ background: dotOf(id) }"></i></span>
             </span>
           </button>
         </div>
@@ -1005,97 +1041,46 @@ onBeforeUnmount(() => {
 
             <!-- Single-day mode -->
             <template v-else-if="agendaMode === 'day'">
-              <div v-if="dayAgenda.dayEvents.length" class="ticket-list">
-                <LiveTicketCard
-                  v-for="ev in dayAgenda.dayEvents"
-                  :key="ev.id"
-                  :event="ev"
-                  :members="membersMap"
-                  :reactions="calendarReactions.get(ev.id)"
-                  :now-sec="nowSec"
-                  :page-active="pageActive"
-                  :stub="stubOf.get(ev.id)"
-                  :stub-no="numbers.get(ev.id)"
-                  :offer="offerOf.get(ev.id)"
-                  :progress="ticketProgress.get(ev.id)"
-                  :ticket-key="ticketKey"
-                  @find="seekTicket"
-                  @tear="onStubTear"
-                  @landed="onStubLanded"
-                  @select="openDetail"
-                  @link-error="onLinkError"
-                  @manage-follow="reminderOpen = true"
-                />
-              </div>
-              <div v-else class="empty-well">
+              <div v-if="!dayAgenda.dayEvents.length" class="empty-well">
                 <span>{{ hasActiveFilter ? "当前筛选下当天无排播" : "当天暂无排播" }}</span>
                 <button v-if="hasActiveFilter" type="button" class="ui-btn small" @click="clearFilters">查看全部</button>
               </div>
-
-              <section v-if="dayAgenda.upcomingAfter.length" class="after-section">
-                <h4 class="ui-label">
-                  <span>之后</span>
-                  <small>{{ dayAgenda.upcomingAfter.length }}</small>
-                </h4>
-                <div class="ticket-list">
+              <!-- One list, so that a card keeps itself (and the stub it is tearing off) as its broadcast ends. -->
+              <div v-if="dayList.length" class="ticket-list">
+                <template v-for="row in dayList" :key="row.key">
+                  <h4 v-if="'head' in row" class="ui-label">
+                    <span>{{ row.head }}</span>
+                    <small>{{ row.count }}</small>
+                  </h4>
                   <LiveTicketCard
-                    v-for="item in dayAgenda.upcomingAfter"
-                    :key="item.event.id"
-                    :event="item.event"
+                    v-else
+                    :event="row.event"
                     :members="membersMap"
-                    :reactions="calendarReactions.get(item.event.id)"
+                    :reactions="calendarReactions.get(row.event.id)"
                     :now-sec="nowSec"
                     :page-active="pageActive"
-                    show-date
+                    :show-date="row.after"
+                    :stub="stubOf.get(row.event.id)"
+                    :offer="offerOf.get(row.event.id)"
+                    :progress="ticketProgress.get(row.event.id)"
+                    :ticket-key="ticketKey"
+                    @find="seekTicket"
+                    @tear="onStubTear"
+                    @landed="onStubLanded"
                     @select="openDetail"
                     @link-error="onLinkError"
                     @manage-follow="reminderOpen = true"
                   />
-                </div>
-              </section>
+                </template>
+              </div>
             </template>
 
             <!-- Week agenda mode -->
             <template v-else>
-              <template v-if="weekNonEmptyDays.length">
-                <section v-for="day in weekNonEmptyDays" :key="day.date" class="week-group">
-                  <header class="week-day-head">
-                    <button
-                      type="button"
-                      class="week-day-btn"
-                      :class="{ today: day.isToday, selected: day.isSelected }"
-                      @click="selectDay(day.date); agendaMode = 'day'"
-                    >
-                      <b>{{ day.shortDate }}</b>
-                      <span>{{ day.weekdayName }}</span>
-                      <em v-if="day.isToday" class="ui-tag today-tag">今天</em>
-                    </button>
-                    <small class="week-day-count">{{ day.events.length }} 场</small>
-                  </header>
-                  <div class="ticket-list">
-                    <LiveTicketCard
-                      v-for="ev in day.events"
-                      :key="`${day.date}-${ev.id}`"
-                      :event="ev"
-                      :members="membersMap"
-                      :reactions="calendarReactions.get(ev.id)"
-                      :now-sec="nowSec"
-                      :page-active="pageActive"
-                      :stub="stubOf.get(ev.id)"
-                      :stub-no="numbers.get(ev.id)"
-                      :offer="offerOf.get(ev.id)"
-                      :progress="ticketProgress.get(ev.id)"
-                      :ticket-key="ticketKey"
-                      @find="seekTicket"
-                      @tear="onStubTear"
-                      @landed="onStubLanded"
-                      @select="openDetail"
-                      @link-error="onLinkError"
-                      @manage-follow="reminderOpen = true"
-                    />
-                  </div>
-                </section>
-              </template>
+              <WeekAgenda
+                v-if="weekEventTotal" :days="weekAgenda" :today-key="todayKey" :members="membersMap" :now-sec="nowSec"
+                @select="openDetail" @day="openDay"
+              />
               <template v-else>
                 <div class="empty-well">
                   <span>{{ hasActiveFilter ? "当前筛选下本周无排播" : "本周暂无排播" }}</span>
@@ -1331,10 +1316,30 @@ onBeforeUnmount(() => {
 .cal-sheet {
   padding: 10px 10px 12px;
 }
+.next-up {
+  margin-top: 10px;
+}
 .cal-foot {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   margin-top: 8px;
+}
+.cal-foot > .ui-btn {
+  margin-left: auto;
+}
+/* As the check-in card counts them. */
+.checked-days {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding-left: 4px;
+  font: 800 var(--fs-label)/1 var(--font);
+  color: var(--ink);
+}
+.checked-days b {
+  font: 800 var(--fs-section)/1 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  color: var(--coral-ink);
 }
 .weekdays {
   display: grid;
@@ -1355,12 +1360,17 @@ onBeforeUnmount(() => {
 .month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* As tall for every month: the rows share it, up to the height of a card. */
+  grid-auto-rows: minmax(0, 54px);
+  align-content: space-between;
   gap: 3px;
+  height: 240px;
 }
+/* A day with something still to come is a tile, its number dark. The days gone by have none, and are faint. */
 .day-cell {
   position: relative;
-  height: 44px;
-  padding: 3px 2px 4px;
+  min-height: 0;
+  padding: 0;
   box-sizing: border-box;
   border: 0;
   border-radius: var(--radius-key-s);
@@ -1368,107 +1378,111 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* The day's marks in one row of their own right under the number, the same on every day. */
-  justify-content: flex-start;
-  gap: 7px;
-  color: var(--ink);
+  justify-content: center;
+  gap: 5px;
+  color: var(--ink-2);
   cursor: pointer;
-  transition: background var(--dur-fast), transform var(--dur-fast);
+  transition: transform var(--dur-fast), background var(--dur-fast);
 }
-.day-cell:hover:not(.selected, .due) {
+.day-cell.on {
   background: var(--c-100);
   --paper: 1;
+}
+.day-cell.past:not(.on, .selected) .day-num {
+  opacity: 0.62;
+}
+.day-cell.lit {
+  color: var(--ink);
 }
 .day-cell.out {
-  opacity: 0.4;
+  visibility: hidden;
 }
-.day-cell.weekend:not(.selected) .day-num {
+.day-num {
+  font: 800 var(--fs-number)/1 var(--font-latin);
+  font-variant-numeric: tabular-nums;
+}
+.day-cell:hover:not(.selected, .due, .festival) {
+  background: var(--c-200);
+}
+.day-cell.today:not(.selected, .due) {
+  background: var(--c-200);
   color: var(--coral-ink);
 }
-.day-cell.today:not(.selected) {
-  background: var(--c-100);
-  --paper: 1;
-}
-.day-cell.today:not(.selected) .day-num {
-  color: var(--coral-ink);
-}
-.day-cell.selected {
+.day-cell.selected:not(.due) {
   background: var(--pick);
   --paper: 0;
   box-shadow: 0 2px 0 var(--pick-lip);
   color: var(--pick-ink);
-  opacity: 1;
 }
-.day-num {
-  font: 800 var(--fs-strong)/1 var(--font-latin);
-  font-variant-numeric: tabular-nums;
-}
-.follow-pip {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--c-700);
-  --paper: 0;
-  color: var(--ground-ink, currentColor);
-}
-.day-cell.selected .follow-pip,
-.week-cell.selected .follow-pip {
-  background: #fff;
-  --paper: 0;
-  color: var(--ground-ink, currentColor);
-}
-.dots {
-  display: inline-flex;
+/* Under the number: who is on, or what the day celebrates. */
+.marks {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  height: 6px;
+  min-height: 11px;
+}
+.day-mark {
+  font: 800 11px/1 var(--font);
+  color: var(--coral-ink);
+  white-space: nowrap;
+}
+.week-cell.selected .day-mark {
+  color: inherit;
+}
+.who {
+  font: 700 11px/1 var(--font);
+  white-space: nowrap;
+}
+/* A dot in the colour of each member on, in the order and the colours of the filters below: in one row up to four, five in
+ * two. */
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px 2px;
+  width: 26px;
+}
+.dots:has(> :nth-child(5)) {
+  width: 19px;
 }
 .dots > i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
 }
-.day-cell.selected .dots > i,
-.week-cell.selected .dots > i {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
+.past:not(.selected) .dots {
+  opacity: 0.5;
 }
-/* A day checked in: its corner folded over in the tone of its prize's tag (coral, wine, gold), the two biggest washing
- * the square too. The fold casts a little shade over the square along its crease, so it reads as folded paper; on the
- * day picked, coral itself, the coral fold is a step deeper rather than turned white. */
-.day-cell.checked::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 11px;
-  height: 11px;
-  border-radius: var(--radius-key-s) 0 0 0;
-  background: linear-gradient(135deg, var(--fold, var(--c-500)) 50%, transparent 50%);
+.selected .dots > i {
+  box-shadow: 0 0 0 1px #fff;
+}
+.week-cell .dots {
+  flex-wrap: nowrap;
+  gap: 3px;
+  width: auto;
+}
+/* Room for two rows on every day, so that the numbers of a week stand level. */
+.day-cell .marks {
+  align-items: flex-start;
+  height: 13px;
+}
+.week-cell .marks {
+  gap: 3px;
+}
+.day-cell.selected .day-mark {
+  color: inherit;
+}
+/* A show that celebrates something (六周年, 生日会): in the show's red and gold. */
+.day-cell.festival:not(.selected, .due),
+.week-cell.festival:not(.selected) {
+
+  background: #7E1F2C;
   --paper: 0;
-  filter: drop-shadow(0.6px 0.6px 0.7px rgba(var(--shadow-rgb), 0.38));
+  color: #FFE3A6;
 }
-.day-cell.checked.tone-epic:not(.selected) {
-  --fold: var(--c-800);
-  background: var(--c-100);
-  --paper: 1;
-}
-.day-cell.checked.tone-legendary:not(.selected) {
-  --fold: var(--gold);
-  background: color-mix(in srgb, var(--gold-soft) 55%, transparent);
-  --paper: 1;
-}
-.day-cell.selected.checked::before {
-  --fold: var(--c-600);
-}
-.day-cell.selected.checked.tone-epic::before {
-  --fold: var(--c-800);
-}
-.day-cell.selected.checked.tone-legendary::before {
-  --fold: var(--gold);
+.day-cell.festival:not(.selected) .day-mark,
+.week-cell.festival:not(.selected) :is(.day-mark, .week-num, .week-wd) {
+  color: inherit;
 }
 /*
  * The day whose check-in waits, while the stage is not up (the page opened for the tickets, or the day turned while it
@@ -1484,7 +1498,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 var(--lip) 0 var(--c-600), 0 0 0 0 rgba(var(--c-500-rgb), 0);
   animation: due-breathe 2.8s var(--ease-in-out) infinite;
 }
-/* Its inner rule (a day still waiting is never checked in, so the fold's corner is free). */
+/* Its inner rule. */
 .day-cell.due::before {
   content: "";
   position: absolute;
@@ -1493,7 +1507,7 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
   pointer-events: none;
 }
-.day-cell.due .day-num {
+.day-cell.due :is(.day-num, .who) {
   color: #fff;
 }
 .day-cell.due::after {
@@ -1522,35 +1536,28 @@ onBeforeUnmount(() => {
   0%, 55% { background-position: 160% 0; }
   100% { background-position: -60% 0; }
 }
-/* A day with a ticket held: a coral ticket in little, notched at both ends, after the day's dots in their row. How many
- * and which are in the folder; days with one to make up for are not marked. */
-.dots > .day-ticket {
-  width: 9px;
-  height: 6px;
-  margin-left: 2px;
+/* While the folder shows, a day with a ticket held: a coral ticket in little, notched at both ends, where the day's
+ * mark was. How many and which are in the folder; days with one to make up for are not marked. */
+.marks > .day-ticket {
+  width: 15px;
+  height: 9px;
+  align-self: center;
   border-radius: 1px;
   background: var(--c-500);
   --paper: 0;
-  -webkit-mask: radial-gradient(circle 1.6px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.6px at 100% 50%, transparent 95%, #000);
+  -webkit-mask: radial-gradient(circle 2.2px at 0 50%, transparent 95%, #000), radial-gradient(circle 2.2px at 100% 50%, transparent 95%, #000);
   -webkit-mask-composite: source-in;
-  mask: radial-gradient(circle 1.6px at 0 50%, transparent 95%, #000), radial-gradient(circle 1.6px at 100% 50%, transparent 95%, #000);
+  mask: radial-gradient(circle 2.2px at 0 50%, transparent 95%, #000), radial-gradient(circle 2.2px at 100% 50%, transparent 95%, #000);
   mask-composite: intersect;
 }
 .calm .day-cell.due,
 .calm .day-cell.due::after {
   animation: none;
 }
-.day-cell.selected .dots > .day-ticket {
+:is(.day-cell, .week-cell).selected .marks > .day-ticket {
   background: #fff;
   box-shadow: none;
 }
-/* The dark looks: the folded corners, whose shade the night swallows, are a little smaller. */
-:root[data-theme="aulos"] .day-cell.checked::before {
-  width: 9px;
-  height: 9px;
-  filter: none;
-}
-
 /*
  * ---- Under the check-in stage (schedule/CheckinStage.vue) the page stays laid out but unseen, for the stage to fold
  * into. Opening the stage out of the small calendar fades the page under it; folding it brings the page back: the small
@@ -1630,7 +1637,18 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 .chips .ui-chip > i {
-  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+/* Four to a row, beside a scrollbar too. */
+.filter-card .ui-chip {
+  padding: 0 7px;
+}
+.filter-card .clear-filter {
+  width: 28px;
+  min-width: 0;
+  padding: 0;
 }
 .follow-chip.on :deep(path) {
   fill: currentColor;
@@ -1815,6 +1833,12 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 10px;
 }
+.ticket-list > .ui-label {
+  margin: 6px 0 -2px;
+}
+.ticket-list > .ui-label:first-child {
+  margin-top: 0;
+}
 
 .empty-well {
   display: flex;
@@ -1830,8 +1854,7 @@ onBeforeUnmount(() => {
   font: 700 var(--fs-body)/1.3 var(--font);
 }
 
-.after-section,
-.week-group {
+.after-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1839,44 +1862,6 @@ onBeforeUnmount(() => {
 .after-section .ui-label {
   margin-bottom: 0;
 }
-.week-day-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.week-day-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 8px 3px 4px;
-  border: 0;
-  border-radius: var(--radius-key-s);
-  background: transparent;
-  color: var(--ink);
-  font: 700 var(--fs-body)/1.2 var(--font);
-  cursor: pointer;
-  transition: background var(--dur-fast);
-}
-.week-day-btn:hover {
-  background: var(--c-100);
-  --paper: 1;
-}
-.week-day-btn b {
-  font: 800 var(--fs-strong)/1.1 var(--font);
-}
-.week-day-btn span {
-  color: var(--ink-2);
-}
-.week-day-btn.today b,
-.week-day-btn.selected b {
-  color: var(--coral-ink);
-}
-.week-day-count {
-  font: 800 var(--fs-label)/1 var(--font-latin);
-  color: var(--ink-3);
-}
-
 .spin {
   animation: spin 900ms linear infinite;
 }
@@ -1887,12 +1872,12 @@ onBeforeUnmount(() => {
 }
 .calm .cal-key,
 .calm .day-cell,
-.calm .week-day-btn {
+.calm .week-cell {
   transition: none;
 }
 
-/* ---- Narrow layout (<= 760px): compact week strip single-column */
-@container panel (max-width: 760px) {
+/* ---- Narrow layout (<= 880px): compact week strip single-column */
+@container panel (max-width: 880px) {
   .schedule-page {
     flex-direction: column;
     gap: 10px;
@@ -1940,16 +1925,22 @@ onBeforeUnmount(() => {
   }
   .week-cell {
     position: relative;
-    padding: 5px 2px 6px;
+    height: 56px;
+    box-sizing: border-box;
+    padding: 6px 2px 2px;
     border: 0;
     border-radius: var(--radius-key-s);
     background: transparent;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
-    color: var(--ink);
+    gap: 3px;
+    color: var(--ink-3);
     cursor: pointer;
+  }
+  .week-cell.lit,
+  .week-cell.selected {
+    color: var(--ink);
   }
   .week-cell:hover:not(.selected) {
     background: var(--c-100);
@@ -1968,7 +1959,7 @@ onBeforeUnmount(() => {
     font: 800 10px/1 var(--font);
     color: var(--ink-3);
   }
-  .week-cell.weekend:not(.selected) .week-wd,
+  .week-cell.weekend:not(.selected, .festival) .week-wd,
   .week-cell.today:not(.selected) .week-num {
     color: var(--coral-ink);
   }
@@ -1993,15 +1984,18 @@ onBeforeUnmount(() => {
     font-size: var(--fs-number);
   }
 }
+:root[data-theme="aulos"] .day-cell.on:not(.today, .selected, .festival, .due) {
+  background: color-mix(in srgb, #fff 13%, var(--surface));
+}
 :root[data-theme="circus"] .cal-key {
   --key-lip: var(--c-900);
 }
-:root[data-theme="circus"] .day-cell.today:not(.selected),
+:root[data-theme="circus"] .day-cell.today:not(.selected, .due),
 :root[data-theme="circus"] .week-cell.today:not(.selected) {
   background: var(--c-100);
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
 }
-:root[data-theme="circus"] .day-cell.selected,
+:root[data-theme="circus"] .day-cell.selected:not(.due),
 :root[data-theme="circus"] .week-cell.selected {
   background: var(--velvet);
   box-shadow: 0 2px 0 var(--c-900), inset 0 1px 0 var(--rose-gold-edge);
@@ -2010,16 +2004,8 @@ onBeforeUnmount(() => {
 :root[data-theme="circus"] .week-cell.selected .week-wd {
   color: var(--rose-gold-ink);
 }
-:root[data-theme="circus"] .day-cell.selected .follow-pip,
-:root[data-theme="circus"] .week-cell.selected .follow-pip,
-:root[data-theme="circus"] .day-cell.selected .dots > .day-ticket {
+:root[data-theme="circus"] :is(.day-cell, .week-cell).selected .marks > .day-ticket {
   background: var(--rose-gold-ink);
-}
-:root[data-theme="circus"] .day-cell.checked::before {
-  --fold: var(--c-700);
-}
-:root[data-theme="circus"] .day-cell.selected.checked::before {
-  --fold: var(--rose-gold-edge);
 }
 :root[data-theme="circus"] .day-cell.due {
   background: var(--velvet-band);
@@ -2029,13 +2015,13 @@ onBeforeUnmount(() => {
 :root[data-theme="circus"] .day-cell.due::before {
   box-shadow: inset 0 0 0 1px var(--rose-gold-edge);
 }
-:root[data-theme="circus"] .day-cell.due .day-num {
+:root[data-theme="circus"] .day-cell.due :is(.day-num, .who) {
   color: var(--rose-gold-ink);
 }
 :root[data-theme="circus"] .day-cell.due:hover {
   background: linear-gradient(180deg, var(--c-700), var(--velvet));
 }
-:root[data-theme="circus"] .dots > .day-ticket {
+:root[data-theme="circus"] .marks > .day-ticket {
   background: var(--c-700);
 }
 :root[data-theme="circus"] .today-tag {

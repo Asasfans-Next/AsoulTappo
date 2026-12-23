@@ -8,6 +8,7 @@ import {
 import { isAllowedLiveUrl, primaryLiveUrl } from "../../calendar/links";
 import { formatDateKey, formatScheduleTime, hasBeijingOffset, toScheduleDateKey, type ScheduleZone } from "../../calendar/time";
 import { MEMBER_COLORS, MEMBER_NAMES } from "../../characterMeta";
+import { FACE_ORDER, festivalOf } from "./memberLook";
 
 export { formatDateKey, formatScheduleTime, toScheduleDateKey, type ScheduleZone } from "../../calendar/time";
 
@@ -61,10 +62,13 @@ export interface CalendarDayCell {
   isWeekend: boolean;
   /** Non-cancelled events falling on this calendar date. */
   count: number;
-  /** Up to 3 distinct CSS backgrounds for member color dots on this day. */
-  dots: string[];
-  /** Whether this day contains any non-ended, non-cancelled followed/starred event. */
-  hasFollowedActive: boolean;
+  /** What the day celebrates (周年, 生日, 演唱), in the two characters there is room for. Nothing else has a word: a
+   *  programme or a group stream is a broadcast like the others. */
+  festival: string | null;
+  /** The members on that day, in the order they are listed everywhere; "asoul", last, for a group stream. */
+  who: string[];
+  /** One to look forward to (`CalendarViewOptions.isLit`) is still to come or on. */
+  lit: boolean;
   /** Whether this day contains any event currently in the "live" state. */
   hasLive: boolean;
 }
@@ -79,6 +83,11 @@ export interface DayAgendaResult {
   dayEvents: CalendarEventItem[];
   upcomingAfter: UpcomingScheduleItem[];
 }
+
+/** A row of the day's list: a heading, or a ticket, `after` for one of a later day. */
+export type DayRow =
+  | { key: string; head: string; count: number }
+  | { key: string; event: CalendarEventItem; after: boolean };
 
 export interface WeekAgendaDay {
   date: string;
@@ -96,8 +105,8 @@ export interface CalendarViewOptions {
   todayKey: string;
   selectedDate: string;
   nowSec: number;
-  isFollowed: (event: CalendarEventItem) => boolean;
-  members?: Readonly<Record<string, CalendarMember>>;
+  /** The broadcasts to look forward to: the followed and starred ones, or every one when nothing is followed. */
+  isLit: (event: CalendarEventItem) => boolean;
 }
 
 function buildVerticalStripe(colors: readonly string[]): string {
@@ -330,16 +339,6 @@ export function formatTicketStatus(
   return "待开始";
 }
 
-/** Formats the secondary end-time text on a timed ticket stub (e.g. "22:00", or "24:00" for exact same-day midnight). */
-export function formatStubEndTime(event: Pick<CalendarEventItem, "startAt" | "endAt">, zone: ScheduleZone): string {
-  if (event.startAt == null || event.endAt == null || event.endAt <= event.startAt) return "";
-  const startKey = toScheduleDateKey(event.startAt, zone);
-  const endLastKey = toScheduleDateKey(event.endAt - 1, zone);
-  const endClock = formatScheduleTime(event.endAt, zone);
-  if (startKey === endLastKey && endClock === "00:00") return "24:00";
-  return endClock;
-}
-
 /** Formats the schedule time range for the detail modal and copied summary. */
 export function formatEventTimeRange(
   event: Pick<CalendarEventItem, "allDay" | "startAt" | "endAt" | "startDate" | "endDate">,
@@ -437,15 +436,6 @@ export function resolveMemberStripe(
   return buildVerticalStripe(colors);
 }
 
-/** Resolves a single CSS background for a calendar day dot representing a member id. */
-function dotColorForMember(
-  memberId: string,
-  members: Readonly<Record<string, CalendarMember>>,
-): string {
-  if (memberId === "asoul") return GROUP_DOT_BG;
-  return memberColorForId(memberId, members) ?? "var(--c-400)";
-}
-
 /** Stable chronological comparator for events within a day or agenda. */
 export function compareEvents(a: CalendarEventItem, b: CalendarEventItem, zone: ScheduleZone): number {
   if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
@@ -511,34 +501,12 @@ function buildCalendarDayCell(
   opts: CalendarViewOptions,
 ): CalendarDayCell {
   const parsed = parseDateKey(date)!;
-  const members = opts.members ?? DEFAULT_CALENDAR_MEMBERS;
   const dayEvents = byDate.get(date) ?? [];
   const active = dayEvents.filter((ev) => ev.status !== "cancelled");
 
-  const dots: string[] = [];
-  let hasFollowedActive = false;
-  let hasLive = false;
-
-  for (const ev of active) {
-    const state = getTicketState(ev, opts.nowSec, opts.zone);
-    if (state === "live") hasLive = true;
-    if (state !== "ended" && opts.isFollowed(ev)) hasFollowedActive = true;
-
-    if (dots.length < 3) {
-      if (isGroupStream(ev.memberIds)) {
-        if (!dots.includes(GROUP_DOT_BG)) dots.push(GROUP_DOT_BG);
-      } else if (ev.memberIds.length > 0) {
-        for (const mid of ev.memberIds) {
-          if (dots.length >= 3) break;
-          const color = dotColorForMember(mid, members);
-          if (!dots.includes(color)) dots.push(color);
-        }
-      } else {
-        const fallback = "var(--c-400)";
-        if (!dots.includes(fallback)) dots.push(fallback);
-      }
-    }
-  }
+  const lit = active.some((ev) => opts.isLit(ev) && getTicketState(ev, opts.nowSec, opts.zone) !== "ended");
+  const hasLive = active.some((ev) => getTicketState(ev, opts.nowSec, opts.zone) === "live");
+  const on = [...new Set(active.flatMap((ev) => (isGroupStream(ev.memberIds) ? ["asoul"] : shownMemberIds(ev.memberIds))))];
 
   return {
     date,
@@ -552,8 +520,9 @@ function buildCalendarDayCell(
     isSelected: date === opts.selectedDate,
     isWeekend: weekday >= 5,
     count: active.length,
-    dots,
-    hasFollowedActive,
+    festival: active.map(festivalOf).find(Boolean)?.replace(/^.+(?=周年)/, "").slice(0, 2) ?? null,
+    who: [...FACE_ORDER.filter((id) => on.includes(id)), ...on.filter((id) => !(FACE_ORDER as readonly string[]).includes(id))],
+    lit,
     hasLive,
   };
 }
@@ -598,6 +567,24 @@ export function buildWeekStrip(
     cells.push(buildCalendarDayCell(date, parsed.year, parsed.month, i, byDate, opts));
   }
   return cells;
+}
+
+/**
+ * The day's list, what is still ahead first: the day's broadcast on now and those to come, the nearest of the days
+ * after, and at the foot the day's broadcasts that are over.
+ */
+export function dayRows(agenda: DayAgendaResult, nowSec: number, zone: ScheduleZone): DayRow[] {
+  const ticket = (event: CalendarEventItem, after = false): DayRow => ({ key: event.id, event, after });
+  const state = (ev: CalendarEventItem) => getTicketState(ev, nowSec, zone);
+  const on = (ev: CalendarEventItem) => state(ev) === "live" && !isPreLive(ev, nowSec, zone);
+  const ahead = agenda.dayEvents.filter((ev) => state(ev) !== "ended");
+  const over = agenda.dayEvents.filter((ev) => state(ev) === "ended");
+  const later = agenda.upcomingAfter;
+  const rows = [...ahead.filter(on), ...ahead.filter((ev) => !on(ev))].map((ev) => ticket(ev));
+  if (later.length) rows.push({ key: "after", head: "之后", count: later.length }, ...later.map((item) => ticket(item.event, true)));
+  // With nothing above them they are the whole list, which the page's heading names.
+  if (rows.length && over.length) rows.push({ key: "over", head: "已播完", count: over.length });
+  return [...rows, ...over.map((ev) => ticket(ev))];
 }
 
 /**
