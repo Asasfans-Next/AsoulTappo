@@ -13,6 +13,11 @@ export const MIN_PAD = 7;
 /** Room kept for the browser's rounding of the widths. */
 const SPARE = 0.5;
 
+/** The width that keys whose names are `names` wide take as they are, in whole CSS pixels. */
+export function poolKeysWidth(names: readonly number[]): number {
+  return Math.ceil(names.reduce((sum, w) => sum + w + 2 * KEY_PAD, 0) + (names.length - 1) * KEY_GAP);
+}
+
 /**
  * The side padding that keeps keys whose names are `names` wide to one row `room` wide, in CSS pixels on a quarter
  * pixel: null while they fit as they are, or when even MIN_PAD would not do and they wrap.

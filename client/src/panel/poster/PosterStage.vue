@@ -138,6 +138,7 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
   display: flex;
   align-items: flex-start;
   gap: 14px;
+  min-width: 0;
   margin-left: 6px;
 }
 .staged .total {
