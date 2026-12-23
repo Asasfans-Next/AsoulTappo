@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from "vue";
 import { fetchSongFacets, fetchSongs } from "../fm/api";
-import type { SongsFacetsResponse, SongsSearchResponse } from "../fm/asfm";
+import type { SongsFacetsResponse, SongsQueryParams, SongsSearchResponse } from "../fm/asfm";
 import { groupByDay, groupBySession, sessionHeadMembers } from "../fm/catalog-groups";
 import { parseSessionTitle } from "../fm/session-title";
 import { songsFacetsKey, toSongsFacetsQueryParams, toSongsQueryParams, type SongsFilterState, type SongsSort } from "../fm/songs-state";
@@ -39,7 +39,8 @@ export function catalogDays(page: SongsSearchResponse, sort: SongsSort, currentY
     .map(({ key, day, items }) => ({ key, label: catalogDayLabel(day, currentYear), items }));
 }
 
-export function useCatalog(filters: Ref<SongsFilterState>) {
+/** The songs `params` finds, read a page at a time and from the start when it changes. */
+export function useSongPages(params: () => SongsQueryParams) {
   const page = shallowRef<SongsSearchResponse>();
   const phase = ref<"loading" | "failed" | "ready" | "more" | "moreFailed">("loading");
   let request: AbortController | undefined;
@@ -52,8 +53,7 @@ export function useCatalog(filters: Ref<SongsFilterState>) {
     phase.value = previous ? "more" : "loading";
     if (!previous) page.value = undefined;
     try {
-      const params = toSongsQueryParams(filters.value, { cursor: previous?.nextCursor });
-      const result = await fetchSongs(params, { signal: controller.signal });
+      const result = await fetchSongs({ ...params(), cursor: previous?.nextCursor }, { signal: controller.signal });
       if (controller.signal.aborted) return;
       page.value = previous ? appendPage(previous, result) : result;
       phase.value = "ready";
@@ -67,7 +67,13 @@ export function useCatalog(filters: Ref<SongsFilterState>) {
     if (!page.value?.nextCursor || phase.value === "more") return;
     return load(page.value);
   }
-  watch(() => JSON.stringify(toSongsQueryParams(filters.value)), reload, { immediate: true });
+  watch(() => JSON.stringify(params()), reload, { immediate: true });
+
+  return { page, phase, reload, loadMore };
+}
+
+export function useCatalog(filters: Ref<SongsFilterState>) {
+  const pages = useSongPages(() => toSongsQueryParams(filters.value));
 
   // Counts do not depend on the sort or cursor. Missing counts leave every filter selectable.
   const stored = shallowRef<{ key: string; facets: SongsFacetsResponse }>();
@@ -85,5 +91,5 @@ export function useCatalog(filters: Ref<SongsFilterState>) {
     }
   }, { immediate: true });
 
-  return { page, phase, facets, reload, loadMore };
+  return { ...pages, facets };
 }

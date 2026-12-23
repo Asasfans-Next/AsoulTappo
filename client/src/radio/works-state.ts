@@ -1,5 +1,5 @@
 import { VERSION_TYPES, type PerformanceDTO, type SongSort, type VersionType, type WorkDetailDTO } from "../fm/asfm";
-import { VERSION_TYPE_LABELS } from "./trackText";
+import { isRelease, VERSION_TYPE_LABELS } from "./trackText";
 
 export const VERSION_SORT_OPTIONS = [
   { id: "newest", label: "最近在前" },
@@ -35,6 +35,7 @@ export function workVersions(tracks: readonly PerformanceDTO[], type: VersionTyp
 export function workFacts(work: WorkDetailDTO): string[] {
   const facts = [];
   if (work.chineseTitle && work.chineseTitle !== work.canonicalTitle) facts.push(work.chineseTitle);
+  if (!work.members.length && work.performances.some(isRelease)) facts.push("A-SOUL");
   facts.push(`原唱 ${work.originalArtist || "未登记"}`);
   if (work.adaptedFromArtist) facts.push(`改编自 ${work.adaptedFromArtist}`);
   if (work.language !== "未知") facts.push(work.language);

@@ -9,7 +9,9 @@ const query = defineModel<string>({ required: true });
 
 <template>
   <header class="browse-head">
-    <h2 class="ui-label">{{ title }}<small v-if="count != null">{{ count.toLocaleString("zh-CN") }} {{ unit }}</small></h2>
+    <slot name="title">
+      <h2 class="ui-label">{{ title }}<small v-if="count != null">{{ count.toLocaleString("zh-CN") }} {{ unit }}</small></h2>
+    </slot>
     <slot name="action" />
     <form role="search" @submit.prevent="$emit('search')">
       <Icon name="search" :size="16" />

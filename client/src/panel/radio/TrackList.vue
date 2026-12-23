@@ -14,7 +14,7 @@ import { openRadioDetail } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { together } from "../../radio/together";
 import { openTrackVideo } from "../../radio/video";
-import { formatClock, isLiveTrack, sessionLabel, trackWebUrl, VERSION_TAGS, type TrackListItem } from "../../radio/trackText";
+import { formatClock, isLiveTrack, isRelease, sessionLabel, trackWebUrl, VERSION_TAGS, type TrackListItem } from "../../radio/trackText";
 import Icon from "../../ui/Icon.vue";
 import Cover from "./Cover.vue";
 import PlayingBars from "./PlayingBars.vue";
@@ -65,6 +65,7 @@ function secondLine(item: TrackListItem): string {
   const parts = [];
   if (item.originalArtist) parts.push(`原唱 ${item.originalArtist}`);
   if (item.replayTitle) parts.push(sessionLabel(item.replayTitle));
+  if (!props.showDate && isRelease(item)) parts.push(`发行于 ${item.date}`);
   return parts.join(" / ");
 }
 

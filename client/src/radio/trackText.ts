@@ -26,6 +26,9 @@ export function isLiveTrack(item: TrackListItem): item is PerformanceDTO {
   return !("reasonCode" in item);
 }
 
+/** Released on QQ 音乐: its date is when it came out. */
+export const isRelease = (item: PerformanceDTO) => item.sources.includes("qq_music");
+
 /** A session title without the prefix and the date suffix the uploads carry; the date is shown on its own. */
 export function sessionLabel(title: string): string {
   return title

@@ -14,6 +14,7 @@ import { openFeedback } from "../../radio/feedback";
 import { openRadioDetail, radioLayers } from "../../radio/nav";
 import { fm } from "../../radio/remote";
 import { myTurn, together } from "../../radio/together";
+import { isRelease } from "../../radio/trackText";
 import { youId } from "../../stores/room";
 import { settings } from "../../stores/settings";
 import Icon from "../../ui/Icon.vue";
@@ -108,7 +109,7 @@ const favorite = computed(() => !!track.value && isFavorite(track.value.id));
           <button v-if="track.sessionId && track.date" type="button" class="date" @click="openRadioDetail('session', track.sessionId)">
             {{ track.date }}
           </button>
-          <span v-else-if="track.date" class="date">{{ track.date }}</span>
+          <span v-else-if="track.date" class="date">{{ isRelease(track) ? `发行于 ${track.date}` : track.date }}</span>
         </div>
       </div>
     </div>

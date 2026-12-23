@@ -27,6 +27,7 @@ it("formats the artist, translation, date range and aliases", () => {
   const work = {
     canonicalTitle: "Moon", chineseTitle: "月亮", originalArtist: "甲", adaptedFromArtist: "乙",
     language: "英语", performanceCount: 4, firstDate: a.date, lastDate: c.date, aliases: ["月", "Luna"],
+    members: ["乃琳"], performances: versions,
   } as WorkDetailDTO;
   expect(workFacts(work)).toEqual([
     "月亮", "原唱 甲", "改编自 乙", "英语", "4 个版本", "2025-01-02 至 2026-01-01", "别名 月、Luna",
@@ -34,4 +35,13 @@ it("formats the artist, translation, date range and aliases", () => {
   expect(workFacts({
     ...work, originalArtist: null, chineseTitle: "Moon", adaptedFromArtist: null, language: "未知", lastDate: a.date, aliases: [],
   })).toEqual(["原唱 未登记", "4 个版本", "2025-01-02"]);
+});
+
+it("credits A-SOUL for a release on QQ 音乐 that lists no members", () => {
+  const release = { ...a, sources: ["qq_music"] } as PerformanceDTO;
+  const work = {
+    canonicalTitle: "泼天的富贵", originalArtist: "A-SOUL", language: "国语", performanceCount: 1, firstDate: "2026-01-31",
+    lastDate: "2026-01-31", aliases: [], members: [], performances: [release],
+  } as unknown as WorkDetailDTO;
+  expect(workFacts(work)).toEqual(["A-SOUL", "原唱 A-SOUL", "国语", "1 个版本", "2026-01-31"]);
 });

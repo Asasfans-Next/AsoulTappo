@@ -55,7 +55,7 @@ export function fmWebUrl(path: string): string {
 }
 
 export function fmFrameUrl(frame: string): string {
-  return `${apiBase()}${framePath(frame)}`;
+  return `https://dl.len5010.top/fm${framePath(frame)}`;
 }
 
 export function sessionCoverUrl(session: Pick<LiveSessionSummaryDTO, "frame" | "replayCover">): string | null {
@@ -126,6 +126,7 @@ function songFilterQuery(params: SongsFacetsQueryParams): URLSearchParams {
   if (params.mood) query.set("mood", params.mood);
   if (params.versionType) query.set("versionType", params.versionType);
   if (params.source) query.set("source", params.source);
+  if (params.performancesOnly) query.set("performancesOnly", "true");
   if (params.playableOnly) query.set("playableOnly", "true");
   if (params.studioOnly) query.set("studioOnly", "true");
   if (params.hasBiliOnly) query.set("hasBiliOnly", "true");

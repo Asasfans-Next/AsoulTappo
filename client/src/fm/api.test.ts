@@ -23,14 +23,14 @@ test("服务端还没下发目录地址时请求直接报错", async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("目录、封面、代理音频和分享地址跟随下发的电台路径", async () => {
+test("目录、代理音频和分享地址跟随下发的电台路径，封面帧走 CDN", async () => {
   const base = "https://radio.example/fm/api";
   setFmApiBase(base + "/");
   const fetch = vi.fn().mockResolvedValue(Response.json({ items: [] }));
   vi.stubGlobal("fetch", fetch);
-  await fetchSongs({ q: "a/b", members: ["乃琳", "乃琳"], includeGraduated: false });
-  expect(fetch.mock.calls[0][0]).toBe(base + "/songs?q=a%2Fb&members=%E4%B9%83%E7%90%B3&includeGraduated=false");
-  expect(fmFrameUrl("BV1")).toBe(base + "/frames/BV1-1280.webp");
+  await fetchSongs({ q: "a/b", members: ["乃琳", "乃琳"], performancesOnly: true, includeGraduated: false });
+  expect(fetch.mock.calls[0][0]).toBe(base + "/songs?q=a%2Fb&members=%E4%B9%83%E7%90%B3&performancesOnly=true&includeGraduated=false");
+  expect(fmFrameUrl("BV1")).toBe("https://dl.len5010.top/fm/frames/BV1-1280.webp");
   expect(neteaseAudioProxyUrl("1/2")).toBe(base + "/stream/netease/1%2F2/audio");
   expect(biliAudioProxyUrl("BV1", 3)).toBe(base + "/stream/bilibili/BV1/audio?page=3");
   expect(fmWebUrl("/works/a")).toBe("https://radio.example/fm/works/a");

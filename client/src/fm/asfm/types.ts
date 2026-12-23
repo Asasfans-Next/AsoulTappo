@@ -259,6 +259,8 @@ export interface SongsQueryParams {
   mood?: SongMood | null;
   versionType?: VersionType | null;
   source?: SourceKind | null;
+  /** Leaves out original recordings, as a member's count of performances does. */
+  performancesOnly?: boolean;
   playableOnly?: boolean;
   studioOnly?: boolean;
   hasBiliOnly?: boolean;
