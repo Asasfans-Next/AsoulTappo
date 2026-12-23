@@ -4,7 +4,7 @@ import { setFmLibraryAccess } from "../fm/account";
 import { setFmApiBase } from "../fm/api";
 import type { PerformanceDTO } from "../fm/asfm";
 import { dismissFmNotice, fmNotices } from "../fm/notify";
-import { fmClock, playQueue, resolveCurrentAudioTarget, setPlayerState } from "../fm/player-store";
+import { getCurrentTrack, nextTrack, playQueue, setPlayerState } from "../fm/player-store";
 import { deferred } from "../fm/test-helpers";
 import RadioFeedback from "../panel/radio/RadioFeedback.vue";
 import { APP_VERSION } from "../version";
@@ -52,27 +52,45 @@ afterEach(() => {
 
 const client = { client: "tappo", version: APP_VERSION, platform: expect.any(String) };
 
-it("sends a song's problem with what the desk plays of it", async () => {
+it("sends a song's problem with how it played when the form opened, whatever plays by the time it is sent", async () => {
   const song = track("song");
-  playQueue([song]);
+  playQueue([song, track("next")]);
   setPlayerState({ currentTimeSec: 61.26, durationSec: 225.999 });
-  expect(fmClock.currentTimeSec).toBe(61.26);
-  expect(await sendRadioFeedback({ topic: "track", track: song, kind: "clip", detail: " 少了一段 " })).toEqual({ ok: true });
+  const f = form({ topic: "track", track: song, kind: "clip" });
+  f.detail.track = " 少了一段 ";
+  setPlayerState({ currentTimeSec: 90, durationSec: 230, failedAudioTargets: ["netease"] });
+  nextTrack();
+  await f.send();
   expect(posted[0]!.url).toBe("https://main.example/api/feedback");
   expect(posted[0]!.init.credentials).toBe("omit");
-  const source = resolveCurrentAudioTarget(song)!.targetKey;
-  expect(source).toBeTruthy();
   expect(posted[0]!.body).toEqual({
     targetType: "fm", targetId: "song", reason: "content_issue", kind: "clip", detail: "少了一段",
     context: {
-      ...client, title: "夜的第七章", date: "2026-03-04", members: "思诺、心宜", catalogSec: 226, source, positionSec: 61.3, durationSec: 226,
+      ...client, title: "夜的第七章", date: "2026-03-04", members: "思诺、心宜", catalogSec: 226,
+      source: "netease", positionSec: 61.3, durationSec: 226,
     },
   });
 });
 
-it("leaves out the playback of another song", async () => {
-  playQueue([track("other")]);
-  await sendRadioFeedback({ topic: "track", track: track("song"), kind: "playback", detail: "" });
+it("names the source that failed last once all have", () => {
+  const song = { ...track("song"), studioNeteaseSongId: "7" };
+  playQueue([song]);
+  setPlayerState({ failedAudioTargets: ["netease"] });
+  openFeedback({ topic: "track", track: song });
+  expect(feedbackDialog.value!.playback!.source).toBe("netease_studio");
+  setPlayerState({ failedAudioTargets: ["netease_studio", "netease"] });
+  openFeedback({ topic: "track", track: song });
+  expect(feedbackDialog.value!.playback!.source).toBe("netease");
+});
+
+it("leaves out the playback of another song, also when the reported one comes up later", async () => {
+  const song = track("song");
+  playQueue([track("other"), song]);
+  setPlayerState({ currentTimeSec: 61.26, durationSec: 225.999 });
+  const f = form({ topic: "track", track: song, kind: "playback" });
+  nextTrack();
+  expect(getCurrentTrack()!.id).toBe("song");
+  await f.send();
   expect(posted[0]!.body.context).toEqual({
     ...client, title: "夜的第七章", date: "2026-03-04", members: "思诺、心宜", catalogSec: 226,
   });

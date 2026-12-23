@@ -2,13 +2,14 @@ import { expect, it } from "vitest";
 import type { MemberWorkSummaryDTO, PerformanceDTO } from "../fm/asfm";
 import { memberTopTrackIds, memberTopTracks } from "./member-tracks";
 
-it("uses the member's latest performance of each of the first 20 works", () => {
+it("uses the member's preferred performance of each of the first 20 works, else the latest", () => {
   const works = Array.from({ length: 23 }, (_, i) => ({
     latestPerformanceId: `other-${i}`, memberLatestPerformanceId: `member-${i}`,
+    ...(i === 1 ? { memberPreferredPerformanceId: "synced" } : {}),
   } as MemberWorkSummaryDTO));
   const ids = memberTopTrackIds(works);
   expect(ids).toHaveLength(20);
-  expect(ids[0]).toBe("member-0");
+  expect(ids.slice(0, 3)).toEqual(["member-0", "synced", "member-2"]);
   expect(ids[19]).toBe("member-19");
 });
 

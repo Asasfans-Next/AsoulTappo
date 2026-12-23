@@ -390,6 +390,7 @@ export interface MemberSummaryDTO {
 export interface MemberWorkSummaryDTO extends WorkSummaryDTO {
   memberPerformanceCount: number;
   memberLatestPerformanceId: string;
+  memberPreferredPerformanceId?: string;
 }
 
 export interface MemberDetailDTO extends MemberSummaryDTO {
