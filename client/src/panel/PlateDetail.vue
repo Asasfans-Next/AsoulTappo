@@ -21,6 +21,7 @@ import PetView from "../pet/PetView.vue";
 import NamePlate from "../pet/NamePlate.vue";
 import { nameBand, plateCards, plateMembers, plateNeeds, plateSize, type Plate } from "../pet/plates";
 import { STANDALONE } from "../edition";
+import { inAnyPool } from "../resonance";
 
 const props = defineProps<{ plate: Plate }>();
 const emit = defineEmits<{ close: [] }>();
@@ -48,6 +49,8 @@ const emotes = computed(() => {
 const needs = computed(() => plateNeeds(props.plate));
 const collected = computed(() => needs.value.filter(owns).length);
 const unlocked = computed(() => collected.value === needs.value.length);
+/** A card still missing can be drawn now. */
+const drawable = computed(() => set.value.some((c) => !has(c) && inAnyPool(`card:${c.id}`)));
 const worn = computed(() => settings.plate === props.plate.id);
 const nick = computed(() => settings.nick.trim() || "匿名小面包");
 const seriesId = computed(() => card.value?.series ?? series.value?.series ?? "");
@@ -97,7 +100,8 @@ function go(page: "resonance" | "park") { ui.page = page; emit("close"); }
         </div>
         <button v-if="unlocked" type="button" class="ui-btn primary equip" :disabled="worn" @click="settings.plate = plate.id"><Icon name="check" :size="15" />{{ worn ? '使用中' : '使用铭牌' }}</button>
         <template v-else-if="set.length">
-          <button v-if="ui.page !== 'resonance'" type="button" class="ui-btn primary equip" @click="go('resonance')"><Icon name="spark" :size="15" />去共鸣获取</button>
+          <button v-if="!drawable" type="button" class="ui-btn primary equip" disabled>卡池已结束</button>
+          <button v-else-if="ui.page !== 'resonance'" type="button" class="ui-btn primary equip" @click="go('resonance')"><Icon name="spark" :size="15" />去共鸣获取</button>
         </template>
         <button v-else-if="ui.page !== 'park'" type="button" class="ui-btn primary equip" @click="go('park')"><Icon name="ticket" :size="15" />去刮刮乐</button>
       </div>

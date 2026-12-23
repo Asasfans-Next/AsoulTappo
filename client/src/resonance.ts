@@ -58,6 +58,13 @@ export function poolFor(id: string, now = Date.now()): string {
   return running.find((b) => (b.rates?.[rarity] ?? 0) > 0)?.id ?? "";
 }
 
+/** Whether some pool gives [id] now: a tier only limited pools rated (the limited tier) has no odds once they are over. */
+export function inAnyPool(id: string, now = Date.now()): boolean {
+  const rarity = getItem(id)?.rarity;
+  if (!rarity || !economy.value) return true;
+  return !!poolFor(id, now) || baseRates()[rarity] > 0;
+}
+
 /** A banner's featured items this build knows, in the server's order. */
 export function featuredItems(banner: Banner): Item[] {
   return banner.items.flatMap((id) => getItem(id) ?? []);

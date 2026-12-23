@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { getCard, manifest } from "./manifest";
 import { craftCost, getItem, ownsCharacter } from "./items";
-import { bannerBaseRates, bannerLeft, bannerRates, baseRates, commonKindRates, defaultPoolId, effectiveRates, featuredItems, heldItems, isHeld, leftToFind, pityOpen, poolDone, poolFor, poolOf, runningBanners, standingPool, tiersIn, type ResonancePool } from "./resonance";
+import { bannerBaseRates, bannerLeft, bannerRates, baseRates, commonKindRates, defaultPoolId, effectiveRates, featuredItems, heldItems, inAnyPool, isHeld, leftToFind, pityOpen, poolDone, poolFor, poolOf, runningBanners, standingPool, tiersIn, type ResonancePool } from "./resonance";
 import { economy, setEconomy } from "./stores/economy";
 import { exampleEconomy } from "./test/economy";
 import { realPoolCounts, realPoolSize } from "./test/pool";
@@ -113,14 +113,18 @@ it("keeps a tier at 0 out of the standing pool and sends its cards to the banner
     expect(tiersIn(baseRates())).not.toContain("limited");
     expect(tiersIn(bannerBaseRates(banner))).toContain("limited");
     expect(poolFor(card.id, T0)).toBe("forms");
-    // No banner running: nowhere but the standing pool to send it.
+    expect(inAnyPool(card.id, T0)).toBe(true);
+    // No banner running: nowhere but the standing pool to send it, and nothing gives it.
     expect(poolFor(card.id, T0 - 1)).toBe("");
+    expect(inAnyPool(card.id, T0 - 1)).toBe(false);
+    expect(inAnyPool(poolOf().legendary[0]!.id, T0 - 1)).toBe(true);
   } finally {
     setEconomy(exampleEconomy);
   }
   // At the example's own odds the tier is in the standing pool.
   expect(standingPool().limited.length).toBe(poolOf().limited.length);
   expect(poolFor(poolOf().limited[0]!.id, T0)).toBe("");
+  expect(inAnyPool(poolOf().limited[0]!.id, T0)).toBe(true);
 });
 it("runs a banner between its start and its end", () => {
   withBanner(() => {

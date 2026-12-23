@@ -11,7 +11,7 @@ import { tiltTransform } from "../holo/shader";
 import { useTilt } from "../holo/useTilt";
 import { characterColor, manifest, type ManifestCard } from "../manifest";
 import { craftCost, getItem } from "../items";
-import { poolFor } from "../resonance";
+import { inAnyPool, poolFor } from "../resonance";
 import { MAX_SHOWCASE } from "../net/protocol";
 import { collection } from "../stores/player";
 import { settings } from "../stores/settings";
@@ -188,7 +188,10 @@ function togglePlay() {
         >
           <Icon :name="shown ? 'check' : 'plus'" :size="15" />{{ shown ? "取消展示" : showcaseFull ? "展示位已满" : "展示到主页" }}
         </button>
-        <button v-if="!count && craftCost(item) === null && !preview" type="button" class="ui-btn primary resonance" @click="ui.pool = poolFor(item.id); ui.page = 'resonance'; emit('close')">去共鸣获取</button>
+        <template v-if="!count && craftCost(item) === null && !preview">
+          <button v-if="inAnyPool(item.id)" type="button" class="ui-btn primary resonance" @click="ui.pool = poolFor(item.id); ui.page = 'resonance'; emit('close')">去共鸣获取</button>
+          <button v-else type="button" class="ui-btn primary resonance" disabled>卡池已结束</button>
+        </template>
       </div>
     </div>
 
