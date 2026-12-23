@@ -16,7 +16,7 @@ let keySwitchAt = 0;
 // over a white one, a white key over the picked black one, whose fire flickers as a failing neon.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { reducedMotion } from "../stores/theme";
-import { fitPoolKeys } from "./poolKeyFit";
+import { poolKeyPad, poolKeysWidth } from "./poolKeyFit";
 
 const props = defineProps<{
   /** `left` (what is left of it) marks a limited pool; `fresh` marks a pool with something new on sale; `signal` a
@@ -69,10 +69,21 @@ onMounted(() => {
 
 /** The keys' side padding while they are drawn in to keep to one row (poolKeyFit.ts). */
 const pad = ref<number | null>(null);
+/** The row's own width, the same whatever the keys are drawn in to: else drawing them in would narrow the room they fit. */
+const natural = ref<number | null>(null);
 let sizes: ResizeObserver | null = null;
 
-function fit() {
-  if (root.value) pad.value = fitPoolKeys(root.value);
+/** The width as laid out: a transform on the way (a stage's entrance) is not in it. */
+const laidOut = (el: Element) => parseFloat(getComputedStyle(el).width) || 0;
+
+async function fit() {
+  const el = root.value;
+  if (!el) return;
+  const names = [...el.querySelectorAll(".pool-tab > .name")].map(laidOut);
+  if (!names.every((w) => w > 0)) return;
+  natural.value = poolKeysWidth(names);
+  await nextTick();
+  if (root.value === el) pad.value = poolKeyPad(laidOut(el), names);
 }
 
 /** Fitted again when the row's room or a name's width changes (a font come in, a pool come or gone). */
@@ -86,13 +97,13 @@ function watchSizes() {
 }
 
 onMounted(watchSizes);
-watch(() => props.pools.map((p) => p.name).join("\n"), watchSizes, { flush: "post" });
+watch(() => props.pools.map((p) => `${p.id} ${p.name}`).join("\n"), watchSizes, { flush: "post" });
 onBeforeUnmount(() => sizes?.disconnect());
 </script>
 
 <template>
   <div
-    ref="root" class="pool-tabs" :class="{ calm: reducedMotion, tight: pad !== null }" :style="pad !== null ? { '--key-pad': `${pad}px` } : undefined"
+    ref="root" class="pool-tabs" :class="{ calm: reducedMotion, tight: pad !== null }" :style="{ width: natural !== null ? `${natural}px` : undefined, '--key-pad': pad !== null ? `${pad}px` : undefined }"
     role="tablist" aria-label="卡池" @keydown="onKey"
   >
     <button
@@ -121,6 +132,7 @@ onBeforeUnmount(() => sizes?.disconnect());
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
   margin-bottom: 7px;
 }
 /* The tab key at its small size (.ui-tab.small in ui/tokens.css); its lip plate keeps a pearl gradient's corners. */

@@ -1033,7 +1033,6 @@ h3 {
   }
   /* Three pools in one row. */
   .title :deep(.pool-tabs) {
-    gap: 6px;
     margin-right: -10px;
   }
   .facts {
