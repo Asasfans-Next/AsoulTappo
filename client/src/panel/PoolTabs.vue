@@ -16,7 +16,7 @@ let keySwitchAt = 0;
 // over a white one, a white key over the picked black one, whose fire flickers as a failing neon.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { reducedMotion } from "../stores/theme";
-import { poolKeyPad } from "./poolKeyFit";
+import { fitPoolKeys } from "./poolKeyFit";
 
 const props = defineProps<{
   /** `left` (what is left of it) marks a limited pool; `fresh` marks a pool with something new on sale; `signal` a
@@ -71,13 +71,8 @@ onMounted(() => {
 const pad = ref<number | null>(null);
 let sizes: ResizeObserver | null = null;
 
-/** The names are measured as laid out: a transform on the way (a stage's entrance) is taken back out. */
 function fit() {
-  const el = root.value;
-  if (!el) return;
-  const scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
-  const names = [...el.querySelectorAll<HTMLElement>(".pool-tab > .name")].map((n) => n.getBoundingClientRect().width / (scale || 1));
-  pad.value = poolKeyPad(el.clientWidth, names);
+  if (root.value) pad.value = fitPoolKeys(root.value);
 }
 
 /** Fitted again when the row's room or a name's width changes (a font come in, a pool come or gone). */
