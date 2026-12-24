@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { MAX_ROOM_SIZE, ROOM_NAME_MAX, toHttpBase, type Member, type PublicRoom } from "../net/protocol";
 import { Api, type ServerInfo } from "../net/api";
 import { accountLoginTrusted } from "../net/trust";
@@ -88,7 +88,7 @@ async function onCreate() {
     busy.value = false;
   }
 }
-// The public list is read when the page opens, whenever the room is left and when the server changes.
+// The public list is read whenever the page is shown or the room is left, and when the server changes.
 const listing = ref(false);
 async function refreshList() {
   listing.value = true;
@@ -98,7 +98,8 @@ async function refreshList() {
     listing.value = false;
   }
 }
-watch(() => conn.value === "idle", (idle) => { if (idle) void refreshList(); }, { immediate: true });
+onActivated(() => { if (conn.value === "idle" || roomsOpen.value) void refreshList(); });
+watch(() => conn.value === "idle", (idle) => { if (idle) void refreshList(); });
 watch(() => settings.serverUrl, () => { if (conn.value === "idle" || roomsOpen.value) void refreshList(); });
 watch(() => activeAccount()?.token, () => { if (conn.value === "idle" || roomsOpen.value) void refreshList(); });
 
@@ -106,7 +107,7 @@ watch(() => activeAccount()?.token, () => { if (conn.value === "idle" || roomsOp
 // there asks first, then switches rooms directly. One dialog at a time: the question takes the list's place, and
 // signing in closes it.
 const roomsOpen = ref(false);
-const switchTo = ref<PublicRoom | null>(null);
+const switchTo = ref<(PublicRoom & { onlyOpen?: boolean }) | null>(null);
 const recentOtherRooms = computed(() => settings.recentRooms.filter((r) => r.room !== roomId.value));
 /** The sign-in dialog was opened from the room list, which comes back once signed in. */
 let listAfterSignin = false;
@@ -146,7 +147,7 @@ function signedIn() {
 function switchRoom() {
   const target = switchTo.value;
   closeRooms();
-  if (target) joinListed(target.room);
+  if (target) joinListed(target.room, target.onlyOpen);
 }
 watch(() => conn.value === "idle", (idle) => { if (idle) closeRooms(); });
 
@@ -180,9 +181,10 @@ const names = computed({ get: () => partnerNames(settings), set: (v: PartnerName
 const listed = computed(() => (Array.isArray(publicRooms.value) ? publicRooms.value : null));
 const listFailed = computed(() => publicRooms.value === "failed");
 
-function joinListed(id: string) {
+/** [onlyOpen]: a room of the public list, which may have emptied since the list was read. */
+function joinListed(id: string, onlyOpen = false) {
   input.value = id;
-  joinRoom(id);
+  joinRoom(id, { onlyOpen });
 }
 /** The switch follows the server: it moves once the room reports the change. */
 function onPublic(e: Event) {
@@ -395,7 +397,7 @@ async function copy() {
           <Icon name="refresh" :size="13" />刷新
         </button>
       </header>
-      <PublicRoomList :rooms="listed ?? []" :failed="listFailed" @join="(r) => joinListed(r.room)" @retry="refreshList" />
+      <PublicRoomList :rooms="listed ?? []" :failed="listFailed" @join="(r) => joinListed(r.room, true)" @retry="refreshList" />
     </section>
 
     <section data-rise>
@@ -561,7 +563,7 @@ async function copy() {
           </template>
           <p v-else-if="publicRooms === null && listing" class="ui-empty">加载中…</p>
           <PublicRoomList
-            v-else :rooms="listed ?? []" :failed="listFailed" :current="roomId" @join="(r) => (switchTo = r)" @retry="refreshList"
+            v-else :rooms="listed ?? []" :failed="listFailed" :current="roomId" @join="(r) => (switchTo = { ...r, onlyOpen: true })" @retry="refreshList"
           />
         </section>
       </div>
