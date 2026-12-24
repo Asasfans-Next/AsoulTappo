@@ -455,7 +455,6 @@ onBeforeUnmount(() => {
  */
 .checkin-stage {
   --head-h: 184px;
-  --card-w: 216px;
   --card-h: 282px;
   /* How far today's card stands up into the head. */
   --card-rise: 64px;
@@ -670,7 +669,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   margin-top: calc(-1 * var(--card-rise));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   justify-items: center;
 }
@@ -730,6 +729,12 @@ onBeforeUnmount(() => {
   aspect-ratio: 0.78;
   box-sizing: border-box;
   border-radius: var(--radius-m);
+}
+/* In a wide, low panel the squares give up height for today's card. 545px is all the rest with the card at full size:
+ * the panel's bar 46, the paddings 12 + 18 + 22, the head 184, the card 282 less its rise 64, the week's 22 + 17 + 6. */
+.week .days li {
+  width: 100%;
+  max-height: max(17.5cqh, 100cqh - 545px);
 }
 /* A day still to come is an empty slot; weekends a step deeper, as the weekday row marks them. */
 .days .future {
@@ -837,8 +842,9 @@ onBeforeUnmount(() => {
   --burst: var(--tone-glow, rgba(var(--c-500-rgb), 0.7));
   --lip: 5px;
   position: relative;
-  width: var(--card-w);
-  height: var(--card-h);
+  /* In a low panel it shrinks to the room over the week, in its own proportions. */
+  height: min(var(--card-h), 100%);
+  aspect-ratio: 216 / 282;
   padding: 0;
   border: 0;
   border-radius: var(--radius-l);
@@ -847,6 +853,12 @@ onBeforeUnmount(() => {
   color: var(--ink);
   cursor: pointer;
   perspective: 960px;
+}
+/* WebKit before Safari 15 (older macOS) has no aspect-ratio: the card keeps its full width. */
+@supports not (aspect-ratio: 1) {
+  .card {
+    width: 216px;
+  }
 }
 .card:disabled {
   cursor: default;
