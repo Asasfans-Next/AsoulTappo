@@ -432,7 +432,7 @@ export async function initDesktop(): Promise<() => void> {
         case "setAccount": result = await player.setAccount(args[0] as player.AccountSession | null, args[1] as boolean); break;
         case "sendEmote": result = room.sendEmote(args[0] as string, args[1] as number, (args[2] as boolean | null) ?? true); break;
         case "createRoom": result = await room.createRoom(); break;
-        case "joinRoom": room.joinRoom(args[0] as string); break;
+        case "joinRoom": room.joinRoom(args[0] as string, args[1] as Parameters<typeof room.joinRoom>[1]); break;
         case "leaveRoom": room.leaveRoom(); break;
         case "setRoomPublic": room.setRoomPublic(args[0] as boolean); break;
         case "setRoomName": room.setRoomName(args[0] as string); break;

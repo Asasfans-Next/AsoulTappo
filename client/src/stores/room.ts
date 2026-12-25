@@ -177,6 +177,7 @@ const events: RoomEvents = {
     settings.recentRooms = noteRoom(settings.recentRooms, room, Date.now());
     settings.rejoinRoom = room;
     rejoining = false;
+    onlyOpen = false;
   },
   onRoomInfo(info) {
     roomInfo.value = info;
@@ -323,7 +324,7 @@ const events: RoomEvents = {
 };
 
 /** Errors after which the room client stops instead of reconnecting. */
-const FINAL_ERRORS = new Set(["room_full", "kicked", "banned", "need_save"]);
+const FINAL_ERRORS = new Set(["room_full", "kicked", "banned", "need_save", "room_closed"]);
 
 function errorText(code: string, message: string): string {
   switch (code) {
@@ -835,12 +836,14 @@ export async function createRoom(): Promise<string> {
 /**
  * Join [room], replacing any room joined or being joined. [opts.rejoin]: this is the join that goes back to the room
  * of the last run (rejoinOnStart): a refusal of it is not shown. Any other join shows why it was refused.
+ * [opts.onlyOpen]: go only into a room that has members, and make none (a room of the public list).
  */
-export function joinRoom(room: string, opts: { rejoin?: boolean } = {}): void {
-  if (isMirrorWindow) { void requestDesktop("joinRoom", room); return; }
+export function joinRoom(room: string, opts: { rejoin?: boolean; onlyOpen?: boolean } = {}): void {
+  if (isMirrorWindow) { void requestDesktop("joinRoom", room, opts); return; }
   const id = room.trim();
   if (!id || STANDALONE) return;
   rejoining = !!opts.rejoin;
+  onlyOpen = !!opts.onlyOpen;
   lastError.value = "";
   batcher.clear();
   motionSender.clear();
@@ -852,6 +855,7 @@ export function joinRoom(room: string, opts: { rejoin?: boolean } = {}): void {
     room: id,
     ...helloInfo(),
     ...(shownStatus.value ? { status: shownStatus.value } : {}),
+    ...(onlyOpen ? { onlyOpen: true } : {}),
     ddz: true,
     ddzMatch: true,
     ddzWatch: true,
@@ -874,6 +878,8 @@ export function leaveRoom(): void {
 /** The join under way is the one rejoinOnStart sent, and the room has not answered it yet; a refusal of it is not
  * shown. Each joinRoom sets it for its own join. */
 let rejoining = false;
+/** The join under way is an onlyOpen one, and the room has not answered it yet. */
+let onlyOpen = false;
 let rejoinStarted = false;
 
 /**
@@ -983,10 +989,10 @@ watch(() => [settings.serverUrl, saveCode.value, account.value?.token] as const,
     return;
   }
   const previous = roomId.value;
-  // A join going back to the last room that has not been answered yet stays one.
-  const rejoin = rejoining;
+  // A join going back to the last room, or from the public list, that has not been answered yet stays one.
+  const opts = { rejoin: rejoining, onlyOpen };
   leaveRoom();
-  if (previous) joinRoom(previous, { rejoin });
+  if (previous) joinRoom(previous, opts);
 }, { flush: "sync" });
 watch(() => settings.character, (character) => { if (!isMirrorWindow) syncProfile({ character }); }, { flush: "sync" });
 watch(() => settings.nick, (nick) => { if (!isMirrorWindow) syncProfile({ nick }); }, { flush: "sync" });
