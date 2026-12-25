@@ -2,6 +2,7 @@
 // A titled row of cards for the home and member pages: fits as many whole cards as the container width allows, hides
 // the overflow without horizontal scrolling or clipped edges, and optionally places a link key in the header.
 // When `itemWidth` is given the row lays out equal-width grid columns; otherwise it measures fixed-width slotted cards.
+// A `fit` row hides no card: it gives each its own column and narrows them all to the row.
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Icon from "../../ui/Icon.vue";
 
@@ -12,7 +13,7 @@ const props = withDefaults(defineProps<{
   itemWidth?: number;
   /** Gap between cards (px). */
   gap?: number;
-  /** Cap the column count to the number of items when fewer than a full row. */
+  /** Keep every card on show: one column each, narrower than `itemWidth` when the row is short. */
   fit?: boolean;
 }>(), { gap: 12 });
 defineEmits<{ link: [] }>();
@@ -36,8 +37,8 @@ function measure() {
 
   let maxCols: number;
   if (props.itemWidth != null) {
-    maxCols = Math.max(1, Math.floor((width + props.gap) / (props.itemWidth + props.gap)));
-    cols.value = props.fit ? Math.min(children.length, maxCols) : maxCols;
+    maxCols = props.fit ? children.length : Math.max(1, Math.floor((width + props.gap) / (props.itemWidth + props.gap)));
+    cols.value = maxCols;
   } else {
     children[0]!.removeAttribute("data-shelf-hidden");
     const itemW = children[0]!.offsetWidth;

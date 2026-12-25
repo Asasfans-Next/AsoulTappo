@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
 
 .card.member { text-align: center; align-items: center; }
 .portrait {
-  width: 76px; height: 76px; border-radius: 50%; margin-bottom: 6px;
+  width: min(76px, 100%); aspect-ratio: 1; border-radius: 50%; margin-bottom: 6px;
   transition: translate var(--dur-fast) var(--ease-out);
 }
 .member:hover .portrait, .member:focus-visible .portrait { translate: 0 -2px; }
