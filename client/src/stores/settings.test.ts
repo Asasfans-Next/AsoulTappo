@@ -27,6 +27,14 @@ describe("loadSettings", () => {
     expect(s.serverUrl).toBe(DEFAULT_SETTINGS.serverUrl);
     expect("extra" in s).toBe(false);
   });
+  it("keeps the radio playing through the hide shortcut unless the player's save says otherwise", () => {
+    expect(loadSettings(store(null)).hidePausesRadio).toBe(false);
+    // A save from before the switch.
+    expect(loadSettings(store(JSON.stringify({ bossKey: "Control+Alt+KeyH" }))).hidePausesRadio).toBe(false);
+    for (const hidePausesRadio of [true, false]) {
+      expect(loadSettings(store(JSON.stringify({ hidePausesRadio }))).hidePausesRadio).toBe(hidePausesRadio);
+    }
+  });
   it("lets the strip follow the pet unless a size is set for it, within what the settings page offers", () => {
     expect(loadSettings(store(null))).toMatchObject({ barFollow: true, barScale: 1 });
     expect(loadSettings(store(JSON.stringify({ barFollow: false, barScale: 0.1 })))).toMatchObject({ barFollow: false, barScale: 0.6 });

@@ -343,7 +343,7 @@ export const DEFAULT_SETTINGS: Settings = {
   barPlate: false,
   petDocked: false,
   bossKey: "",
-  hidePausesRadio: true,
+  hidePausesRadio: false,
   clickThroughKey: "",
   monitorKey: "",
   emoteKey: "",
