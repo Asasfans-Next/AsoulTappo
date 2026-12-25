@@ -9,7 +9,6 @@ import { getPoster, pieceCount } from "../../posters";
 import { seriesArt } from "../../photo/art";
 import { reducedMotion } from "../../stores/theme";
 import Icon from "../../ui/Icon.vue";
-import { titleVars, useTitleRatio } from "../photo/titleRatio";
 import EventsKey from "../photo/EventsKey.vue";
 import EventStep from "../photo/EventStep.vue";
 import { eventDir } from "../photo/shop";
@@ -39,7 +38,6 @@ const ground = computed<"paper" | "poster">(() => (stage.value ? "poster" : "pap
 const tint = computed(() => (stage.value
   ? { "--poster-dark": rgb(stage.value.look.dark), "--poster-mist": rgb(stage.value.look.mist) }
   : undefined));
-const titleRatio = useTitleRatio(() => stage.value?.title);
 </script>
 
 <template>
@@ -50,7 +48,7 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
           <EventStep class="headline" :on-poster="!!stage" :disabled="posterBusy">
             <Transition name="head" mode="out-in" :css="!reducedMotion">
               <img
-                v-if="stage" :key="series" class="event-title" :src="stage.title" :alt="poster?.name" :style="titleVars(titleRatio)"
+                v-if="stage" :key="series" class="event-title" :src="stage.title" :alt="poster?.name"
                 draggable="false"
               />
               <h3 v-else :key="series">{{ poster?.name ?? "海报拼图" }}</h3>
@@ -117,9 +115,10 @@ const titleRatio = useTitleRatio(() => stage.value?.title);
 }
 .event-title {
   display: block;
-  /* The first series' height, area for area (titleRatio.ts). */
-  height: calc(clamp(52px, 7.4cqw, 76px) / var(--title-k, 1));
-  /* Narrowed by the keys beside it (EventStep.vue), it keeps its shape. */
+  /* Every title is as tall, in a box the first series' fills, so that the keys beside it and the bar below stay where they
+     are from one event to the next. Narrowed by the keys (EventStep.vue), it keeps its shape. */
+  height: clamp(52px, 7.4cqw, 76px);
+  aspect-ratio: 1500 / 438;
   object-fit: contain;
   margin: -4px 0 -6px -4px;
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--poster-dark, #14062e) 85%, transparent)) drop-shadow(0 2px 12px color-mix(in srgb, var(--poster-mist, #b08aff) 70%, transparent));

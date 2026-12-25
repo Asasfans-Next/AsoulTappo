@@ -21,7 +21,7 @@ import PhotoShelf from "./PhotoShelf.vue";
 import PhotoThumb from "./PhotoThumb.vue";
 import { PHOTO_KINDS, PHOTO_KIND_LABEL, photoName } from "./labels";
 import { oddsText } from "./odds";
-import { titleVars, useTitleRatio } from "./titleRatio";
+import { useTitleRatio } from "./titleRatio";
 import EventsKey from "./EventsKey.vue";
 import EventStep from "./EventStep.vue";
 import { eventDir, groundKind, groundRose, groundTitle, groundUp, opened, openPage, poster } from "./shop";
@@ -116,8 +116,7 @@ const tint = computed(() => (stage.value
 const rootEl = ref<HTMLElement>();
 const slotEl = ref<HTMLElement>();
 const titleRatio = useTitleRatio(() => stage.value?.title);
-const titleStyle = computed(() => titleVars(titleRatio.value));
-// The title's own shape comes in after its slot was measured.
+// The title's own shape comes in after it was measured.
 watch(titleRatio, () => { void nextTick(() => { if (!poster.value) measure(); }); });
 /** Where the title goes while the key visual is seen by itself, from its place on the page. */
 const away = ref({ x: 0, y: 0, k: 1 });
@@ -336,15 +335,17 @@ onBeforeUnmount(() => resize?.disconnect());
         <EventStep :on-poster="!!stage" :disabled="busy" :away="!!poster">
         <Transition name="head" mode="out-in" :css="!reducedMotion" @enter="onTitle">
           <div v-if="stage" :key="stage.id">
-            <div ref="slotEl" class="slot" :style="titleStyle">
-              <button
-                type="button" class="event-title" :class="{ unlit, lighting }" :disabled="busy" :aria-label="`${name} 主视觉`"
-                :style="{ '--x': `${away.x}px`, '--y': `${away.y}px`, '--k': away.k, '--art': `url(${stage.title})` }"
-                @click="poster ? toPage() : showPoster()"
-              >
-                <img :src="stage.title" :alt="name" draggable="false" />
-                <i class="gleam" aria-hidden="true"></i>
-              </button>
+            <div class="slot">
+              <div ref="slotEl" class="shape" :style="{ aspectRatio: titleRatio }">
+                <button
+                  type="button" class="event-title" :class="{ unlit, lighting }" :disabled="busy" :aria-label="`${name} 主视觉`"
+                  :style="{ '--x': `${away.x}px`, '--y': `${away.y}px`, '--k': away.k, '--art': `url(${stage.title})` }"
+                  @click="poster ? toPage() : showPoster()"
+                >
+                  <img :src="stage.title" :alt="name" draggable="false" />
+                  <i class="gleam" aria-hidden="true"></i>
+                </button>
+              </div>
             </div>
           </div>
           <h3 v-else ref="titleEl">官周小卡</h3>
@@ -459,11 +460,17 @@ h3 {
   position: relative;
 }
 .slot {
-  /* As wide as the first series' title at its size, area for area (titleRatio.ts), within the keys beside it. */
-  width: calc(clamp(220px, 33.7cqw, 330px) * var(--title-k, 1));
+  /* The first series' title fills it. Every title is as tall, in its own width, so that neither the keys beside it nor
+     the sheet below moves from one event to the next. */
+  display: flex;
+  justify-content: center;
+  width: clamp(220px, 33.7cqw, 330px);
   max-width: 100%;
-  aspect-ratio: var(--title-r, 1500 / 438);
+  aspect-ratio: 1500 / 438;
   margin: -8px 0 -4px;
+}
+.shape {
+  height: 100%;
 }
 .event-title {
   position: relative;
