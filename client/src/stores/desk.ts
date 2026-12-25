@@ -91,6 +91,15 @@ export function resetOwnPet(): void {
 }
 
 /**
+ * The tray's way back to a pet that cannot be got hold of: at its default place, and taking the mouse again. With
+ * click-through on, also after a restart, the pet has no strip and lets every press through.
+ */
+export function recoverOwnPet(): void {
+  settings.clickThrough = false;
+  resetOwnPet();
+}
+
+/**
  * Free slots next to the own pet for newcomers: first a row to its left, then rows above.
  * `taken` are rectangles already in use (top-left positions with `size`).
  */

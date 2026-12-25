@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { watch } from "vue";
 import {
   DOCK_SNAP, FORMATION_GAP, defaultFormation, dockY, formationCells, formationOffset, formationSize, inLastRow,
-  panX, placeFormation, resetOwnPet, tidyRemotes,
+  panX, placeFormation, recoverOwnPet, resetOwnPet, tidyRemotes,
 } from "./desk";
 import { settings } from "./settings";
 
@@ -142,6 +142,19 @@ describe("resetOwnPet", () => {
         .toEqual({ petDocked: false, petX: -1, petY: -1 });
     } finally {
       for (const stop of stops) stop();
+      Object.assign(settings, before);
+    }
+  });
+});
+
+describe("recoverOwnPet", () => {
+  it("lets the pet be dragged again besides putting it back, the strip staying folded as it was", () => {
+    const before = { ...settings };
+    Object.assign(settings, { clickThrough: true, barFolded: true, petDocked: true, petX: 300, petY: 900 });
+    try {
+      recoverOwnPet();
+      expect(settings).toMatchObject({ clickThrough: false, barFolded: true, petDocked: false, petX: -1, petY: -1 });
+    } finally {
       Object.assign(settings, before);
     }
   });

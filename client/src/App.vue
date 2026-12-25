@@ -115,7 +115,7 @@ import { setEmoteKeys } from "./desktop/bossKey";
 import { startCapture } from "./desktop/capture";
 import {
   DESK_GAP, clamp, defaultFormation, defaultPetPos, dockY, enterRoom, formationCells, formationOffset, inLastRow,
-  nextDockSlot, nextSlot, placeFormation, placePet, placeRemote, remotePos, resetOwnPet, viewport, type FormationPlace, type Pos,
+  nextDockSlot, nextSlot, placeFormation, placePet, placeRemote, remotePos, recoverOwnPet, resetOwnPet, viewport, type FormationPlace, type Pos,
   type Size,
 } from "./stores/desk";
 import { ddzFrame, openPanel, openTodoWindow, raceFrame, raisePanel, todoFrame, togglePanel, ui } from "./stores/ui";
@@ -725,7 +725,7 @@ onMounted(async () => {
       else if (a === "open-panel") openPanel();
       else if (a === "raise-panel") raisePanel();
       else if (a === "open-schedule") openPanel(noCalendar.value ? undefined : "schedule");
-      else if (a === "reset-position") resetOwnPet();
+      else if (a === "reset-position") recoverOwnPet();
       else if (a === "toggle-capture") settings.captureOpen = !settings.captureOpen;
       else if (a === "toggle-pomodoro") togglePomodoro();
       else settings.clickThrough = !settings.clickThrough;
