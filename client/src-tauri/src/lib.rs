@@ -767,6 +767,74 @@ fn window_drag_held() -> bool {
     false
 }
 
+#[cfg(target_os = "macos")]
+thread_local! {
+    static PANEL_DRAG_PRESS: std::cell::Cell<Option<objc2::rc::Retained<objc2_app_kit::NSEvent>>> =
+        const { std::cell::Cell::new(None) };
+    static PANEL_DRAG_MONITOR: std::cell::Cell<Option<objc2::rc::Retained<objc2::runtime::AnyObject>>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(target_os = "macos")]
+fn monitor_panel_drag(panel: &WebviewWindow) {
+    use objc2::Message;
+    use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
+
+    let installed = overlay_macos::with_window(panel, |ns, _| {
+        stop_panel_drag_monitor();
+        let number = ns.windowNumber();
+        let handler = block2::RcBlock::new(move |event: std::ptr::NonNull<NSEvent>| {
+            // SAFETY: AppKit passes the live event to the monitor on the main thread.
+            let press = unsafe { event.as_ref() };
+            PANEL_DRAG_PRESS.set(
+                (press.r#type() == NSEventType::LeftMouseDown && press.windowNumber() == number)
+                    .then(|| press.retain()),
+            );
+            event.as_ptr()
+        });
+        // SAFETY: The handler returns the same event to AppKit for normal dispatch.
+        let monitor = unsafe {
+            NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+                NSEventMask::LeftMouseDown | NSEventMask::LeftMouseUp,
+                &handler,
+            )
+        };
+        let installed = monitor.is_some();
+        PANEL_DRAG_MONITOR.set(monitor);
+        installed
+    });
+    if !matches!(installed, Ok(true)) {
+        applog!("panel", "could not monitor mouse presses for dragging");
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn stop_panel_drag_monitor() {
+    if let Some(monitor) = PANEL_DRAG_MONITOR.take() {
+        // SAFETY: This is the token from AppKit, removed once on the main thread.
+        unsafe { objc2_app_kit::NSEvent::removeMonitor(&monitor) };
+    }
+    PANEL_DRAG_PRESS.set(None);
+}
+
+#[tauri::command]
+fn start_panel_drag(window: WebviewWindow) -> Result<(), String> {
+    if window.label() != "panel" {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    let result = overlay_macos::with_window(&window, |ns, _| {
+        // The current event can be an activation by the time the webview requests the drag.
+        let press = PANEL_DRAG_PRESS.take();
+        if let Some(press) = press.filter(|p| p.windowNumber() == ns.windowNumber() && window_drag_held()) {
+            ns.performWindowDragWithEvent(&press);
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    let result = window.start_dragging();
+    result.map_err(|err| err.to_string())
+}
+
 /// The panel moved. Once it stays put, a panel that reached another monitor, or whose monitor's work area or scale
 /// changed, is fitted to it again at the size the player picked, and the page size they stretched it to with its
 /// proportions unlocked; not while it covers its screen. The window reports many moves while it is dragged; one thread
@@ -954,6 +1022,8 @@ async fn open_panel(
             e.to_string()
         })?;
     applog!("panel", "created");
+    #[cfg(target_os = "macos")]
+    monitor_panel_drag(&window);
     if let Some(monitor) = window.current_monitor().map_err(|e| e.to_string())? {
         let (w, h, zoom) = panel_size(monitor.work_area(), monitor.scale_factor());
         window.set_size(PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
@@ -2035,6 +2105,7 @@ pub fn run() {
             set_always_on_top,
             set_hit_regions,
             set_dragging,
+            start_panel_drag,
             set_popup_open,
             set_mouse_active,
             open_panel,
@@ -2119,7 +2190,11 @@ pub fn run() {
                         }
                         let _ = window.emit("panel:visible", false);
                     }
-                    tauri::WindowEvent::Destroyed => PANEL_VISIBLE.store(false, Ordering::Relaxed),
+                    tauri::WindowEvent::Destroyed => {
+                        PANEL_VISIBLE.store(false, Ordering::Relaxed);
+                        #[cfg(target_os = "macos")]
+                        stop_panel_drag_monitor();
+                    }
                     // Moved to a monitor of another scale: the window keeps its logical size, the page its zoom,
                     // until the move ends (`panel_moved`).
                     tauri::WindowEvent::ScaleFactorChanged { .. } => {
