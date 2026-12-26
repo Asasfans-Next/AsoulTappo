@@ -152,6 +152,57 @@ fn main_window(app: &tauri::AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
+/// Shows or hides the app's icon in the macOS Dock, applied on AppKit's main thread.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn set_dock_icon_visibility(
+    app: tauri::AppHandle,
+    visible: bool,
+    restore_focus: bool,
+) -> Result<(), String> {
+    app.run_on_main_thread(move || {
+        use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+        use objc2_foundation::MainThreadMarker;
+
+        let Some(mtm) = MainThreadMarker::new() else {
+            applog!(
+                "window",
+                "could not set Dock icon visibility off the main thread"
+            );
+            return;
+        };
+        let application = NSApplication::sharedApplication(mtm);
+        let was_active = application.isActive();
+        let key_window = application.keyWindow();
+        let policy = if visible {
+            NSApplicationActivationPolicy::Regular
+        } else {
+            NSApplicationActivationPolicy::Accessory
+        };
+        if !application.setActivationPolicy(policy) {
+            applog!("window", "setting Dock icon visibility failed");
+            return;
+        }
+        if restore_focus && was_active {
+            application.activate();
+            if let Some(window) = key_window {
+                window.makeKeyAndOrderFront(None);
+            }
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Shows or hides the app's menu bar icon.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn set_tray_icon_visibility(app: tauri::AppHandle, visible: bool) -> Result<(), String> {
+    app.tray_by_id("main-tray")
+        .ok_or_else(|| "tray icon is unavailable".to_string())?
+        .set_visible(visible)
+        .map_err(|e| e.to_string())
+}
+
 /// Moves the pet to the next monitor and remembers it for the next start, from the tray or the hotkey (logged under
 /// `from`). With [only_if_several] a single monitor is left alone; the tray still fits the overlay to it again.
 fn move_to_next_monitor(app: &tauri::AppHandle, overlay: &Overlay, from: &str, only_if_several: bool) {
@@ -2033,6 +2084,10 @@ pub fn run() {
             set_click_through,
             next_monitor,
             set_always_on_top,
+            #[cfg(target_os = "macos")]
+            set_dock_icon_visibility,
+            #[cfg(target_os = "macos")]
+            set_tray_icon_visibility,
             set_hit_regions,
             set_dragging,
             set_popup_open,
@@ -2338,7 +2393,7 @@ pub fn run() {
             )?;
 
             let tray_overlay = overlay.clone();
-            let mut tray = TrayIconBuilder::new()
+            let mut tray = TrayIconBuilder::with_id("main-tray")
                 .tooltip(edition::DISPLAY_NAME)
                 .menu(&menu)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
@@ -2475,12 +2530,18 @@ pub fn run() {
         .build(context)
         .expect("error while running AsoulTappo")
         .run(|_app, _event| {
-            // macOS: a click on the Dock icon, or opening the app again, brings up the panel on the page it shows; the
-            // pet window itself has nothing to show.
+            // macOS: opening the app again brings up the panel on the page it shows; the pet window itself has nothing
+            // to show. The app may have no Dock or tray icon, so activate it and use the normal open-panel path.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
-                applog!("tray", "dock icon: raise panel");
-                let _ = _app.emit_to("main", "tray", "raise-panel");
+                use objc2_app_kit::NSApplication;
+                use objc2_foundation::MainThreadMarker;
+
+                if let Some(mtm) = MainThreadMarker::new() {
+                    NSApplication::sharedApplication(mtm).activate();
+                }
+                applog!("app", "reopened: open panel");
+                let _ = _app.emit_to("main", "tray", "open-panel");
             }
         });
 }

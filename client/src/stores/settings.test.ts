@@ -14,6 +14,16 @@ describe("loadSettings", () => {
     expect(loadSettings(store(null))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(store("{oops"))).toEqual(DEFAULT_SETTINGS);
   });
+  it("defaults the macOS icons on for older settings and keeps saved choices", () => {
+    expect(loadSettings(store(JSON.stringify({ clickThrough: true })))).toMatchObject({
+      showDockIcon: true,
+      showTrayIcon: true,
+    });
+    expect(loadSettings(store(JSON.stringify({ showDockIcon: false, showTrayIcon: false })))).toMatchObject({
+      showDockIcon: false,
+      showTrayIcon: false,
+    });
+  });
   it("drops the ticket folder's old demo mark and keeps the rest", () => {
     const s = loadSettings(store(JSON.stringify({ ticketsDemoSeen: true, nick: "bun" })));
     expect("ticketsDemoSeen" in s).toBe(false);

@@ -126,12 +126,14 @@ import { skinVars } from "./stores/theme";
 import { startHitReporter } from "./hit";
 import {
   confirmOtaHealth, debugLogEnabled, getShellUpdateInfo, listenInput, notify, listenInputAccess, listenInputBlocked, listenOutsideClick, listenEmoteKey, listenPanelPage, listenTodoMoved, listenTray, setAlwaysOnTop,
-  setClickThrough, setHotkey, setHitRegions, setPanelPage, setPanelScale, setPopupOpen, type InputBlocked,
+  setClickThrough, setDockIconVisibility, setHotkey, setHitRegions, setPanelPage, setPanelScale, setPopupOpen,
+  setTrayIconVisibility, type InputBlocked,
 } from "./composables/tauri";
 
 const MainPanel = defineAsyncComponent(() => import("./panel/MainPanel.vue"));
 const RaceFrame = defineAsyncComponent(() => import("./pet/RaceFrame.vue"));
 const DdzFrame = defineAsyncComponent(() => import("./pet/DdzFrame.vue"));
+const IS_MAC = /Mac/i.test(navigator.userAgent);
 
 // ---- viewport
 const onResize = () => (viewport.value = { w: window.innerWidth, h: window.innerHeight });
@@ -669,6 +671,10 @@ watch(() => stripPopupOpen.value || peek.value || !!picking.value,
 
 onMounted(async () => {
   try {
+    if (isTauri && IS_MAC && windowLabel === "main") {
+      void setDockIconVisibility(settings.showDockIcon);
+      void setTrayIconVisibility(settings.showTrayIcon);
+    }
     if (!STANDALONE && isTauri && windowLabel === "main") {
       void getShellUpdateInfo().then((info) => {
         if (!info) return;
